@@ -212,16 +212,34 @@ public actor SearchIndex {
         // from a dangling pointer — see the comment in `recordCloudSource`)
         // into `indexed_sources.kind` for every cloud account. The exact
         // stored value isn't empty, NULL, or matchable as ASCII text, so
-        // detect those rows by exclusion: any source that isn't a drive
-        // (drives use the `vol:` prefix on `source_id`) and isn't already
-        // tagged as `cloud` must be a cloud account that needs the fix.
+        // detect those rows by exclusion: any source that isn't a drive and
+        // isn't already tagged as `cloud` must be a cloud account that
+        // needs the fix.
+        //
+        // Drives are `vol:<uuid>`, `vol-name:<name>` (a volume without a
+        // UUID) and `net:<mount path>` (network shares) — see DriveMonitor.
+        // Earlier builds only excluded `vol:`, so every launch retagged
+        // network shares as `cloud`, and `purgeOrphanCloudSources` then
+        // deleted them as accounts that no longer exist.
         try? execute("""
             UPDATE indexed_sources
             SET kind = 'cloud'
-            WHERE source_id NOT LIKE 'vol:%'
+            WHERE NOT (\(Self.driveSourcePredicate))
               AND kind != 'cloud'
         """)
+        // Give drives that the old migration retagged their kind back.
+        try? execute("""
+            UPDATE indexed_sources
+            SET kind = CASE WHEN source_id LIKE 'net:%' THEN 'drive-network' ELSE 'drive-external' END
+            WHERE (\(Self.driveSourcePredicate))
+              AND kind = 'cloud'
+        """)
     }
+
+    /// SQL that is true for an `indexed_sources` row of a drive rather than a
+    /// cloud account, by the `source_id` prefixes DriveMonitor gives drives.
+    static let driveSourcePredicate =
+        "source_id LIKE 'vol:%' OR source_id LIKE 'vol-name:%' OR source_id LIKE 'net:%'"
 
     public func close() {
         if let db {
@@ -1102,7 +1120,6 @@ public actor SearchIndex {
     /// started dropping them on account removal.
     public func purgeOrphanCloudSources(keepAccountIds: Set<UUID>) {
         guard let db = handle() else { return }
-        let keep = Set(keepAccountIds.map { $0.uuidString })
         // Collect candidate orphans first so we can then run the same
         // drop logic across all four tables — keeps the per-row teardown
         // identical to dropIndexedCloudSource.
@@ -1112,7 +1129,11 @@ public actor SearchIndex {
         if sqlite3_prepare_v2(db, listSQL, -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let id = String(cString: sqlite3_column_text(stmt, 0))
-                if !keep.contains(id) {
+                // A cloud account's source id is its UUID. Anything else is
+                // not an account at all (a drive tagged wrongly, say), and
+                // "its account is gone" is no reason to delete it.
+                guard let accountId = UUID(uuidString: id) else { continue }
+                if !keepAccountIds.contains(accountId) {
                     orphans.append(id)
                 }
             }
