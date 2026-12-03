@@ -196,14 +196,15 @@ final class SyncViewModel {
         }
     }
 
-    func addGoogleDriveAccount() async {
+    /// `client` is the user's own Google OAuth client, or nil for FileFluss's.
+    func addGoogleDriveAccount(client: GoogleOAuthClientConfig?) async {
         let account = CloudAccount(providerType: .googleDrive)
         let provider = GoogleDriveProvider(accountId: account.id)
         authError = nil
         isAuthenticatingGoogleDrive = true
 
         do {
-            let credentials = try await provider.startOAuthFlow()
+            let credentials = try await provider.startOAuthFlow(client: client)
             isAuthenticatingGoogleDrive = false
 
             var connectedAccount = account
@@ -219,6 +220,25 @@ final class SyncViewModel {
             isAuthenticatingGoogleDrive = false
             authError = error.localizedDescription
         }
+    }
+
+    /// The own Google OAuth client of the most recently added Google Drive
+    /// account that has one, and that account's name, so a second account
+    /// doesn't need the client copied out of Google Cloud Console again.
+    /// The Keychain is read off the main thread.
+    func reusableGoogleOAuthClient() async -> (client: GoogleOAuthClientConfig, accountName: String)? {
+        let candidates = accounts.reversed()
+            .filter { $0.providerType == .googleDrive }
+            .map { (id: $0.id, name: $0.displayName) }
+        guard !candidates.isEmpty else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            for candidate in candidates {
+                if let client = GoogleDriveProvider.savedCredentials(accountId: candidate.id)?.oauthClient {
+                    return (client, candidate.name)
+                }
+            }
+            return nil
+        }.value
     }
 
     func addGMXCloudAccount(email: String, password: String) async {
@@ -1096,7 +1116,11 @@ final class SyncViewModel {
     func reauthenticate(accountId: UUID) async {
         guard let account = accountFor(id: accountId) else { return }
         switch account.providerType {
-        case .googleDrive: await updateGoogleDriveAccount(accountId: accountId)
+        case .googleDrive:
+            // Signs in with the client the account already uses: its
+            // refresh tokens are bound to it.
+            let saved = await Task.detached { GoogleDriveProvider.savedCredentials(accountId: accountId) }.value
+            await updateGoogleDriveAccount(accountId: accountId, client: saved?.oauthClient)
         case .dropbox: await updateDropboxAccount(accountId: accountId)
         case .box: await updateBoxAccount(accountId: accountId)
         case .oneDrive: await updateOneDriveAccount(accountId: accountId)
@@ -1288,11 +1312,13 @@ final class SyncViewModel {
         }
     }
 
-    func updateGoogleDriveAccount(accountId: UUID) async {
+    /// `client` is the Google OAuth client to sign in with from now on: the
+    /// user's own, or nil for FileFluss's.
+    func updateGoogleDriveAccount(accountId: UUID, client: GoogleOAuthClientConfig?) async {
         authError = nil
         do {
             let provider = GoogleDriveProvider(accountId: accountId)
-            _ = try await provider.startOAuthFlow()
+            _ = try await provider.startOAuthFlow(client: client)
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
             authError = error.localizedDescription

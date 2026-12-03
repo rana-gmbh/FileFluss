@@ -43,11 +43,21 @@ public sealed class GoogleDriveProviderTests : IDisposable
         }
     }
 
-    private GoogleDriveProvider Provider(DateTimeOffset? expiresAt = null, bool stored = true)
+    private const string OwnClientId = "123456-own" + GoogleOAuthClient.ClientIdSuffix;
+    private const string OwnClientSecret = "GOCSPX-own-secret";
+
+    private GoogleDriveProvider Provider(DateTimeOffset? expiresAt = null, bool stored = true, bool ownClient = false)
     {
         if (stored)
         {
-            _store.Save(Key, new GoogleDriveCredentials("access-1", "refresh-1", expiresAt ?? DateTimeOffset.UtcNow.AddHours(1), "me@example.com", "Me Myself"));
+            _store.Save(Key, new GoogleDriveCredentials(
+                "access-1",
+                "refresh-1",
+                expiresAt ?? DateTimeOffset.UtcNow.AddHours(1),
+                "me@example.com",
+                "Me Myself",
+                ownClient ? OwnClientId : null,
+                ownClient ? OwnClientSecret : null));
         }
 
         return new GoogleDriveProvider(_accountId, _store, _http) { RetryDelay = TimeSpan.Zero, FolderPollDelay = TimeSpan.Zero };
@@ -970,19 +980,69 @@ public sealed class GoogleDriveProviderTests : IDisposable
 
     // MARK: - Connecting
 
+    /// <summary>
+    /// A new account chooses between the user's own Google client, first, and FileFluss's, which
+    /// is at Google's 100-user cap. An existing one signs in again with the client it uses — what
+    /// a panel's Sign In Again runs — or switches to an own client.
+    /// </summary>
     [Fact]
-    public void ConnectFormWarnsAboutTheUserLimitAndEditOffersReauthorization()
+    public void ConnectFormOffersAnOwnClientAndEditSignsInAgain()
     {
         var add = Provider(stored: false).ConnectSpec;
-        var edit = Provider().ConnectSpec;
 
-        Assert.True(add.SupportsInlineReauthentication);
-        Assert.True(add.Modes.Single().OpensBrowser);
-        Assert.Contains(add.Modes.Single().Fields, f => f.Kind == ConnectFieldKind.Warning && f.Label.Contains("reached its user limit", StringComparison.Ordinal));
-        Assert.Contains(add.Modes.Single().Fields, f => f.Label == "Click Connect to sign in with your Google account. Your browser will open for authentication.");
-        Assert.True(edit.SupportsInlineReauthentication);
-        Assert.StartsWith("Click Re-authorize", Assert.Single(edit.Modes.Single().Fields).Label, StringComparison.Ordinal);
+        Assert.Equal(["ownClient", "browser"], add.Modes.Select(m => m.Id));
+        Assert.All(add.Modes, m => Assert.True(m.OpensBrowser));
+        var own = add.Modes[0];
+        Assert.Equal("Own Google Client", own.Title);
+        Assert.Equal(["clientId", "clientSecret"], own.Fields.Where(f => f.HasValue).Select(f => f.Key));
+        Assert.All(own.Fields.Where(f => f.HasValue), f => Assert.True(f.Required));
+        Assert.Equal(ConnectFieldKind.Password, own.Fields.Single(f => f.Key == "clientSecret").Kind);
+        var steps = own.Fields.Where(f => f.Kind == ConnectFieldKind.Link).ToList();
+        Assert.Equal(5, steps.Count);
+        Assert.All(steps, f => Assert.StartsWith("https://console.cloud.google.com/", f.Url, StringComparison.Ordinal));
+        Assert.Contains(steps, f => f.Url == "https://console.cloud.google.com/apis/library/drive.googleapis.com");
+        Assert.Contains(steps, f => f.Url == "https://console.cloud.google.com/auth/audience" && f.Label.Contains("7 days", StringComparison.Ordinal));
+        var fileFluss = add.Modes[1];
+        Assert.Equal("FileFluss Client", fileFluss.Title);
+        Assert.Contains(fileFluss.Fields, f => f.Kind == ConnectFieldKind.Warning && f.Label.Contains("limit of 100 users", StringComparison.Ordinal));
+        Assert.Contains(fileFluss.Fields, f => f.Label == "Click Connect to sign in with your Google account. Your browser will open for authentication.");
+
+        var edit = Provider().ConnectSpec;
+        Assert.Equal(["browser", "ownClient"], edit.Modes.Select(m => m.Id));
+        Assert.Equal("browser", edit.BrowserOnlyMode?.Id);
+        Assert.Equal("Sign In Again", edit.Modes[0].Title);
+        Assert.StartsWith("Click Re-authorize", edit.Modes[0].Fields[0].Label, StringComparison.Ordinal);
+        Assert.Contains(edit.Modes[0].Fields, f => f.Label == "Signs in with FileFluss's Google client.");
+        Assert.DoesNotContain(edit.Modes[0].Fields, f => f.Kind == ConnectFieldKind.Link);
+
+        var editOwn = Provider(ownClient: true).ConnectSpec;
+        Assert.Equal("browser", editOwn.BrowserOnlyMode?.Id);
+        Assert.Contains(editOwn.Modes[0].Fields, f => f.Label == "Signs in with your own Google client.");
+        Assert.Contains(editOwn.Modes[0].Fields, f => f.Kind == ConnectFieldKind.Link && f.Url == "https://console.cloud.google.com/auth/audience");
     }
+
+    [Fact]
+    public void EditAndNewAccountsAreOfferedTheOwnClient()
+    {
+        Assert.Empty(Provider().GetEditableConnectValues());
+
+        var own = Provider(ownClient: true);
+        var values = own.GetEditableConnectValues();
+
+        Assert.Equal(OwnClientId, values["clientId"]);
+        Assert.Equal(OwnClientSecret, values["clientSecret"]);
+        Assert.Equal(["clientId", "clientSecret"], own.ReusableConnectValueKeys);
+    }
+
+    [Theory]
+    [InlineData("123456-abc" + GoogleOAuthClient.ClientIdSuffix, true)]
+    [InlineData("  123456-abc" + GoogleOAuthClient.ClientIdSuffix + "\n", true)]
+    [InlineData("my-project-123", false)]
+    [InlineData("GOCSPX-abcdef", false)]
+    [InlineData(GoogleOAuthClient.ClientIdSuffix, false)]
+    [InlineData("123 456" + GoogleOAuthClient.ClientIdSuffix, false)]
+    public void ClientIdShapeIsChecked(string clientId, bool expected)
+        => Assert.Equal(expected, GoogleOAuthClient.LooksLikeClientId(clientId));
 
     [Fact]
     public async Task ConnectRunsTheDesktopClientFlowAndStoresCredentials()
@@ -1086,6 +1146,181 @@ public sealed class GoogleDriveProviderTests : IDisposable
         Assert.Equal("Unknown", result.AccountLabel);
         Assert.Equal("Google Drive", CloudAccount.ComposeDisplayName(CloudProviderType.GoogleDrive, result.AccountLabel));
         Assert.Equal(string.Empty, _store.Load<GoogleDriveCredentials>(Key)!.RefreshToken);
+    }
+
+    // MARK: - Own OAuth client
+
+    private static ConnectValues OwnClientValues(string clientId = OwnClientId, string clientSecret = OwnClientSecret)
+        => new("ownClient", new Dictionary<string, string> { ["clientId"] = clientId, ["clientSecret"] = clientSecret });
+
+    private Func<Uri>? SignInThroughBrowser(GoogleDriveProvider provider)
+    {
+        Uri? authorize = null;
+        provider.Authenticator = (build, _) =>
+        {
+            authorize = build("http://localhost:5123");
+            var state = Query(authorize)["state"];
+            return Task.FromResult(new OAuthCallback("http://localhost:5123", new Uri($"http://localhost:5123/?state={state}&code=c")));
+        };
+        return () => authorize!;
+    }
+
+    private void GoogleAnswersTheSignIn()
+    {
+        _http.OnJson(HttpMethod.Post, "oauth2.googleapis.com/token", """{"access_token":"own-access","refresh_token":"own-refresh","expires_in":3599,"token_type":"Bearer"}""");
+        _http.OnJson(HttpMethod.Get, "googleapis.com/oauth2/v2/userinfo", """{"email":"jane@example.com","name":"Jane Doe"}""");
+    }
+
+    [Fact]
+    public async Task ConnectWithAnOwnClientSignsInWithItChecksDriveAndStoresIt()
+    {
+        var provider = Provider(stored: false);
+        var authorize = SignInThroughBrowser(provider);
+        GoogleAnswersTheSignIn();
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/about?fields=user", """{"user":{"emailAddress":"jane@example.com"}}""");
+
+        var result = await provider.ConnectAsync(OwnClientValues("  " + OwnClientId + " ", OwnClientSecret + "\n"), new ScriptedConnectPrompt());
+
+        Assert.Equal("Jane Doe", result.AccountLabel);
+        var query = Query(authorize!());
+        Assert.Equal(OwnClientId, query["client_id"]);
+        Assert.Equal("https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email", query["scope"]);
+        var form = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "oauth2.googleapis.com/token").Body!);
+        Assert.Equal(OwnClientId, form["client_id"]);
+        Assert.Equal(OwnClientSecret, form["client_secret"]);
+        Assert.Equal("Bearer own-access", _http.Single(HttpMethod.Get, "/drive/v3/about").Headers["Authorization"]);
+
+        var stored = _store.Load<GoogleDriveCredentials>(Key)!;
+        Assert.Equal("own-refresh", stored.RefreshToken);
+        Assert.Equal(OwnClientId, stored.ClientId);
+        Assert.Equal(OwnClientSecret, stored.ClientSecret);
+        Assert.Equal("Signs in with your own Google client.", provider.ConnectSpec.Modes[0].Fields[1].Label);
+    }
+
+    /// <summary>
+    /// The sign-in itself works without the Drive API: only the first listing would fail, with
+    /// Google's message about "accessNotConfigured". Nothing is stored.
+    /// </summary>
+    [Fact]
+    public async Task AnOwnClientWithoutTheDriveApiIsTurnedAwayWithTheFix()
+    {
+        var provider = Provider(stored: false);
+        SignInThroughBrowser(provider);
+        GoogleAnswersTheSignIn();
+        var longMessage = new string('x', 900);
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/about?fields=user", $$$"""{"error":{"code":403,"message":"Google Drive API has not been used in project 123456 before or it is disabled. {{{longMessage}}}","errors":[{"domain":"usageLimits","reason":"accessNotConfigured"}],"status":"PERMISSION_DENIED"}}""", HttpStatusCode.Forbidden);
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(OwnClientValues(), new ScriptedConnectPrompt()));
+
+        Assert.Contains("Google Drive API isn't enabled", error.Message, StringComparison.Ordinal);
+        Assert.Null(_store.Load(Key));
+        Assert.False(provider.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task AnOwnClientWithoutDriveAccessGrantedSaysSo()
+    {
+        var provider = Provider(stored: false);
+        SignInThroughBrowser(provider);
+        GoogleAnswersTheSignIn();
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/about?fields=user", """{"error":{"code":403,"message":"Request had insufficient authentication scopes.","errors":[{"reason":"insufficientPermissions"}]}}""", HttpStatusCode.Forbidden);
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(OwnClientValues(), new ScriptedConnectPrompt()));
+
+        Assert.Contains("allow access to Drive", error.Message, StringComparison.Ordinal);
+        Assert.Null(_store.Load(Key));
+    }
+
+    [Fact]
+    public async Task AWrongSecretForAnOwnClientSaysWhichValuesToCheck()
+    {
+        var provider = Provider(stored: false);
+        SignInThroughBrowser(provider);
+        _http.OnJson(HttpMethod.Post, "oauth2.googleapis.com/token", """{"error":"invalid_client","error_description":"Unauthorized"}""", HttpStatusCode.Unauthorized);
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(OwnClientValues(), new ScriptedConnectPrompt()));
+
+        Assert.Contains("Client ID and Client Secret", error.Message, StringComparison.Ordinal);
+        Assert.Null(_store.Load(Key));
+    }
+
+    [Fact]
+    public async Task AClientIdOfTheWrongShapeIsRefusedBeforeTheBrowserOpens()
+    {
+        var provider = Provider(stored: false);
+        var opened = false;
+        provider.Authenticator = (_, _) =>
+        {
+            opened = true;
+            throw new InvalidOperationException("The browser must not open.");
+        };
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(OwnClientValues(clientId: "my-project-123"), new ScriptedConnectPrompt()));
+
+        Assert.Contains(".apps.googleusercontent.com", error.Message, StringComparison.Ordinal);
+        Assert.False(opened);
+        Assert.Empty(_http.Requests);
+    }
+
+    /// <summary>A refresh token only works with the client that issued it, and the client must survive the refresh.</summary>
+    [Fact]
+    public async Task RefreshWithAnOwnClientUsesItAndKeepsIt()
+    {
+        var provider = Provider(expiresAt: DateTimeOffset.UtcNow.AddMinutes(-5), ownClient: true);
+        _http.OnJson(HttpMethod.Post, "oauth2.googleapis.com/token", """{"access_token":"access-2","expires_in":3600,"token_type":"Bearer"}""");
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/about", """{"storageQuota":{"limit":"100","usage":"40"}}""");
+
+        await provider.StorageQuotaAsync();
+
+        var form = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "oauth2.googleapis.com/token").Body!);
+        Assert.Equal(OwnClientId, form["client_id"]);
+        Assert.Equal(OwnClientSecret, form["client_secret"]);
+        var stored = _store.Load<GoogleDriveCredentials>(Key)!;
+        Assert.Equal("access-2", stored.AccessToken);
+        Assert.Equal(OwnClientId, stored.ClientId);
+        Assert.Equal(OwnClientSecret, stored.ClientSecret);
+    }
+
+    [Fact]
+    public async Task SignInAgainUsesTheClientTheAccountHas()
+    {
+        var provider = Provider(ownClient: true);
+        var authorize = SignInThroughBrowser(provider);
+        GoogleAnswersTheSignIn();
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/about?fields=user", """{"user":{}}""");
+
+        await provider.ConnectAsync(ConnectValues.Empty(provider.ConnectSpec.BrowserOnlyMode!.Id), new ScriptedConnectPrompt());
+
+        Assert.Equal(OwnClientId, Query(authorize!())["client_id"]);
+        Assert.Equal(OwnClientId, _store.Load<GoogleDriveCredentials>(Key)!.ClientId);
+    }
+
+    /// <summary>FileFluss's client is not checked against Drive, as before: nothing about it changed.</summary>
+    [Fact]
+    public async Task FileFlussClientSignInStaysAsItWas()
+    {
+        var provider = Provider(stored: false);
+        SignInThroughBrowser(provider);
+        GoogleAnswersTheSignIn();
+
+        await provider.ConnectAsync(ConnectValues.Empty("browser"), new ScriptedConnectPrompt());
+
+        Assert.DoesNotContain(_http.Requests, r => r.Uri.AbsolutePath.EndsWith("/about", StringComparison.Ordinal));
+        var stored = _store.Load<GoogleDriveCredentials>(Key)!;
+        Assert.Null(stored.ClientId);
+        Assert.Null(stored.ClientSecret);
+    }
+
+    /// <summary>Credentials saved before the own client existed have no such fields and still load.</summary>
+    [Fact]
+    public void CredentialsSavedBeforeOwnClientsStillLoad()
+    {
+        _store.Save(Key, System.Text.Encoding.UTF8.GetBytes("""{"accessToken":"a","refreshToken":"r","expiresAt":"2030-01-01T00:00:00+00:00","userEmail":"me@example.com","displayName":"Me"}"""));
+
+        var provider = new GoogleDriveProvider(_accountId, _store, _http);
+
+        Assert.True(provider.IsAuthenticated);
+        Assert.Contains(provider.ConnectSpec.Modes[0].Fields, f => f.Label == "Signs in with FileFluss's Google client.");
     }
 
     [Fact]

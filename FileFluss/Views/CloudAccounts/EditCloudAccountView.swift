@@ -64,6 +64,27 @@ struct EditCloudAccountView: View {
     @State private var internxtTwoFactor = ""
     @State private var megaOTP = ""
 
+    /// Google Drive (full access): whether a sign-in is saved, the own OAuth
+    /// client it uses (nil for FileFluss's), and the client chosen here.
+    @State private var googleHasSavedSignIn = false
+    @State private var googleSavedClient: GoogleOAuthClientConfig?
+    @State private var googleClientChoice: GoogleDriveClientChoice = .signInAgain
+    @State private var googleClientId = ""
+    @State private var googleClientSecret = ""
+
+    private var googleOwnClient: GoogleOAuthClientConfig {
+        GoogleOAuthClientConfig(clientId: googleClientId, clientSecret: googleClientSecret)
+    }
+
+    /// The client Re-authorize signs in with.
+    private var googleClientToSignInWith: GoogleOAuthClientConfig? {
+        switch googleClientChoice {
+        case .signInAgain: return googleSavedClient
+        case .own: return googleOwnClient
+        case .fileFluss: return nil
+        }
+    }
+
     @State private var nextCloudMode: AddCloudAccountView.NextCloudAuthMode = .browser
     @State private var drimeMode: AddCloudAccountView.DrimeAuthMode = DrimeAPIClient.isOAuthAvailable ? .browser : .token
 
@@ -131,7 +152,9 @@ struct EditCloudAccountView: View {
     @ViewBuilder
     private var form: some View {
         switch account.providerType {
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud:
+        case .googleDrive:
+            googleDriveForm
+        case .dropbox, .oneDrive, .box, .pCloud:
             oauthForm
         case .nextCloud:
             nextCloudFields
@@ -299,6 +322,60 @@ struct EditCloudAccountView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    /// Re-authorize with the client the account uses, or switch it to the
+    /// user's own. With no saved sign-in, the client is chosen as when the
+    /// account was added.
+    @ViewBuilder
+    private var googleDriveForm: some View {
+        if isPendingBrowserAuth || isAuthenticating {
+            oauthForm
+        } else {
+            VStack(spacing: 12) {
+                Picker(L10n.text("Google Client"), selection: $googleClientChoice) {
+                    ForEach(GoogleDriveClientChoice.choices(hasSavedSignIn: googleHasSavedSignIn)) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+
+                switch googleClientChoice {
+                case .signInAgain:
+                    oauthForm
+                    LText(googleSavedClient == nil
+                          ? "Signs in with FileFluss's Google client."
+                          : "Signs in with your own Google client.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if googleSavedClient != nil {
+                        // The usual reason an own client stops working.
+                        VStack(spacing: 6) {
+                            LText("If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Link(L10n.text("Open Audience in Google Cloud Console"), destination: GoogleOAuthClientSetup.audienceURL)
+                                .font(.caption)
+                        }
+                    }
+                case .own:
+                    GoogleOAuthClientFields(
+                        clientId: $googleClientId,
+                        clientSecret: $googleClientSecret,
+                        isDisabled: isAuthenticating,
+                        filledInFrom: nil,
+                        onSubmit: { if googleOwnClient.isComplete { save() } }
+                    )
+                case .fileFluss:
+                    oauthForm
+                    GoogleFileFlussClientNotice(includesConnectHint: false)
+                }
             }
         }
     }
@@ -807,10 +884,12 @@ struct EditCloudAccountView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(isAuthenticating)
             }
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud:
-            browserSignInButton
+        case .googleDrive:
+            browserSignInButton(isReady: googleClientChoice != .own || googleOwnClient.isComplete)
+        case .dropbox, .oneDrive, .box, .pCloud:
+            browserSignInButton()
         case .drime where effectiveDrimeMode == .browser:
-            browserSignInButton
+            browserSignInButton()
         case .nextCloud where nextCloudMode == .browser:
             if appState.syncManager.isAuthenticatingNextCloud {
                 Button(L10n.text("Cancel Sign-In"), role: .destructive) {
@@ -833,8 +912,10 @@ struct EditCloudAccountView: View {
         }
     }
 
+    /// `isReady` is false while the form still lacks something the sign-in
+    /// needs (an own Google client's ID and secret).
     @ViewBuilder
-    private var browserSignInButton: some View {
+    private func browserSignInButton(isReady: Bool = true) -> some View {
         if isPendingBrowserAuth {
             Button(L10n.text("Cancel Sign-In"), role: .destructive) {
                 saveTask?.cancel()
@@ -845,7 +926,7 @@ struct EditCloudAccountView: View {
         } else {
             Button(L10n.text("Re-authorize")) { save() }
                 .keyboardShortcut(.defaultAction)
-                .disabled(isAuthenticating)
+                .disabled(isAuthenticating || !isReady)
         }
     }
 
@@ -1014,6 +1095,14 @@ struct EditCloudAccountView: View {
         if account.providerType == .sftp, !account.rootPath.isEmpty, account.rootPath != "/" {
             remotePath = account.rootPath
         }
+        if account.providerType == .googleDrive {
+            let saved = GoogleDriveProvider.savedCredentials(accountId: account.id)
+            googleHasSavedSignIn = saved != nil
+            googleSavedClient = saved?.oauthClient
+            googleClientId = saved?.oauthClient?.clientId ?? ""
+            googleClientSecret = saved?.oauthClient?.clientSecret ?? ""
+            googleClientChoice = GoogleDriveClientChoice.choices(hasSavedSignIn: saved != nil)[0]
+        }
     }
 
     // MARK: - Save
@@ -1026,7 +1115,8 @@ struct EditCloudAccountView: View {
         saveTask = Task {
             switch account.providerType {
             case .dropbox: await appState.syncManager.updateDropboxAccount(accountId: id)
-            case .googleDrive: await appState.syncManager.updateGoogleDriveAccount(accountId: id)
+            case .googleDrive:
+                await appState.syncManager.updateGoogleDriveAccount(accountId: id, client: googleClientToSignInWith)
             case .oneDrive: await appState.syncManager.updateOneDriveAccount(accountId: id)
             case .box: await appState.syncManager.updateBoxAccount(accountId: id)
             case .pCloud: await appState.syncManager.updatePCloudAccount(accountId: id)

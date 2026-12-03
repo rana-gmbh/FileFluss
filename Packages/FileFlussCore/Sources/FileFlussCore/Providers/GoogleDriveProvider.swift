@@ -26,12 +26,20 @@ public final class GoogleDriveProvider: CloudProvider, @unchecked Sendable {
     // MARK: - Authentication (OAuth2 Loopback)
 
     /// Starts the OAuth2 flow: opens the browser for Google sign-in and waits for the redirect.
-    public func startOAuthFlow() async throws -> GoogleDriveCredentials {
-        let credentials = try await GoogleDriveAPIClient.startOAuthFlow()
+    /// `client` is the user's own Google OAuth client, or nil for FileFluss's.
+    public func startOAuthFlow(client: GoogleOAuthClientConfig? = nil) async throws -> GoogleDriveCredentials {
+        let credentials = try await GoogleDriveAPIClient.startOAuthFlow(client: client)
         self.apiClient = GoogleDriveAPIClient(credentials: credentials)
         try KeychainService.save(key: keychainKey, value: credentials)
-        googleDriveProviderLog.info("[Google Drive] Authenticated as \(credentials.displayName)")
+        googleDriveProviderLog.info("[Google Drive] Authenticated as \(credentials.displayName) with \(client == nil ? "FileFluss's" : "an own", privacy: .public) OAuth client")
         return credentials
+    }
+
+    /// The sign-in saved for an account, or nil when there is none or it
+    /// can't be read. Lets a new sign-in reuse the account's own OAuth
+    /// client, which a refresh token is bound to.
+    public static func savedCredentials(accountId: UUID) -> GoogleDriveCredentials? {
+        KeychainService.load(key: "googledrive.\(accountId.uuidString)", as: GoogleDriveCredentials.self)
     }
 
     public func authenticate() async throws {

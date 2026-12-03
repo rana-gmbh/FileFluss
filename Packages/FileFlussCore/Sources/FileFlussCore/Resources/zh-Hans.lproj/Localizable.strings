@@ -24,3 +24,6 @@
 "This is the first connection to %@. Check that this SSH host key fingerprint is the server's — your provider or administrator can confirm it:\n\n%@\n\nTrust this key and connect?" = "这是首次连接到 %@。请确认此 SSH 主机密钥指纹属于该服务器——你的服务商或管理员可以帮你核实：\n\n%@\n\n要信任此密钥并连接吗？";
 "SFTP can't work with a name that contains a line break." = "SFTP 无法处理包含换行符的名称。";
 "The server's host key wasn't trusted, so FileFluss didn't connect." = "未信任服务器的主机密钥，因此 FileFluss 没有连接。";
+"Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." = "Google 不接受此客户端 ID 和客户端密钥。请从同一个类型为“桌面应用”的 OAuth 客户端重新复制这两项。";
+"The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again." = "你的 Google Cloud 项目未启用 Google Drive API。请启用它，等待一分钟，然后重新连接。";
+"FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page." = "FileFluss 未获得访问你的 Google Drive 的权限。请重新连接，并在 Google 页面上允许访问 Drive。";

@@ -568,6 +568,20 @@ final class AppState {
     func reconnect(accountId: UUID) {
         guard let account = syncManager.accountFor(id: accountId) else { return }
         switch syncManager.reconnectMethod(for: account.providerType) {
+        case .browser where account.providerType == .googleDrive:
+            // With no saved sign-in left, nothing says whether the account
+            // used the user's own Google client or FileFluss's, so the sheet
+            // asks instead of the browser opening on FileFluss's.
+            Task { [weak self] in
+                let saved = await Task.detached { GoogleDriveProvider.savedCredentials(accountId: accountId) }.value
+                guard let self else { return }
+                if saved == nil {
+                    self.syncManager.authError = nil
+                    self.reconnectSheetAccount = account
+                } else {
+                    self.reconnectInBrowser(accountId: accountId)
+                }
+            }
         case .browser:
             reconnectInBrowser(accountId: accountId)
         case .credentials:

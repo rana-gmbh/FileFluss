@@ -1628,14 +1628,83 @@
   <data name="Generate a Personal Login Token in your Jottacloud account, then paste it below." xml:space="preserve">
     <value>在您的 Jottacloud 帳戶中產生個人登入權杖，然後將其貼到下方。</value>
   </data>
-  <data name="This full-access Google Drive option has reached its user limit. New users should use “Google Drive (Selected Folders)” instead." xml:space="preserve">
-    <value>此完全存取的 Google Drive 選項已達到使用者上限。新使用者應改用「Google Drive（所選資料夾）」。</value>
+  <data name="Own Google Client" xml:space="preserve">
+    <value>自己的 Google 用戶端</value>
   </data>
-  <data name="For new Google Drive accounts — no user limit" xml:space="preserve">
-    <value>適用於新的 Google Drive 帳戶 — 無使用者上限</value>
+  <data name="FileFluss Client" xml:space="preserve">
+    <value>FileFluss 用戶端</value>
+  </data>
+  <data name="Google Client" xml:space="preserve">
+    <value>Google 用戶端</value>
+  </data>
+  <data name="Full access to your whole Drive needs your own Google OAuth client. It&apos;s free, takes about five minutes to set up, and has no user limit." xml:space="preserve">
+    <value>要完整存取整個 Drive，需要你自己的 Google OAuth 用戶端。它是免費的，大約五分鐘即可設定完成，而且沒有使用者上限。</value>
+  </data>
+  <data name="Client ID" xml:space="preserve">
+    <value>用戶端 ID</value>
+  </data>
+  <data name="Client Secret" xml:space="preserve">
+    <value>用戶端密鑰</value>
+  </data>
+  <data name="A Client ID ends in .apps.googleusercontent.com." xml:space="preserve">
+    <value>用戶端 ID 以 .apps.googleusercontent.com 結尾。</value>
+  </data>
+  <data name="Filled in from {0}." xml:space="preserve">
+    <value>已從 {0} 填入。</value>
+  </data>
+  <data name="How do I get a Client ID and Secret?" xml:space="preserve">
+    <value>如何取得用戶端 ID 和密鑰？</value>
+  </data>
+  <data name="1. Create a project in Google Cloud Console." xml:space="preserve">
+    <value>1. 在 Google Cloud Console 中建立一個專案。</value>
+  </data>
+  <data name="2. Enable the Google Drive API for it." xml:space="preserve">
+    <value>2. 為其啟用 Google Drive API。</value>
+  </data>
+  <data name="3. Set up Google Auth Platform and choose External as the audience." xml:space="preserve">
+    <value>3. 設定 Google Auth Platform，並選擇「外部」作為目標對象。</value>
+  </data>
+  <data name="4. Under Audience, publish the app so its status is In production. In Testing, Google ends the sign-in after 7 days." xml:space="preserve">
+    <value>4. 在「目標對象」下發布應用程式，使其狀態為「正式版」。處於「測試」狀態時，Google 會在 7 天後結束登入。</value>
+  </data>
+  <data name="5. Create an OAuth client of type Desktop app and copy its Client ID and Client Secret here." xml:space="preserve">
+    <value>5. 建立類型為「電腦版應用程式」的 OAuth 用戶端，然後將其用戶端 ID 和用戶端密鑰複製到這裡。</value>
+  </data>
+  <data name="When you sign in, Google warns that it hasn&apos;t verified the app. That&apos;s expected for your own client: choose Advanced and continue to your app." xml:space="preserve">
+    <value>登入時，Google 會提示該應用程式未經驗證。對於你自己的用戶端，這是正常的：選擇「進階」，然後繼續前往你的應用程式。</value>
+  </data>
+  <data name="FileFluss&apos;s own Google client has reached Google&apos;s limit of 100 users. It only works for Google accounts that were connected with it before." xml:space="preserve">
+    <value>FileFluss 內建的 Google 用戶端已達到 Google 規定的 100 位使用者上限。它只適用於之前已透過它連線過的 Google 帳戶。</value>
+  </data>
+  <data name="Signs in with FileFluss&apos;s Google client." xml:space="preserve">
+    <value>使用 FileFluss 的 Google 用戶端登入。</value>
+  </data>
+  <data name="Signs in with your own Google client." xml:space="preserve">
+    <value>使用你自己的 Google 用戶端登入。</value>
+  </data>
+  <data name="If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production." xml:space="preserve">
+    <value>如果 Google 每 7 天就結束一次登入，表示你的 Google Cloud 專案仍處於「測試」狀態。請在「目標對象」下發布它，使其狀態為「正式版」。</value>
+  </data>
+  <data name="Open Audience in Google Cloud Console" xml:space="preserve">
+    <value>在 Google Cloud Console 中開啟「目標對象」</value>
+  </data>
+  <data name="No setup needed — no user limit" xml:space="preserve">
+    <value>無需設定 — 無使用者上限</value>
   </data>
   <data name="Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren&apos;t listed — this access mode only exposes what FileFluss adds or you pick." xml:space="preserve">
     <value>使用 Google 登入並選擇允許 FileFluss 使用的資料夾。您可以在這些資料夾中新增和管理檔案。其中已有的檔案不會被列出 — 此存取模式僅顯示 FileFluss 新增或您選擇的內容。</value>
+  </data>
+  <data name="For access to your whole Drive, use “Google Drive” with your own Google client." xml:space="preserve">
+    <value>如需存取整個 Drive，請使用「Google Drive」並搭配你自己的 Google 用戶端。</value>
+  </data>
+  <data name="Google didn&apos;t accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." xml:space="preserve">
+    <value>Google 不接受此用戶端 ID 和用戶端密鑰。請從同一個類型為「電腦版應用程式」的 OAuth 用戶端重新複製這兩項。</value>
+  </data>
+  <data name="The Google Drive API isn&apos;t enabled in your Google Cloud project. Enable it, wait a minute, then connect again." xml:space="preserve">
+    <value>你的 Google Cloud 專案未啟用 Google Drive API。請啟用它，等待一分鐘，然後重新連線。</value>
+  </data>
+  <data name="FileFluss wasn&apos;t given access to your Google Drive. Connect again and allow access to Drive on Google&apos;s page." xml:space="preserve">
+    <value>FileFluss 未獲得存取你的 Google Drive 的權限。請重新連線，並在 Google 頁面上允許存取 Drive。</value>
   </data>
   <data name="To change which folders FileFluss can access, remove this account and add it again, then pick the folders you want." xml:space="preserve">
     <value>若要變更 FileFluss 可存取的資料夾，請移除此帳戶並重新新增，然後選擇您想要的資料夾。</value>

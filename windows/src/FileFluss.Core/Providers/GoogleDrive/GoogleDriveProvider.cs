@@ -10,8 +10,20 @@ using FileFluss.Core.Security;
 
 namespace FileFluss.Core.Providers.GoogleDrive;
 
-/// <summary>Persisted credentials of a full-access Google Drive account (macOS <c>GoogleDriveCredentials</c>).</summary>
-internal sealed record GoogleDriveCredentials(string AccessToken, string RefreshToken, DateTimeOffset ExpiresAt, string UserEmail, string DisplayName);
+/// <summary>
+/// Persisted credentials of a full-access Google Drive account (macOS <c>GoogleDriveCredentials</c>).
+/// <paramref name="ClientId"/> and <paramref name="ClientSecret"/> are the user's own OAuth client,
+/// or null for FileFluss's: a refresh token only works with the client that issued it. Optional,
+/// so credentials saved before they existed still load.
+/// </summary>
+internal sealed record GoogleDriveCredentials(
+    string AccessToken,
+    string RefreshToken,
+    DateTimeOffset ExpiresAt,
+    string UserEmail,
+    string DisplayName,
+    string? ClientId = null,
+    string? ClientSecret = null);
 
 /// <summary>
 /// "Google Drive" — full <c>drive</c> scope (Project A, see <see cref="GoogleOAuthClient"/>).
@@ -32,6 +44,18 @@ public sealed class GoogleDriveProvider : CloudProvider
 
     /// <summary>Id of that container. Never sent to the API — operations on virtual nodes are refused first.</summary>
     internal const string SharedDrivesSentinelId = "filefluss-shared-drives-root";
+
+    /// <summary>The form's mode that signs in with the user's own Google OAuth client.</summary>
+    internal const string OwnClientMode = "ownClient";
+
+    /// <summary>
+    /// The form's browser-only mode: FileFluss's client for a new account, the client the
+    /// account already uses for an existing one.
+    /// </summary>
+    internal const string BrowserMode = "browser";
+
+    internal const string ClientIdKey = "clientId";
+    internal const string ClientSecretKey = "clientSecret";
 
     private const string LogCategory = "googleDrive";
     private const string SharedDrivesPath = "/" + SharedDrivesFolderName;
@@ -103,31 +127,114 @@ public sealed class GoogleDriveProvider : CloudProvider
     // MARK: - Connecting
 
     /// <summary>
-    /// Add: the browser explanation plus the orange notice that this full-access option is
-    /// at Google's 100-user cap. Edit (stored credentials): Re-authorize, as on macOS.
+    /// Add, or no sign-in saved: the user's own Google OAuth client, with the steps to get one,
+    /// or FileFluss's, with the notice that it is at Google's 100-user cap. Edit: sign in again
+    /// with the client the account uses (what a panel's Sign In Again runs), or switch it to an
+    /// own client. As on macOS (<c>GoogleDriveClientChoice</c>).
     /// </summary>
-    public override ConnectSpec ConnectSpec => IsAuthenticated
-        ? ConnectSpec.Browser(
-            ConnectField.Info("Click Re-authorize to sign in again. Your browser will open and the existing token is replaced once you complete the flow."))
-        : ConnectSpec.Browser(
-            ConnectField.Info("Click Connect to sign in with your Google account. Your browser will open for authentication."),
-            ConnectField.Warning("This full-access Google Drive option has reached its user limit. New users should use “Google Drive (Selected Folders)” instead."));
+    public override ConnectSpec ConnectSpec
+    {
+        get
+        {
+            var ownClient = new ConnectMode(OwnClientMode, "Own Google Client", OwnClientFields()) { OpensBrowser = true };
+            if (_session is not { } session)
+            {
+                var fileFluss = new ConnectMode(BrowserMode, "FileFluss Client",
+                [
+                    ConnectField.Info("Click Connect to sign in with your Google account. Your browser will open for authentication."),
+                    ConnectField.Warning("FileFluss's own Google client has reached Google's limit of 100 users. It only works for Google accounts that were connected with it before."),
+                ]) { OpensBrowser = true };
+                return new ConnectSpec([ownClient, fileFluss]);
+            }
+
+            List<ConnectField> again =
+            [
+                ConnectField.Info("Click Re-authorize to sign in again. Your browser will open and the existing token is replaced once you complete the flow."),
+                ConnectField.Info(session.Client.IsOwn ? "Signs in with your own Google client." : "Signs in with FileFluss's Google client."),
+            ];
+            if (session.Client.IsOwn)
+            {
+                // The usual reason an own client stops working.
+                again.Add(ConnectField.Info("If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production."));
+                again.Add(ConnectField.Link("Open Audience in Google Cloud Console", GoogleOAuthClient.AudienceUrl));
+            }
+
+            return new ConnectSpec([new ConnectMode(BrowserMode, "Sign In Again", again) { OpensBrowser = true }, ownClient]);
+        }
+    }
+
+    private static ConnectField[] OwnClientFields()
+    {
+        List<ConnectField> fields =
+        [
+            ConnectField.Info("Full access to your whole Drive needs your own Google OAuth client. It's free, takes about five minutes to set up, and has no user limit."),
+            new(ClientIdKey, ConnectFieldKind.Text, "Client ID") { Help = "A Client ID ends in .apps.googleusercontent.com." },
+            new(ClientSecretKey, ConnectFieldKind.Password, "Client Secret"),
+            ConnectField.Info("How do I get a Client ID and Secret?"),
+        ];
+        fields.AddRange(GoogleOAuthClient.SetupSteps.Select(step => ConnectField.Link(step.Caption, step.Url)));
+        fields.Add(ConnectField.Info("When you sign in, Google warns that it hasn't verified the app. That's expected for your own client: choose Advanced and continue to your app."));
+        return [.. fields];
+    }
+
+    /// <summary>
+    /// The own client's ID and secret, for the Edit form and for a new account to reuse. The
+    /// secret is an exception to "never secrets" on purpose: Google doesn't treat a Desktop
+    /// client's secret as confidential (PKCE protects the exchange; FileFluss's own is in its
+    /// source), and the macOS form fills it in as well.
+    /// </summary>
+    public override IReadOnlyDictionary<string, string> GetEditableConnectValues()
+        => _session?.Client is { IsOwn: true } client
+            ? new Dictionary<string, string> { [ClientIdKey] = client.ClientId, [ClientSecretKey] = client.ClientSecret }
+            : new Dictionary<string, string>();
+
+    public override IReadOnlyList<string> ReusableConnectValueKeys => [ClientIdKey, ClientSecretKey];
+
+    /// <summary>The client this sign-in uses: the one typed in, else the account's own, else FileFluss's.</summary>
+    private GoogleOAuthClient ClientFor(ConnectValues values)
+    {
+        if (values.Mode != OwnClientMode)
+        {
+            return _session?.Client ?? GoogleOAuthClient.FullDrive;
+        }
+
+        var clientId = values.GetTrimmed(ClientIdKey);
+        var clientSecret = values.GetTrimmed(ClientSecretKey);
+        if (!GoogleOAuthClient.LooksLikeClientId(clientId))
+        {
+            throw CloudProviderException.CommandFailed(Localization.L("A Client ID ends in .apps.googleusercontent.com."));
+        }
+
+        if (clientSecret.Length == 0)
+        {
+            throw CloudProviderException.InvalidCredentials();
+        }
+
+        return GoogleOAuthClient.Own(clientId, clientSecret);
+    }
 
     public override async Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
     {
+        var client = ClientFor(values);
         prompt.ShowStatus(Localization.L("Waiting for sign-in in browser…"));
         try
         {
-            var signIn = await GoogleOAuthClient.FullDrive.SignInAsync(_http, Authenticator, cancellationToken).ConfigureAwait(false);
+            var signIn = await client.SignInAsync(_http, Authenticator, cancellationToken).ConfigureAwait(false);
             var credentials = new GoogleDriveCredentials(
-                signIn.Token.AccessToken, signIn.Token.RefreshToken, signIn.Token.ExpiresAt, signIn.UserEmail, signIn.DisplayName);
+                signIn.Token.AccessToken,
+                signIn.Token.RefreshToken,
+                signIn.Token.ExpiresAt,
+                signIn.UserEmail,
+                signIn.DisplayName,
+                client.IsOwn ? client.ClientId : null,
+                client.IsOwn ? client.ClientSecret : null);
 
             // Only now, with a working token in hand, replace what was stored. The session is
             // swapped first so a refresh still in flight on the old one can't overwrite it.
             _session = CreateSession(credentials);
             ResetCaches();
             Credentials.Save(CredentialKey, credentials);
-            SupportLogger.Shared.Log("Signed in to Google Drive", LogCategory);
+            SupportLogger.Shared.Log(client.IsOwn ? "Signed in to Google Drive with an own OAuth client" : "Signed in to Google Drive", LogCategory);
             return new ConnectResult(credentials.DisplayName);
         }
         finally
@@ -146,7 +253,9 @@ public sealed class GoogleDriveProvider : CloudProvider
     private GoogleTokenSession CreateSession(GoogleDriveCredentials stored)
         => new(
             _http,
-            GoogleOAuthClient.FullDrive,
+            stored is { ClientId: { Length: > 0 } clientId, ClientSecret: { } clientSecret }
+                ? GoogleOAuthClient.Own(clientId, clientSecret)
+                : GoogleOAuthClient.FullDrive,
             new GoogleToken(stored.AccessToken, stored.RefreshToken, stored.ExpiresAt),
             stored.UserEmail,
             stored.DisplayName,
@@ -161,7 +270,15 @@ public sealed class GoogleDriveProvider : CloudProvider
         }
 
         var token = session.Token;
-        Credentials.Save(CredentialKey, new GoogleDriveCredentials(token.AccessToken, token.RefreshToken, token.ExpiresAt, session.UserEmail, session.DisplayName));
+        var own = session.Client.IsOwn;
+        Credentials.Save(CredentialKey, new GoogleDriveCredentials(
+            token.AccessToken,
+            token.RefreshToken,
+            token.ExpiresAt,
+            session.UserEmail,
+            session.DisplayName,
+            own ? session.Client.ClientId : null,
+            own ? session.Client.ClientSecret : null));
     }
 
     private void ResetCaches()

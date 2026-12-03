@@ -59,6 +59,13 @@ public abstract class CloudProvider : FileProvider, IDisposable
     /// <summary>Non-secret values to prefill the Edit Account form with (server URL, user name). Never passwords or tokens.</summary>
     public virtual IReadOnlyDictionary<string, string> GetEditableConnectValues() => new Dictionary<string, string>();
 
+    /// <summary>
+    /// Keys of <see cref="GetEditableConnectValues"/> that a new account of the same type is
+    /// offered from an existing one: Google Drive's own OAuth client, which a second account
+    /// usually signs in with too.
+    /// </summary>
+    public virtual IReadOnlyList<string> ReusableConnectValueKeys => [];
+
     /// <summary>Forgets the stored credentials (and a pinned certificate).</summary>
     public virtual Task DisconnectAsync()
     {
