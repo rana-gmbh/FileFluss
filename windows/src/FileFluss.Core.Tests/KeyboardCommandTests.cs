@@ -58,10 +58,11 @@ public sealed class KeyboardCommandTests
     public void HoldingToggleSelectionKeepsSelecting() => Assert.True(KeyboardCommand.ToggleSelection.RepeatsWhenHeld());
 
     [Fact]
-    public void ToggleSelectionIsSpaceInCommanderStyleOnly()
+    public void ToggleSelectionTakesEachModelsKeyAndNeverSpace()
     {
-        Assert.Equal(ShortcutBinding.Plain("space"), KeyboardCommandInfo.CommanderDefaults[KeyboardCommand.ToggleSelection]);
-        Assert.False(KeyboardCommandInfo.ExplorerDefaults.ContainsKey(KeyboardCommand.ToggleSelection));
+        // Space is Quick Look to most people, whatever the preset.
+        Assert.Equal(ShortcutBinding.Ctrl("space"), KeyboardCommandInfo.ExplorerDefaults[KeyboardCommand.ToggleSelection]);
+        Assert.Equal(ShortcutBinding.Plain("insert"), KeyboardCommandInfo.CommanderDefaults[KeyboardCommand.ToggleSelection]);
         Assert.Equal(KeyboardSection.Selection, KeyboardCommand.ToggleSelection.Section());
     }
 

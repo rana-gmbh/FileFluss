@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And you can now pick single items from the keyboard,** the way Space and Insert work in Total Commander.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -31,8 +31,8 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **Esc, a click, Deselect All or another folder stops it,** and the selection stays as it is. If you deselect the last selected item, the item at the cursor becomes the selection, as in Total Commander.
 - **Items you've already selected stay selected,** including ones you selected with ⇧ or ⌘ (Shift or Ctrl on Windows).
 - **It works in the list and in the gallery,** for folders on your computer and in every cloud account.
-- **It's in Edit → Toggle Selection and in Settings → Keyboard Map, under Selection.** **Commander Style puts it on Space**, since Quick Look is F3 there. Finder Style and Explorer Style don't give it a key, so Space still opens Quick Look; choose any key you like in the Keyboard Map.
-- **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. **fn-Return** (the keypad's Enter) and **Insert** can now be used as shortcuts, too.
+- **The key is fn-Return on the Mac:** the keypad's Enter, if your keyboard has one. **On Windows it's Ctrl+Space in Explorer Style,** as in Explorer, **and Insert in Commander Style,** as in Total Commander. Space stays Quick Look. You'll also find the command in Edit → Toggle Selection, and you can give it any key in Settings → Keyboard Map, under Selection.
+- **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. In the Keyboard Map, fn-Return and Insert (on a PC keyboard) can now be used for any command.
 - **On Windows,** the cursor is the row with keyboard focus, the one with the border. Ctrl and the arrow keys move it without selecting anything, so the first press of Toggle Selection starts there.
 
 ## Download

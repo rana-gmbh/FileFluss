@@ -314,6 +314,9 @@ public static class KeyboardCommandInfo
         [KeyboardCommand.SelectAll] = ShortcutBinding.Ctrl("a"),
         [KeyboardCommand.DeselectAll] = ShortcutBinding.CtrlShift("a"),
         [KeyboardCommand.InvertSelection] = ShortcutBinding.CtrlShift("i"),
+
+        // Explorer's own key for picking single items; FileFluss moves on to the next one too.
+        [KeyboardCommand.ToggleSelection] = ShortcutBinding.Ctrl("space"),
         [KeyboardCommand.GetInfo] = ShortcutBinding.Alt("enter"),
         [KeyboardCommand.SortByName] = ShortcutBinding.Ctrl("1"),
         [KeyboardCommand.SortByDate] = ShortcutBinding.Ctrl("2"),
@@ -362,10 +365,8 @@ public static class KeyboardCommandInfo
         [KeyboardCommand.DeselectAll] = ShortcutBinding.CtrlShift("a"),
         [KeyboardCommand.InvertSelection] = ShortcutBinding.Plain("multiply"),
 
-        // Total Commander selects with Space too, and Space is free here: Quick Look is F3.
-        // Explorer Style has no default — Windows' own Ctrl+Space and Ctrl+arrows already pick
-        // single items in the list.
-        [KeyboardCommand.ToggleSelection] = ShortcutBinding.Plain("space"),
+        // Total Commander's Insert. Not Space, which people know as Quick Look whatever the preset.
+        [KeyboardCommand.ToggleSelection] = ShortcutBinding.Plain("insert"),
         [KeyboardCommand.GetInfo] = ShortcutBinding.Alt("enter"),
         [KeyboardCommand.SortByName] = ShortcutBinding.Ctrl("f3"),
         [KeyboardCommand.SortByDate] = ShortcutBinding.Ctrl("f5"),

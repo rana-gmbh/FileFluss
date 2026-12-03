@@ -214,11 +214,20 @@ struct KeyboardMarkingTableTests {
 @Suite("Toggle Selection shortcut")
 @MainActor
 struct ToggleSelectionShortcutTests {
-    @Test("Commander Style uses Space; Finder Style has no default")
+    @Test("Both presets use fn-Return, never Space")
     func defaults() {
-        #expect(KeyboardShortcutManager.commanderDefaults[.toggleSelection] == .plain("space"))
-        #expect(KeyboardShortcutManager.finderDefaults[.toggleSelection] == nil)
+        // Space is Quick Look to most people, whatever the preset.
+        #expect(KeyboardShortcutManager.commanderDefaults[.toggleSelection] == .plain("enter"))
+        #expect(KeyboardShortcutManager.finderDefaults[.toggleSelection] == .plain("enter"))
         #expect(KeyboardCommand.toggleSelection.section == .selection)
+    }
+
+    @Test("No preset gives one key to two commands")
+    func noClashes() {
+        for defaults in [KeyboardShortcutManager.finderDefaults, KeyboardShortcutManager.commanderDefaults] {
+            let clashes = Dictionary(grouping: defaults, by: \.value).filter { $0.value.count > 1 }
+            #expect(clashes.isEmpty, "\(clashes.values.map { $0.map(\.key.rawValue) })")
+        }
     }
 
     @Test("fn-Return and Insert can be recorded")

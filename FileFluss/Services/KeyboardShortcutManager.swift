@@ -88,8 +88,8 @@ final class KeyboardShortcutManager {
     }
 
     /// Whether a key event is the Toggle Selection shortcut. Handled by the
-    /// file views, like Quick Look: Commander Style binds it to Space, which
-    /// a menu item would take away from every text field.
+    /// file views, like Quick Look: its default is a key without modifiers
+    /// (fn-Return), which a menu item would take away from every text field.
     func isToggleSelection(_ event: NSEvent) -> Bool {
         guard let pressed = ShortcutBinding.from(event) else { return false }
         return binding(for: .toggleSelection) == pressed
@@ -179,6 +179,10 @@ final class KeyboardShortcutManager {
         .selectAll:          .cmd("a"),
         .deselectAll:        .cmdShift("a"),
         .invertSelection:    .cmdOption("i"),
+        // fn-Return, the keypad's Enter: free in both presets, and on a
+        // MacBook what Total Commander users reach for in place of Insert.
+        // Space is Quick Look.
+        .toggleSelection:    .plain("enter"),
         .getInfo:            .cmd("i"),
 
         // View / sort
@@ -245,10 +249,10 @@ final class KeyboardShortcutManager {
         .selectAll:          .cmd("a"),
         .deselectAll:        .cmdShift("a"),
         .invertSelection:    .init(key: "8", modifiers: [.command]),  // ⌘8 ≈ NumPad *
-        // Total Commander selects with Space too, and Space is free here:
-        // Quick Look is F3. Finder Style has no default — Finder has no key
-        // for this, and Space is its Quick Look.
-        .toggleSelection:    .plain("space"),
+        // Total Commander's Insert, which a Mac keyboard doesn't have:
+        // fn-Return (the keypad's Enter), as in Finder Style. Not Space,
+        // which people know as Quick Look whatever the preset.
+        .toggleSelection:    .plain("enter"),
         .getInfo:            .init(key: "return", modifiers: .option),
 
         // View / sort
