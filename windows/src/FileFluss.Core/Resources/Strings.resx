@@ -296,6 +296,9 @@
   <data name="Invert Selection" xml:space="preserve">
     <value>Invert Selection</value>
   </data>
+  <data name="Toggle Selection" xml:space="preserve">
+    <value>Toggle Selection</value>
+  </data>
   <data name="Search…" xml:space="preserve">
     <value>Search…</value>
   </data>

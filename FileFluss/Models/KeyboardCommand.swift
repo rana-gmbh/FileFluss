@@ -44,6 +44,10 @@ enum KeyboardCommand: String, CaseIterable, Codable, Identifiable, Hashable {
     case selectAll
     case deselectAll
     case invertSelection
+    /// Selects or deselects the item at the keyboard cursor, keeping the
+    /// rest of the selection, and moves the cursor on (Total Commander's
+    /// Insert). See `KeyboardMarking`.
+    case toggleSelection
     case getInfo
 
     // View / sort
@@ -99,6 +103,7 @@ enum KeyboardCommand: String, CaseIterable, Codable, Identifiable, Hashable {
         case .selectAll: return "Select All"
         case .deselectAll: return "Deselect All"
         case .invertSelection: return "Invert Selection"
+        case .toggleSelection: return "Toggle Selection"
         case .getInfo: return "Get Info"
         case .sortByName: return "Sort by Name"
         case .sortByDate: return "Sort by Date"
@@ -141,7 +146,7 @@ enum KeyboardCommand: String, CaseIterable, Codable, Identifiable, Hashable {
             return .fileOperations
         case .copyFiles, .cutFiles, .pasteFiles, .copyPath:
             return .clipboard
-        case .selectAll, .deselectAll, .invertSelection, .getInfo:
+        case .selectAll, .deselectAll, .invertSelection, .toggleSelection, .getInfo:
             return .selection
         case .sortByName, .sortByDate, .sortBySize, .sortByKind, .toggleHiddenFiles,
              .viewAsList, .viewAsGallery:
@@ -196,6 +201,10 @@ struct ShortcutBinding: Codable, Hashable {
     private var keyGlyph: String {
         switch key {
         case "return":    return "↩"
+        // The keypad's Enter, which a MacBook types as fn-Return.
+        case "enter":     return "⌤"
+        // Insert on a PC keyboard, which macOS reports as the Help key.
+        case "insert":    return "Ins"
         case "tab":       return "⇥"
         case "space":     return L10n.text("Space")
         case "delete":    return "⌫"
@@ -231,6 +240,8 @@ struct ShortcutBinding: Codable, Hashable {
         let keyEquiv: KeyEquivalent
         switch key {
         case "return":    keyEquiv = .return
+        case "enter":     keyEquiv = KeyEquivalent("\u{03}")    // NSEnterCharacter
+        case "insert":    keyEquiv = KeyEquivalent("\u{F746}")  // NSHelpFunctionKey
         case "tab":       keyEquiv = .tab
         case "space":     keyEquiv = .space
         case "delete":    keyEquiv = .delete
@@ -301,6 +312,8 @@ struct ShortcutBinding: Codable, Hashable {
 
         switch event.keyCode {
         case 36:  return ShortcutBinding(key: "return", modifiers: mods)
+        case 76:  return ShortcutBinding(key: "enter",  modifiers: mods)
+        case 114: return ShortcutBinding(key: "insert", modifiers: mods)
         case 48:  return ShortcutBinding(key: "tab",    modifiers: mods)
         case 49:  return ShortcutBinding(key: "space",  modifiers: mods)
         case 51:  return ShortcutBinding(key: "delete", modifiers: mods)

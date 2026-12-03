@@ -41,6 +41,20 @@ struct FileCommands: Commands {
         }
     }
 
+    /// Like `applyShortcut`, but only for a combination with a modifier. A
+    /// menu item bound to a plain key — Space, for Toggle Selection in
+    /// Commander Style — would take that key away from every text field;
+    /// the file views handle it themselves.
+    @ViewBuilder
+    private func applyModifiedShortcut<V: View>(_ command: KeyboardCommand, to view: V) -> some View {
+        if let binding = shortcuts.binding(for: command), !binding.modifiers.isEmpty,
+           let sk = binding.swiftUIShortcut {
+            view.keyboardShortcut(sk)
+        } else {
+            view
+        }
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             applyShortcut(.newFolder, to: Button(L10n.text("New Folder")) {
@@ -136,6 +150,11 @@ struct FileCommands: Commands {
             })
             applyShortcut(.invertSelection, to: Button(L10n.text("Invert Selection")) {
                 NotificationCenter.default.post(name: KeyboardCommand.invertSelection.notification, object: nil)
+            })
+            // Sent with the active side: the panel's own view does the toggle,
+            // because only it knows where the keyboard cursor is.
+            applyModifiedShortcut(.toggleSelection, to: Button(L10n.text("Toggle Selection")) {
+                NotificationCenter.default.post(name: KeyboardCommand.toggleSelection.notification, object: appState.activePanel)
             })
         }
 

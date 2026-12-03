@@ -28,6 +28,8 @@ extension NativeFileList {
         }
         coordinator.galleryMetrics = FileGalleryMetrics()
         coordinator.galleryView = gallery
+        gallery.marking = coordinator.marking
+        coordinator.marking.galleryView = gallery
         return scrollView
     }
 }
@@ -45,6 +47,7 @@ extension FileTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDele
     ) {
         if itemsChanged {
             galleryView.reloadData()
+            marking.itemsDidChange()
         }
 
         // Selection SwiftUI → gallery, only when they differ.
@@ -59,12 +62,14 @@ extension FileTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDele
             suppressSelectionUpdate = true
             galleryView.selectionIndexPaths = paths
             suppressSelectionUpdate = false
+            marking.selectionWasSet(selectedIDs)
         }
 
         // A new folder starts at the top — or at the folder just left, when
         // going up — like the list does.
         if lastGalleryLocation != location {
             lastGalleryLocation = location
+            marking.end()
             galleryView.scrollToSelectionWhenReady()
         }
 
@@ -82,6 +87,7 @@ extension FileTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDele
         if selectedIDs?.wrappedValue != newSelection {
             selectedIDs?.wrappedValue = newSelection
         }
+        marking.viewSelectionDidChange(newSelection)
     }
 
     // MARK: Data source

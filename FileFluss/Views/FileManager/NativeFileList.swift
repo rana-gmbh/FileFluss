@@ -189,6 +189,8 @@ struct NativeFileList: NSViewRepresentable {
         scrollView.autohidesScrollers = true
 
         coordinator.tableView = tableView
+        tableView.marking = coordinator.marking
+        coordinator.marking.tableView = tableView
         coordinator.installNameColumnResizing(scrollView: scrollView)
 
         return scrollView
@@ -266,6 +268,7 @@ struct NativeFileList: NSViewRepresentable {
             // Items changing may shift the longest filename — re-floor
             // the Name column so Auto Resize stays accurate.
             coordinator.applyNameColumnAutoResize()
+            coordinator.marking.itemsDidChange()
         } else if tagsChanged {
             // Tags arrive after the rows. Only the rows on screen need
             // touching, and nothing is reloaded for it.
@@ -290,12 +293,14 @@ struct NativeFileList: NSViewRepresentable {
             coordinator.suppressSelectionUpdate = true
             tableView.selectRowIndexes(indexSet as IndexSet, byExtendingSelection: false)
             coordinator.suppressSelectionUpdate = false
+            coordinator.marking.selectionWasSet(selectedIDs)
         }
 
         // The table outlives a navigation, so it has to be moved by hand: to
         // the selected row when going up, otherwise to the top.
         if coordinator.lastDirectory != currentDirectory {
             coordinator.lastDirectory = currentDirectory
+            coordinator.marking.end()
             if tableView.numberOfRows > 0 {
                 tableView.scrollRowToVisible(tableView.selectedRowIndexes.first ?? 0)
             }
@@ -323,10 +328,14 @@ class FileTableView: NSTableView {
     var onDelete: (() -> Void)?
     var onBecameFirstResponder: (() -> Void)?
     var quickLookController: QuickLookController?
+    /// Toggle Selection and the cursor it brings (issue #81).
+    weak var marking: KeyboardMarkingController?
 
     override func keyDown(with event: NSEvent) {
         if KeyboardShortcutManager.shared.isQuickLook(event) {
             onSpaceKey?()
+        } else if marking?.handleKeyDown(event) == true {
+            return
         } else if event.keyCode == 51 && event.modifierFlags.contains(.command) {
             // Cmd+Delete
             onDelete?()
@@ -355,10 +364,14 @@ class FileTableView: NSTableView {
         // menu. Going through the menu resigns first responder (menu tracking),
         // which leaves the arrow keys dead until the user clicks back in.
         // Posting the command keeps focus on the table the whole time.
-        if window?.firstResponder === self,
-           let command = KeyboardShortcutManager.shared.navigationCommand(for: event) {
-            NotificationCenter.default.post(name: command.notification, object: nil)
-            return true
+        if window?.firstResponder === self {
+            if let command = KeyboardShortcutManager.shared.navigationCommand(for: event) {
+                NotificationCenter.default.post(name: command.notification, object: nil)
+                return true
+            }
+            if marking?.handleKeyEquivalent(event) == true {
+                return true
+            }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -367,12 +380,20 @@ class FileTableView: NSTableView {
         let result = super.becomeFirstResponder()
         if result {
             onBecameFirstResponder?()
+            marking?.focusDidChange()
         }
+        return result
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let result = super.resignFirstResponder()
+        if result { marking?.focusDidChange() }
         return result
     }
 
     override func mouseDown(with event: NSEvent) {
         onBecameFirstResponder?()
+        marking?.mouseDown()
         super.mouseDown(with: event)
     }
 
@@ -498,6 +519,9 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
     nonisolated(unsafe) private var activationObserver: NSObjectProtocol?
     nonisolated(unsafe) private var deminiaturizeObserver: NSObjectProtocol?
     nonisolated(unsafe) private var rowSizeObserver: NSObjectProtocol?
+    /// Toggle Selection: the keyboard cursor and marking (issue #81).
+    let marking = KeyboardMarkingController()
+    nonisolated(unsafe) private var toggleSelectionObserver: NSObjectProtocol?
 
     // Resolved items being dragged (set when drag starts)
     private var currentDragItems: [FileItem] = []
@@ -527,6 +551,22 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.applyRowSize()
+            }
+        }
+        marking.itemIDs = { [weak self] in self?.items.map(\.id) ?? [] }
+        marking.selectionApplied = { [weak self] in self?.gallerySelectionDidChange() }
+        // Edit → Toggle Selection, chosen from the menu or typed with the
+        // focus somewhere else. Sent with the active panel's side.
+        toggleSelectionObserver = NotificationCenter.default.addObserver(
+            forName: KeyboardCommand.toggleSelection.notification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let side = note.object as? PanelSide
+            MainActor.assumeIsolated {
+                guard let self, side == self.panelSide,
+                      (self.tableView?.window ?? self.galleryView?.window) != nil else { return }
+                self.marking.toggle()
             }
         }
     }
@@ -591,6 +631,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         // reloadData re-routes through `viewFor:row:` so each cell's
         // text field picks up the freshly-sized font.
         tableView.reloadData()
+        marking.layoutDidChange()
     }
 
     deinit {
@@ -601,6 +642,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         if let activationObserver { nc.removeObserver(activationObserver) }
         if let deminiaturizeObserver { nc.removeObserver(deminiaturizeObserver) }
         if let rowSizeObserver { nc.removeObserver(rowSizeObserver) }
+        if let toggleSelectionObserver { nc.removeObserver(toggleSelectionObserver) }
     }
 
     /// Keep the Name column sized to fit the panel as the scroll view's clip
@@ -751,6 +793,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         if selectedIDs?.wrappedValue != newSelection {
             selectedIDs?.wrappedValue = newSelection
         }
+        marking.viewSelectionDidChange(newSelection)
     }
 
     // MARK: - Double-click

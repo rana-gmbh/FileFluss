@@ -100,6 +100,7 @@
 "Select All" = "Select All";
 "Deselect All" = "Deselect All";
 "Invert Selection" = "Invert Selection";
+"Toggle Selection" = "Toggle Selection";
 "Search…" = "Search…";
 "Quick Filter…" = "Quick Filter…";
 "Go" = "Go";
