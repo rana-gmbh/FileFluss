@@ -109,7 +109,7 @@ public sealed class GoogleDrivePickerProvider : CloudProvider
     // MARK: - Connecting
 
     /// <summary>
-    /// Add: the "no user limit" note and what this access mode exposes. Edit: macOS offers no
+    /// Add: the "no user limit" note, what this access mode exposes, and where full access is. Edit: macOS offers no
     /// re-authorization here — changing folders means removing the account and adding it
     /// again — so the edit form is that hint alone and doesn't open the browser.
     /// </summary>
@@ -117,8 +117,9 @@ public sealed class GoogleDrivePickerProvider : CloudProvider
         ? new ConnectSpec(
             ConnectField.Info("To change which folders FileFluss can access, remove this account and add it again, then pick the folders you want."))
         : ConnectSpec.Browser(
-            ConnectField.Info("For new Google Drive accounts — no user limit"),
-            ConnectField.Info("Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick."));
+            ConnectField.Info("No setup needed — no user limit"),
+            ConnectField.Info("Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick."),
+            ConnectField.Info("For access to your whole Drive, use “Google Drive” with your own Google client."));
 
     /// <summary>
     /// Step 1: OAuth in the system browser. Step 2: the Google Picker, also in the system

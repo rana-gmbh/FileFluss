@@ -130,6 +130,18 @@ struct AddCloudAccountView: View {
     @State private var synologyC2SecretAccessKey = ""
     @State private var synologyC2Region = ""
 
+    /// Google Drive (full access): the user's own Google OAuth client, or
+    /// FileFluss's, which is at Google's cap of 100 users.
+    @State private var googleClientChoice: GoogleDriveClientChoice = .own
+    @State private var googleClientId = ""
+    @State private var googleClientSecret = ""
+    /// The own client of an existing account, offered to a new one.
+    @State private var googleReusedClient: (client: GoogleOAuthClientConfig, accountName: String)?
+
+    private var googleOwnClient: GoogleOAuthClientConfig {
+        GoogleOAuthClientConfig(clientId: googleClientId, clientSecret: googleClientSecret)
+    }
+
     @State private var s3CompatibleAccessKeyId = ""
     @State private var s3CompatibleSecretAccessKey = ""
     @State private var s3CompatibleEndpoint = ""
@@ -426,6 +438,10 @@ struct AddCloudAccountView: View {
                     s3CompatibleRegion = ""
                     s3CompatibleDisplayName = ""
                     s3CompatiblePath = ""
+                    googleClientChoice = .own
+                    googleClientId = ""
+                    googleClientSecret = ""
+                    googleReusedClient = nil
                 }
                 .disabled(isAuthenticating)
 
@@ -556,25 +572,53 @@ struct AddCloudAccountView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                LText("Click Connect to sign in with your Google account. Your browser will open for authentication.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                LText("This full-access Google Drive option has reached its user limit. New users should use “Google Drive (Selected Folders)” instead.")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
+                Picker(L10n.text("Google Client"), selection: $googleClientChoice) {
+                    ForEach(GoogleDriveClientChoice.choices(hasSavedSignIn: false)) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .disabled(isAuthenticating)
+
+                switch googleClientChoice {
+                case .own, .signInAgain:
+                    GoogleOAuthClientFields(
+                        clientId: $googleClientId,
+                        clientSecret: $googleClientSecret,
+                        isDisabled: isAuthenticating,
+                        filledInFrom: googleReusedClient.flatMap { $0.client == googleOwnClient ? $0.accountName : nil },
+                        onSubmit: { if !isLoginDisabled { login() } }
+                    )
+                case .fileFluss:
+                    GoogleFileFlussClientNotice()
+                }
             }
+        }
+        .task {
+            // A second account usually signs in with the same client.
+            guard googleClientId.isEmpty, googleClientSecret.isEmpty,
+                  let reusable = await appState.syncManager.reusableGoogleOAuthClient(),
+                  googleClientId.isEmpty, googleClientSecret.isEmpty else { return }
+            googleReusedClient = reusable
+            googleClientId = reusable.client.clientId
+            googleClientSecret = reusable.client.clientSecret
         }
     }
 
     private var googleDrivePickerFields: some View {
         VStack(spacing: 12) {
-            Label(L10n.text("For new Google Drive accounts — no user limit"), systemImage: "checkmark.seal.fill")
+            Label(L10n.text("No setup needed — no user limit"), systemImage: "checkmark.seal.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.green)
 
             LText("Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            LText("For access to your whole Drive, use “Google Drive” with your own Google client.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -1503,7 +1547,7 @@ struct AddCloudAccountView: View {
         case .pCloud: return false
         case .kDrive: return apiToken.isEmpty
         case .oneDrive: return false
-        case .googleDrive: return false
+        case .googleDrive: return googleClientChoice == .own && !googleOwnClient.isComplete
         case .googleDrivePicker: return false
         case .dropbox: return false
         case .nextCloud:
@@ -1604,7 +1648,9 @@ struct AddCloudAccountView: View {
             case .oneDrive:
                 await appState.syncManager.addOneDriveAccount()
             case .googleDrive:
-                await appState.syncManager.addGoogleDriveAccount()
+                await appState.syncManager.addGoogleDriveAccount(
+                    client: googleClientChoice == .fileFluss ? nil : googleOwnClient
+                )
             case .dropbox:
                 await appState.syncManager.addDropboxAccount()
             case .gmxCloud:

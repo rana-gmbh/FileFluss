@@ -24,3 +24,6 @@
 "This is the first connection to %@. Check that this SSH host key fingerprint is the server's — your provider or administrator can confirm it:\n\n%@\n\nTrust this key and connect?" = "This is the first connection to %@. Check that this SSH host key fingerprint is the server's — your provider or administrator can confirm it:\n\n%@\n\nTrust this key and connect?";
 "SFTP can't work with a name that contains a line break." = "SFTP can't work with a name that contains a line break.";
 "The server's host key wasn't trusted, so FileFluss didn't connect." = "The server's host key wasn't trusted, so FileFluss didn't connect.";
+"Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." = "Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app.";
+"The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again." = "The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again.";
+"FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page." = "FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page.";

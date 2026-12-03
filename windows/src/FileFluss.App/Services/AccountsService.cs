@@ -56,6 +56,30 @@ public sealed class AccountsService : Observable
 
     public CloudProvider CreateProvider(CloudProviderType type, Guid accountId) => CreateProvider(type, accountId, _credentials);
 
+    /// <summary>
+    /// What a new account's form starts with: the values an existing account of the same type
+    /// offers it (<see cref="CloudProvider.ReusableConnectValueKeys"/>, Google Drive's own OAuth
+    /// client), from the last listed account that has them all — as macOS'
+    /// <c>reusableGoogleOAuthClient</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> NewAccountPrefill(CloudProviderType type, CloudProvider newProvider)
+    {
+        var keys = newProvider.ReusableConnectValueKeys;
+        if (keys.Count > 0)
+        {
+            foreach (var account in Accounts.Reverse().Where(a => a.ProviderType == type))
+            {
+                if (ProviderFor(account.Id)?.GetEditableConnectValues() is { } values
+                    && keys.All(k => values.TryGetValue(k, out var value) && !string.IsNullOrEmpty(value)))
+                {
+                    return keys.ToDictionary(k => k, k => values[k], StringComparer.Ordinal);
+                }
+            }
+        }
+
+        return new Dictionary<string, string>();
+    }
+
 #if DEBUG
     /// <summary>
     /// Debug builds' "Restore Test Accounts": adds saved accounts that aren't here (their
@@ -422,7 +446,9 @@ public sealed class AccountsService : Observable
             return true;
         }
 
-        if (provider.ConnectSpec.BrowserOnlyMode is not { } mode)
+        // With no saved sign-in left, a form that offers a choice (Google Drive: the user's own
+        // OAuth client or FileFluss's) asks, instead of the browser opening on one of them.
+        if (provider.ConnectSpec is not { BrowserOnlyMode: { } mode } spec || (!provider.IsAuthenticated && spec.Modes.Count > 1))
         {
             provider.Dispose();
             return false;

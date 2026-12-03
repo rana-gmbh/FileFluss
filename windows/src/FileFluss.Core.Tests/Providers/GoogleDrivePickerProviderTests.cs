@@ -414,8 +414,8 @@ public sealed class GoogleDrivePickerProviderTests : IDisposable
         var edit = Provider().ConnectSpec;
 
         Assert.True(add.Modes.Single().OpensBrowser);
-        Assert.Equal(new[] { ConnectFieldKind.Info, ConnectFieldKind.Info }, add.Modes.Single().Fields.Select(f => f.Kind));
-        Assert.Equal("For new Google Drive accounts — no user limit", add.Modes.Single().Fields[0].Label);
+        Assert.Equal(new[] { ConnectFieldKind.Info, ConnectFieldKind.Info, ConnectFieldKind.Info }, add.Modes.Single().Fields.Select(f => f.Kind));
+        Assert.Equal("No setup needed — no user limit", add.Modes.Single().Fields[0].Label);
 
         // Edit has no Re-authorize on macOS: remove and add the account to change folders.
         Assert.False(edit.SupportsInlineReauthentication);

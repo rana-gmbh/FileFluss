@@ -11,6 +11,47 @@ public struct GoogleDriveCredentials: Codable, Sendable {
     public let expiresAt: Date
     public let userEmail: String
     public let displayName: String
+    /// The user's own Google Cloud OAuth client this account signs in with,
+    /// or nil for FileFluss's built-in one. Kept with the tokens because a
+    /// refresh token only works with the client that issued it. Optional,
+    /// so credentials saved before it existed still decode.
+    public var oauthClient: GoogleOAuthClientConfig? = nil
+}
+
+/// A Google Cloud OAuth client of the user's own, of type "Desktop app".
+///
+/// FileFluss's own full-access client is unverified and has reached Google's
+/// cap of 100 users. A client in the user's own Cloud project has a single
+/// user, so it gets the full `drive` scope without an audit and without a
+/// cap, and its API quota is the user's alone. Google doesn't treat a Desktop
+/// client's secret as confidential (PKCE protects the code exchange), but it
+/// is kept in the Keychain with the tokens all the same.
+public struct GoogleOAuthClientConfig: Codable, Sendable, Equatable {
+    public let clientId: String
+    public let clientSecret: String
+
+    public init(clientId: String, clientSecret: String) {
+        self.clientId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.clientSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Every Google OAuth client ID ends in this.
+    public static let clientIdSuffix = ".apps.googleusercontent.com"
+
+    /// Whether `clientId` has the shape of a Google client ID: catches the
+    /// project ID, or the secret, pasted into the wrong field before the
+    /// browser opens on Google's "invalid_client" page.
+    public static func looksLikeClientId(_ clientId: String) -> Bool {
+        let trimmed = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count > clientIdSuffix.count
+            && trimmed.hasSuffix(clientIdSuffix)
+            && !trimmed.contains(where: \.isWhitespace)
+    }
+
+    /// Both values are there and the ID looks like one.
+    public var isComplete: Bool {
+        Self.looksLikeClientId(clientId) && !clientSecret.isEmpty
+    }
 }
 
 public actor GoogleDriveAPIClient {
@@ -33,6 +74,7 @@ public actor GoogleDriveAPIClient {
     private let session: URLSession
     private let apiURL: String
     private let uploadURL: String
+    private let tokenURL: URL
 
     /// When a token refresh is in flight, concurrent callers must await
     /// the same Task rather than firing parallel POSTs. Without this,
@@ -103,13 +145,19 @@ public actor GoogleDriveAPIClient {
         self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
     }
 
-    /// The session and host are injectable so tests can answer requests
+    /// The session and hosts are injectable so tests can answer requests
     /// from a script.
-    init(credentials: GoogleDriveCredentials, session: URLSession, apiHost: String = "www.googleapis.com") {
+    init(
+        credentials: GoogleDriveCredentials,
+        session: URLSession,
+        apiHost: String = "www.googleapis.com",
+        tokenHost: String = "oauth2.googleapis.com"
+    ) {
         self.credentials = credentials
         self.session = session
         self.apiURL = "https://\(apiHost)/drive/v3"
         self.uploadURL = "https://\(apiHost)/upload/drive/v3"
+        self.tokenURL = URL(string: "https://\(tokenHost)/token")!
     }
 
     // MARK: - OAuth2 (PKCE)
@@ -125,7 +173,11 @@ public actor GoogleDriveAPIClient {
     public static let oauthCallbackScheme = "filefluss-oauth"
     #endif
 
-    public static func startOAuthFlow() async throws -> GoogleDriveCredentials {
+    /// Signs in through the browser. `client` is the user's own OAuth
+    /// client, or nil for FileFluss's. An own client must be a Desktop
+    /// client, so it is for the macOS loopback sign-in only.
+    public static func startOAuthFlow(client: GoogleOAuthClientConfig? = nil) async throws -> GoogleDriveCredentials {
+        let authorizeClientId = client?.clientId ?? clientId
         let codeVerifier = generateCodeVerifier()
         let codeChallenge = generateCodeChallenge(from: codeVerifier)
         let expectedState = generateState()
@@ -140,7 +192,7 @@ public actor GoogleDriveAPIClient {
         ) { redirectURI in
             var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
             components.queryItems = [
-                URLQueryItem(name: "client_id", value: clientId),
+                URLQueryItem(name: "client_id", value: authorizeClientId),
                 URLQueryItem(name: "redirect_uri", value: redirectURI),
                 URLQueryItem(name: "response_type", value: "code"),
                 URLQueryItem(name: "scope", value: scopes),
@@ -166,29 +218,34 @@ public actor GoogleDriveAPIClient {
         guard let code = callbackParams?.first(where: { $0.name == "code" })?.value else {
             throw CloudProviderError.invalidResponse
         }
-        return try await exchangeCodeForTokens(code: code, codeVerifier: codeVerifier, redirectURI: result.redirectURI)
+        return try await exchangeCodeForTokens(code: code, codeVerifier: codeVerifier, redirectURI: result.redirectURI, client: client)
     }
 
-    private static func exchangeCodeForTokens(code: String, codeVerifier: String, redirectURI: String) async throws -> GoogleDriveCredentials {
+    private static func exchangeCodeForTokens(code: String, codeVerifier: String, redirectURI: String, client: GoogleOAuthClientConfig?) async throws -> GoogleDriveCredentials {
         let url = URL(string: "https://oauth2.googleapis.com/token")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
-        // URL-encode all values to handle special characters (e.g. "/" in auth code)
+        // URL-encode all values to handle special characters (e.g. "/" in
+        // auth code). `&`, `=` and `+` too: an own client's values are
+        // pasted in by the user, and in a form body those three mean
+        // something else.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+")
         let encode = { (s: String) -> String in
-            s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? s
+            s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
         }
         var paramList = [
             "code=\(encode(code))",
-            "client_id=\(encode(clientId))",
+            "client_id=\(encode(client?.clientId ?? clientId))",
             "redirect_uri=\(encode(redirectURI))",
             "grant_type=authorization_code",
             "code_verifier=\(encode(codeVerifier))",
         ]
         // iOS clients are public (PKCE-only) and must not send a secret —
         // Google rejects the exchange if one is present on an iOS client.
-        if let secret = clientSecret {
+        if let secret = client?.clientSecret ?? clientSecret {
             paramList.append("client_secret=\(encode(secret))")
         }
         let bodyParams = paramList.joined(separator: "&")
@@ -199,6 +256,11 @@ public actor GoogleDriveAPIClient {
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             googleLog.error("[Google] Token exchange failed: HTTP \(http?.statusCode ?? 0): \(bodyStr.prefix(500))")
+            // The browser half of the sign-in only checks the client ID, so
+            // a secret from another client, or mistyped, fails here.
+            if client != nil, oauthErrorCode(in: data) == "invalid_client" {
+                throw CloudProviderError.commandFailed(L10n.text("Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app."))
+            }
             throw CloudProviderError.invalidCredentials
         }
 
@@ -217,13 +279,48 @@ public actor GoogleDriveAPIClient {
 
         googleLog.info("[Google] Authenticated as \(userInfo.name ?? userInfo.email)")
 
+        if client != nil {
+            try await verifyDriveAccess(accessToken: tokenResponse.access_token, session: URLSession.shared)
+        }
+
         return GoogleDriveCredentials(
             accessToken: tokenResponse.access_token,
             refreshToken: tokenResponse.refresh_token ?? "",
             expiresAt: expiresAt,
             userEmail: userInfo.email,
-            displayName: userInfo.name ?? userInfo.email
+            displayName: userInfo.name ?? userInfo.email,
+            oauthClient: client
         )
+    }
+
+    /// `error` of an OAuth error body (`{"error":"invalid_client",…}`).
+    static func oauthErrorCode(in data: Data) -> String? {
+        struct OAuthError: Decodable { let error: String? }
+        return (try? JSONDecoder().decode(OAuthError.self, from: data))?.error
+    }
+
+    /// Asks Drive itself once, right after a sign-in with the user's own
+    /// client. That sign-in succeeds even when their Cloud project doesn't
+    /// have the Drive API turned on, or when they unticked Drive on Google's
+    /// consent page, and the account would then fail on its first listing
+    /// with a message nobody could act on. Here it fails with one they can.
+    static func verifyDriveAccess(accessToken: String, session: URLSession, apiHost: String = "www.googleapis.com") async throws {
+        var request = URLRequest(url: URL(string: "https://\(apiHost)/drive/v3/about?fields=user")!)
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard !(200...299).contains(status) else { return }
+
+        // An error body carries no token, so it is safe to log.
+        let body = String(data: data, encoding: .utf8) ?? ""
+        googleLog.error("[Google] Drive access check failed: HTTP \(status): \(body.prefix(500))")
+        if body.contains("accessNotConfigured") || body.contains("SERVICE_DISABLED") {
+            throw CloudProviderError.commandFailed(L10n.text("The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again."))
+        }
+        if body.contains("insufficientPermissions") || body.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
+            throw CloudProviderError.commandFailed(L10n.text("FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page."))
+        }
+        throw CloudProviderError.serverError(status)
     }
 
     private static func fetchUserInfo(accessToken: String) async throws -> GoogleUserInfo {
@@ -280,19 +377,24 @@ public actor GoogleDriveAPIClient {
     }
 
     private func performTokenRefresh() async throws -> GoogleDriveCredentials {
-        let url = URL(string: "https://oauth2.googleapis.com/token")!
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: tokenURL)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
+        // Form-encode: an own client's values are pasted in by the user.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+")
+        let encode = { (s: String) -> String in s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s }
+        // A refresh token only works with the client that issued it.
+        let client = credentials.oauthClient
         var bodyParts = [
-            "client_id=\(Self.clientId)",
-            "refresh_token=\(credentials.refreshToken)",
+            "client_id=\(encode(client?.clientId ?? Self.clientId))",
+            "refresh_token=\(encode(credentials.refreshToken))",
             "grant_type=refresh_token",
         ]
         // Public iOS clients have no secret — see startOAuthFlow's note.
-        if let secret = Self.clientSecret {
-            bodyParts.append("client_secret=\(secret)")
+        if let secret = client?.clientSecret ?? Self.clientSecret {
+            bodyParts.append("client_secret=\(encode(secret))")
         }
         let body = bodyParts.joined(separator: "&")
         request.httpBody = body.data(using: .utf8)
@@ -310,7 +412,8 @@ public actor GoogleDriveAPIClient {
             refreshToken: tokenResponse.refresh_token ?? credentials.refreshToken,
             expiresAt: Date().addingTimeInterval(TimeInterval(tokenResponse.expires_in)),
             userEmail: credentials.userEmail,
-            displayName: credentials.displayName
+            displayName: credentials.displayName,
+            oauthClient: credentials.oauthClient
         )
         credentials = newCreds
         return newCreds

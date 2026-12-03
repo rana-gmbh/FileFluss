@@ -31,8 +31,11 @@ internal delegate Task<OAuthCallback> OAuthRunner(Func<string, Uri> authorizeUrl
 /// reached; existing accounts keep working.</item>
 /// <item><b>Project B</b> (<see cref="SelectedFolders"/>) — the non-sensitive
 /// <c>drive.file</c> scope, driven by the Google Picker. No audit, no user cap.</item>
+/// <item>The user's <b>own</b> client (<see cref="Own"/>) — the full <c>drive</c> scope from
+/// a Google Cloud project of their own. It has a single user, so neither the audit nor the
+/// cap applies, and its API quota is theirs alone (macOS <c>GoogleOAuthClientConfig</c>).</item>
 /// </list>
-/// Both are Google "Desktop application" clients — the macOS clients, not the iOS ones.
+/// All are Google "Desktop application" clients — the macOS clients, not the iOS ones.
 /// Desktop clients only accept loopback redirects (<c>http://localhost:&lt;port&gt;</c>) and
 /// ship with a client secret that Google does not treat as confidential; PKCE protects the
 /// code exchange.
@@ -57,12 +60,19 @@ internal sealed class GoogleOAuthClient
         "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email openid",
         "googleDrivePicker");
 
-    private GoogleOAuthClient(string clientId, string clientSecret, string scopes, string logCategory)
+    /// <summary>Every Google OAuth client ID ends in this.</summary>
+    public const string ClientIdSuffix = ".apps.googleusercontent.com";
+
+    /// <summary>Asked once after a sign-in with an own client: whether Drive itself answers.</summary>
+    public const string DriveAboutEndpoint = "https://www.googleapis.com/drive/v3/about?fields=user";
+
+    private GoogleOAuthClient(string clientId, string clientSecret, string scopes, string logCategory, bool isOwn = false)
     {
         ClientId = clientId;
         ClientSecret = clientSecret;
         Scopes = scopes;
         LogCategory = logCategory;
+        IsOwn = isOwn;
     }
 
     public string ClientId { get; }
@@ -72,6 +82,42 @@ internal sealed class GoogleOAuthClient
     public string Scopes { get; }
 
     public string LogCategory { get; }
+
+    /// <summary>A client of the user's own rather than one of FileFluss's.</summary>
+    public bool IsOwn { get; }
+
+    /// <summary>The user's own Desktop client, with the full-access scopes of <see cref="FullDrive"/>.</summary>
+    public static GoogleOAuthClient Own(string clientId, string clientSecret)
+        => new(clientId.Trim(), clientSecret.Trim(), FullDrive.Scopes, FullDrive.LogCategory, isOwn: true);
+
+    /// <summary>
+    /// Whether <paramref name="clientId"/> has the shape of a Google client ID: catches the
+    /// project ID, or the secret, pasted into the wrong field before the browser opens on
+    /// Google's "invalid_client" page.
+    /// </summary>
+    public static bool LooksLikeClientId(string clientId)
+    {
+        var trimmed = clientId.Trim();
+        return trimmed.Length > ClientIdSuffix.Length
+            && trimmed.EndsWith(ClientIdSuffix, StringComparison.Ordinal)
+            && !trimmed.Any(char.IsWhiteSpace);
+    }
+
+    /// <summary>
+    /// The steps in Google Cloud Console that give an own client, as the macOS
+    /// <c>GoogleOAuthClientSetup</c> lists them. Captions are localization keys.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Caption, string Url)> SetupSteps =
+    [
+        ("1. Create a project in Google Cloud Console.", "https://console.cloud.google.com/projectcreate"),
+        ("2. Enable the Google Drive API for it.", "https://console.cloud.google.com/apis/library/drive.googleapis.com"),
+        ("3. Set up Google Auth Platform and choose External as the audience.", "https://console.cloud.google.com/auth/overview"),
+        ("4. Under Audience, publish the app so its status is In production. In Testing, Google ends the sign-in after 7 days.", AudienceUrl),
+        ("5. Create an OAuth client of type Desktop app and copy its Client ID and Client Secret here.", "https://console.cloud.google.com/apis/credentials"),
+    ];
+
+    /// <summary>Where an app's publishing status is changed from Testing.</summary>
+    public const string AudienceUrl = "https://console.cloud.google.com/auth/audience";
 
     public Uri BuildAuthorizeUri(string redirectUri, string codeChallenge, string state)
         => new(AuthorizeEndpoint + "?" + GoogleDriveApi.QueryString(
@@ -102,7 +148,44 @@ internal sealed class GoogleOAuthClient
         var code = callback.RequireCode(state);
         var token = await ExchangeCodeAsync(http, code, verifier, callback.RedirectUri, cancellationToken).ConfigureAwait(false);
         var (email, name) = await FetchUserInfoAsync(http, token.AccessToken, cancellationToken).ConfigureAwait(false);
+        if (IsOwn)
+        {
+            await VerifyDriveAccessAsync(http, token.AccessToken, LogCategory, cancellationToken).ConfigureAwait(false);
+        }
+
         return new GoogleSignIn(token, email, string.IsNullOrEmpty(name) ? email : name);
+    }
+
+    /// <summary>
+    /// Asks Drive itself once, right after a sign-in with the user's own client. That sign-in
+    /// succeeds even when their Cloud project doesn't have the Drive API turned on, or when
+    /// they unticked Drive on Google's consent page, and the account would then fail on its
+    /// first listing with a message nobody could act on. Here it fails with one they can.
+    /// </summary>
+    internal static async Task VerifyDriveAccessAsync(HttpClient http, string accessToken, string logCategory, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, DriveAboutEndpoint);
+        request.Headers.Authorization = CloudHttp.Bearer(accessToken);
+        using var response = await http.SendApiAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        // An error body carries no token. Read whole: Google's reason comes after a long message.
+        var body = await response.ReadBodySnippetAsync(cancellationToken, maxLength: 16_384).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"Drive access check failed: HTTP {(int)response.StatusCode}: {(body.Length <= 500 ? body : body[..500])}", logCategory, LogLevel.Error);
+        if (body.Contains("accessNotConfigured", StringComparison.Ordinal) || body.Contains("SERVICE_DISABLED", StringComparison.Ordinal))
+        {
+            throw CloudProviderException.CommandFailed(Localization.L("The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again."));
+        }
+
+        if (body.Contains("insufficientPermissions", StringComparison.Ordinal) || body.Contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT", StringComparison.Ordinal))
+        {
+            throw CloudProviderException.CommandFailed(Localization.L("FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page."));
+        }
+
+        throw CloudProviderException.ServerError((int)response.StatusCode);
     }
 
     private async Task<GoogleToken> ExchangeCodeAsync(HttpClient http, string code, string verifier, string redirectUri, CancellationToken cancellationToken)
@@ -124,6 +207,14 @@ internal sealed class GoogleOAuthClient
             // An error body carries no token, so it is safe (and useful) to log.
             var snippet = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
             SupportLogger.Shared.Log($"Token exchange failed: HTTP {(int)response.StatusCode}: {snippet}", LogCategory, LogLevel.Error);
+
+            // The browser half of the sign-in only checks the client ID, so a secret from
+            // another client, or mistyped, fails here.
+            if (IsOwn && snippet.Contains("\"invalid_client\"", StringComparison.Ordinal))
+            {
+                throw CloudProviderException.CommandFailed(Localization.L("Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app."));
+            }
+
             throw CloudProviderException.InvalidCredentials();
         }
 
@@ -239,6 +330,9 @@ internal sealed class GoogleTokenSession
     public string UserEmail { get; }
 
     public string DisplayName { get; }
+
+    /// <summary>The client the token was issued to: a refresh only works with that one.</summary>
+    public GoogleOAuthClient Client => _client;
 
     public GoogleToken Token => Volatile.Read(ref _token);
 

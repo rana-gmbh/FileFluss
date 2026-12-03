@@ -1628,14 +1628,83 @@
   <data name="Generate a Personal Login Token in your Jottacloud account, then paste it below." xml:space="preserve">
     <value>Generate a Personal Login Token in your Jottacloud account, then paste it below.</value>
   </data>
-  <data name="This full-access Google Drive option has reached its user limit. New users should use “Google Drive (Selected Folders)” instead." xml:space="preserve">
-    <value>This full-access Google Drive option has reached its user limit. New users should use “Google Drive (Selected Folders)” instead.</value>
+  <data name="Own Google Client" xml:space="preserve">
+    <value>Own Google Client</value>
   </data>
-  <data name="For new Google Drive accounts — no user limit" xml:space="preserve">
-    <value>For new Google Drive accounts — no user limit</value>
+  <data name="FileFluss Client" xml:space="preserve">
+    <value>FileFluss Client</value>
+  </data>
+  <data name="Google Client" xml:space="preserve">
+    <value>Google Client</value>
+  </data>
+  <data name="Full access to your whole Drive needs your own Google OAuth client. It&apos;s free, takes about five minutes to set up, and has no user limit." xml:space="preserve">
+    <value>Full access to your whole Drive needs your own Google OAuth client. It's free, takes about five minutes to set up, and has no user limit.</value>
+  </data>
+  <data name="Client ID" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="Client Secret" xml:space="preserve">
+    <value>Client Secret</value>
+  </data>
+  <data name="A Client ID ends in .apps.googleusercontent.com." xml:space="preserve">
+    <value>A Client ID ends in .apps.googleusercontent.com.</value>
+  </data>
+  <data name="Filled in from {0}." xml:space="preserve">
+    <value>Filled in from {0}.</value>
+  </data>
+  <data name="How do I get a Client ID and Secret?" xml:space="preserve">
+    <value>How do I get a Client ID and Secret?</value>
+  </data>
+  <data name="1. Create a project in Google Cloud Console." xml:space="preserve">
+    <value>1. Create a project in Google Cloud Console.</value>
+  </data>
+  <data name="2. Enable the Google Drive API for it." xml:space="preserve">
+    <value>2. Enable the Google Drive API for it.</value>
+  </data>
+  <data name="3. Set up Google Auth Platform and choose External as the audience." xml:space="preserve">
+    <value>3. Set up Google Auth Platform and choose External as the audience.</value>
+  </data>
+  <data name="4. Under Audience, publish the app so its status is In production. In Testing, Google ends the sign-in after 7 days." xml:space="preserve">
+    <value>4. Under Audience, publish the app so its status is In production. In Testing, Google ends the sign-in after 7 days.</value>
+  </data>
+  <data name="5. Create an OAuth client of type Desktop app and copy its Client ID and Client Secret here." xml:space="preserve">
+    <value>5. Create an OAuth client of type Desktop app and copy its Client ID and Client Secret here.</value>
+  </data>
+  <data name="When you sign in, Google warns that it hasn&apos;t verified the app. That&apos;s expected for your own client: choose Advanced and continue to your app." xml:space="preserve">
+    <value>When you sign in, Google warns that it hasn't verified the app. That's expected for your own client: choose Advanced and continue to your app.</value>
+  </data>
+  <data name="FileFluss&apos;s own Google client has reached Google&apos;s limit of 100 users. It only works for Google accounts that were connected with it before." xml:space="preserve">
+    <value>FileFluss's own Google client has reached Google's limit of 100 users. It only works for Google accounts that were connected with it before.</value>
+  </data>
+  <data name="Signs in with FileFluss&apos;s Google client." xml:space="preserve">
+    <value>Signs in with FileFluss's Google client.</value>
+  </data>
+  <data name="Signs in with your own Google client." xml:space="preserve">
+    <value>Signs in with your own Google client.</value>
+  </data>
+  <data name="If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production." xml:space="preserve">
+    <value>If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production.</value>
+  </data>
+  <data name="Open Audience in Google Cloud Console" xml:space="preserve">
+    <value>Open Audience in Google Cloud Console</value>
+  </data>
+  <data name="No setup needed — no user limit" xml:space="preserve">
+    <value>No setup needed — no user limit</value>
   </data>
   <data name="Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren&apos;t listed — this access mode only exposes what FileFluss adds or you pick." xml:space="preserve">
     <value>Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick.</value>
+  </data>
+  <data name="For access to your whole Drive, use “Google Drive” with your own Google client." xml:space="preserve">
+    <value>For access to your whole Drive, use “Google Drive” with your own Google client.</value>
+  </data>
+  <data name="Google didn&apos;t accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." xml:space="preserve">
+    <value>Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app.</value>
+  </data>
+  <data name="The Google Drive API isn&apos;t enabled in your Google Cloud project. Enable it, wait a minute, then connect again." xml:space="preserve">
+    <value>The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again.</value>
+  </data>
+  <data name="FileFluss wasn&apos;t given access to your Google Drive. Connect again and allow access to Drive on Google&apos;s page." xml:space="preserve">
+    <value>FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page.</value>
   </data>
   <data name="To change which folders FileFluss can access, remove this account and add it again, then pick the folders you want." xml:space="preserve">
     <value>To change which folders FileFluss can access, remove this account and add it again, then pick the folders you want.</value>

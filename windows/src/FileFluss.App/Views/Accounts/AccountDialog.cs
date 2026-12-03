@@ -259,7 +259,7 @@ public sealed class AccountDialog : Window, IConnectPrompt
         }
 
         _spec = _provider.ConnectSpec;
-        var prefill = _editingId is null ? new Dictionary<string, string>() : _provider.GetEditableConnectValues();
+        var prefill = _editingId is null ? _services.Accounts.NewAccountPrefill(type, _provider) : _provider.GetEditableConnectValues();
         _mode = prefill.TryGetValue(ConnectSpec.ModeKey, out var modeId) && _spec.Modes.FirstOrDefault(m => m.Id == modeId) is { } saved
             ? saved
             : _spec.Modes[0];
