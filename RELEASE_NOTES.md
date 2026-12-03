@@ -22,6 +22,10 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 
 **Google Drive (Selected Folders)** stays as the option that needs no setup and has no user limit. It now points to "Google Drive" with your own client for anyone who needs the whole Drive.
 
+## Fixed
+
+- **The index of a network drive is no longer lost when FileFluss restarts** (Mac). After a restart, an SMB or other network share indexed with **Tools → Index Current Source** was wrongly treated as a removed cloud account and its index was deleted. **Settings → Index Status** then said "No Indexed Sources". Disks without a volume UUID were affected the same way. An index that was already lost can't be brought back: index the drive once more after updating, and from then on it stays. Thanks to the user who tracked this down to the exact line. The Windows app wasn't affected.
+
 ## Download
 
 | | File |
