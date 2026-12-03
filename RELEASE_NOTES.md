@@ -35,6 +35,10 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. In the Keyboard Map, fn-Return and Insert (on a PC keyboard) can now be used for any command.
 - **On Windows,** the cursor is the row with keyboard focus, the one with the border. Ctrl and the arrow keys move it without selecting anything, so the first press of Toggle Selection starts there.
 
+## Fixed
+
+- **The index of a network drive is no longer lost when FileFluss restarts** (Mac). After a restart, an SMB or other network share indexed with **Tools → Index Current Source** was wrongly treated as a removed cloud account and its index was deleted. **Settings → Index Status** then said "No Indexed Sources". Disks without a volume UUID were affected the same way. An index that was already lost can't be brought back: index the drive once more after updating, and from then on it stays. Thanks to the user who tracked this down to the exact line. The Windows app wasn't affected.
+
 ## Download
 
 | | File |
