@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And you can now pick single items from the keyboard,** the way Space and Insert work in Total Commander.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -21,6 +21,19 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 **Accounts you already have keep working as they are.** An account connected with FileFluss's client keeps using it, and **Sign In Again** always uses the client the account already has. To move an account to your own client, edit it and choose **Own Google Client**. There's no need to remove it, so its sync rules stay. **FileFluss Client** is still offered, but it only works for Google accounts that were connected with it before.
 
 **Google Drive (Selected Folders)** stays as the option that needs no setup and has no user limit. It now points to "Google Drive" with your own client for anyone who needs the whole Drive.
+
+## Select single items from the keyboard
+
+**Toggle Selection** selects or deselects the item at the cursor and leaves the rest of the selection as it is, as in Total Commander. Thanks to MilanMasek for asking for it ([#81](https://github.com/rana-gmbh/FileFluss/issues/81)).
+
+- **Each press moves the cursor on to the next item.** Hold the key down to go through a run of items.
+- **Once you've started, the cursor keys move only the cursor:** ↑ and ↓, Home and End, Page Up and Page Down, and ← and → in the gallery. Press Toggle Selection wherever you want to add or remove an item.
+- **Esc, a click, Deselect All or another folder stops it,** and the selection stays as it is. If you deselect the last selected item, the item at the cursor becomes the selection, as in Total Commander.
+- **Items you've already selected stay selected,** including ones you selected with ⇧ or ⌘ (Shift or Ctrl on Windows).
+- **It works in the list and in the gallery,** for folders on your computer and in every cloud account.
+- **It's in Edit → Toggle Selection and in Settings → Keyboard Map, under Selection.** **Commander Style puts it on Space**, since Quick Look is F3 there. Finder Style and Explorer Style don't give it a key, so Space still opens Quick Look; choose any key you like in the Keyboard Map.
+- **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. **fn-Return** (the keypad's Enter) and **Insert** can now be used as shortcuts, too.
+- **On Windows,** the cursor is the row with keyboard focus, the one with the border. Ctrl and the arrow keys move it without selecting anything, so the first press of Toggle Selection starts there.
 
 ## Download
 
