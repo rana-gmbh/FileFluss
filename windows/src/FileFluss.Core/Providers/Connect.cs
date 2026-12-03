@@ -202,7 +202,24 @@ public interface IConnectPrompt
 
     /// <summary>Shows a PNG (a login QR code) with a caption until <paramref name="until"/> completes.</summary>
     Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Shows a service's own sign-in page in a window, for services that guard their sign-in
+    /// with a captcha, and returns what <see cref="WebSignInRequest.Script"/> reads from the page
+    /// once the user is signed in. Null when the window is closed first or no window can be shown.
+    /// </summary>
+    Task<string?> SignInOnWebPageAsync(WebSignInRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<string?>(null);
 }
+
+/// <summary>
+/// A sign-in on a service's own web page (macOS: <c>IDriveLoginWindow</c>). The page starts at
+/// <see cref="StartUrl"/>; whenever the window shows a page that <see cref="IsSignedIn"/>
+/// accepts, <see cref="Script"/> runs there, and the first non-empty string it returns ends the
+/// sign-in. The window starts from an empty browser profile, so one account's session never
+/// carries over into the next.
+/// </summary>
+public sealed record WebSignInRequest(string Title, Uri StartUrl, Func<Uri, bool> IsSignedIn, string Script);
 
 /// <summary>A prompt that answers nothing — for reconnecting stored accounts, where nobody is there to ask.</summary>
 public sealed class SilentConnectPrompt : IConnectPrompt

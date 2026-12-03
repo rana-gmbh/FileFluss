@@ -1319,3 +1319,45 @@
 /* Trash refused for an iCloud Drive item */
 "FileFluss isn't allowed to use the iCloud Drive Trash" = "FileFluss isn't allowed to use the iCloud Drive Trash";
 "%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.";
+
+/* 115 cloud: sign-in and errors */
+"The sign-in was declined in the 115 app." = "The sign-in was declined in the 115 app.";
+"The QR code expired before it was confirmed. Try again for a new one." = "The QR code expired before it was confirmed. Try again for a new one.";
+"115 reported error %@." = "115 reported error %@.";
+"115 didn't give a download link for this file." = "115 didn't give a download link for this file.";
+"115 didn't accept the upload." = "115 didn't accept the upload.";
+"115 didn't give upload credentials." = "115 didn't give upload credentials.";
+"The root folder can't be deleted." = "The root folder can't be deleted.";
+"115 reported the copy as done, but it isn't in the target folder." = "115 reported the copy as done, but it isn't in the target folder.";
+
+/* 115 cloud: add and edit account */
+"Open the 115 app, scan this QR code and confirm the sign-in there." = "Open the 115 app, scan this QR code and confirm the sign-in there.";
+"115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." = "115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm.";
+"Open Platform AppID (optional)" = "Open Platform AppID (optional)";
+"With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do." = "With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do.";
+"Open 115 Open Platform" = "Open 115 Open Platform";
+"115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." = "115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm.";
+
+/* IDrive: title of the window showing IDrive's login page */
+"Sign in to IDrive" = "Sign in to IDrive";
+
+/* IDrive: add-account sheet */
+"IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." = "IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive.";
+
+/* IDrive: while the login window is open */
+"Sign in to IDrive in the window that opened. FileFluss continues once you're signed in." = "Sign in to IDrive in the window that opened. FileFluss continues once you're signed in.";
+
+/* IDrive: edit-account sheet */
+"IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." = "IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens.";
+
+/* IDrive error */
+"IDrive didn't say which server holds your Cloud Drive." = "IDrive didn't say which server holds your Cloud Drive.";
+
+/* IDrive error */
+"This IDrive account has been cancelled." = "This IDrive account has been cancelled.";
+
+/* IDrive error */
+"IDrive reported an error." = "IDrive reported an error.";
+
+/* IDrive error */
+"IDrive didn't accept the upload." = "IDrive didn't accept the upload.";

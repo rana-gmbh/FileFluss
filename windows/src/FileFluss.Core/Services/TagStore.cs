@@ -47,7 +47,8 @@ public static class TagProviderTypes
     public static bool HasLastingItemIds(this CloudProviderType type) => type is
         CloudProviderType.PCloud or CloudProviderType.KDrive or CloudProviderType.OneDrive
         or CloudProviderType.GoogleDrive or CloudProviderType.GoogleDrivePicker or CloudProviderType.Dropbox
-        or CloudProviderType.Mega or CloudProviderType.Filen or CloudProviderType.Internxt or CloudProviderType.TeraBox;
+        or CloudProviderType.Mega or CloudProviderType.Filen or CloudProviderType.Internxt or CloudProviderType.TeraBox
+        or CloudProviderType.Cloud115;
 }
 
 /// <summary>

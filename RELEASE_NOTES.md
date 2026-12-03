@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And there are two new cloud services: IDrive and 115.**
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -21,6 +21,29 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 **Accounts you already have keep working as they are.** An account connected with FileFluss's client keeps using it, and **Sign In Again** always uses the client the account already has. To move an account to your own client, edit it and choose **Own Google Client**. There's no need to remove it, so its sync rules stay. **FileFluss Client** is still offered, but it only works for Google accounts that were connected with it before.
 
 **Google Drive (Selected Folders)** stays as the option that needs no setup and has no user limit. It now points to "Google Drive" with your own client for anyone who needs the whole Drive.
+
+## IDrive
+
+**FileFluss now works with IDrive's Cloud Drive** ([idrive.com](https://www.idrive.com)), on the Mac and on Windows. It's the Cloud Drive of a personal IDrive account. It doesn't cover your computer backups or IDrive e2.
+
+- **You sign in on IDrive's own login page,** in a window FileFluss opens when you click Connect. IDrive asks for a captcha there, and for your second factor if you've set one up. FileFluss never sees your password: it takes over once IDrive's web app has opened, and the window closes by itself.
+- **IDrive has no public interface for apps,** so FileFluss uses the one IDrive's own web app uses.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Large files go up in pieces,** the way IDrive's web app sends them, and IDrive checks every finished file against its MD5 checksum.
+- **Files keep their modification date** when you upload them.
+- **Each sign-in starts afresh,** so a second IDrive account doesn't pick up the first one's session. If IDrive ends the sign-in, edit the account and choose **Re-authorize**.
+- **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime. It comes with Windows 10 and 11, so it's normally already there. If it's missing, FileFluss says so.
+
+## 115
+
+**FileFluss now works with 115** ([115.com](https://115.com)), on the Mac and on Windows.
+
+- **You sign in with a QR code:** click Connect, then scan the code with the 115 app on your phone and confirm there.
+- **With an AppID from 115's Open Platform,** FileFluss uses 115's official interface, and its sign-in renews itself. Enter the AppID in the optional field before you click Connect; **Open 115 Open Platform** takes you to where you get one.
+- **Without an AppID,** FileFluss signs in the way 115's own apps do. 115 counts this as its Alipay mini program, so if you use that, it gets signed out there.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Files 115 already has are added without uploading them again,** as in 115's own apps.
+- **115 turns away apps that call it too quickly,** so FileFluss spaces its calls out and waits when 115 asks it to.
 
 ## Download
 

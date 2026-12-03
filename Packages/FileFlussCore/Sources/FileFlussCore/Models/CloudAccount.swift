@@ -32,6 +32,8 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
     case qnap
     case ugreen
     case asustor
+    case cloud115
+    case idrive
 
     public var id: String { rawValue }
 
@@ -68,6 +70,8 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .qnap: return "QNAP"
         case .ugreen: return "UGREEN NAS"
         case .asustor: return "ASUSTOR"
+        case .cloud115: return "115"
+        case .idrive: return "IDrive"
         }
     }
 
@@ -102,6 +106,8 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .github: return "chevron.left.forwardslash.chevron.right"
         case .drime: return "cloud.fill"
         case .qnap, .ugreen, .asustor: return "externaldrive.fill"
+        case .cloud115: return "cloud.fill"
+        case .idrive: return "lock.icloud"
         }
     }
 
@@ -165,6 +171,8 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .qnap: return "QNAPLogo"
         case .ugreen: return "UGREENLogo"
         case .asustor: return "ASUSTORLogo"
+        case .cloud115: return "Cloud115Logo"
+        case .idrive: return "IDriveLogo"
         }
     }
 }

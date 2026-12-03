@@ -3709,6 +3709,72 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="{0} is stored in iCloud Drive — your Desktop and Documents folders are when they&apos;re synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn&apos;t let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy &amp; Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can&apos;t move it to the Trash either, the cause lies outside FileFluss." xml:space="preserve">
     <value>{0} liegt in iCloud Drive, und Windows hat FileFluss das Verschieben in den Papierkorb nicht erlaubt. Prüfe in iCloud für Windows, ob iCloud Drive eingeschaltet ist, und versuche es dann noch einmal. Kann auch der Explorer das Objekt nicht in den Papierkorb verschieben, liegt die Ursache außerhalb von FileFluss.</value>
   </data>
+  <data name="The sign-in was declined in the 115 app." xml:space="preserve">
+    <value>Die Anmeldung wurde in der 115-App abgelehnt.</value>
+  </data>
+  <data name="The QR code expired before it was confirmed. Try again for a new one." xml:space="preserve">
+    <value>Der QR-Code ist abgelaufen, bevor er bestätigt wurde. Versuche es erneut, um einen neuen zu erhalten.</value>
+  </data>
+  <data name="115 reported error {0}." xml:space="preserve">
+    <value>115 hat den Fehler {0} gemeldet.</value>
+  </data>
+  <data name="115 didn&apos;t give a download link for this file." xml:space="preserve">
+    <value>115 hat für diese Datei keinen Download-Link geliefert.</value>
+  </data>
+  <data name="115 didn&apos;t accept the upload." xml:space="preserve">
+    <value>115 hat den Upload nicht angenommen.</value>
+  </data>
+  <data name="115 didn&apos;t give upload credentials." xml:space="preserve">
+    <value>115 hat keine Zugangsdaten für den Upload geliefert.</value>
+  </data>
+  <data name="The root folder can&apos;t be deleted." xml:space="preserve">
+    <value>Der oberste Ordner kann nicht gelöscht werden.</value>
+  </data>
+  <data name="115 reported the copy as done, but it isn&apos;t in the target folder." xml:space="preserve">
+    <value>115 hat die Kopie als erledigt gemeldet, aber sie ist nicht im Zielordner.</value>
+  </data>
+  <data name="Open the 115 app, scan this QR code and confirm the sign-in there." xml:space="preserve">
+    <value>Öffne die 115-App, scanne diesen QR-Code und bestätige dort die Anmeldung.</value>
+  </data>
+  <data name="115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." xml:space="preserve">
+    <value>115 meldet sich mit einem QR-Code an: Klicke auf „Verbinden“, scanne den Code dann mit der 115-App auf deinem Handy und bestätige.</value>
+  </data>
+  <data name="Open Platform AppID (optional)" xml:space="preserve">
+    <value>AppID der Open Platform (optional)</value>
+  </data>
+  <data name="With an AppID from 115&apos;s Open Platform, FileFluss uses 115&apos;s official interface. Leave it empty to sign in the way 115&apos;s own apps do." xml:space="preserve">
+    <value>Mit einer AppID aus der Open Platform von 115 nutzt FileFluss die offizielle Schnittstelle von 115. Lass das Feld leer, um dich so anzumelden wie die Apps von 115 selbst.</value>
+  </data>
+  <data name="Open 115 Open Platform" xml:space="preserve">
+    <value>Open Platform von 115 öffnen</value>
+  </data>
+  <data name="115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." xml:space="preserve">
+    <value>115 meldet sich mit einem QR-Code an. Klicke auf „Neu autorisieren“, um einen neuen Code zu erhalten, scanne ihn dann mit der 115-App und bestätige.</value>
+  </data>
+  <data name="Sign in to IDrive" xml:space="preserve">
+    <value>Bei IDrive anmelden</value>
+  </data>
+  <data name="IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." xml:space="preserve">
+    <value>IDrive meldet dich auf seiner eigenen Website an: Klicke auf „Verbinden“ und melde dich dann im sich öffnenden Fenster bei IDrive an. FileFluss arbeitet mit deinem IDrive Cloud Drive.</value>
+  </data>
+  <data name="Sign in to IDrive in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>Melde dich im geöffneten Fenster bei IDrive an. FileFluss macht weiter, sobald du angemeldet bist.</value>
+  </data>
+  <data name="IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." xml:space="preserve">
+    <value>IDrive meldet dich auf seiner eigenen Website an. Klicke auf „Neu autorisieren“ und melde dich dann im sich öffnenden Fenster bei IDrive an.</value>
+  </data>
+  <data name="IDrive didn&apos;t say which server holds your Cloud Drive." xml:space="preserve">
+    <value>IDrive hat nicht mitgeteilt, auf welchem Server dein Cloud Drive liegt.</value>
+  </data>
+  <data name="This IDrive account has been cancelled." xml:space="preserve">
+    <value>Dieses IDrive-Konto wurde gekündigt.</value>
+  </data>
+  <data name="IDrive reported an error." xml:space="preserve">
+    <value>IDrive hat einen Fehler gemeldet.</value>
+  </data>
+  <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
+    <value>IDrive hat den Upload nicht angenommen.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>
   </data>
@@ -4316,5 +4382,8 @@ Dem neuen Zertifikat vertrauen?</value>
   </data>
   <data name="Gray" xml:space="preserve">
     <value>Grau</value>
+  </data>
+  <data name="This sign-in needs the Microsoft Edge WebView2 Runtime, which isn&apos;t installed on this PC. Install it from Microsoft&apos;s website, then try again." xml:space="preserve">
+    <value>Für diese Anmeldung wird die Microsoft Edge WebView2 Runtime benötigt, die auf diesem PC nicht installiert ist. Installiere sie von der Website von Microsoft und versuche es dann erneut.</value>
   </data>
 </root>

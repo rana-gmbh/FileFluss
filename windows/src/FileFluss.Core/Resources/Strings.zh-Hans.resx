@@ -3709,6 +3709,72 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="{0} is stored in iCloud Drive — your Desktop and Documents folders are when they&apos;re synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn&apos;t let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy &amp; Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can&apos;t move it to the Trash either, the cause lies outside FileFluss." xml:space="preserve">
     <value>{0} 存储在 iCloud 云盘中，Windows 不允许 FileFluss 将其移到回收站。请在 Windows 版 iCloud 中检查 iCloud 云盘是否已开启，然后重试。如果文件资源管理器也无法将其移到回收站，则原因不在 FileFluss。</value>
   </data>
+  <data name="The sign-in was declined in the 115 app." xml:space="preserve">
+    <value>登录已在 115 App 中被拒绝。</value>
+  </data>
+  <data name="The QR code expired before it was confirmed. Try again for a new one." xml:space="preserve">
+    <value>二维码在确认之前已过期。请重试以获取新的二维码。</value>
+  </data>
+  <data name="115 reported error {0}." xml:space="preserve">
+    <value>115 报告了错误 {0}。</value>
+  </data>
+  <data name="115 didn&apos;t give a download link for this file." xml:space="preserve">
+    <value>115 没有为此文件提供下载链接。</value>
+  </data>
+  <data name="115 didn&apos;t accept the upload." xml:space="preserve">
+    <value>115 未接受此次上传。</value>
+  </data>
+  <data name="115 didn&apos;t give upload credentials." xml:space="preserve">
+    <value>115 没有提供上传凭证。</value>
+  </data>
+  <data name="The root folder can&apos;t be deleted." xml:space="preserve">
+    <value>无法删除根文件夹。</value>
+  </data>
+  <data name="115 reported the copy as done, but it isn&apos;t in the target folder." xml:space="preserve">
+    <value>115 报告复制已完成，但目标文件夹中没有该副本。</value>
+  </data>
+  <data name="Open the 115 app, scan this QR code and confirm the sign-in there." xml:space="preserve">
+    <value>打开 115 App，扫描此二维码并在其中确认登录。</value>
+  </data>
+  <data name="115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." xml:space="preserve">
+    <value>115 使用二维码登录：点按“连接”，然后用手机上的 115 App 扫描二维码并确认。</value>
+  </data>
+  <data name="Open Platform AppID (optional)" xml:space="preserve">
+    <value>开放平台 AppID（可选）</value>
+  </data>
+  <data name="With an AppID from 115&apos;s Open Platform, FileFluss uses 115&apos;s official interface. Leave it empty to sign in the way 115&apos;s own apps do." xml:space="preserve">
+    <value>使用 115 开放平台的 AppID 时，FileFluss 会使用 115 的官方接口。留空则以 115 自家 App 的方式登录。</value>
+  </data>
+  <data name="Open 115 Open Platform" xml:space="preserve">
+    <value>打开 115 开放平台</value>
+  </data>
+  <data name="115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." xml:space="preserve">
+    <value>115 使用二维码登录。点按“重新授权”获取新的二维码，然后用 115 App 扫描并确认。</value>
+  </data>
+  <data name="Sign in to IDrive" xml:space="preserve">
+    <value>登录 IDrive</value>
+  </data>
+  <data name="IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." xml:space="preserve">
+    <value>IDrive 在其自己的网站上登录：点击“连接”，然后在打开的窗口中登录 IDrive。FileFluss 使用你的 IDrive Cloud Drive。</value>
+  </data>
+  <data name="Sign in to IDrive in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>请在打开的窗口中登录 IDrive。登录后 FileFluss 会继续。</value>
+  </data>
+  <data name="IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." xml:space="preserve">
+    <value>IDrive 在其自己的网站上登录。点击“重新授权”，然后在打开的窗口中登录 IDrive。</value>
+  </data>
+  <data name="IDrive didn&apos;t say which server holds your Cloud Drive." xml:space="preserve">
+    <value>IDrive 未说明你的 Cloud Drive 位于哪台服务器。</value>
+  </data>
+  <data name="This IDrive account has been cancelled." xml:space="preserve">
+    <value>此 IDrive 账户已被取消。</value>
+  </data>
+  <data name="IDrive reported an error." xml:space="preserve">
+    <value>IDrive 报告了一个错误。</value>
+  </data>
+  <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
+    <value>IDrive 未接受此次上传。</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>
@@ -4316,5 +4382,8 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="Gray" xml:space="preserve">
     <value>灰色</value>
+  </data>
+  <data name="This sign-in needs the Microsoft Edge WebView2 Runtime, which isn&apos;t installed on this PC. Install it from Microsoft&apos;s website, then try again." xml:space="preserve">
+    <value>此登录需要 Microsoft Edge WebView2 Runtime，但这台电脑上未安装。请从 Microsoft 网站安装后重试。</value>
   </data>
 </root>

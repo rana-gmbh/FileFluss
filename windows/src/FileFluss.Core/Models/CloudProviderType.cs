@@ -43,6 +43,8 @@ public enum CloudProviderType
     [JsonStringEnumMemberName("qnap")] Qnap,
     [JsonStringEnumMemberName("ugreen")] Ugreen,
     [JsonStringEnumMemberName("asustor")] Asustor,
+    [JsonStringEnumMemberName("cloud115")] Cloud115,
+    [JsonStringEnumMemberName("idrive")] IDrive,
 }
 
 /// <summary>How the Add Cloud Account picker groups a provider, as on macOS.</summary>
@@ -95,6 +97,8 @@ public static class CloudProviderTypeExtensions
         CloudProviderType.Qnap => "QNAP",
         CloudProviderType.Ugreen => "UGREEN NAS",
         CloudProviderType.Asustor => "ASUSTOR",
+        CloudProviderType.Cloud115 => "115",
+        CloudProviderType.IDrive => "IDrive",
         _ => type.ToString(),
     };
 

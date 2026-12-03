@@ -636,3 +636,6 @@
 "Blue" = "Blau";
 "Purple" = "Lila";
 "Gray" = "Grau";
+
+/* IDrive sign-in window (WebView2) */
+"This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "Für diese Anmeldung wird die Microsoft Edge WebView2 Runtime benötigt, die auf diesem PC nicht installiert ist. Installiere sie von der Website von Microsoft und versuche es dann erneut.";
