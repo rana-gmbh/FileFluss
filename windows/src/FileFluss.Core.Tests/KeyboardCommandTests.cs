@@ -47,8 +47,35 @@ public sealed class KeyboardCommandTests
     [Fact]
     public void OnlyNavigationRepeats()
     {
-        // A command added later must opt in; by default a held key runs it once.
+        // A command added later must opt in; by default a held key runs it once. Toggle
+        // Selection moves down the list like an arrow key, so holding it selects a run of items.
         var repeating = Enum.GetValues<KeyboardCommand>().Where(c => c.RepeatsWhenHeld()).ToList();
-        Assert.All(repeating, c => Assert.Equal(KeyboardSection.PanelNavigation, c.Section()));
+        Assert.All(repeating, c => Assert.True(
+            c.Section() == KeyboardSection.PanelNavigation || c == KeyboardCommand.ToggleSelection, c.ToString()));
+    }
+
+    [Fact]
+    public void HoldingToggleSelectionKeepsSelecting() => Assert.True(KeyboardCommand.ToggleSelection.RepeatsWhenHeld());
+
+    [Fact]
+    public void ToggleSelectionTakesEachModelsKeyAndNeverSpace()
+    {
+        // Space is Quick Look to most people, whatever the preset.
+        Assert.Equal(ShortcutBinding.Ctrl("space"), KeyboardCommandInfo.ExplorerDefaults[KeyboardCommand.ToggleSelection]);
+        Assert.Equal(ShortcutBinding.Plain("insert"), KeyboardCommandInfo.CommanderDefaults[KeyboardCommand.ToggleSelection]);
+        Assert.Equal(KeyboardSection.Selection, KeyboardCommand.ToggleSelection.Section());
+    }
+
+    [Theory]
+    [InlineData(KeyboardPreset.Explorer)]
+    [InlineData(KeyboardPreset.Commander)]
+    public void NoPresetBindsOneKeyToTwoCommands(KeyboardPreset preset)
+    {
+        var clashes = KeyboardCommandInfo.Defaults(preset)
+            .GroupBy(pair => pair.Value)
+            .Where(group => group.Count() > 1)
+            .Select(group => string.Join(", ", group.Select(pair => pair.Key)))
+            .ToList();
+        Assert.Empty(clashes);
     }
 }

@@ -58,6 +58,8 @@ public partial class PanelView : UserControl
         Localization.LanguageChanged += (_, _) => UpdateHeaders();
         Loaded += (_, _) => UpdateHeaders();
         List.SizeChanged += (_, _) => FitNameColumn();
+        List.PreviewKeyDown += OnMarkingKeyDown;
+        Gallery.PreviewKeyDown += OnMarkingKeyDown;
         InitializeColumns();
     }
 
@@ -113,6 +115,9 @@ public partial class PanelView : UserControl
             case nameof(PanelViewModel.Rows):
                 // Layout hasn't run yet: this is still where the previous list was scrolled to.
                 _offsetBeforeRows = (_scroller ??= FindChild<ScrollViewer>(Shown))?.VerticalOffset;
+
+                // After OnVmLoaded has put the selection back (Loaded runs before Background).
+                Dispatcher.BeginInvoke(RowsReplaced, DispatcherPriority.Background);
                 break;
             case nameof(PanelViewModel.IsGallery):
                 ApplyViewMode();
@@ -142,6 +147,7 @@ public partial class PanelView : UserControl
         hidden.Visibility = Visibility.Collapsed;
         shown.Visibility = Visibility.Visible;
         _scroller = null;
+        _marking.End();
         if (Vm is not { } vm)
         {
             return;
@@ -183,6 +189,7 @@ public partial class PanelView : UserControl
         // A refresh of the folder on screen (a copy landing in it, F5) keeps the scroll position
         // and doesn't select or scroll to anything: the user may be reading further down.
         var keepOffset = Vm is { IsRefreshLoad: true } ? _offsetBeforeRows : null;
+        var refresh = Vm?.IsRefreshLoad == true;
         Dispatcher.BeginInvoke(() =>
         {
             if (Vm is not { } vm)
@@ -190,16 +197,22 @@ public partial class PanelView : UserControl
                 return;
             }
 
+            // Another folder ends marking items from the keyboard; a refresh of this one doesn't.
+            if (!refresh)
+            {
+                _marking.End();
+            }
+
             var wanted = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var rows = wanted.Count == 0 ? [] : vm.Rows.Where(r => wanted.Contains(r.Name)).ToList();
-            SelectRows(rows);
+            FromOutside(() => SelectRows(rows));
             if (keepOffset is { } offset)
             {
                 _scroller?.ScrollToVerticalOffset(offset);
                 if (Keyboard.FocusedElement is not TextBoxBase && (IsKeyboardFocusWithin || Main.ActiveSide == vm.Side))
                 {
                     Shown.UpdateLayout();
-                    if (rows.FirstOrDefault() is { } first && Shown.ItemContainerGenerator.ContainerFromItem(first) is ListBoxItem container)
+                    if ((MarkingCursorRow() ?? rows.FirstOrDefault()) is { } first && Shown.ItemContainerGenerator.ContainerFromItem(first) is ListBoxItem container)
                     {
                         container.Focus();
                     }
@@ -235,6 +248,7 @@ public partial class PanelView : UserControl
         if (Vm is { } vm && ReferenceEquals(sender, Shown))
         {
             vm.Selection = Shown.SelectedItems.Cast<FileRowViewModel>().ToList();
+            MarkingSelectionChanged();
         }
     }
 
@@ -249,7 +263,8 @@ public partial class PanelView : UserControl
     /// <summary>Puts keyboard focus on the selected row (or the list), so arrows work straight away.</summary>
     public void FocusList()
     {
-        var row = Shown.SelectedItem as FileRowViewModel ?? Vm?.Rows.FirstOrDefault();
+        // While marking, the cursor is where the user left it, not on the first marked item.
+        var row = MarkingCursorRow() ?? Shown.SelectedItem as FileRowViewModel ?? Vm?.Rows.FirstOrDefault();
         if (row is null)
         {
             Shown.Focus();
@@ -307,15 +322,217 @@ public partial class PanelView : UserControl
         switch (action)
         {
             case SelectionAction.SelectAll:
-                Shown.SelectAll();
+                FromOutside(Shown.SelectAll);
                 break;
             case SelectionAction.DeselectAll:
-                Shown.UnselectAll();
+                FromOutside(Shown.UnselectAll);
                 break;
             case SelectionAction.Invert:
                 var selected = Shown.SelectedItems.Cast<object>().ToHashSet();
-                SelectRows(Shown.Items.Cast<object>().Where(row => !selected.Contains(row)).ToList());
+                FromOutside(() => SelectRows(Shown.Items.Cast<object>().Where(row => !selected.Contains(row)).ToList()));
                 break;
+            case SelectionAction.ToggleAtCursor:
+                ToggleAtCursor();
+                break;
+        }
+    }
+
+    // MARK: - Marking from the keyboard (issue #81)
+
+    /// <summary>
+    /// Toggle Selection selects or deselects one item and keeps the rest, as Insert and Space do
+    /// in Total Commander. The rules are <see cref="KeyboardMarking"/>'s, the same as the Mac's.
+    /// The cursor is the row with keyboard focus, which the list already draws with a border and
+    /// which Ctrl+arrows move without selecting; while marking, the plain cursor keys move only
+    /// the focus too.
+    /// </summary>
+    private readonly KeyboardMarking _marking = new();
+
+    /// <summary>A toggle is changing the selection: marking goes on, nothing to note.</summary>
+    private bool _applyingMarking;
+
+    /// <summary>
+    /// Above zero while the selection is set from outside the view — Select All, Invert, Deselect
+    /// All, a refresh putting it back. Marking goes on then, unless nothing is selected any more.
+    /// </summary>
+    private int _selectionFromOutside;
+
+    /// <summary>
+    /// The rows the shown view had at its last selection change. A new listing clears the
+    /// selection itself; that is not the user's doing, and <see cref="RowsReplaced"/> decides.
+    /// </summary>
+    private object? _rowsSeen;
+
+    private void FromOutside(Action change)
+    {
+        _selectionFromOutside++;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _selectionFromOutside--;
+        }
+    }
+
+    private void ToggleAtCursor()
+    {
+        var rows = Shown.Items.Cast<FileRowViewModel>().ToList();
+        var ids = rows.Select(r => r.Item.Id).ToList();
+        var focused = FocusedRow();
+        if (_marking.IsMarking && focused is not null)
+        {
+            // Ctrl+arrows move the focus without the marking hearing of it: the focus is the cursor.
+            _marking.MoveCursor(rows.IndexOf(focused), ids);
+        }
+
+        var selection = Shown.SelectedItems.Cast<FileRowViewModel>().Select(r => r.Item.Id).ToHashSet(StringComparer.Ordinal);
+        if (_marking.Toggle(ids, selection, focused?.Item.Id) is not { } step)
+        {
+            return;
+        }
+
+        _rowsSeen = Shown.ItemsSource;
+        _applyingMarking = true;
+        try
+        {
+            SelectRows(rows.Where(r => step.Selection.Contains(r.Item.Id)).ToList());
+        }
+        finally
+        {
+            _applyingMarking = false;
+        }
+
+        ShowCursor(rows[step.Cursor]);
+    }
+
+    /// <summary>While marking: the cursor keys move the focus and leave the selection; Esc stops.</summary>
+    private void OnMarkingKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_marking.IsMarking || !ReferenceEquals(sender, Shown) || e.OriginalSource is TextBoxBase || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            _marking.End();
+            e.Handled = true;
+            return;
+        }
+
+        CursorKey? key = e.Key switch
+        {
+            Key.Up => CursorKey.Up,
+            Key.Down => CursorKey.Down,
+            Key.Left => CursorKey.Left,
+            Key.Right => CursorKey.Right,
+            Key.PageUp => CursorKey.PageUp,
+            Key.PageDown => CursorKey.PageDown,
+            Key.Home => CursorKey.Home,
+            Key.End => CursorKey.End,
+            _ => null,
+        };
+        if (key is not { } pressed)
+        {
+            return;
+        }
+
+        var rows = Shown.Items.Cast<FileRowViewModel>().ToList();
+        var ids = rows.Select(r => r.Item.Id).ToList();
+        var index = FocusedRow() is { } focused ? rows.IndexOf(focused) : -1;
+        if (index < 0 && _marking.CursorIndex(ids) is { } cursor)
+        {
+            index = cursor;
+        }
+
+        if (index < 0)
+        {
+            _marking.End();
+            return;
+        }
+
+        var target = Vm?.IsGallery == true && FindChild<VirtualizingTilePanel>(Gallery) is { } tiles
+            ? KeyboardMarking.GridTarget(pressed, index, rows.Count, tiles.GridShape.Columns, tiles.GridShape.Rows)
+            : KeyboardMarking.ListTarget(pressed, index, rows.Count, ListPage(index));
+        if (target is not { } next)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _marking.MoveCursor(next, ids);
+        ShowCursor(rows[next]);
+    }
+
+    /// <summary>Rows a page key moves in the list: those on screen, less one to keep the context.</summary>
+    private int ListPage(int index)
+    {
+        var rowHeight = (Shown.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement)?.ActualHeight ?? 0;
+        var viewport = (_scroller ??= FindChild<ScrollViewer>(Shown))?.ViewportHeight ?? 0;
+        return Math.Max(1, KeyboardMarking.RowsFitting(viewport, rowHeight) - 1);
+    }
+
+    private void ShowCursor(FileRowViewModel row)
+    {
+        Shown.ScrollIntoView(row);
+        FocusRow(row);
+    }
+
+    /// <summary>The shown view's row with keyboard focus, or the one it gets back after a menu.</summary>
+    private FileRowViewModel? FocusedRow()
+    {
+        var element = Keyboard.FocusedElement as DependencyObject;
+        if (element is not ListBoxItem && Window.GetWindow(this) is { } window)
+        {
+            // From the Edit menu, the menu has keyboard focus; the window remembers the row.
+            element = FocusManager.GetFocusedElement(window) as DependencyObject;
+        }
+
+        return element is ListBoxItem item && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(item), Shown)
+            ? item.DataContext as FileRowViewModel
+            : null;
+    }
+
+    private FileRowViewModel? MarkingCursorRow()
+        => _marking.CursorId is { } id ? Vm?.Rows.FirstOrDefault(r => string.Equals(r.Item.Id, id, StringComparison.Ordinal)) : null;
+
+    /// <summary>
+    /// The shown view's selection changed. A change the view made itself — a click, Shift+arrows —
+    /// ends marking; one from outside ends it only when nothing is left selected.
+    /// </summary>
+    private void MarkingSelectionChanged()
+    {
+        if (!ReferenceEquals(Shown.ItemsSource, _rowsSeen))
+        {
+            _rowsSeen = Shown.ItemsSource;
+            return;
+        }
+
+        if (_applyingMarking)
+        {
+            return;
+        }
+
+        if (_marking.IsMarking && (_selectionFromOutside == 0 || Shown.SelectedItems.Count == 0))
+        {
+            _marking.End();
+        }
+
+        if (!_marking.IsMarking && Shown.SelectedItems.Count == 1 && Shown.SelectedItem is FileRowViewModel row)
+        {
+            _marking.NoteSelection([row.Item.Id]);
+        }
+    }
+
+    /// <summary>A new listing or sort order: marking goes on while its cursor and a selection are still there.</summary>
+    private void RowsReplaced()
+    {
+        _rowsSeen = Shown.ItemsSource;
+        if (_marking.IsMarking && (Shown.SelectedItems.Count == 0 || MarkingCursorRow() is null))
+        {
+            _marking.End();
         }
     }
 
@@ -709,6 +926,7 @@ public partial class PanelView : UserControl
 
     private void OnListMouseDown(object sender, MouseButtonEventArgs e)
     {
+        _marking.End();
         Main.ActiveSide = Vm?.Side ?? Main.ActiveSide;
         _dragStart = e.GetPosition(Shown);
         _dragCandidate = RowAt(_dragStart);

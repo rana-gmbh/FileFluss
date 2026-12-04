@@ -55,6 +55,9 @@ public enum SelectionAction
     SelectAll,
     DeselectAll,
     Invert,
+
+    /// <summary>Selects or deselects the item at the cursor and moves the cursor on (issue #81).</summary>
+    ToggleAtCursor,
 }
 
 /// <summary>Files captured by Ctrl+C / Ctrl+X inside FileFluss.</summary>
@@ -407,6 +410,9 @@ public sealed partial class MainViewModel : Observable
                     break;
                 case KeyboardCommand.InvertSelection:
                     Shell.ApplySelection(_activeSide, SelectionAction.Invert);
+                    break;
+                case KeyboardCommand.ToggleSelection:
+                    Shell.ApplySelection(_activeSide, SelectionAction.ToggleAtCursor);
                     break;
                 case KeyboardCommand.GetInfo:
                     if (panel.Selection.FirstOrDefault() is { } info)

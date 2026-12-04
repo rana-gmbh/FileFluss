@@ -296,6 +296,9 @@
   <data name="Invert Selection" xml:space="preserve">
     <value>反向選擇</value>
   </data>
+  <data name="Toggle Selection" xml:space="preserve">
+    <value>切換選擇</value>
+  </data>
   <data name="Search…" xml:space="preserve">
     <value>搜尋…</value>
   </data>

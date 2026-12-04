@@ -38,6 +38,12 @@ public enum KeyboardCommand
     SelectAll,
     DeselectAll,
     InvertSelection,
+
+    /// <summary>
+    /// Selects or deselects the item at the keyboard cursor, keeping the rest of the selection,
+    /// and moves the cursor on (Total Commander's Insert). See <see cref="KeyboardMarking"/>.
+    /// </summary>
+    ToggleSelection,
     GetInfo,
 
     // View / sort
@@ -210,6 +216,7 @@ public static class KeyboardCommandInfo
         KeyboardCommand.SelectAll => "Select All",
         KeyboardCommand.DeselectAll => "Deselect All",
         KeyboardCommand.InvertSelection => "Invert Selection",
+        KeyboardCommand.ToggleSelection => "Toggle Selection",
         KeyboardCommand.GetInfo => "Properties",
         KeyboardCommand.SortByName => "Sort by Name",
         KeyboardCommand.SortByDate => "Sort by Date",
@@ -234,13 +241,13 @@ public static class KeyboardCommandInfo
 
     /// <summary>
     /// Whether holding the shortcut down (key repeat) may run the command again and again.
-    /// Moving through folders and between panels may; anything that copies, moves, deletes,
-    /// opens, creates or asks must run once per press — a held F5 would otherwise start the
-    /// same copy over and over.
+    /// Moving through folders and between panels may, and so may Toggle Selection, which moves
+    /// down the list like an arrow key; anything that copies, moves, deletes, opens, creates or
+    /// asks must run once per press — a held F5 would otherwise start the same copy over and over.
     /// </summary>
     public static bool RepeatsWhenHeld(this KeyboardCommand command) => command is
         KeyboardCommand.ToggleActivePanel or KeyboardCommand.ParentDirectory or
-        KeyboardCommand.HistoryBack or KeyboardCommand.HistoryForward;
+        KeyboardCommand.HistoryBack or KeyboardCommand.HistoryForward or KeyboardCommand.ToggleSelection;
 
     public static KeyboardSection Section(this KeyboardCommand command) => command switch
     {
@@ -250,7 +257,8 @@ public static class KeyboardCommandInfo
         KeyboardCommand.QuickLook or KeyboardCommand.CopyToOtherPanel or KeyboardCommand.MoveToOtherPanel or
             KeyboardCommand.Rename or KeyboardCommand.NewFolder or KeyboardCommand.DeleteToTrash or KeyboardCommand.Duplicate => KeyboardSection.FileOperations,
         KeyboardCommand.CopyFiles or KeyboardCommand.CutFiles or KeyboardCommand.PasteFiles or KeyboardCommand.CopyPath => KeyboardSection.Clipboard,
-        KeyboardCommand.SelectAll or KeyboardCommand.DeselectAll or KeyboardCommand.InvertSelection or KeyboardCommand.GetInfo => KeyboardSection.Selection,
+        KeyboardCommand.SelectAll or KeyboardCommand.DeselectAll or KeyboardCommand.InvertSelection or
+            KeyboardCommand.ToggleSelection or KeyboardCommand.GetInfo => KeyboardSection.Selection,
         KeyboardCommand.SortByName or KeyboardCommand.SortByDate or KeyboardCommand.SortBySize or KeyboardCommand.SortByKind or
             KeyboardCommand.ToggleHiddenFiles or KeyboardCommand.ViewAsList or KeyboardCommand.ViewAsGallery => KeyboardSection.ViewSort,
         KeyboardCommand.SwapPanels or KeyboardCommand.SyncPanels or KeyboardCommand.CompareFolders or
@@ -306,6 +314,9 @@ public static class KeyboardCommandInfo
         [KeyboardCommand.SelectAll] = ShortcutBinding.Ctrl("a"),
         [KeyboardCommand.DeselectAll] = ShortcutBinding.CtrlShift("a"),
         [KeyboardCommand.InvertSelection] = ShortcutBinding.CtrlShift("i"),
+
+        // Explorer's own key for picking single items; FileFluss moves on to the next one too.
+        [KeyboardCommand.ToggleSelection] = ShortcutBinding.Ctrl("space"),
         [KeyboardCommand.GetInfo] = ShortcutBinding.Alt("enter"),
         [KeyboardCommand.SortByName] = ShortcutBinding.Ctrl("1"),
         [KeyboardCommand.SortByDate] = ShortcutBinding.Ctrl("2"),
@@ -353,6 +364,9 @@ public static class KeyboardCommandInfo
         [KeyboardCommand.SelectAll] = ShortcutBinding.Ctrl("a"),
         [KeyboardCommand.DeselectAll] = ShortcutBinding.CtrlShift("a"),
         [KeyboardCommand.InvertSelection] = ShortcutBinding.Plain("multiply"),
+
+        // Total Commander's Insert. Not Space, which people know as Quick Look whatever the preset.
+        [KeyboardCommand.ToggleSelection] = ShortcutBinding.Plain("insert"),
         [KeyboardCommand.GetInfo] = ShortcutBinding.Alt("enter"),
         [KeyboardCommand.SortByName] = ShortcutBinding.Ctrl("f3"),
         [KeyboardCommand.SortByDate] = ShortcutBinding.Ctrl("f5"),

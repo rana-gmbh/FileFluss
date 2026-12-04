@@ -62,6 +62,17 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
     var onBecameFirstResponder: (() -> Void)?
     var onDoubleClick: ((Int) -> Void)?
     var quickLookController: QuickLookController?
+    /// Toggle Selection and the cursor it brings (issue #81).
+    weak var marking: KeyboardMarkingController?
+
+    /// The tile the keyboard cursor is on while marking, drawn with an
+    /// outline; nil when not marking.
+    var cursorIndex: Int? {
+        didSet {
+            guard cursorIndex != oldValue else { return }
+            refreshSelectionAppearance()
+        }
+    }
 
     /// The item a context menu was opened on, or -1 for the background —
     /// the gallery's counterpart to NSTableView's `clickedRow`.
@@ -161,6 +172,20 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
         }
     }
 
+    /// Tiles a row, and rows a page, for moving the cursor by row and by page.
+    func gridShape(itemCount: Int) -> (columns: Int, rows: Int) {
+        guard let layout = collectionViewLayout as? FileGalleryLayout, itemCount > 0,
+              let first = layout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0)) else { return (1, 1) }
+        var columns = 1
+        while columns < itemCount,
+              let next = layout.layoutAttributesForItem(at: IndexPath(item: columns, section: 0)),
+              next.frame.minY == first.frame.minY {
+            columns += 1
+        }
+        let rowHeight = layout.itemSize.height + layout.minimumLineSpacing
+        return (columns, KeyboardMarking.rowsFitting(visibleRect.height, rowHeight: rowHeight))
+    }
+
     private func scrollToSelection() {
         let count = numberOfSections > 0 ? numberOfItems(inSection: 0) : 0
         if let first = selectionIndexPaths.min(), first.item < count {
@@ -175,6 +200,8 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
     override func keyDown(with event: NSEvent) {
         if KeyboardShortcutManager.shared.isQuickLook(event) {
             onSpaceKey?()
+        } else if marking?.handleKeyDown(event) == true {
+            return
         } else if event.keyCode == 51 && event.modifierFlags.contains(.command) {
             onDelete?()
         } else {
@@ -185,10 +212,14 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // As in the tables: handled here rather than through the menu, which
         // would take first responder away and leave the arrow keys dead.
-        if window?.firstResponder === self,
-           let command = KeyboardShortcutManager.shared.navigationCommand(for: event) {
-            NotificationCenter.default.post(name: command.notification, object: nil)
-            return true
+        if window?.firstResponder === self {
+            if let command = KeyboardShortcutManager.shared.navigationCommand(for: event) {
+                NotificationCenter.default.post(name: command.notification, object: nil)
+                return true
+            }
+            if marking?.handleKeyEquivalent(event) == true {
+                return true
+            }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -200,13 +231,17 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
         if result {
             onBecameFirstResponder?()
             refreshSelectionAppearance()
+            marking?.focusDidChange()
         }
         return result
     }
 
     override func resignFirstResponder() -> Bool {
         let result = super.resignFirstResponder()
-        if result { refreshSelectionAppearance() }
+        if result {
+            refreshSelectionAppearance()
+            marking?.focusDidChange()
+        }
         return result
     }
 
@@ -235,6 +270,7 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
 
     override func mouseDown(with event: NSEvent) {
         onBecameFirstResponder?()
+        marking?.mouseDown()
         super.mouseDown(with: event)
         guard event.clickCount == 2 else { return }
         let point = convert(event.locationInWindow, from: nil)
@@ -452,8 +488,10 @@ final class FileGalleryItem: NSCollectionViewItem {
 
     func updateAppearance() {
         let selected = (isSelected && highlightState != .forDeselection) || highlightState == .forSelection
-        let emphasized = (collectionView as? FileGalleryView)?.isEmphasized ?? false
-        tile.apply(selected: selected, emphasized: emphasized, dropTarget: highlightState == .asDropTarget)
+        let gallery = collectionView as? FileGalleryView
+        let emphasized = gallery?.isEmphasized ?? false
+        let isCursor = gallery?.cursorIndex != nil && gallery?.cursorIndex == gallery?.indexPath(for: self)?.item
+        tile.apply(selected: selected, emphasized: emphasized, dropTarget: highlightState == .asDropTarget, cursor: isCursor)
     }
 }
 
@@ -485,6 +523,7 @@ final class FileGalleryTileView: NSView {
     private var selected = false
     private var emphasized = false
     private var dropTarget = false
+    private var cursor = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -590,11 +629,13 @@ final class FileGalleryTileView: NSView {
         )
     }
 
-    func apply(selected: Bool, emphasized: Bool, dropTarget: Bool) {
-        guard selected != self.selected || emphasized != self.emphasized || dropTarget != self.dropTarget else { return }
+    func apply(selected: Bool, emphasized: Bool, dropTarget: Bool, cursor: Bool = false) {
+        guard selected != self.selected || emphasized != self.emphasized
+                || dropTarget != self.dropTarget || cursor != self.cursor else { return }
         self.selected = selected
         self.emphasized = emphasized
         self.dropTarget = dropTarget
+        self.cursor = cursor
         updateColors()
     }
 
@@ -613,7 +654,9 @@ final class FileGalleryTileView: NSView {
                 imageBox.layer?.backgroundColor = selected
                     ? NSColor.labelColor.withAlphaComponent(0.1).cgColor
                     : NSColor.clear.cgColor
-                imageBox.layer?.borderWidth = 0
+                // The keyboard cursor while marking (Toggle Selection).
+                imageBox.layer?.borderColor = NSColor.controlAccentColor.cgColor
+                imageBox.layer?.borderWidth = cursor ? 2 : 0
             }
 
             if selected {

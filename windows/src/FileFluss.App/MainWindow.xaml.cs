@@ -325,6 +325,7 @@ public partial class MainWindow : Window, IShell
         edit.Items.Add(Cmd(KeyboardCommand.SelectAll));
         edit.Items.Add(Cmd(KeyboardCommand.DeselectAll));
         edit.Items.Add(Cmd(KeyboardCommand.InvertSelection));
+        edit.Items.Add(Cmd(KeyboardCommand.ToggleSelection));
         edit.Items.Add(new Separator());
         edit.Items.Add(Cmd(KeyboardCommand.OpenSearch, "Search…"));
         edit.Items.Add(Cmd(KeyboardCommand.QuickFilter, "Quick Filter…"));

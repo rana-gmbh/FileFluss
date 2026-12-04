@@ -100,6 +100,7 @@
 "Select All" = "全选";
 "Deselect All" = "取消全选";
 "Invert Selection" = "反向选择";
+"Toggle Selection" = "切换选择";
 "Search…" = "搜索…";
 "Quick Filter…" = "快速筛选…";
 "Go" = "前往";

@@ -28,6 +28,8 @@ extension NativeCloudFileList {
         }
         coordinator.galleryMetrics = FileGalleryMetrics()
         coordinator.galleryView = gallery
+        gallery.marking = coordinator.marking
+        coordinator.marking.galleryView = gallery
         return scrollView
     }
 }
@@ -45,6 +47,7 @@ extension CloudTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDel
     ) {
         if itemsChanged {
             galleryView.reloadData()
+            marking.itemsDidChange()
         }
 
         let shown = Set(galleryView.selectionIndexPaths.compactMap { path -> String? in
@@ -58,10 +61,12 @@ extension CloudTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDel
             suppressSelectionUpdate = true
             galleryView.selectionIndexPaths = paths
             suppressSelectionUpdate = false
+            marking.selectionWasSet(selectedIDs)
         }
 
         if lastGalleryLocation != location {
             lastGalleryLocation = location
+            marking.end()
             galleryView.scrollToSelectionWhenReady()
         }
 
@@ -79,6 +84,7 @@ extension CloudTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDel
         if selectedIDs?.wrappedValue != newSelection {
             selectedIDs?.wrappedValue = newSelection
         }
+        marking.viewSelectionDidChange(newSelection)
     }
 
     // MARK: Data source

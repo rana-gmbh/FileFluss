@@ -49,6 +49,13 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
         set => SetValue(TileHeightProperty, value);
     }
 
+    /// <summary>
+    /// Tiles to a row, and whole rows on screen: how far the cursor keys move while marking
+    /// items from the keyboard.
+    /// </summary>
+    public (int Columns, int Rows) GridShape
+        => (Math.Max(1, _layout.Columns), FileFluss.Core.Commands.KeyboardMarking.RowsFitting(_viewport.Height, _layout.TileHeight));
+
     private int ItemCount => ItemsControl.GetItemsOwner(this) is { } owner ? owner.Items.Count : 0;
 
     // MARK: - Layout

@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And there are three new cloud services: IDrive, 115 and TeraBox.**
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are three new cloud services: IDrive, 115 and TeraBox.** **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -57,6 +57,19 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **TeraBox doesn't accept every name.** Names with `: ? | " < > *`, with most emoji or with control characters can't be stored there. FileFluss tells you which file or folder it is, so you can rename it.
 - **Each sign-in starts afresh,** so a second TeraBox account doesn't pick up the first one's session. If TeraBox ends the sign-in, edit the account and choose **Re-authorize**.
 - **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime, as for IDrive.
+
+## Select single items from the keyboard
+
+**Toggle Selection** selects or deselects the item at the cursor and leaves the rest of the selection as it is, as in Total Commander. Thanks to MilanMasek for asking for it ([#81](https://github.com/rana-gmbh/FileFluss/issues/81)).
+
+- **Each press moves the cursor on to the next item.** Hold the key down to go through a run of items.
+- **Once you've started, the cursor keys move only the cursor:** ↑ and ↓, Home and End, Page Up and Page Down, and ← and → in the gallery. Press Toggle Selection wherever you want to add or remove an item.
+- **Esc, a click, Deselect All or another folder stops it,** and the selection stays as it is. If you deselect the last selected item, the item at the cursor becomes the selection, as in Total Commander.
+- **Items you've already selected stay selected,** including ones you selected with ⇧ or ⌘ (Shift or Ctrl on Windows).
+- **It works in the list and in the gallery,** for folders on your computer and in every cloud account.
+- **The key is fn-Return on the Mac:** the keypad's Enter, if your keyboard has one. **On Windows it's Ctrl+Space in Explorer Style,** as in Explorer, **and Insert in Commander Style,** as in Total Commander. Space stays Quick Look. You'll also find the command in Edit → Toggle Selection, and you can give it any key in Settings → Keyboard Map, under Selection.
+- **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. In the Keyboard Map, fn-Return and Insert (on a PC keyboard) can now be used for any command.
+- **On Windows,** the cursor is the row with keyboard focus, the one with the border. Ctrl and the arrow keys move it without selecting anything, so the first press of Toggle Selection starts there.
 
 ## Fixed
 
