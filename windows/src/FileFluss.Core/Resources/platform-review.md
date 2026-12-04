@@ -298,6 +298,9 @@ were left alone and want a human decision.
 | `en` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss can't move this item from iCloud Drive to the Recycle Bin |
 | `en` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ is stored in iCloud Drive, and Windows didn't let FileFluss move it to the Recycle Bin. Check in iCloud for Windows that iCloud Drive is turned on, then try again. If File Explorer can't move it to the Recycle Bin either, the cause lies outside FileFluss. |
 | `en` | `Continue` | windows override | Continue |
+| `en` | `“%@” will be moved to the Trash.` | windows override | “%@” will be moved to the Recycle Bin. |
+| `en` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@” will be deleted from %@. Some services keep deleted files in their own trash for a while. |
+| `en` | `This Mac` | windows override | This PC |
 | `de` | `System Default follows the language selected in macOS.` | windows override | „Systemstandard“ folgt der in Windows eingestellten Sprache. |
 | `de` | `Search all sources (⌘F)` | windows override | Alle Quellen durchsuchen (Strg+F) |
 | `de` | `Open System Settings…` | windows override | Windows-Einstellungen öffnen … |
@@ -583,6 +586,9 @@ were left alone and want a human decision.
 | `de` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss kann dieses Objekt aus iCloud Drive nicht in den Papierkorb verschieben |
 | `de` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ liegt in iCloud Drive, und Windows hat FileFluss das Verschieben in den Papierkorb nicht erlaubt. Prüfe in iCloud für Windows, ob iCloud Drive eingeschaltet ist, und versuche es dann noch einmal. Kann auch der Explorer das Objekt nicht in den Papierkorb verschieben, liegt die Ursache außerhalb von FileFluss. |
 | `de` | `Continue` | windows override | Weiter |
+| `de` | `“%@” will be moved to the Trash.` | windows override | „%@“ wird in den Papierkorb verschoben. |
+| `de` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | „%@“ wird aus %@ gelöscht. Manche Dienste bewahren gelöschte Dateien eine Zeit lang in ihrem eigenen Papierkorb auf. |
+| `de` | `This Mac` | windows override | Dieser PC |
 | `zh-Hans` | `System Default follows the language selected in macOS.` | windows override | “跟随系统”将使用 Windows 中设置的语言。 |
 | `zh-Hans` | `Search all sources (⌘F)` | windows override | 搜索所有来源（Ctrl+F） |
 | `zh-Hans` | `Open System Settings…` | windows override | 打开 Windows 设置… |
@@ -883,6 +889,9 @@ were left alone and want a human decision.
 | `zh-Hans` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss 无法将此项目从 iCloud 云盘移到回收站 |
 | `zh-Hans` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ 存储在 iCloud 云盘中，Windows 不允许 FileFluss 将其移到回收站。请在 Windows 版 iCloud 中检查 iCloud 云盘是否已开启，然后重试。如果文件资源管理器也无法将其移到回收站，则原因不在 FileFluss。 |
 | `zh-Hans` | `Continue` | windows override | 继续 |
+| `zh-Hans` | `“%@” will be moved to the Trash.` | windows override | “%@”将被移到回收站。 |
+| `zh-Hans` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@”将从 %@ 中删除。某些服务会将已删除的文件在其回收站中保留一段时间。 |
+| `zh-Hans` | `This Mac` | windows override | 此电脑 |
 | `zh-Hant` | `System Default follows the language selected in macOS.` | windows override | 「跟隨系統」會使用 Windows 中設定的語言。 |
 | `zh-Hant` | `Search all sources (⌘F)` | windows override | 搜尋所有來源（Ctrl+F） |
 | `zh-Hant` | `Open System Settings…` | windows override | 開啟 Windows 設定… |
@@ -1184,3 +1193,6 @@ were left alone and want a human decision.
 | `zh-Hant` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss 無法將此項目從 iCloud 雲碟移到資源回收筒 |
 | `zh-Hant` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ 儲存在 iCloud 雲碟中，Windows 不允許 FileFluss 將其移到資源回收筒。請在 Windows 版 iCloud 中檢查 iCloud 雲碟是否已開啟，然後再試一次。如果檔案總管也無法將其移到資源回收筒，則原因不在 FileFluss。 |
 | `zh-Hant` | `Continue` | windows override | 繼續 |
+| `zh-Hant` | `“%@” will be moved to the Trash.` | windows override | 「%@」將被移到資源回收筒。 |
+| `zh-Hant` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | 「%@」將從 %@ 中刪除。某些服務會將已刪除的檔案在其回收區中保留一段時間。 |
+| `zh-Hant` | `This Mac` | windows override | 本機 |

@@ -3919,6 +3919,126 @@ Trust this key and connect?</value>
   <data name="This item can&apos;t be renamed." xml:space="preserve">
     <value>This item can't be renamed.</value>
   </data>
+  <data name="Find Duplicates" xml:space="preserve">
+    <value>Find Duplicates</value>
+  </data>
+  <data name="Find Duplicates…" xml:space="preserve">
+    <value>Find Duplicates…</value>
+  </data>
+  <data name="Look in:" xml:space="preserve">
+    <value>Look in:</value>
+  </data>
+  <data name="Add Folder…" xml:space="preserve">
+    <value>Add Folder…</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Download files to confirm likely duplicates" xml:space="preserve">
+    <value>Download files to confirm likely duplicates</value>
+  </data>
+  <data name="Files whose service can&apos;t vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." xml:space="preserve">
+    <value>Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth.</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="Largest first" xml:space="preserve">
+    <value>Largest first</value>
+  </data>
+  <data name="Smallest first" xml:space="preserve">
+    <value>Smallest first</value>
+  </data>
+  <data name="Most space wasted" xml:space="preserve">
+    <value>Most space wasted</value>
+  </data>
+  <data name="Most copies" xml:space="preserve">
+    <value>Most copies</value>
+  </data>
+  <data name="Show likely duplicates" xml:space="preserve">
+    <value>Show likely duplicates</value>
+  </data>
+  <data name="Files with the same name and size whose contents couldn&apos;t be compared" xml:space="preserve">
+    <value>Files with the same name and size whose contents couldn't be compared</value>
+  </data>
+  <data name="Stopped early, so not every file was compared." xml:space="preserve">
+    <value>Stopped early, so not every file was compared.</value>
+  </data>
+  <data name="Couldn&apos;t read: {0}" xml:space="preserve">
+    <value>Couldn't read: {0}</value>
+  </data>
+  <data name="Tick the accounts and folders to compare, then choose Find Duplicates." xml:space="preserve">
+    <value>Tick the accounts and folders to compare, then choose Find Duplicates.</value>
+  </data>
+  <data name="Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can&apos;t be compared are shown as likely duplicates when their names match." xml:space="preserve">
+    <value>Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match.</value>
+  </data>
+  <data name="No duplicates found." xml:space="preserve">
+    <value>No duplicates found.</value>
+  </data>
+  <data name="No duplicates match these filters." xml:space="preserve">
+    <value>No duplicates match these filters.</value>
+  </data>
+  <data name="{0} files found" xml:space="preserve">
+    <value>{0} files found</value>
+  </data>
+  <data name="{0} files found · {1}" xml:space="preserve">
+    <value>{0} files found · {1}</value>
+  </data>
+  <data name="Comparing local files: {0} of {1} ({2} of {3})" xml:space="preserve">
+    <value>Comparing local files: {0} of {1} ({2} of {3})</value>
+  </data>
+  <data name="Downloading to compare: {0} of {1} ({2} of {3})" xml:space="preserve">
+    <value>Downloading to compare: {0} of {1} ({2} of {3})</value>
+  </data>
+  <data name="{0} groups · {1} in extra copies" xml:space="preserve">
+    <value>{0} groups · {1} in extra copies</value>
+  </data>
+  <data name="{0} each · {1} copies" xml:space="preserve">
+    <value>{0} each · {1} copies</value>
+  </data>
+  <data name="{0} extra" xml:space="preserve">
+    <value>{0} extra</value>
+  </data>
+  <data name="Likely" xml:space="preserve">
+    <value>Likely</value>
+  </data>
+  <data name="Same size and same checksum" xml:space="preserve">
+    <value>Same size and same checksum</value>
+  </data>
+  <data name="Same name and size, but the contents couldn&apos;t be compared" xml:space="preserve">
+    <value>Same name and size, but the contents couldn't be compared</value>
+  </data>
+  <data name="Reveal in Panel" xml:space="preserve">
+    <value>Reveal in Panel</value>
+  </data>
+  <data name="Delete…" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Delete this copy?" xml:space="preserve">
+    <value>Delete this copy?</value>
+  </data>
+  <data name="Couldn&apos;t delete the copy" xml:space="preserve">
+    <value>Couldn't delete the copy</value>
+  </data>
+  <data name="“{0}” will be moved to the Trash." xml:space="preserve">
+    <value>“{0}” will be moved to the Recycle Bin.</value>
+  </data>
+  <data name="“{0}” will be deleted from {1}. Some services keep deleted files in their own trash for a while." xml:space="preserve">
+    <value>“{0}” will be deleted from {1}. Some services keep deleted files in their own trash for a while.</value>
+  </data>
+  <data name="These files have the same name and size, but their contents weren&apos;t compared, so they may differ." xml:space="preserve">
+    <value>These files have the same name and size, but their contents weren't compared, so they may differ.</value>
+  </data>
+  <data name="“{0}” has changed since the scan, so it wasn&apos;t deleted. Scan again to compare it." xml:space="preserve">
+    <value>“{0}” has changed since the scan, so it wasn't deleted. Scan again to compare it.</value>
+  </data>
+  <data name="None of the chosen places could be read." xml:space="preserve">
+    <value>None of the chosen places could be read.</value>
+  </data>
+  <data name="This Mac" xml:space="preserve">
+    <value>This PC</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>
@@ -4526,5 +4646,8 @@ Trust the new certificate?</value>
   </data>
   <data name="This sign-in needs the Microsoft Edge WebView2 Runtime, which isn&apos;t installed on this PC. Install it from Microsoft&apos;s website, then try again." xml:space="preserve">
     <value>This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again.</value>
+  </data>
+  <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
+    <value>“{0}” will be moved to the Recycle Bin.</value>
   </data>
 </root>

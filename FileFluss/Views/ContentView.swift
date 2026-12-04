@@ -155,6 +155,9 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .requestShowStorageWindow)) { _ in
             openWindow(id: "storage")
         }
+        .onReceive(NotificationCenter.default.publisher(for: .requestShowDuplicatesWindow)) { _ in
+            openWindow(id: "duplicates")
+        }
         .onReceive(NotificationCenter.default.publisher(for: .requestShowCompareWindow)) { _ in
             openWindow(id: "compare")
         }

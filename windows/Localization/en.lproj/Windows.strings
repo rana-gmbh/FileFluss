@@ -646,3 +646,11 @@
 
 /* IDrive sign-in window (WebView2) */
 "This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again.";
+
+/* Find Duplicates: deleting a local copy */
+"“%@” will be moved to the Recycle Bin." = "“%@” will be moved to the Recycle Bin.";
+
+/* Find Duplicates: macOS wording replaced (the Windows window uses the Recycle Bin string) */
+"This Mac" = "This PC";
+"“%@” will be moved to the Trash." = "“%@” will be moved to the Recycle Bin.";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.";

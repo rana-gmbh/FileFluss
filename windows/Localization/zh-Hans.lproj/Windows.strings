@@ -654,3 +654,11 @@
 
 /* IDrive sign-in window (WebView2) */
 "This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "此登录需要 Microsoft Edge WebView2 Runtime，但这台电脑上未安装。请从 Microsoft 网站安装后重试。";
+
+/* Find Duplicates: deleting a local copy */
+"“%@” will be moved to the Recycle Bin." = "“%@”将被移到回收站。";
+
+/* Find Duplicates: macOS wording replaced (the Windows window uses the Recycle Bin string) */
+"This Mac" = "此电脑";
+"“%@” will be moved to the Trash." = "“%@”将被移到回收站。";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@”将从 %@ 中删除。某些服务会将已删除的文件在其回收站中保留一段时间。";

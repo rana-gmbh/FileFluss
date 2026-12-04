@@ -77,6 +77,16 @@ struct FileFlussApp: App {
         .defaultSize(width: 900, height: 620)
         .windowResizability(.contentMinSize)
 
+        Window(L10n.text("Find Duplicates"), id: "duplicates") {
+            LocalizedRoot {
+                DuplicatesView()
+                    .environment(appState)
+                    .frame(minWidth: 680, minHeight: 480)
+            }
+        }
+        .defaultSize(width: 900, height: 680)
+        .windowResizability(.contentMinSize)
+
         Window(L10n.text("FileFluss Help"), id: "help") {
             LocalizedRoot {
                 HelpView()
