@@ -282,14 +282,11 @@
 "This account type isn't available in this version." = "This account type isn't available in this version.";
 "Select the folders for FileFluss in your browser…" = "Select the folders for FileFluss in your browser…";
 "Timed out waiting for browser sign-in." = "Timed out waiting for browser sign-in.";
-"Authorization code invalid or expired." = "Authorization code invalid or expired.";
 "Server URL is not a valid URL." = "Server URL is not a valid URL.";
 "Several cameras were found. Choose the one to add." = "Several cameras were found. Choose the one to add.";
 "FileFluss uses iCloud for Windows — no password needed here. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive." = "FileFluss uses iCloud for Windows — no password needed here. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive.";
 "iCloud Drive wasn't found on this PC. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive, then try again." = "iCloud Drive wasn't found on this PC. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive, then try again.";
 "This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead." = "This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead.";
-"Waiting for authorization in the TeraBox app." = "Waiting for authorization in the TeraBox app.";
-"Authorization timed out — the QR code expired before it was scanned." = "Authorization timed out — the QR code expired before it was scanned.";
 "Box authentication failed: %@" = "Box authentication failed: %@";
 
 /* ---------------------------------------------------------------------------------------------

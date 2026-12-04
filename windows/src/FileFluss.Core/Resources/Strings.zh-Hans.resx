@@ -1721,9 +1721,6 @@
   <data name="Open my.pcloud.com" xml:space="preserve">
     <value>打开 my.pcloud.com</value>
   </data>
-  <data name="Open the TeraBox app and scan this QR code to authorize." xml:space="preserve">
-    <value>打开 TeraBox 应用并扫描此二维码以授权。</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>或手动输入你的用户名和应用专用密码。在 设置 → 安全 → 设备与会话 中创建一个。</value>
   </data>
@@ -1807,9 +1804,6 @@
   </data>
   <data name="Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." xml:space="preserve">
     <value>Synology C2 对象存储是 S3 兼容的。在 C2 控制台（存储账户 → 访问密钥）中生成访问密钥，然后将其与控制台为你的存储显示的端点 URL 一起粘贴到下方。</value>
-  </data>
-  <data name="TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app&apos;s folder on your TeraBox drive." xml:space="preserve">
-    <value>TeraBox 使用设备码登录：点按“连接”获取二维码，然后用 TeraBox 应用扫描以授权。访问仅限于此应用在你 TeraBox 云盘上的文件夹。</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key. Expected file to start with -----BEGIN." xml:space="preserve">
     <value>这看起来不像 PEM 私钥。文件应以 -----BEGIN 开头。</value>
@@ -1903,9 +1897,6 @@
   </data>
   <data name="Site URL" xml:space="preserve">
     <value>站点 URL</value>
-  </data>
-  <data name="TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." xml:space="preserve">
-    <value>TeraBox 使用二维码登录。点按“重新授权”获取新的二维码，然后用 TeraBox App 扫描。</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key." xml:space="preserve">
     <value>这看起来不像 PEM 私钥。</value>
@@ -3565,9 +3556,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Synology rejected the file path." xml:space="preserve">
     <value>Synology 拒绝了该文件路径。</value>
   </data>
-  <data name="Authorization timed out — the QR code expired before it was scanned." xml:space="preserve">
-    <value>授权超时——二维码在扫描前已过期。</value>
-  </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>已存在同名文件。</value>
   </data>
@@ -3576,12 +3564,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>文件名无效。</value>
-  </data>
-  <data name="Waiting for authorization in the TeraBox app." xml:space="preserve">
-    <value>正在等待 TeraBox 应用中的授权。</value>
-  </data>
-  <data name="Authorization code invalid or expired." xml:space="preserve">
-    <value>授权码无效或已过期。</value>
   </data>
   <data name="WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" xml:space="preserve">
     <value>未找到 WordPress REST API。请确认网站已在 /wp-json/wp/v2/media 启用 REST API。</value>
@@ -3774,6 +3756,36 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
     <value>IDrive 未接受此次上传。</value>
+  </data>
+  <data name="Sign in to TeraBox" xml:space="preserve">
+    <value>登录 TeraBox</value>
+  </data>
+  <data name="TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox&apos;s website, which isn&apos;t an official interface, so it may stop working when TeraBox changes its website." xml:space="preserve">
+    <value>TeraBox 在其自己的网站上登录：点击“连接”，然后在打开的窗口中登录 TeraBox。FileFluss 通过 TeraBox 的网站访问你的整个 TeraBox 网盘。这不是官方接口，因此当 TeraBox 更改其网站时，它可能会停止工作。</value>
+  </data>
+  <data name="Sign in to TeraBox in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>请在打开的窗口中登录 TeraBox。登录后 FileFluss 会继续。</value>
+  </data>
+  <data name="TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." xml:space="preserve">
+    <value>TeraBox 在其自己的网站上登录。点击“重新授权”，然后在打开的窗口中登录 TeraBox。</value>
+  </data>
+  <data name="TeraBox&apos;s website has changed, and FileFluss can&apos;t read it anymore." xml:space="preserve">
+    <value>TeraBox 的网站已更改，FileFluss 无法再读取它。</value>
+  </data>
+  <data name="TeraBox isn&apos;t available in your region." xml:space="preserve">
+    <value>TeraBox 在你所在的地区不可用。</value>
+  </data>
+  <data name="TeraBox didn&apos;t give a download link." xml:space="preserve">
+    <value>TeraBox 未提供下载链接。</value>
+  </data>
+  <data name="TeraBox didn&apos;t say where to upload." xml:space="preserve">
+    <value>TeraBox 未说明要上传到哪里。</value>
+  </data>
+  <data name="TeraBox didn&apos;t accept the upload." xml:space="preserve">
+    <value>TeraBox 未接受此次上传。</value>
+  </data>
+  <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
+    <value>TeraBox 不接受名称“{0}”：那里的名称不能包含 : ? | " &lt; &gt; *、大多数表情符号或控制字符。请重命名后再试。</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>

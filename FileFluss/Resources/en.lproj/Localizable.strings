@@ -612,7 +612,6 @@
 "Personal Login Token" = "Personal Login Token";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain.";
 "Open my.pcloud.com" = "Open my.pcloud.com";
-"Open the TeraBox app and scan this QR code to authorize." = "Open the TeraBox app and scan this QR code to authorize.";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions.";
 "Or paste a pCloud access token" = "Or paste a pCloud access token";
 "Or type a custom region code" = "Or type a custom region code";
@@ -641,7 +640,6 @@
 "Site URL (e.g. https://example.com)" = "Site URL (e.g. https://example.com)";
 "Solving security challenge — may take a moment…" = "Solving security challenge — may take a moment…";
 "Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." = "Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage.";
-"TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive." = "TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive.";
 "That doesn't look like a PEM private key. Expected file to start with -----BEGIN." = "That doesn't look like a PEM private key. Expected file to start with -----BEGIN.";
 "Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed." = "Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed.";
 "To use more than one drive, add the kDrive account again with the same token and pick a different drive." = "To use more than one drive, add the kDrive account again with the same token and pick a different drive.";
@@ -675,7 +673,6 @@
 "Server" = "Server";
 "Server URL" = "Server URL";
 "Site URL" = "Site URL";
-"TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." = "TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app.";
 "That doesn't look like a PEM private key." = "That doesn't look like a PEM private key.";
 "iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud." = "iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud.";
 
@@ -1264,12 +1261,9 @@
 "Multiple login detected." = "Multiple login detected.";
 "Request denied — too many connections." = "Request denied — too many connections.";
 "Synology rejected the file path." = "Synology rejected the file path.";
-"Authorization timed out — the QR code expired before it was scanned." = "Authorization timed out — the QR code expired before it was scanned.";
 "A file with that name already exists." = "A file with that name already exists.";
 "Item not found." = "Item not found.";
 "Invalid file name." = "Invalid file name.";
-"Waiting for authorization in the TeraBox app." = "Waiting for authorization in the TeraBox app.";
-"Authorization code invalid or expired." = "Authorization code invalid or expired.";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media";
 "no HTTP response" = "no HTTP response";
 "HTTP %d (final URL: %@) — %@" = "HTTP %d (final URL: %@) — %@";
@@ -1361,3 +1355,33 @@
 
 /* IDrive error */
 "IDrive didn't accept the upload." = "IDrive didn't accept the upload.";
+
+/* TeraBox: title of the window showing TeraBox's login page */
+"Sign in to TeraBox" = "Sign in to TeraBox";
+
+/* TeraBox: add-account sheet */
+"TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website." = "TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.";
+
+/* TeraBox: while the login window is open */
+"Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in." = "Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.";
+
+/* TeraBox: edit-account sheet */
+"TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." = "TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens.";
+
+/* TeraBox error */
+"TeraBox's website has changed, and FileFluss can't read it anymore." = "TeraBox's website has changed, and FileFluss can't read it anymore.";
+
+/* TeraBox error */
+"TeraBox isn't available in your region." = "TeraBox isn't available in your region.";
+
+/* TeraBox error */
+"TeraBox didn't give a download link." = "TeraBox didn't give a download link.";
+
+/* TeraBox error */
+"TeraBox didn't say where to upload." = "TeraBox didn't say where to upload.";
+
+/* TeraBox error */
+"TeraBox didn't accept the upload." = "TeraBox didn't accept the upload.";
+
+/* TeraBox error: a name TeraBox refuses */
+"TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again.";

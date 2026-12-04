@@ -8,9 +8,7 @@ final class SyncViewModel {
     var isAddingAccount: Bool = false
     var authError: String?
 
-    // TeraBox device-code (QR) login state. The view shows `teraboxQRImageData`
-    // while the user scans, then we poll for the token.
-    var teraboxQRImageData: Data?
+    /// TeraBox's sign-in window is open.
     var isAuthenticatingTeraBox: Bool = false
 
     // 115 QR sign-in state: the code to scan while we wait for the 115 app.
@@ -675,28 +673,25 @@ final class SyncViewModel {
         }
     }
 
-    /// TeraBox device-code login: fetch a QR, surface it for the user to scan
-    /// in the TeraBox app, then poll for the token and register the account.
+    /// TeraBox's sign-in: TeraBox's own website in a window, where the user
+    /// signs in (captcha and all); the account is added from the sign-in it
+    /// leaves behind. Closing the window adds nothing.
     func connectTeraBox() async {
         authError = nil
-        teraboxQRImageData = nil
         isAuthenticatingTeraBox = true
-        defer { isAuthenticatingTeraBox = false; teraboxQRImageData = nil }
+        defer { isAuthenticatingTeraBox = false }
+        guard let signIn = await TeraBoxLoginWindow.signIn() else { return }
 
         let account = CloudAccount(providerType: .terabox)
         let provider = TeraBoxProvider(accountId: account.id)
         do {
-            let device = try await provider.beginDeviceLogin()
-            teraboxQRImageData = device.qrImageData
-            let credentials = try await provider.completeDeviceLogin(device)
+            let credentials = try await provider.connect(signIn: signIn)
             var connectedAccount = account
-            connectedAccount.displayName = "TeraBox (\(credentials.userID))"
+            if !credentials.userName.isEmpty { connectedAccount.displayName = "TeraBox (\(credentials.userName))" }
             connectedAccount.isConnected = true
             accounts.append(connectedAccount)
             await syncEngine.registerProvider(for: account.id, provider: provider)
             saveAccounts()
-        } catch is CancellationError {
-            // The sheet was closed; nothing went wrong.
         } catch {
             authError = error.localizedDescription
         }
@@ -1635,21 +1630,16 @@ final class SyncViewModel {
         }
     }
 
-    /// TeraBox's QR sign-in again, for the same account: shows a fresh code
-    /// in `teraboxQRImageData` and waits for the TeraBox app to approve it.
+    /// TeraBox's sign-in window again, for the same account.
     func updateTeraBoxAccount(accountId: UUID) async {
         authError = nil
-        teraboxQRImageData = nil
         isAuthenticatingTeraBox = true
-        defer { isAuthenticatingTeraBox = false; teraboxQRImageData = nil }
+        defer { isAuthenticatingTeraBox = false }
+        guard let signIn = await TeraBoxLoginWindow.signIn() else { return }
         do {
             let provider = TeraBoxProvider(accountId: accountId)
-            let device = try await provider.beginDeviceLogin()
-            teraboxQRImageData = device.qrImageData
-            try await provider.completeDeviceLogin(device)
+            try await provider.connect(signIn: signIn)
             await finalizeUpdate(accountId: accountId, provider: provider)
-        } catch is CancellationError {
-            // The sheet was closed; nothing went wrong.
         } catch {
             authError = error.localizedDescription
         }

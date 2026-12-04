@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And there are two new cloud services: IDrive and 115.**
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And there are three new cloud services: IDrive, 115 and TeraBox.**
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -44,6 +44,19 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
 - **Files 115 already has are added without uploading them again,** as in 115's own apps.
 - **115 turns away apps that call it too quickly,** so FileFluss spaces its calls out and waits when 115 asks it to.
+
+## TeraBox
+
+**FileFluss now works with TeraBox** ([terabox.com](https://www.terabox.com)), on the Mac and on Windows, and reaches your whole TeraBox drive.
+
+- **You sign in on TeraBox's own website,** in a window FileFluss opens when you click Connect. TeraBox may ask for a captcha there. FileFluss never sees your password: it takes over once you're signed in, and the window closes by itself.
+- **TeraBox's interface for apps would only reach a folder of FileFluss's own,** and TeraBox hands out access to it only on request. So FileFluss uses the interface TeraBox's own website uses. It isn't an official interface, so it may stop working when TeraBox changes its website.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Files TeraBox already has are added without uploading them again,** as on TeraBox's website.
+- **Files keep their modification date** when you upload them.
+- **TeraBox doesn't accept every name.** Names with `: ? | " < > *`, with most emoji or with control characters can't be stored there. FileFluss tells you which file or folder it is, so you can rename it.
+- **Each sign-in starts afresh,** so a second TeraBox account doesn't pick up the first one's session. If TeraBox ends the sign-in, edit the account and choose **Re-authorize**.
+- **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime, as for IDrive.
 
 ## Fixed
 

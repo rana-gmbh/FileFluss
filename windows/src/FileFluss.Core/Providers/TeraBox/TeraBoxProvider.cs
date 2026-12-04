@@ -1,8 +1,7 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
-using System.Globalization;
+using System.Text.Json;
 using FileFluss.Core.Diagnostics;
-using FileFluss.Core.IO;
 using FileFluss.Core.Models;
 using FileFluss.Core.Net;
 using FileFluss.Core.Security;
@@ -10,46 +9,35 @@ using FileFluss.Core.Security;
 namespace FileFluss.Core.Providers.TeraBox;
 
 /// <summary>
-/// TeraBox Open Platform — port of the macOS <c>TeraBoxProvider</c>. Sign-in is Device Code
-/// mode: Connect fetches a QR code, the user scans it in the TeraBox app, and the provider
-/// polls for the token. The Open Platform sandboxes third-party apps to their own folder
-/// ("/From: Other Applications/…"), so only files created through this integration are
-/// visible — not the user's whole drive.
+/// TeraBox — port of the macOS <c>TeraBoxProvider</c>. Signs in on TeraBox's own website in a
+/// FileFluss window (<see cref="IConnectPrompt.SignInOnWebPageAsync"/>) and keeps the cookies it
+/// leaves behind; reaches the whole drive through the website's interface. See
+/// <see cref="TeraBoxApiClient"/>.
 /// </summary>
 [CloudProvider(CloudProviderType.TeraBox)]
 public sealed class TeraBoxProvider : CloudProvider
 {
     private readonly HttpClient _http;
-    private readonly TeraBoxAppCredentials _app;
     private volatile TeraBoxApiClient? _client;
 
-    /// <summary>
-    /// Whether this build carries the Open Platform keys sign-in needs. Without them every
-    /// login fails with "not yet implemented", so Add Account doesn't offer TeraBox; an
-    /// account added earlier keeps working as far as it can.
-    /// </summary>
-    public static bool IsAvailable => TeraBoxAppCredentials.Default.IsConfigured;
-
     public TeraBoxProvider(Guid accountId, ICredentialStore credentials)
-        : this(accountId, credentials, null, null)
+        : this(accountId, credentials, null)
     {
     }
 
-    internal TeraBoxProvider(Guid accountId, ICredentialStore credentials, HttpMessageHandler? handler, TeraBoxAppCredentials? app)
+    internal TeraBoxProvider(Guid accountId, ICredentialStore credentials, HttpMessageHandler? handler)
         : base(accountId, credentials)
     {
         _http = handler is null
             ? CloudHttp.Create()
             : new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
-        _app = app ?? TeraBoxAppCredentials.Default;
-
-        if (credentials.Load<TeraBoxCredentials>(CredentialKey) is { } stored)
+        if (credentials.Load<TeraBoxCredentials>(CredentialKey) is { IsSignedIn: true } stored)
         {
             _client = CreateClient(stored);
         }
     }
 
-    /// <summary>Waits between token polls; tests make it instant.</summary>
+    /// <summary>Waits between retries; tests make it instant.</summary>
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
 
     public override CloudProviderType ProviderType => CloudProviderType.TeraBox;
@@ -58,63 +46,62 @@ public sealed class TeraBoxProvider : CloudProvider
 
     public override bool IsAuthenticated => _client is not null;
 
+    internal TeraBoxApiClient? Client => _client;
+
     // MARK: - Connecting
 
     public override ConnectSpec ConnectSpec { get; } = new(
-        ConnectField.Info("TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive."));
+        ConnectField.Info("TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website."));
 
     /// <summary>
-    /// Device-code sign-in: shows the QR through <see cref="IConnectPrompt.ShowImageAsync"/>
-    /// while polling, and stores the tokens once the user has authorized. Without provisioned
-    /// application credentials this fails with "not yet implemented", as on macOS.
+    /// The page TeraBox's sign-in window shows, and how it knows the sign-in is done. TeraBox
+    /// opens its AI start page after a sign-in, not the drive, so any of its pages but the login
+    /// page counts once the sign-in cookie is there.
+    /// </summary>
+    internal static WebSignInRequest SignInRequest() => new(
+        Localization.L("Sign in to TeraBox"),
+        TeraBoxApiClient.LoginUrl,
+        url => !url.AbsolutePath.StartsWith("/login", StringComparison.Ordinal))
+    {
+        ReadCookies = (cookies, page) => TeraBoxApiClient.CredentialsFromCookies(cookies, page) is { } found
+            ? JsonSerializer.Serialize(found, CloudHttp.Json)
+            : null,
+    };
+
+    /// <summary>
+    /// Opens TeraBox's login page through <see cref="IConnectPrompt.SignInOnWebPageAsync"/>; the
+    /// user signs in there (captcha and all), and the account is checked and kept from the
+    /// cookies the page leaves behind. Closing the window cancels.
     /// </summary>
     public override async Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
     {
-        var device = await TeraBoxApiClient.RequestDeviceCodeAsync(_http, _app, cancellationToken).ConfigureAwait(false);
-
-        using var pollCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var poll = TeraBoxApiClient.PollForTokenAsync(_http, _app, device, Delay, pollCancellation.Token);
-        var caption = Localization.L("Open the TeraBox app and scan this QR code to authorize.");
-        Task shown;
-        if (device.QrPng is { } png)
-        {
-            shown = prompt.ShowImageAsync(png, caption, poll, cancellationToken);
-        }
-        else
-        {
-            prompt.ShowStatus(caption);
-            shown = poll;
-        }
-
-        await Task.WhenAny(poll, shown).ConfigureAwait(false);
-        if (!poll.IsCompleted)
-        {
-            // The QR was dismissed before the user authorized: stop polling.
-            await pollCancellation.CancelAsync().ConfigureAwait(false);
-            await Observe(poll).ConfigureAwait(false);
-            await shown.ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            throw CloudProviderException.Cancelled();
-        }
-
-        TeraBoxCredentials credentials;
+        prompt.ShowStatus(Localization.L("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in."));
+        string? signIn;
         try
         {
-            credentials = await poll.ConfigureAwait(false);
+            signIn = await prompt.SignInOnWebPageAsync(SignInRequest(), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            await Observe(shown).ConfigureAwait(false);
-            if (device.QrPng is null)
-            {
-                prompt.ShowStatus(null);
-            }
+            prompt.ShowStatus(null);
         }
 
-        Credentials.Save(CredentialKey, credentials);
-        _client = CreateClient(credentials);
-        SupportLogger.Shared.Log($"[TeraBox] Authenticated user {credentials.UserId}", "TeraBox");
-        return new ConnectResult(credentials.UserId.ToString(CultureInfo.InvariantCulture));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(signIn) || JsonSerializer.Deserialize<TeraBoxCredentials>(signIn, CloudHttp.Json) is not { IsSignedIn: true } credentials)
+        {
+            throw CloudProviderException.Cancelled();
+        }
+
+        var client = CreateClient(credentials);
+        await client.CompleteSignInAsync(cancellationToken).ConfigureAwait(false);
+        await client.ListFolderAsync("/", cancellationToken).ConfigureAwait(false);
+
+        // The checking calls may already have renewed cookies.
+        var current = client.Credentials;
+        Credentials.Save(CredentialKey, current);
+        _client = client;
+        SupportLogger.Shared.Log("[TeraBox] Connected", "terabox");
+        return new ConnectResult(current.UserName.Length > 0 ? current.UserName : null);
     }
 
     public override Task DisconnectAsync()
@@ -123,59 +110,43 @@ public sealed class TeraBoxProvider : CloudProvider
         return base.DisconnectAsync();
     }
 
-    private TeraBoxApiClient Client => _client ?? throw CloudProviderException.NotAuthenticated();
+    private TeraBoxApiClient Require() => _client ?? throw CloudProviderException.NotAuthenticated();
 
+    /// <summary>TeraBox renews cookies in its answers; the new ones are saved at once, so a restart doesn't fall back to old ones.</summary>
     private TeraBoxApiClient CreateClient(TeraBoxCredentials credentials)
-        => new(_http, _app, credentials, refreshed => Credentials.Save(CredentialKey, refreshed));
-
-    private static async Task Observe(Task task)
-    {
-        try
-        {
-            await task.ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is OperationCanceledException or CloudProviderException)
-        {
-        }
-    }
+        => new(_http, credentials, renewed => Credentials.Save(CredentialKey, renewed)) { Delay = (wait, token) => Delay(wait, token) };
 
     // MARK: - File operations
 
     public override Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
-        => Client.ListFolderAsync(CloudPath.Normalize(path), cancellationToken);
+        => Require().ListFolderAsync(path, cancellationToken);
 
     public override Task DownloadFileAsync(string remotePath, string localPath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)
-        => Client.DownloadAsync(CloudPath.Normalize(remotePath), localPath, onBytes, cancellationToken);
+        => Require().DownloadAsync(remotePath, localPath, onBytes, cancellationToken);
 
     public override Task UploadFileAsync(string localPath, string remotePath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)
-        => Client.UploadAsync(localPath, CloudPath.Normalize(remotePath), onBytes, cancellationToken);
+        => Require().UploadAsync(localPath, remotePath, onBytes, cancellationToken);
 
     public override Task DeleteItemAsync(string path, CancellationToken cancellationToken = default)
-        => Client.DeleteAsync(CloudPath.Normalize(path), cancellationToken);
+        => Require().DeleteAsync(path, cancellationToken);
 
     public override Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
-        => Client.CreateFolderAsync(CloudPath.Normalize(path), cancellationToken);
+        => Require().CreateFolderAsync(path, cancellationToken);
 
     public override Task RenameItemAsync(string path, string newName, CancellationToken cancellationToken = default)
-        => Client.RenameAsync(CloudPath.Normalize(path), newName, cancellationToken);
+        => Require().RenameAsync(path, newName, cancellationToken);
 
     public override Task MoveItemAsync(string path, string newPath, CancellationToken cancellationToken = default)
-        => Client.MoveAsync(CloudPath.Normalize(path), CloudPath.Normalize(newPath), cancellationToken);
+        => Require().MoveAsync(path, newPath, cancellationToken);
 
-    /// <summary>TeraBox has no metadata-by-path call that returns listing fields; the parent is listed instead.</summary>
-    public override async Task<CloudFileItem> GetFileMetadataAsync(string path, CancellationToken cancellationToken = default)
-    {
-        var client = Client;
-        var normalized = CloudPath.Normalize(path);
-        if (normalized == "/")
-        {
-            return new CloudFileItem("/", string.Empty, "/", true, 0, CloudFileItem.UnknownDate);
-        }
+    public override Task CopyItemAsync(string path, string newPath, CancellationToken cancellationToken = default)
+        => Require().CopyAsync(path, newPath, cancellationToken);
 
-        var name = CloudPath.Name(normalized);
-        var entries = await client.ListFolderAsync(CloudPath.Parent(normalized), cancellationToken).ConfigureAwait(false);
-        return entries.FirstOrDefault(e => e.Name == name) ?? throw CloudProviderException.NotFound(path);
-    }
+    public override Task<CloudFileItem> GetFileMetadataAsync(string path, CancellationToken cancellationToken = default)
+        => Require().GetFileMetadataAsync(path, cancellationToken);
+
+    public override Task<long> FolderSizeAsync(string path, CancellationToken cancellationToken = default)
+        => Require().FolderSizeAsync(path, cancellationToken);
 
     public override Task<CloudStorageQuota?> StorageQuotaAsync(CancellationToken cancellationToken = default)
         => _client is { } client ? client.StorageQuotaAsync(cancellationToken) : Task.FromResult<CloudStorageQuota?>(null);

@@ -14,10 +14,11 @@ using static FileFluss.Core.Localization;
 namespace FileFluss.App.Views.Accounts;
 
 /// <summary>
-/// A service's own sign-in page in a window of its own (macOS <c>IDriveLoginWindow</c>), for
+/// A service's own sign-in page in a window of its own (macOS <c>WebSignInWindow</c>), for
 /// services that guard their sign-in with a captcha. The user signs in there, on the service's
-/// page; FileFluss only reads what <see cref="WebSignInRequest.Script"/> returns once the page
-/// says the sign-in is done. Nothing typed on the page passes through FileFluss.
+/// page; FileFluss only reads what <see cref="WebSignInRequest.Script"/> (or
+/// <see cref="WebSignInRequest.ReadCookies"/>) returns once the page says the sign-in is done.
+/// Nothing typed on the page passes through FileFluss.
 ///
 /// <para>Each sign-in gets an empty, throwaway WebView2 profile under
 /// <c>%LOCALAPPDATA%\FileFluss\WebSignIn</c>, so one account's session never carries over into
@@ -100,8 +101,18 @@ internal sealed class WebSignInWindow : Window
         _reading = true;
         try
         {
-            var json = await core.ExecuteScriptAsync(_request.Script);
-            if (Decode(json) is { Length: > 0 } value)
+            string? value;
+            if (_request.ReadCookies is { } readCookies)
+            {
+                var cookies = await core.CookieManager.GetCookiesAsync(string.Empty);
+                value = readCookies([.. cookies.Select(c => new WebCookie(c.Name, c.Value, c.Domain))], url);
+            }
+            else
+            {
+                value = Decode(await core.ExecuteScriptAsync(_request.Script));
+            }
+
+            if (value is { Length: > 0 })
             {
                 Finish(value);
             }

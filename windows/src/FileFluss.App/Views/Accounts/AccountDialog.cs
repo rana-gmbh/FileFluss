@@ -140,7 +140,7 @@ public sealed class AccountDialog : Window, IConnectPrompt
                  })
         {
             var types = Enum.GetValues<CloudProviderType>()
-                .Where(t => t.Category() == category && CloudProviderRegistry.IsAvailable(t) && t.IsOfferedInAddAccount())
+                .Where(t => t.Category() == category && CloudProviderRegistry.IsAvailable(t))
                 .OrderBy(t => t.DisplayName(), StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             if (types.Count == 0)
