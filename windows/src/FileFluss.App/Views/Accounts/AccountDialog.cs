@@ -733,6 +733,9 @@ public sealed class AccountDialog : Window, IConnectPrompt
     public Task<bool> ConfirmAsync(string title, string message, CancellationToken cancellationToken)
         => Dispatcher.InvokeAsync(() => MessageDialog.Confirm(this, title, message, L("Continue"), icon: DialogIcon.Question)).Task;
 
+    public Task<string?> SignInOnWebPageAsync(WebSignInRequest request, CancellationToken cancellationToken)
+        => Dispatcher.InvokeAsync(() => WebSignInWindow.ShowAsync(_closed ? null : this, request, cancellationToken)).Task.Unwrap();
+
     public async Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken)
     {
         Window? window = null;

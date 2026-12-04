@@ -174,7 +174,7 @@ public enum CloudAccountEditLoader {
             snap.email = c.email
             return snap
 
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .kDrive, .iCloud, .terabox, .jottacloud, .googleDrivePicker, .gopro, .github, .drime:
+        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .kDrive, .iCloud, .terabox, .jottacloud, .googleDrivePicker, .gopro, .github, .drime, .cloud115, .idrive:
             return nil
         }
     }

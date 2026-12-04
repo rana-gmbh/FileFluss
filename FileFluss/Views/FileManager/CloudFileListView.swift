@@ -1408,8 +1408,10 @@ struct CloudFileListView: View {
         }
     }
 
-    /// Download items from source cloud to a temp directory, then upload to target cloud.
-    /// Conflicts are resolved BEFORE downloading to avoid wasting bandwidth.
+    /// Copies or moves items to another cloud account through this Mac,
+    /// uploading each file as soon as it has come down (see
+    /// `CloudToCloudTransfer`). Conflicts are settled before anything is
+    /// downloaded.
     static func cloudToCloudTransfer(
         items: [CloudFileItem],
         from sourceVM: CloudFileManagerViewModel,
@@ -1418,185 +1420,11 @@ struct CloudFileListView: View {
         progress: TransferProgress?,
         deleteFromSource: Bool
     ) async {
-        // Phase 0: Pre-flight conflict resolution (no downloads yet)
-        // If a subfolder target is specified, list that folder for conflict detection.
-        let targetExistingItems: [CloudFileItem]?
-        if let targetSubfolderPath {
-            let provider = await SyncEngine.shared.provider(for: targetVM.accountId)
-            do {
-                targetExistingItems = try await provider?.listDirectory(at: targetSubfolderPath) ?? []
-            } catch {
-                // Not knowing what's there isn't the same as nothing being
-                // there: going on would overwrite without asking.
-                progress?.failAll(items.map(\.name), error: L10n.format("Couldn't check the destination for items with the same name: %@", error.localizedDescription))
-                return
-            }
-        } else {
-            targetExistingItems = nil
-        }
-        let resolutions = await targetVM.preFlightConflictCheck(sourceItems: items, against: targetExistingItems)
-
-        let itemsToTransfer = resolutions.filter { $0.1 != .skip }.map(\.0)
-        guard !itemsToTransfer.isEmpty else {
-            progress?.endTime = Date()
-            progress?.isComplete = true
-            return
-        }
-
-        // Build lookup for resolution per item name
-        let resolutionByName = Dictionary(resolutions.map { ($0.0.name, $0.1) }, uniquingKeysWith: { _, last in last })
-
-        // The folder the user chose in Settings → Storage, not the system
-        // temp folder: moving the cache to an external drive exists so a
-        // big transfer doesn't fill the internal disk, and this path was
-        // quietly ignoring it.
-        let tempDir = StagingLocation.stagingDirectory(prefix: "cloud-transfer")
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        defer {
-            try? FileManager.default.removeItem(at: tempDir)
-        }
-
-        // Pre-compute expected bytes across both phases for byte-weighted progress.
-        // Source bytes = upload bytes (since we upload what we downloaded).
-        let sourceProvider = await SyncEngine.shared.provider(for: sourceVM.accountId)
-        var expectedBytes: Int64 = 0
-        if let sourceProvider {
-            for item in itemsToTransfer {
-                if item.isDirectory {
-                    expectedBytes += (try? await sourceProvider.folderSize(at: item.path)) ?? 0
-                } else {
-                    expectedBytes += item.size
-                }
-            }
-        }
-
-        // Everything is downloaded before anything is uploaded, so the
-        // staging folder has to hold the whole transfer at once. The
-        // destination's quota says nothing about that, and a cloud-to-cloud
-        // copy is an easy place to forget a nearly full disk — so this is
-        // checked whether or not the optional pre-flight is switched on.
-        // Stopping here with a reason beats failing half way with a disk
-        // full error.
-        if expectedBytes > 0,
-           let free = SpaceCheck.localVolumeFreeBytes(at: tempDir),
-           expectedBytes > free {
-            let needed = ByteCountFormatter.string(fromByteCount: expectedBytes, countStyle: .file)
-            let available = ByteCountFormatter.string(fromByteCount: max(0, free), countStyle: .file)
-            let volume = SpaceCheck.volumeName(at: tempDir)
-            let message = L10n.format(
-                "The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage.",
-                needed, volume, available
-            )
-            SupportLogger.shared.log(
-                "cloud-to-cloud refused: needs \(expectedBytes) bytes staged on \(volume), \(free) free",
-                category: "transfer", level: .error
-            )
-            if let progress {
-                progress.errorMessage = message
-                progress.endTime = Date()
-                progress.isComplete = true
-            }
-            return
-        }
-
-        // Phase 1: Download only non-skipped items
-        if let progress {
-            progress.isCloudToCloud = true
-            progress.currentPhase = .downloading
-            progress.downloadStartTime = Date()
-            progress.expectedBytesDownload = expectedBytes
-            progress.expectedBytesUpload = expectedBytes
-        }
-
-        // Only what downloaded in full goes on. A folder that failed part way
-        // still has a partial copy in staging, and uploading that as if it
-        // were the folder is how a move came to delete the original.
-        // Where each item landed, as the download reports it: on a disk that
-        // ignores case the path rebuilt from `Readme.md` would also find a
-        // staged `README.md`, and upload that in its place.
-        let staged = await sourceVM.downloadItemsLocating(itemsToTransfer, to: tempDir, progress: progress, skipConflictCheck: true)
-
-        if let progress {
-            progress.downloadEndTime = Date()
-            // Many providers fall back to the non-streaming default of
-            // `downloadFile`, which never calls `onBytes`. Without this
-            // top-up `downloadBytes` stays at 0 and the dual-phase
-            // fraction pegs at 50% after upload — visible as "Done at 50%".
-            if progress.downloadBytes < expectedBytes {
-                progress.addDownloadBytes(expectedBytes - progress.downloadBytes)
-            }
-        }
-
-        // Phase 2: Upload. Items that replace something are passed along so
-        // the old copy stays until the new one has landed.
-        let conflictPool = targetExistingItems ?? targetVM.items
-        var replacing: [String: CloudFileItem] = [:]
-
-        // Build local URLs for upload, renaming "keepBoth" items
-        let existingNames = Set(conflictPool.map(\.name))
-        let localURLs: [URL] = itemsToTransfer.compactMap { item -> URL? in
-            guard let landed = staged[item.id] else { return nil }
-            let url = landed.url
-            // Staged as "name (2)" next to a sibling of the same name: it
-            // goes up under that name, and replaces nothing.
-            if landed.renamedForClash { return url }
-
-            if resolutionByName[item.name] == .replace,
-               let existing = conflictPool.first(where: { $0.name == item.name }) {
-                replacing[url.lastPathComponent] = existing
-            }
-
-            // For keepBoth, rename the local temp file to a unique name
-            if resolutionByName[item.name] == .keepBoth {
-                let uniqueName = CloudFileManagerViewModel.uniqueCloudName(for: url.lastPathComponent, existing: existingNames)
-                let renamedURL = tempDir.appendingPathComponent(uniqueName)
-                do {
-                    try FileManager.default.moveItem(at: url, to: renamedURL)
-                    return renamedURL
-                } catch {
-                    return url
-                }
-            }
-            return url
-        }
-
-        if let progress {
-            progress.currentPhase = .uploading
-            progress.completedItems = 0
-            progress.clearCurrentFile()
-            progress.uploadStartTime = Date()
-        }
-
-        // Upload with conflict check skipped — we already handled conflicts
-        await targetVM.uploadFiles(from: localURLs, toPath: targetSubfolderPath, progress: progress, skipConflictCheck: true, replacing: replacing)
-
-        if let progress {
-            progress.uploadEndTime = Date()
-            // Mirror the download top-up: providers without streaming
-            // uploads would leave uploadBytes at 0.
-            if progress.uploadBytes < expectedBytes {
-                progress.addUploadBytes(expectedBytes - progress.uploadBytes)
-            }
-            progress.totalBytes = progress.downloadBytes + progress.uploadBytes
-        }
-
-        if deleteFromSource {
-            // Only what actually arrived at the destination: the loop above
-            // records per-item outcomes, and a failure, a skip or a cancel
-            // all leave sources that were never transferred.
-            let landed = progress?.succeededNames ?? []
-            let transferred = itemsToTransfer.filter { landed.contains($0.name) }
-            if !transferred.isEmpty {
-                await sourceVM.deleteItems(transferred)
-                await sourceVM.loadDirectory()
-            }
-        }
-
-        if let progress {
-            progress.endTime = Date()
-            progress.isComplete = true
-        }
+        await CloudToCloudTransfer.run(
+            items: items, from: sourceVM, to: targetVM,
+            targetSubfolderPath: targetSubfolderPath,
+            progress: progress, deleteFromSource: deleteFromSource
+        )
     }
 
     /// Top-aligned error banner shown in place of the file list when a

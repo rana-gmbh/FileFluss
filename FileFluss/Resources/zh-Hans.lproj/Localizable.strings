@@ -1319,3 +1319,45 @@
 /* Trash refused for an iCloud Drive item */
 "FileFluss isn't allowed to use the iCloud Drive Trash" = "FileFluss 无权使用 iCloud 云盘废纸篓";
 "%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "%@ 存储在 iCloud 云盘中（与 iCloud 同步时，你的桌面和文稿文件夹也在其中），因此会被移到 iCloud 云盘废纸篓，而 macOS 不允许 FileFluss 这样做。请在“系统设置 → 隐私与安全性 → 文件和文件夹”中允许 FileFluss 访问 iCloud 云盘，或授予其“完全磁盘访问权限”；之后可能需要重新启动 FileFluss。如果访达也无法将其移到废纸篓，则原因不在 FileFluss。";
+
+/* 115 cloud: sign-in and errors */
+"The sign-in was declined in the 115 app." = "登录已在 115 App 中被拒绝。";
+"The QR code expired before it was confirmed. Try again for a new one." = "二维码在确认之前已过期。请重试以获取新的二维码。";
+"115 reported error %@." = "115 报告了错误 %@。";
+"115 didn't give a download link for this file." = "115 没有为此文件提供下载链接。";
+"115 didn't accept the upload." = "115 未接受此次上传。";
+"115 didn't give upload credentials." = "115 没有提供上传凭证。";
+"The root folder can't be deleted." = "无法删除根文件夹。";
+"115 reported the copy as done, but it isn't in the target folder." = "115 报告复制已完成，但目标文件夹中没有该副本。";
+
+/* 115 cloud: add and edit account */
+"Open the 115 app, scan this QR code and confirm the sign-in there." = "打开 115 App，扫描此二维码并在其中确认登录。";
+"115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." = "115 使用二维码登录：点按“连接”，然后用手机上的 115 App 扫描二维码并确认。";
+"Open Platform AppID (optional)" = "开放平台 AppID（可选）";
+"With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do." = "使用 115 开放平台的 AppID 时，FileFluss 会使用 115 的官方接口。留空则以 115 自家 App 的方式登录。";
+"Open 115 Open Platform" = "打开 115 开放平台";
+"115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." = "115 使用二维码登录。点按“重新授权”获取新的二维码，然后用 115 App 扫描并确认。";
+
+/* IDrive: title of the window showing IDrive's login page */
+"Sign in to IDrive" = "登录 IDrive";
+
+/* IDrive: add-account sheet */
+"IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." = "IDrive 在其自己的网站上登录：点击“连接”，然后在打开的窗口中登录 IDrive。FileFluss 使用你的 IDrive Cloud Drive。";
+
+/* IDrive: while the login window is open */
+"Sign in to IDrive in the window that opened. FileFluss continues once you're signed in." = "请在打开的窗口中登录 IDrive。登录后 FileFluss 会继续。";
+
+/* IDrive: edit-account sheet */
+"IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." = "IDrive 在其自己的网站上登录。点击“重新授权”，然后在打开的窗口中登录 IDrive。";
+
+/* IDrive error */
+"IDrive didn't say which server holds your Cloud Drive." = "IDrive 未说明你的 Cloud Drive 位于哪台服务器。";
+
+/* IDrive error */
+"This IDrive account has been cancelled." = "此 IDrive 账户已被取消。";
+
+/* IDrive error */
+"IDrive reported an error." = "IDrive 报告了一个错误。";
+
+/* IDrive error */
+"IDrive didn't accept the upload." = "IDrive 未接受此次上传。";

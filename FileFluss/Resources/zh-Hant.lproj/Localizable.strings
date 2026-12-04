@@ -1319,3 +1319,45 @@
 /* Trash refused for an iCloud Drive item */
 "FileFluss isn't allowed to use the iCloud Drive Trash" = "FileFluss 無權使用 iCloud 雲碟垃圾桶";
 "%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "%@ 儲存在 iCloud 雲碟中（與 iCloud 同步時，你的桌面和文件檔案夾也在其中），因此會被移到 iCloud 雲碟垃圾桶，而 macOS 不允許 FileFluss 這樣做。請在「系統設定 → 隱私權與安全性 → 檔案和檔案夾」中允許 FileFluss 取用 iCloud 雲碟，或授予其「完全取用磁碟」；之後可能需要重新啟動 FileFluss。如果 Finder 也無法將其移到垃圾桶，則原因不在 FileFluss。";
+
+/* 115 cloud: sign-in and errors */
+"The sign-in was declined in the 115 app." = "登入已在 115 App 中被拒絕。";
+"The QR code expired before it was confirmed. Try again for a new one." = "QR 碼在確認之前已過期。請重試以取得新的 QR 碼。";
+"115 reported error %@." = "115 回報了錯誤 %@。";
+"115 didn't give a download link for this file." = "115 沒有為此檔案提供下載連結。";
+"115 didn't accept the upload." = "115 未接受此次上傳。";
+"115 didn't give upload credentials." = "115 沒有提供上傳憑證。";
+"The root folder can't be deleted." = "無法刪除根資料夾。";
+"115 reported the copy as done, but it isn't in the target folder." = "115 回報複製已完成，但目標資料夾中沒有該副本。";
+
+/* 115 cloud: add and edit account */
+"Open the 115 app, scan this QR code and confirm the sign-in there." = "開啟 115 App，掃描此 QR 碼並在其中確認登入。";
+"115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." = "115 使用 QR 碼登入：按一下「連接」，然後用手機上的 115 App 掃描 QR 碼並確認。";
+"Open Platform AppID (optional)" = "開放平台 AppID（選填）";
+"With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do." = "使用 115 開放平台的 AppID 時，FileFluss 會使用 115 的官方介面。留空則以 115 自家 App 的方式登入。";
+"Open 115 Open Platform" = "開啟 115 開放平台";
+"115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." = "115 使用 QR 碼登入。按一下「重新授權」取得新的 QR 碼，然後用 115 App 掃描並確認。";
+
+/* IDrive: title of the window showing IDrive's login page */
+"Sign in to IDrive" = "登入 IDrive";
+
+/* IDrive: add-account sheet */
+"IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." = "IDrive 在其自己的網站上登入：按一下「連接」，然後在開啟的視窗中登入 IDrive。FileFluss 使用你的 IDrive Cloud Drive。";
+
+/* IDrive: while the login window is open */
+"Sign in to IDrive in the window that opened. FileFluss continues once you're signed in." = "請在開啟的視窗中登入 IDrive。登入後 FileFluss 會繼續。";
+
+/* IDrive: edit-account sheet */
+"IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." = "IDrive 在其自己的網站上登入。按一下「重新授權」，然後在開啟的視窗中登入 IDrive。";
+
+/* IDrive error */
+"IDrive didn't say which server holds your Cloud Drive." = "IDrive 未說明你的 Cloud Drive 位於哪台伺服器。";
+
+/* IDrive error */
+"This IDrive account has been cancelled." = "此 IDrive 帳戶已被取消。";
+
+/* IDrive error */
+"IDrive reported an error." = "IDrive 回報了一個錯誤。";
+
+/* IDrive error */
+"IDrive didn't accept the upload." = "IDrive 未接受此次上傳。";

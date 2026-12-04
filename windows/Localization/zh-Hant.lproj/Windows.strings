@@ -655,3 +655,6 @@
 "Blue" = "藍色";
 "Purple" = "紫色";
 "Gray" = "灰色";
+
+/* IDrive sign-in window (WebView2) */
+"This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "此登入需要 Microsoft Edge WebView2 Runtime，但這台電腦上未安裝。請從 Microsoft 網站安裝後再試一次。";

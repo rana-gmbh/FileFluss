@@ -8,7 +8,7 @@ extension CloudProviderType {
     public var hasLastingItemIDs: Bool {
         switch self {
         case .pCloud, .kDrive, .oneDrive, .googleDrive, .googleDrivePicker,
-             .dropbox, .mega, .filen, .internxt, .terabox:
+             .dropbox, .mega, .filen, .internxt, .terabox, .cloud115:
             return true
         default:
             return false

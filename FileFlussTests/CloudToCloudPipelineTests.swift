@@ -1,0 +1,389 @@
+import Testing
+import Foundation
+import FileFlussCore
+@testable import FileFluss
+
+// MARK: - The prefetcher on its own
+
+@Suite("Downloads run ahead of the uploads, within limits")
+struct DownloadPrefetcherTests {
+
+    /// Writes "file <index>" after a short pause, counting calls.
+    private static func fetcher(
+        delay: Duration = .milliseconds(5),
+        failing: Set<Int> = [],
+        hangFrom: Int? = nil
+    ) -> DownloadPrefetcher.Fetch {
+        { index, folder in
+            if let hangFrom, index >= hangFrom {
+                // Holds until cancelled, like a stalled connection.
+                try await Task.sleep(for: .seconds(60))
+            }
+            try await Task.sleep(for: delay)
+            if failing.contains(index) { throw CloudProviderError.serverError(503) }
+            let url = folder.appendingPathComponent("file-\(index).txt")
+            try Data("file \(index)".utf8).write(to: url)
+            return url
+        }
+    }
+
+    private func leftovers(in folder: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+    }
+
+    @Test("Files come out in order, and no more run or wait than allowed")
+    func orderAndLimits() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: Array(repeating: 10, count: 12),
+            stagingDirectory: staging,
+            limits: .init(concurrentDownloads: 2, filesAhead: 3, bytesAhead: 1_000),
+            fetch: Self.fetcher()
+        )
+        await queue.start()
+        for index in 0..<12 {
+            let url = try await queue.take(index)
+            #expect(read(url) == "file \(index)")
+            await queue.release(index)
+            #expect(!FileManager.default.fileExists(atPath: url.path), "a released file is deleted at once")
+        }
+        #expect(await queue.peakConcurrentDownloads <= 2)
+        #expect(await queue.peakHeldFiles <= 3)
+        await queue.shutDown()
+        #expect(leftovers(in: staging).isEmpty)
+    }
+
+    @Test("The byte allowance caps what is staged; a bigger file still goes, alone")
+    func byteAllowance() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: [100, 100, 100, 100, 900, 100],
+            stagingDirectory: staging,
+            limits: .init(concurrentDownloads: 4, filesAhead: 10, bytesAhead: 250),
+            fetch: Self.fetcher()
+        )
+        await queue.start()
+        for index in 0..<6 {
+            _ = try await queue.take(index)
+            await queue.release(index)
+        }
+        #expect(await queue.peakHeldFiles <= 2)
+        await queue.shutDown()
+    }
+
+    @Test("A failed download is reported for that file only")
+    func failureIsPerFile() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: [1, 1, 1, 1],
+            stagingDirectory: staging,
+            limits: .init(concurrentDownloads: 2, filesAhead: 4, bytesAhead: 100),
+            fetch: Self.fetcher(failing: [1])
+        )
+        await queue.start()
+        _ = try await queue.take(0)
+        await queue.release(0)
+        await #expect(throws: CloudProviderError.self) { try await queue.take(1) }
+        let third = try await queue.take(2)
+        #expect(read(third) == "file 2")
+        await queue.release(2)
+        await queue.shutDown()
+        #expect(leftovers(in: staging).isEmpty)
+    }
+
+    @Test("Asking for a later file gives up the ones skipped")
+    func skippedFilesAreDiscarded() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: Array(repeating: 1, count: 6),
+            stagingDirectory: staging,
+            limits: .init(concurrentDownloads: 2, filesAhead: 3, bytesAhead: 100),
+            fetch: Self.fetcher()
+        )
+        await queue.start()
+        // Files 0–3 belong to an item that failed; 4 is the next one's.
+        let url = try await queue.take(4)
+        #expect(read(url) == "file 4")
+        await queue.release(4)
+        // Only file 5 can be left now, and it is the next to be asked for.
+        let last = try await queue.take(5)
+        await queue.release(5)
+        #expect(read(last) == nil)
+        await queue.shutDown()
+        #expect(leftovers(in: staging).isEmpty)
+    }
+
+    @Test("Shutting down part way stops the downloads and leaves nothing staged")
+    func shutDownCleansUp() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: Array(repeating: 1, count: 6),
+            stagingDirectory: staging,
+            limits: .init(concurrentDownloads: 3, filesAhead: 6, bytesAhead: 100),
+            fetch: Self.fetcher(hangFrom: 2)
+        )
+        await queue.start()
+        _ = try await queue.take(0)
+        // File 1 is staged and never taken; 2 and 3 hang mid-download.
+        try await Task.sleep(for: .milliseconds(50))
+        let waiting = Task { try await queue.take(2) }
+        try await Task.sleep(for: .milliseconds(20))
+        await queue.shutDown()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+        await #expect(throws: CancellationError.self) { try await queue.take(3) }
+        #expect(leftovers(in: staging).isEmpty)
+    }
+
+    @Test("A cancelled consumer stops waiting")
+    func cancelledTake() async throws {
+        let staging = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let queue = DownloadPrefetcher(
+            sizes: [1],
+            stagingDirectory: staging,
+            fetch: Self.fetcher(hangFrom: 0)
+        )
+        await queue.start()
+        let waiting = Task { try await queue.take(0) }
+        try await Task.sleep(for: .milliseconds(20))
+        waiting.cancel()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+        await queue.shutDown()
+        #expect(leftovers(in: staging).isEmpty)
+    }
+}
+
+// MARK: - A transfer between two accounts
+
+@MainActor
+@Suite("A transfer between two accounts uploads as files come down", .serialized)
+struct CloudToCloudPipelineTests {
+
+    private static func file(_ path: String, size: Int64) -> CloudFileItem {
+        CloudFileItem(id: path, name: (path as NSString).lastPathComponent, path: path, isDirectory: false, size: size, modificationDate: Date(timeIntervalSince1970: 1_000), checksum: nil)
+    }
+
+    private static func folder(_ path: String) -> CloudFileItem {
+        CloudFileItem(id: path, name: (path as NSString).lastPathComponent, path: path, isDirectory: true, size: 0, modificationDate: Date(timeIntervalSince1970: 1_000), checksum: nil)
+    }
+
+    /// Runs a transfer the way the panels do, with small limits and its own
+    /// staging prefix. Returns whether anything with that prefix was left.
+    private func transfer(
+        _ items: [CloudFileItem],
+        from source: FakeProvider,
+        to target: FakeProvider,
+        into path: String = "/",
+        move: Bool = false,
+        limits: DownloadPrefetcher.Limits = .init(concurrentDownloads: 1, filesAhead: 2, bytesAhead: 1_000_000),
+        progress: TransferProgress
+    ) async throws -> Bool {
+        let prefix = "c2c-test-\(UUID().uuidString)"
+        let savedLimits = CloudToCloudTransfer.limits
+        let savedPrefix = CloudToCloudTransfer.stagingPrefix
+        CloudToCloudTransfer.limits = limits
+        CloudToCloudTransfer.stagingPrefix = prefix
+        defer {
+            CloudToCloudTransfer.limits = savedLimits
+            CloudToCloudTransfer.stagingPrefix = savedPrefix
+        }
+        try await withAccount(source) { sourceId in
+            try await withAccount(target) { targetId in
+                let sourceVM = CloudFileManagerViewModel(accountId: sourceId)
+                let targetVM = CloudFileManagerViewModel(accountId: targetId)
+                progress.task = Task {
+                    await CloudToCloudTransfer.run(items: items, from: sourceVM, to: targetVM, targetSubfolderPath: path, progress: progress, deleteFromSource: move)
+                }
+                await progress.task?.value
+            }
+        }
+        let base = StagingLocation.base()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? []
+        return names.contains { $0.hasPrefix(prefix) }
+    }
+
+    @Test("The first upload starts before the last download has finished")
+    func uploadsOverlapDownloads() async throws {
+        let log = EventLog()
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.log = log
+        target.log = log
+        let names = ["a.txt", "b.txt", "c.txt", "d.txt"]
+        for name in names { source.put("/\(name)", "content of \(name)") }
+        // The last download waits until something has gone up. Downloading
+        // everything first would hold it the full five seconds instead.
+        source.beforeDownload = { path in
+            guard path == "/d.txt" else { return }
+            for _ in 0..<500 where !log.contains(prefix: "up:") {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+
+        let progress = TransferProgress(operation: "Copying", totalItems: names.count)
+        let leftovers = try await transfer(names.map { Self.file("/\($0)", size: Int64("content of \($0)".utf8.count)) }, from: source, to: target, progress: progress)
+
+        let firstUpload = try #require(log.index(of: "up:/a.txt"))
+        let lastDownload = try #require(log.index(of: "downloaded:/d.txt"))
+        #expect(firstUpload < lastDownload)
+        for name in names { #expect(target.text("/\(name)") == "content of \(name)") }
+        #expect(progress.succeededNames == Set(names))
+        #expect(progress.isComplete && progress.completedCleanly)
+        #expect(progress.downloadStartTime != nil && progress.uploadStartTime != nil)
+        #expect(progress.downloadBytes == progress.expectedBytesDownload)
+        #expect(progress.uploadBytes == progress.expectedBytesUpload)
+        #expect(progress.totalFiles == 4)
+        #expect(progress.fraction == 1)
+        #expect(!leftovers, "nothing stays in staging")
+    }
+
+    @Test("Folders are created before the files that go in them")
+    func foldersFirst() async throws {
+        let log = EventLog()
+        let source = FakeProvider()
+        let target = FakeProvider()
+        target.log = log
+        source.addFolder("/tree")
+        source.addFolder("/tree/sub")
+        source.addFolder("/tree/empty")
+        source.put("/tree/a.txt", "a")
+        source.put("/tree/sub/b.txt", "b")
+
+        let progress = TransferProgress(operation: "Copying", totalItems: 1)
+        let leftovers = try await transfer([Self.folder("/tree")], from: source, to: target, progress: progress)
+
+        let entries = log.all
+        let root = try #require(entries.firstIndex(of: "mkdir:/tree"))
+        let sub = try #require(entries.firstIndex(of: "mkdir:/tree/sub"))
+        #expect(entries.contains("mkdir:/tree/empty"))
+        #expect(root < (entries.firstIndex(of: "up:/tree/a.txt") ?? -1))
+        #expect(sub < (entries.firstIndex(of: "up:/tree/sub/b.txt") ?? -1))
+        #expect(target.text("/tree/a.txt") == "a")
+        #expect(target.text("/tree/sub/b.txt") == "b")
+        #expect(progress.succeededNames == ["tree"])
+        #expect(progress.transferredFolderNames == ["tree"])
+        #expect(!leftovers)
+    }
+
+    @Test("A download failing part way fails its item only; a move keeps that source")
+    func failurePartWay() async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.addFolder("/photos")
+        for index in 1...5 { source.put("/photos/\(index).jpg", "photo \(index)") }
+        source.put("/z.txt", "zed")
+        source.failDownload(of: "/photos/3.jpg")
+
+        let progress = TransferProgress(operation: "Moving", totalItems: 2)
+        let leftovers = try await transfer(
+            [Self.folder("/photos"), Self.file("/z.txt", size: 3)],
+            from: source, to: target, move: true, progress: progress
+        )
+
+        #expect(progress.succeededNames == ["z.txt"])
+        #expect(progress.failureCount == 1)
+        #expect(progress.itemResults.first { $0.name == "photos" }?.status == .failed)
+        #expect(target.text("/z.txt") == "zed")
+        // The failed folder's source is all still there; the file that made
+        // it across was moved.
+        for index in 1...5 { #expect(source.text("/photos/\(index).jpg") == "photo \(index)") }
+        #expect(source.text("/z.txt") == nil)
+        #expect(!leftovers, "the files staged for the failed folder were deleted")
+    }
+
+    @Test("An upload failing part way fails its item, and the rest go on")
+    func uploadFailure() async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.put("/a.txt", "a")
+        source.put("/bad.txt", "b")
+        source.put("/c.txt", "c")
+        target.failUploads(named: "bad.txt")
+
+        let progress = TransferProgress(operation: "Copying", totalItems: 3)
+        let leftovers = try await transfer(
+            ["/a.txt", "/bad.txt", "/c.txt"].map { Self.file($0, size: 1) },
+            from: source, to: target, progress: progress
+        )
+        #expect(progress.succeededNames == ["a.txt", "c.txt"])
+        #expect(progress.failureCount == 1)
+        #expect(target.text("/c.txt") == "c")
+        #expect(!leftovers)
+    }
+
+    @Test("Cancelling part way stops, deletes nothing at the source, and cleans up")
+    func cancelPartWay() async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        let names = (1...6).map { "f\($0).txt" }
+        for name in names { source.put("/\(name)", name) }
+        let progress = TransferProgress(operation: "Moving", totalItems: names.count)
+        // The fourth download cancels the transfer and then stalls, as a
+        // slow connection would while the user presses Stop.
+        source.beforeDownload = { path in
+            guard path == "/f4.txt" else { return }
+            await MainActor.run { progress.cancel() }
+            try? await Task.sleep(for: .seconds(30))
+        }
+
+        let leftovers = try await transfer(
+            names.map { Self.file("/\($0)", size: Int64($0.count)) },
+            from: source, to: target, move: true,
+            limits: .init(concurrentDownloads: 2, filesAhead: 3, bytesAhead: 1_000),
+            progress: progress
+        )
+
+        #expect(progress.isComplete)
+        #expect(progress.isCancelled)
+        #expect(target.text("/f6.txt") == nil)
+        // Only what arrived was moved; everything else is still at the source.
+        let moved = progress.succeededNames
+        #expect(moved.count < names.count)
+        for name in names {
+            if moved.contains(name) {
+                #expect(target.text("/\(name)") == name)
+                #expect(source.text("/\(name)") == nil)
+            } else {
+                #expect(source.text("/\(name)") == name)
+            }
+        }
+        #expect(!leftovers)
+    }
+
+    @Test("Replace swaps in the new copy; Skip leaves the old one alone")
+    func conflicts() async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.put("/a.txt", "new a")
+        source.put("/b.txt", "new b")
+        target.put("/a.txt", "old a")
+        target.put("/b.txt", "old b")
+
+        let answerer = Task { @MainActor in
+            while !Task.isCancelled {
+                if let pending = ConflictPrompter.shared.current {
+                    let choice: ConflictChoice = pending.conflict.source.name == "a.txt" ? .replace : .skip
+                    ConflictPrompter.shared.resolve(ConflictResolution(choice: choice, applyToAll: false))
+                }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        defer { answerer.cancel() }
+
+        let progress = TransferProgress(operation: "Copying", totalItems: 2)
+        let leftovers = try await transfer(
+            [Self.file("/a.txt", size: 5), Self.file("/b.txt", size: 5)],
+            from: source, to: target, progress: progress
+        )
+        #expect(target.text("/a.txt") == "new a")
+        #expect(target.text("/b.txt") == "old b")
+        #expect(target.allPaths == ["/a.txt", "/b.txt"], "no temporary copy left behind")
+        #expect(progress.succeededNames == ["a.txt"])
+        #expect(!leftovers)
+    }
+}

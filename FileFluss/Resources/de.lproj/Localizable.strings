@@ -1319,3 +1319,45 @@
 /* Trash refused for an iCloud Drive item */
 "FileFluss isn't allowed to use the iCloud Drive Trash" = "FileFluss darf den iCloud Drive-Papierkorb nicht verwenden";
 "%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "%@ liegt in iCloud Drive – so wie dein Schreibtisch und dein Dokumente-Ordner, wenn sie mit iCloud synchronisiert werden – und kommt deshalb in den Papierkorb von iCloud Drive. macOS hat FileFluss das nicht erlaubt. Erlaube FileFluss den Zugriff auf iCloud Drive unter Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner, oder erteile ihm dort den Festplattenvollzugriff; danach muss FileFluss eventuell neu gestartet werden. Kann auch der Finder das Objekt nicht in den Papierkorb legen, liegt die Ursache außerhalb von FileFluss.";
+
+/* 115 cloud: sign-in and errors */
+"The sign-in was declined in the 115 app." = "Die Anmeldung wurde in der 115-App abgelehnt.";
+"The QR code expired before it was confirmed. Try again for a new one." = "Der QR-Code ist abgelaufen, bevor er bestätigt wurde. Versuche es erneut, um einen neuen zu erhalten.";
+"115 reported error %@." = "115 hat den Fehler %@ gemeldet.";
+"115 didn't give a download link for this file." = "115 hat für diese Datei keinen Download-Link geliefert.";
+"115 didn't accept the upload." = "115 hat den Upload nicht angenommen.";
+"115 didn't give upload credentials." = "115 hat keine Zugangsdaten für den Upload geliefert.";
+"The root folder can't be deleted." = "Der oberste Ordner kann nicht gelöscht werden.";
+"115 reported the copy as done, but it isn't in the target folder." = "115 hat die Kopie als erledigt gemeldet, aber sie ist nicht im Zielordner.";
+
+/* 115 cloud: add and edit account */
+"Open the 115 app, scan this QR code and confirm the sign-in there." = "Öffne die 115-App, scanne diesen QR-Code und bestätige dort die Anmeldung.";
+"115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." = "115 meldet sich mit einem QR-Code an: Klicke auf „Verbinden“, scanne den Code dann mit der 115-App auf deinem Handy und bestätige.";
+"Open Platform AppID (optional)" = "AppID der Open Platform (optional)";
+"With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do." = "Mit einer AppID aus der Open Platform von 115 nutzt FileFluss die offizielle Schnittstelle von 115. Lass das Feld leer, um dich so anzumelden wie die Apps von 115 selbst.";
+"Open 115 Open Platform" = "Open Platform von 115 öffnen";
+"115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." = "115 meldet sich mit einem QR-Code an. Klicke auf „Neu autorisieren“, um einen neuen Code zu erhalten, scanne ihn dann mit der 115-App und bestätige.";
+
+/* IDrive: title of the window showing IDrive's login page */
+"Sign in to IDrive" = "Bei IDrive anmelden";
+
+/* IDrive: add-account sheet */
+"IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." = "IDrive meldet dich auf seiner eigenen Website an: Klicke auf „Verbinden“ und melde dich dann im sich öffnenden Fenster bei IDrive an. FileFluss arbeitet mit deinem IDrive Cloud Drive.";
+
+/* IDrive: while the login window is open */
+"Sign in to IDrive in the window that opened. FileFluss continues once you're signed in." = "Melde dich im geöffneten Fenster bei IDrive an. FileFluss macht weiter, sobald du angemeldet bist.";
+
+/* IDrive: edit-account sheet */
+"IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." = "IDrive meldet dich auf seiner eigenen Website an. Klicke auf „Neu autorisieren“ und melde dich dann im sich öffnenden Fenster bei IDrive an.";
+
+/* IDrive error */
+"IDrive didn't say which server holds your Cloud Drive." = "IDrive hat nicht mitgeteilt, auf welchem Server dein Cloud Drive liegt.";
+
+/* IDrive error */
+"This IDrive account has been cancelled." = "Dieses IDrive-Konto wurde gekündigt.";
+
+/* IDrive error */
+"IDrive reported an error." = "IDrive hat einen Fehler gemeldet.";
+
+/* IDrive error */
+"IDrive didn't accept the upload." = "IDrive hat den Upload nicht angenommen.";

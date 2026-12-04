@@ -104,4 +104,16 @@ public sealed class ScriptedConnectPrompt : IConnectPrompt
     }
 
     public Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken) => until;
+
+    /// <summary>What the web sign-in window "reads" from the page; null as if the window was closed.</summary>
+    public string? WebSignInResult { get; set; }
+
+    /// <summary>Every web sign-in asked for, in order.</summary>
+    public List<WebSignInRequest> WebSignIns { get; } = [];
+
+    public Task<string?> SignInOnWebPageAsync(WebSignInRequest request, CancellationToken cancellationToken)
+    {
+        WebSignIns.Add(request);
+        return Task.FromResult(WebSignInResult);
+    }
 }

@@ -285,7 +285,7 @@ struct TransferDetailsView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 if transfer.isCloudToCloud {
-                    Text(transfer.currentPhase == .downloading
+                    Text((transfer.currentFilePhase ?? transfer.currentPhase) == .downloading
                          ? L10n.text("Downloading")
                          : L10n.text("Uploading"))
                         .font(.caption2)

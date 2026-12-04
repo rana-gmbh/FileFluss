@@ -13,6 +13,12 @@ final class SyncViewModel {
     var teraboxQRImageData: Data?
     var isAuthenticatingTeraBox: Bool = false
 
+    // 115 QR sign-in state: the code to scan while we wait for the 115 app.
+    var cloud115QRImageData: Data?
+    var isAuthenticatingCloud115: Bool = false
+    /// IDrive's sign-in window is open.
+    var isAuthenticatingIDrive: Bool = false
+
     // OneDrive OAuth state
     var isAuthenticatingOneDrive: Bool = false
 
@@ -696,6 +702,59 @@ final class SyncViewModel {
         }
     }
 
+    /// 115's QR sign-in: shows a code for the 115 app, waits for it to be
+    /// confirmed there, and adds the account. With an AppID it goes through
+    /// 115's Open Platform; without, the way 115's own apps sign in.
+    func connectCloud115(appID: String) async {
+        authError = nil
+        cloud115QRImageData = nil
+        isAuthenticatingCloud115 = true
+        defer { isAuthenticatingCloud115 = false; cloud115QRImageData = nil }
+
+        let account = CloudAccount(providerType: .cloud115)
+        let provider = Cloud115Provider(accountId: account.id)
+        do {
+            let qr = try await provider.beginQRLogin(appID: appID)
+            cloud115QRImageData = qr.imageData
+            let credentials = try await provider.completeQRLogin(qr)
+            var connectedAccount = account
+            let name = credentials.userName.isEmpty ? credentials.userID : credentials.userName
+            if !name.isEmpty { connectedAccount.displayName = "115 (\(name))" }
+            connectedAccount.isConnected = true
+            accounts.append(connectedAccount)
+            await syncEngine.registerProvider(for: account.id, provider: provider)
+            saveAccounts()
+        } catch is CancellationError {
+            // The sheet was closed; nothing went wrong.
+        } catch {
+            authError = error.localizedDescription
+        }
+    }
+
+    /// IDrive's sign-in: IDrive's own login page in a window, where the user
+    /// signs in (captcha and all); the account is added from the sign-in it
+    /// leaves behind. Closing the window adds nothing.
+    func connectIDrive() async {
+        authError = nil
+        isAuthenticatingIDrive = true
+        defer { isAuthenticatingIDrive = false }
+        guard let token = await IDriveLoginWindow.signIn() else { return }
+
+        let account = CloudAccount(providerType: .idrive)
+        let provider = IDriveProvider(accountId: account.id)
+        do {
+            let credentials = try await provider.connect(accountToken: token)
+            var connectedAccount = account
+            if !credentials.userName.isEmpty { connectedAccount.displayName = "IDrive (\(credentials.userName))" }
+            connectedAccount.isConnected = true
+            accounts.append(connectedAccount)
+            await syncEngine.registerProvider(for: account.id, provider: provider)
+            saveAccounts()
+        } catch {
+            authError = error.localizedDescription
+        }
+    }
+
     func addICloudAccount() async {
         authError = nil
         // Disallow more than one iCloud account — they all back the same
@@ -1104,7 +1163,7 @@ final class SyncViewModel {
             return .addAgain
         case .nextCloud, .koofr, .mega, .webDAV, .sftp, .ftp, .wordpress, .gmxCloud, .s3,
              .synologyDrive, .qnap, .ugreen, .asustor, .synologyC2, .s3Compatible, .seafile,
-             .filen, .internxt, .terabox, .jottacloud, .github, .kDrive:
+             .filen, .internxt, .terabox, .jottacloud, .github, .kDrive, .cloud115, .idrive:
             return .credentials
         }
     }
@@ -1190,6 +1249,8 @@ final class SyncViewModel {
         case .googleDrivePicker: provider = GoogleDrivePickerProvider(accountId: id)
         case .github: provider = GitHubProvider(accountId: id)
         case .drime: provider = DrimeProvider(accountId: id)
+        case .cloud115: provider = Cloud115Provider(accountId: id)
+        case .idrive: provider = IDriveProvider(accountId: id)
         // A paired camera may be off or unplugged now; it's registered
         // anyway so the account is present. The IP is re-resolved lazily on
         // first use, and an unreachable camera surfaces as offline.
@@ -1589,6 +1650,41 @@ final class SyncViewModel {
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch is CancellationError {
             // The sheet was closed; nothing went wrong.
+        } catch {
+            authError = error.localizedDescription
+        }
+    }
+
+    /// 115's QR sign-in again, for the same account, with the AppID given
+    /// (empty for 115's own sign-in).
+    func updateCloud115Account(accountId: UUID, appID: String) async {
+        authError = nil
+        cloud115QRImageData = nil
+        isAuthenticatingCloud115 = true
+        defer { isAuthenticatingCloud115 = false; cloud115QRImageData = nil }
+        do {
+            let provider = Cloud115Provider(accountId: accountId)
+            let qr = try await provider.beginQRLogin(appID: appID)
+            cloud115QRImageData = qr.imageData
+            try await provider.completeQRLogin(qr)
+            await finalizeUpdate(accountId: accountId, provider: provider)
+        } catch is CancellationError {
+            // The sheet was closed; nothing went wrong.
+        } catch {
+            authError = error.localizedDescription
+        }
+    }
+
+    /// IDrive's sign-in window again, for the same account.
+    func updateIDriveAccount(accountId: UUID) async {
+        authError = nil
+        isAuthenticatingIDrive = true
+        defer { isAuthenticatingIDrive = false }
+        guard let token = await IDriveLoginWindow.signIn() else { return }
+        do {
+            let provider = IDriveProvider(accountId: accountId)
+            try await provider.connect(accountToken: token)
+            await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
             authError = error.localizedDescription
         }

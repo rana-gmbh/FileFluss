@@ -204,6 +204,10 @@ struct EditCloudAccountView: View {
             gitHubFields
         case .drime:
             drimeFields
+        case .cloud115:
+            cloud115Fields
+        case .idrive:
+            idriveFields
         }
     }
 
@@ -813,6 +817,54 @@ struct EditCloudAccountView: View {
         }
     }
 
+    private var idriveFields: some View {
+        VStack(spacing: 12) {
+            if appState.syncManager.isAuthenticatingIDrive {
+                ProgressView()
+                    .controlSize(.small)
+                LText("Sign in to IDrive in the window that opened. FileFluss continues once you're signed in.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                LText("IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var cloud115Fields: some View {
+        VStack(spacing: 12) {
+            if let qrData = appState.syncManager.cloud115QRImageData, let image = NSImage(data: qrData) {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .frame(width: 200, height: 200)
+                LText("Open the 115 app, scan this QR code and confirm the sign-in there.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                LText("115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField(L10n.text("Open Platform AppID (optional)"), text: $apiToken)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isAuthenticating)
+                LText("With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private var ftpFields: some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
@@ -872,6 +924,22 @@ struct EditCloudAccountView: View {
         switch account.providerType {
         case .iCloud, .googleDrivePicker, .gopro:
             EmptyView()
+        case .cloud115:
+            if appState.syncManager.isAuthenticatingCloud115 {
+                Button(L10n.text("Cancel Sign-In"), role: .destructive) {
+                    saveTask?.cancel()
+                    saveTask = nil
+                    isAuthenticating = false
+                }
+            } else {
+                Button(L10n.text("Re-authorize")) { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isAuthenticating)
+            }
+        case .idrive:
+            Button(L10n.text("Re-authorize")) { save() }
+                .keyboardShortcut(.defaultAction)
+                .disabled(isAuthenticating || appState.syncManager.isAuthenticatingIDrive)
         case .terabox:
             if appState.syncManager.isAuthenticatingTeraBox {
                 Button(L10n.text("Cancel Sign-In"), role: .destructive) {
@@ -937,7 +1005,7 @@ struct EditCloudAccountView: View {
     /// something — matches design decision (a) from issue follow-up.
     private var hasChanges: Bool {
         switch account.providerType {
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro:
+        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive:
             return false  // these use Re-authorize / no-op buttons
         case .jottacloud, .github, .drime:
             return !apiToken.isEmpty
@@ -1062,7 +1130,7 @@ struct EditCloudAccountView: View {
         case .drime:
             return effectiveDrimeMode == .browser
                 || !apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro:
+        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive:
             return true
         }
     }
@@ -1088,6 +1156,10 @@ struct EditCloudAccountView: View {
         s3Path = account.rootPath == "/" ? "" : String(account.rootPath.dropFirst())
         seafileAllowSelfSigned = snap.allowSelfSignedCertificate
         synologyAllowSelfSigned = snap.allowSelfSignedCertificate
+        if account.providerType == .cloud115 {
+            // Signing in again keeps the AppID unless it's changed here.
+            apiToken = Cloud115Provider.savedAppID(accountId: account.id) ?? ""
+        }
         ftpUseTLS = snap.ftpUseTLS
         ftpAllowSelfSigned = snap.allowSelfSignedCertificate
         // For SFTP, prefill from rootPath as well in case the snapshot
@@ -1252,6 +1324,13 @@ struct EditCloudAccountView: View {
                 )
             case .terabox:
                 await appState.syncManager.updateTeraBoxAccount(accountId: id)
+            case .idrive:
+                await appState.syncManager.updateIDriveAccount(accountId: id)
+            case .cloud115:
+                await appState.syncManager.updateCloud115Account(
+                    accountId: id,
+                    appID: apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+                )
             case .jottacloud:
                 await appState.syncManager.updateJottacloudAccount(
                     accountId: id,

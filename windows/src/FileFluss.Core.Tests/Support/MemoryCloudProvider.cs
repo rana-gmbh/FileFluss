@@ -91,6 +91,15 @@ public sealed class MemoryCloudProvider : CloudProvider
     /// <summary>Runs before each upload with the target path (to throw, or to change the world mid-transfer).</summary>
     public Action<string>? OnUpload { get; set; }
 
+    /// <summary>Remote paths whose download fails with a server error.</summary>
+    public HashSet<string> FailingDownloads { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Runs before each download, e.g. to hold one back until something else happened.</summary>
+    public Func<string, CancellationToken, Task>? BeforeDownload { get; set; }
+
+    /// <summary>Calls in the order they happen: "down:", "downloaded:", "up:", "mkdir:" plus the path.</summary>
+    public Action<string>? Log { get; set; }
+
     /// <summary>Set to give the account a sharing API; it builds the link for a path.</summary>
     public Func<string, CloudShareLink>? ShareLinkFactory { get; set; }
 
@@ -164,13 +173,25 @@ public sealed class MemoryCloudProvider : CloudProvider
 
     public override async Task DownloadFileAsync(string remotePath, string localPath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)
     {
+        if (BeforeDownload is { } before)
+        {
+            await before(remotePath, cancellationToken);
+        }
+
+        Log?.Invoke("down:" + remotePath);
         if (!_nodes.TryGetValue(CloudPath.Normalize(remotePath), out var node) || node.IsDirectory)
         {
             throw CloudProviderException.NotFound(remotePath);
         }
 
+        if (FailingDownloads.Contains(CloudPath.Normalize(remotePath)))
+        {
+            throw CloudProviderException.ServerError(503);
+        }
+
         await File.WriteAllBytesAsync(localPath, node.Content, cancellationToken);
         onBytes?.Invoke(node.Content.Length);
+        Log?.Invoke("downloaded:" + remotePath);
     }
 
     public override async Task UploadFileAsync(string localPath, string remotePath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)
@@ -182,6 +203,7 @@ public sealed class MemoryCloudProvider : CloudProvider
         }
 
         OnUpload?.Invoke(remotePath);
+        Log?.Invoke("up:" + remotePath);
         var bytes = await File.ReadAllBytesAsync(localPath, cancellationToken);
         if (TruncatingUploads.Contains(CloudPath.Name(remotePath)))
         {
@@ -211,6 +233,7 @@ public sealed class MemoryCloudProvider : CloudProvider
 
     public override Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
     {
+        Log?.Invoke("mkdir:" + path);
         AddFolder(path);
         return Task.CompletedTask;
     }

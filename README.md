@@ -38,6 +38,8 @@ Connect once in Settings → Cloud Accounts and the account appears in both pane
 - Internxt (internxt.com — end-to-end encrypted)
 - Jottacloud (jottacloud.com)
 - Drime (drime.cloud — French cloud storage)
+- 115 (115.com — sign in by scanning a QR code in the 115 app)
+- IDrive (idrive.com Cloud Drive — sign in on IDrive's own login page)
 - NextCloud
 - Seafile
 - Synology Drive
