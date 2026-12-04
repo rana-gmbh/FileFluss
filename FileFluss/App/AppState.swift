@@ -2379,7 +2379,7 @@ final class TransferProgress: Identifiable {
     func addDownloadBytes(_ delta: Int64) {
         guard delta > 0 else { return }
         downloadBytes += delta
-        creditCurrentFile(delta)
+        if currentFileCountsDownloads { creditCurrentFile(delta) }
     }
 
     func addUploadBytes(_ delta: Int64) {
@@ -2395,6 +2395,14 @@ final class TransferProgress: Identifiable {
     /// is how the UI knows not to draw a per-file bar.
     var currentFileSize: Int64 = 0
     var currentFileBytes: Int64 = 0
+    /// Off for a transfer between two accounts, where the next files are
+    /// downloading while the current one uploads: their bytes are not this
+    /// file's.
+    @ObservationIgnored var currentFileCountsDownloads = true
+    /// What is happening to the current file, where that differs from the
+    /// transfer's phase: between two accounts the next file can be coming
+    /// down while the transfer as a whole is uploading. Nil: the phase says.
+    var currentFilePhase: TransferPhase?
 
     /// Bytes per second over the last few seconds — what "current speed"
     /// means to someone watching. `averageSpeed` covers the whole transfer

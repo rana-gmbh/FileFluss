@@ -13,9 +13,10 @@ using FileFluss.Core.Tests.Support;
 
 namespace FileFluss.Core.Tests.Providers;
 
+/// <summary>TeraBox through its website (macOS <c>TeraBoxTests</c>).</summary>
 public sealed class TeraBoxProviderTests : IDisposable
 {
-    private static readonly TeraBoxAppCredentials App = new("cid", "csecret", "psecret");
+    private const string Origin = "https://www.terabox.test";
 
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly MemoryCredentialStore _store = new();
@@ -28,361 +29,437 @@ public sealed class TeraBoxProviderTests : IDisposable
 
     private string Key => $"terabox.{_accountId}";
 
-    private TeraBoxProvider SignedIn(DateTimeOffset? expiresAt = null)
+    // MARK: - Fixtures
+
+    /// <summary>The drive page as TeraBox serves it to someone signed in, cut to what the client reads.</summary>
+    private static string DrivePage(string jsToken = "ABC123", string bdstoken = "bds", string? origin = null, string prefix = "www")
     {
-        _store.Save(Key, new TeraBoxCredentials("AT", "RT", expiresAt ?? DateTimeOffset.UtcNow.AddDays(1), "api.terabox.test", "up.terabox.test", 12345));
-        return new TeraBoxProvider(_accountId, _store, _http, App) { Delay = (_, _) => Task.CompletedTask };
+        var domain = origin is null
+            ? $"\"urlDomainPrefix\":\"{prefix}\","
+            : $"\"newDomain\":{{\"origin\":\"{origin}\",\"host\":\"x\",\"urlDomainPrefix\":\"{prefix}\"}},";
+        return $"<script>var templateData = {{\"bdstoken\":\"{bdstoken}\",\"pcftoken\":\"p\",{domain}\"jsToken\":\"function%20fn%28a%29%7Bwindow.jsToken%20%3D%20a%7D%3Bfn%28%22{jsToken}%22%29\"}};</script>";
     }
 
-    private sealed class RecordingPrompt : IConnectPrompt
+    private static string Entry(string name, string folder = "/", bool isDir = false, long size = 10)
     {
-        public List<(byte[] Png, string Caption)> Images { get; } = [];
+        var path = folder == "/" ? $"/{name}" : $"{folder}/{name}";
+        return $$"""{"server_filename":"{{name}}","path":"{{path}}","isdir":{{(isDir ? 1 : 0)}},"size":{{size}},"fs_id":1,"server_mtime":1700000000,"local_mtime":1600000000}""";
+    }
 
-        public bool Dismiss { get; init; }
+    private static TeraBoxCredentials SignIn() => new()
+    {
+        Origin = Origin,
+        Cookies = new Dictionary<string, string> { ["ndus"] = "session", ["browserid"] = "b" },
+    };
 
-        public void ShowStatus(string? message)
+    private FakeHttpHandler WithDrivePage(string? page = null)
+        => _http.OnText(HttpMethod.Get, $"{Origin}/main", page ?? DrivePage(), mediaType: "text/html");
+
+    private TeraBoxApiClient Client() => new(_http.CreateClient(), SignIn()) { Delay = (_, _) => Task.CompletedTask };
+
+    private TeraBoxProvider Fresh() => new(_accountId, _store, _http) { Delay = (_, _) => Task.CompletedTask };
+
+    private static string? Query(Uri uri, string name) => HttpUtility.ParseQueryString(uri.Query)[name];
+
+    private static CloudProviderException? Error(string json, Action<JsonElement, string> check)
+    {
+        try
         {
+            check(JsonSerializer.Deserialize<JsonElement>(json), "/x");
+            return null;
         }
-
-        public Task<string?> RequestCodeAsync(string title, string message, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-        public Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> options, CancellationToken cancellationToken) => Task.FromResult<int?>(0);
-
-        public Task<bool> ConfirmAsync(string title, string message, CancellationToken cancellationToken) => Task.FromResult(true);
-
-        public Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken)
+        catch (CloudProviderException e)
         {
-            Images.Add((png, caption));
-            return Dismiss ? Task.CompletedTask : until;
+            return e;
         }
     }
 
-    // MARK: - Connect
+    // MARK: - Sign-in
 
     [Fact]
-    public async Task WithoutProvisionedAppCredentialsConnectIsNotImplemented()
+    public void TheSignInKeepsTeraBoxsCookiesAndWaitsForTheSessionCookie()
     {
-        var provider = new TeraBoxProvider(_accountId, _store, _http, null);
+        var page = new Uri("https://www.terabox.com/main?category=all");
+        WebCookie[] cookies =
+        [
+            new("ndus", "s1", ".terabox.com"),
+            new("csrfToken", "c", "www.terabox.com"),
+            new("other", "x", ".example.com"),
+            new("empty", string.Empty, ".terabox.com"),
+        ];
 
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(ConnectValues.Empty(), new RecordingPrompt()));
+        var credentials = TeraBoxApiClient.CredentialsFromCookies(cookies, page);
 
-        Assert.Equal(CloudErrorKind.NotImplemented, error.Kind);
-        Assert.Empty(_http.Requests);
-        Assert.False(TeraBoxAppCredentials.Default.IsConfigured);
+        Assert.NotNull(credentials);
+        Assert.Equal("https://www.terabox.com", credentials.Origin);
+        Assert.Equal(new Dictionary<string, string> { ["ndus"] = "s1", ["csrfToken"] = "c" }, credentials.Cookies);
+        Assert.Null(TeraBoxApiClient.CredentialsFromCookies(cookies.Where(c => c.Name != "ndus"), page));
     }
 
     [Fact]
-    public async Task DeviceCodeFlowShowsTheQrPollsAndStoresTokens()
+    public async Task ConnectingTakesTheCookiesFromTheSignInWindowAndKeepsThem()
     {
-        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
-        _http.OnJson(HttpMethod.Get, "/oauth/devicecode?client_id=cid", $$"""
-            { "errno": 0, "data": { "device_code": "DEV", "qrcode_url": "data:image/png;base64,{{Convert.ToBase64String(png)}}", "expires_in": 300, "interval": 5 } }
-            """);
-        var polls = 0;
-        _http.On(HttpMethod.Post, "/oauth/gettoken", (_, _) => Interlocked.Increment(ref polls) == 1
-            ? FakeHttpHandler.Json("""{ "errno": 400001 }""")
-            : FakeHttpHandler.Json("""{ "errno": 0, "data": { "access_token": "AT", "refresh_token": "RT", "expires_in": 172800 } }"""));
-        _http.OnJson(HttpMethod.Post, "/oauth/tokeninfo", """{ "errno": 0, "data": { "api_domain": "api.terabox.test", "upload_domain": "up.terabox.test", "user_id": 12345 } }""");
-        var provider = new TeraBoxProvider(_accountId, _store, _http, App) { Delay = (_, _) => Task.CompletedTask };
-        var prompt = new RecordingPrompt();
+        WithDrivePage()
+            .OnJson(HttpMethod.Get, "/passport/get_info", """{"errno":0,"data":{"display_name":"Robert"}}""")
+            .OnJson(HttpMethod.Get, "/api/list", """{"errno":0,"list":[]}""");
+        var prompt = new ScriptedConnectPrompt
+        {
+            WebSignInCookies = [new("ndus", "s1", ".terabox.test"), new("browserid", "b", ".terabox.test")],
+            WebSignInPage = new Uri($"{Origin}/ai/index"),
+        };
+        using var provider = Fresh();
 
-        var result = await provider.ConnectAsync(ConnectValues.Empty(), prompt);
+        var result = await provider.ConnectAsync(new ConnectValues("default", new Dictionary<string, string>()), prompt);
 
-        Assert.Equal("12345", result.AccountLabel);
+        Assert.Equal("Robert", result.AccountLabel);
         Assert.True(provider.IsAuthenticated);
-        Assert.Equal(png, prompt.Images.Single().Png);
-        Assert.Equal(2, polls);
+        var request = Assert.Single(prompt.WebSignIns);
+        Assert.Equal("https://www.terabox.com/login", request.StartUrl.AbsoluteUri);
+        Assert.False(request.IsSignedIn(new Uri("https://www.terabox.com/login?redirect=main")));
+        Assert.True(request.IsSignedIn(new Uri("https://www.terabox.com/ai/index")));
+        var stored = _store.Load<TeraBoxCredentials>(Key);
+        Assert.NotNull(stored);
+        Assert.Equal(Origin, stored.Origin);
+        Assert.Equal("s1", stored.Cookies["ndus"]);
+        Assert.Equal("Robert", stored.UserName);
 
-        var stored = _store.Load<TeraBoxCredentials>(Key)!;
-        Assert.Equal(("AT", "RT", "api.terabox.test", "up.terabox.test", 12345L), (stored.AccessToken, stored.RefreshToken, stored.ApiDomain, stored.UploadDomain, stored.UserId));
-        Assert.True(stored.ExpiresAt > DateTimeOffset.UtcNow.AddDays(1));
-
-        var exchange = _http.Requests.First(r => r.Uri.AbsolutePath == "/oauth/gettoken");
-        Assert.Contains("name=\"grant_type\"", exchange.Body, StringComparison.Ordinal);
-        Assert.Contains("device_code", exchange.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"sign\"", exchange.Body, StringComparison.Ordinal);
-        Assert.Contains("access_token", _http.Single(HttpMethod.Post, "/oauth/tokeninfo").Body, StringComparison.Ordinal);
+        var list = _http.Single(HttpMethod.Get, "/api/list");
+        Assert.Equal("browserid=b; ndus=s1", list.Headers["Cookie"]);
     }
 
     [Fact]
-    public async Task ExpiredQrFailsAndLeavesStoredTokensAlone()
+    public async Task ClosingTheSignInWindowCancels()
     {
-        SignedIn();
-        var before = _store.Load(Key);
-        _http.OnJson(HttpMethod.Get, "/oauth/devicecode", """{ "data": { "device_code": "DEV", "qrcode_url": "", "expires_in": 0, "interval": 5 } }""");
-        var provider = new TeraBoxProvider(_accountId, _store, _http, App) { Delay = (_, _) => Task.CompletedTask };
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(ConnectValues.Empty(), new RecordingPrompt()));
-
-        Assert.Equal(CloudErrorKind.CommandFailed, error.Kind);
-        Assert.Equal(before, _store.Load(Key));
-    }
-
-    [Fact]
-    public async Task DismissingTheQrStopsPolling()
-    {
-        _http.OnJson(HttpMethod.Get, "/oauth/devicecode", $$"""{ "data": { "device_code": "DEV", "qrcode_url": "{{Convert.ToBase64String([1, 2, 3])}}", "expires_in": 300, "interval": 2 } }""")
-             .OnJson(HttpMethod.Post, "/oauth/gettoken", """{ "errno": 400001 }""");
-        var provider = new TeraBoxProvider(_accountId, _store, _http, App) { Delay = (span, token) => Task.Delay(TimeSpan.FromMilliseconds(20), token) };
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(ConnectValues.Empty(), new RecordingPrompt { Dismiss = true }));
-
+        using var provider = Fresh();
+        var error = await Assert.ThrowsAsync<CloudProviderException>(
+            () => provider.ConnectAsync(new ConnectValues("default", new Dictionary<string, string>()), new ScriptedConnectPrompt()));
         Assert.Equal(CloudErrorKind.Cancelled, error.Kind);
-        Assert.Null(_store.Load(Key));
+        Assert.Empty(_http.Requests);
     }
 
     [Fact]
-    public void SignIsMd5OfTheJoinedSecrets()
+    public void AStoredSignInIsTakenUpAgain()
     {
-        var expected = Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes("cid_1700000000_csecret_psecret")));
-        Assert.Equal(expected, TeraBoxApiClient.Sign(App, "1700000000"));
+        _store.Save(Key, SignIn());
+        using var provider = Fresh();
+        Assert.True(provider.IsAuthenticated);
+
+        _store.Save(Key, SignIn() with { Cookies = new Dictionary<string, string>() });
+        using var signedOut = Fresh();
+        Assert.False(signedOut.IsAuthenticated);
     }
 
     [Fact]
-    public void QrDataUrisDecode()
+    public async Task FreshCookiesFromTeraBoxAreSavedAtOnce()
     {
-        Assert.Equal([1, 2, 3], TeraBoxApiClient.DecodeDataUriPng("data:image/png;base64,AQID"));
-        Assert.Equal([1, 2, 3], TeraBoxApiClient.DecodeDataUriPng("AQID"));
-        Assert.Null(TeraBoxApiClient.DecodeDataUriPng("data:image/png;base64,***"));
+        _store.Save(Key, SignIn());
+        _http.On(HttpMethod.Get, $"{Origin}/main", (_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(DrivePage(), Encoding.UTF8, "text/html") };
+            response.Headers.Add("Set-Cookie", "ndus=renewed; Path=/; Domain=.terabox.test");
+            response.Headers.Add("Set-Cookie", "browserid=; expires=Thu, 01-Jan-1970 00:00:01 GMT");
+            return response;
+        }).OnJson(HttpMethod.Get, "/api/list", """{"errno":0,"list":[]}""");
+        using var provider = Fresh();
+
+        await provider.ListDirectoryAsync("/");
+
+        Assert.Equal(new Dictionary<string, string> { ["ndus"] = "renewed" }, _store.Load<TeraBoxCredentials>(Key)!.Cookies);
     }
 
-    // MARK: - Listing and errors
+    [Fact]
+    public void ThePageTokensComeOutOfTheDrivePage()
+    {
+        var tokens = TeraBoxApiClient.ParsePageTokens(DrivePage(origin: "https:\\/\\/dm.terabox.com", prefix: "dm"), "https://www.terabox.com");
+        Assert.Equal(new TeraBoxApiClient.PageTokens("ABC123", "bds", "https://dm.terabox.com", "dm"), tokens);
+
+        Assert.Equal("https://www.terabox.com", TeraBoxApiClient.ParsePageTokens(DrivePage(), "https://www.terabox.com")!.ApiOrigin);
+        Assert.Null(TeraBoxApiClient.ParsePageTokens("<html></html>", "https://www.terabox.com"));
+    }
 
     [Fact]
-    public async Task ListingParsesEntriesAndSendsTheToken()
+    public void RegionHostsAndDomains()
     {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/list", """
-            { "errno": 0, "list": [
-              { "server_filename": "Docs", "isdir": 1, "fs_id": 11, "path": "/FileFluss/Docs", "server_mtime": 1696600109 },
-              { "server_filename": "a b.txt", "isdir": 0, "size": 2048, "fs_id": 12, "path": "/FileFluss/a b.txt", "server_mtime": "1696600200", "md5": "abc123" }
-            ] }
-            """);
-        var provider = SignedIn();
+        Assert.Equal("terabox.com", TeraBoxApiClient.RegistrableDomain("www.terabox.com"));
+        Assert.Equal("https://jp.terabox.com", TeraBoxApiClient.OriginWithPrefix("https://www.terabox.com", "jp"));
+    }
 
-        var items = await provider.ListDirectoryAsync("/FileFluss");
+    // MARK: - Download signature
 
-        Assert.Equal(["Docs", "a b.txt"], items.Select(i => i.Name));
-        Assert.True(items[0].IsDirectory);
-        Assert.Equal(("12", "/FileFluss/a b.txt", 2048L, "abc123"), (items[1].Id, items[1].Path, items[1].Size, items[1].Checksum));
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1696600200), items[1].ModificationDate);
+    [Fact]
+    public void TheDownloadSignatureIsRc4InBase64()
+    {
+        // RC4's published test vector: key "Key", "Plaintext" → BB F3 16 E8 D9 40 AF 0A D3.
+        Assert.Equal(Convert.ToBase64String([0xBB, 0xF3, 0x16, 0xE8, 0xD9, 0x40, 0xAF, 0x0A, 0xD3]), TeraBoxApiClient.DownloadSign("Key", "Plaintext"));
+        Assert.Equal(string.Empty, TeraBoxApiClient.DownloadSign(string.Empty, "x"));
+    }
+
+    // MARK: - Listing
+
+    [Fact]
+    public async Task ListingsPageThroughKeepTheOriginalTimeAndSendThePageToken()
+    {
+        var firstPage = string.Join(',', Enumerable.Range(0, 100).Select(n => Entry($"f{n}.txt", "/Docs")));
+        WithDrivePage().On(HttpMethod.Get, "/api/list", (request, _) =>
+            FakeHttpHandler.Json($$"""{"errno":0,"list":[{{(Query(request.RequestUri!, "page") == "1" ? firstPage : Entry("Sub", "/Docs", isDir: true, size: 4096))}}]}"""));
+
+        var items = await Client().ListFolderAsync("Docs/", CancellationToken.None);
+
+        Assert.Equal(101, items.Count);
+        Assert.Equal("/Docs/f0.txt", items[0].Path);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_600_000_000), items[0].ModificationDate);
+        Assert.Null(items[0].Checksum);
+        Assert.True(items[^1].IsDirectory);
+        Assert.Equal(0, items[^1].Size);
+
+        var calls = _http.Requests.Where(r => r.Uri.AbsolutePath == "/api/list").ToList();
+        Assert.Equal(2, calls.Count);
+        Assert.All(calls, call =>
+        {
+            Assert.Equal("ABC123", Query(call.Uri, "jsToken"));
+            Assert.Equal("bds", Query(call.Uri, "bdstoken"));
+            Assert.Equal("/Docs", Query(call.Uri, "dir"));
+        });
+    }
+
+    [Fact]
+    public async Task AStalePageTokenIsReadAgainFromThePage()
+    {
+        var fetches = 0;
+        _http.On(HttpMethod.Get, $"{Origin}/main", (_, _) =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(DrivePage($"T{++fetches}"), Encoding.UTF8, "text/html") });
+        _http.On(HttpMethod.Get, "/api/list", (request, _) => FakeHttpHandler.Json(
+            Query(request.RequestUri!, "jsToken") == "T1" ? """{"errno":4000023}""" : """{"errno":0,"list":[]}"""));
+
+        await Client().ListFolderAsync("/", CancellationToken.None);
+
+        Assert.Equal(2, fetches);
+        Assert.Equal("T2", Query(_http.Requests.Last().Uri, "jsToken"));
+    }
+
+    [Fact]
+    public async Task ADrivePageWithoutABdstokenMeansSignedOut()
+    {
+        WithDrivePage(DrivePage(bdstoken: string.Empty));
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => Client().ListFolderAsync("/", CancellationToken.None));
+        Assert.Equal(CloudErrorKind.NotAuthenticated, error.Kind);
+    }
+
+    [Fact]
+    public async Task TheAccountsRegionHostIsFollowed()
+    {
+        WithDrivePage().On(HttpMethod.Get, "/api/list", (request, _) =>
+        {
+            if (request.RequestUri!.Host == "dm.terabox.test")
+            {
+                return FakeHttpHandler.Json("""{"errno":0,"list":[]}""");
+            }
+
+            var moved = FakeHttpHandler.Json("""{"errno":-6}""");
+            moved.Headers.Add("Url-Domain-Prefix", "dm");
+            return moved;
+        });
+
+        await Client().ListFolderAsync("/", CancellationToken.None);
+
+        Assert.Equal("dm.terabox.test", _http.Requests.Last().Uri.Host);
+    }
+
+    // MARK: - Download
+
+    [Fact]
+    public async Task ADownloadFollowsTheLinkFromTheFilesDetails()
+    {
+        WithDrivePage()
+            .OnJson(HttpMethod.Get, "/api/filemetas", """{"errno":0,"info":[{"fs_id":7,"server_filename":"a.txt","dlink":"https://dl.terabox.test/file/a"}]}""")
+            .OnBytes(HttpMethod.Get, "https://dl.terabox.test/file/a", "content"u8.ToArray());
+        var target = Path.Combine(_temp, "a.txt");
+
+        await Client().DownloadAsync("/a.txt", target, null, CancellationToken.None);
+
+        Assert.Equal("content", await File.ReadAllTextAsync(target));
+        var meta = _http.Single(HttpMethod.Get, "/api/filemetas");
+        Assert.Equal("[\"/a.txt\"]", Query(meta.Uri, "target"));
+        Assert.Equal("1", Query(meta.Uri, "dlink"));
+    }
+
+    [Fact]
+    public async Task WithoutALinkInTheDetailsTheSignedDownloadCallGivesOne()
+    {
+        WithDrivePage()
+            .OnJson(HttpMethod.Get, "/api/filemetas", """{"errno":0,"info":[{"fs_id":7,"server_filename":"a.txt"}]}""")
+            .OnJson(HttpMethod.Get, "/api/home/info", """{"errno":0,"data":{"sign1":"Plaintext","sign3":"Key","timestamp":1700000000}}""")
+            .OnJson(HttpMethod.Get, "/api/download", """{"errno":0,"dlink":[{"fs_id":7,"dlink":"https://dl.terabox.test/file/b"}]}""")
+            .OnBytes(HttpMethod.Get, "https://dl.terabox.test/file/b", "signed"u8.ToArray());
+        var target = Path.Combine(_temp, "b.txt");
+
+        await Client().DownloadAsync("/a.txt", target, null, CancellationToken.None);
+
+        Assert.Equal("signed", await File.ReadAllTextAsync(target));
+        var download = _http.Single(HttpMethod.Get, "/api/download");
+        Assert.Equal("[7]", Query(download.Uri, "fidlist"));
+        Assert.Equal(TeraBoxApiClient.DownloadSign("Key", "Plaintext"), Query(download.Uri, "sign"));
+        Assert.Equal("1700000000", Query(download.Uri, "timestamp"));
+    }
+
+    // MARK: - Upload
+
+    [Fact]
+    public async Task AnUploadAnnouncesTheBlocksSendsTheOnesAskedForAndCreatesTheFile()
+    {
+        var content = "hello terabox"u8.ToArray();
+        var md5 = Convert.ToHexStringLower(MD5.HashData(content));
+        WithDrivePage()
+            .OnJson(HttpMethod.Post, "/api/precreate", """{"errno":0,"uploadid":"U1","return_type":1,"block_list":[0]}""")
+            .OnJson(HttpMethod.Post, "/api/create", """{"errno":0}""")
+            .OnJson(HttpMethod.Get, "https://d.terabox.test/rest/2.0/pcs/file?method=locateupload", """{"host":"c-up.terabox.test"}""")
+            .OnJson(HttpMethod.Post, "https://c-up.terabox.test/rest/2.0/pcs/superfile2", $$"""{"md5":"{{md5}}"}""");
+        var file = Path.Combine(_temp, "hello.txt");
+        await File.WriteAllBytesAsync(file, content);
+        long reported = 0;
+
+        await Client().UploadAsync(file, "/Docs/hello.txt", bytes => reported += bytes, CancellationToken.None);
+
+        Assert.Equal(content.Length, reported);
         Assert.Equal(
-            "https://api.terabox.test/openapi/api/list?dir=%2FFileFluss&order=name&desc=0&num=1000&page=1&access_tokens=AT",
-            _http.Requests.Single().Uri.AbsoluteUri);
+            new[] { "/main", "/api/precreate", "/rest/2.0/pcs/file", "/rest/2.0/pcs/superfile2", "/api/create" },
+            _http.Requests.Select(r => r.Uri.AbsolutePath));
+        var precreate = _http.Single(HttpMethod.Post, "/api/precreate");
+        Assert.Contains($"block_list=%5B%22{md5}%22%5D", precreate.Body);
+        Assert.Contains("target_path=%2FDocs", precreate.Body);
+        Assert.Contains("rtype=3", precreate.Body);
+        var block = _http.Single(HttpMethod.Post, "/superfile2");
+        Assert.Equal("U1", Query(block.Uri, "uploadid"));
+        Assert.Equal("0", Query(block.Uri, "partseq"));
+        Assert.Equal("/Docs/hello.txt", Query(block.Uri, "path"));
+        Assert.Contains("hello terabox", block.Body);
+    }
+
+    [Fact]
+    public async Task AFileTeraBoxHasAlreadyIsCreatedWithoutSendingIt()
+    {
+        WithDrivePage().OnJson(HttpMethod.Post, "/api/precreate", """{"errno":0,"return_type":2}""");
+        var file = Path.Combine(_temp, "same.txt");
+        await File.WriteAllTextAsync(file, "same");
+
+        await Client().UploadAsync(file, "/same.txt", null, CancellationToken.None);
+
+        Assert.Equal(new[] { "/main", "/api/precreate" }, _http.Requests.Select(r => r.Uri.AbsolutePath));
+    }
+
+    [Fact]
+    public void TheUploadHostIsLookedUpOnTheRegionsHostThenOnTeraBoxsGeneralOnes()
+    {
+        Assert.Equal(new[] { "d.terabox.com", "jp-data.terabox.com" }, TeraBoxApiClient.UploadLookupHosts("https://www.terabox.com", "www"));
+        Assert.Equal(new[] { "dm-data.terabox.com", "d.terabox.com", "jp-data.terabox.com" }, TeraBoxApiClient.UploadLookupHosts("https://dm.terabox.com", "dm"));
+    }
+
+    [Fact]
+    public void BlockSizesDoubleForEach4Gb()
+    {
+        const long gb = 1024L * 1024 * 1024;
+        Assert.Equal(4 * 1024 * 1024, TeraBoxApiClient.BlockSize(10));
+        Assert.Equal(4 * 1024 * 1024, TeraBoxApiClient.BlockSize(4 * gb));
+        Assert.Equal(8 * 1024 * 1024, TeraBoxApiClient.BlockSize(5 * gb));
+        Assert.Equal(16 * 1024 * 1024, TeraBoxApiClient.BlockSize(9 * gb));
+    }
+
+    // MARK: - Changes
+
+    [Fact]
+    public async Task MovesAndCopiesNameTheTargetFolderAndName()
+    {
+        WithDrivePage().OnJson(HttpMethod.Post, "/api/filemanager", """{"errno":0,"info":[{"errno":0}]}""");
+        var client = Client();
+
+        await client.MoveAsync("/a.txt", "/Docs/b.txt", CancellationToken.None);
+
+        var move = _http.Single(HttpMethod.Post, "/api/filemanager");
+        Assert.Equal("move", Query(move.Uri, "opera"));
+        var form = HttpUtility.ParseQueryString(move.Body!);
+        Assert.Equal("""[{"path":"/a.txt","dest":"/Docs","newname":"b.txt"}]""", form["filelist"]);
+        Assert.Equal("fail", form["ondup"]);
+    }
+
+    [Fact]
+    public async Task AFailedItemInAChangeIsReported()
+    {
+        WithDrivePage().OnJson(HttpMethod.Post, "/api/filemanager", """{"errno":12,"info":[{"errno":-9,"path":"/gone"}]}""");
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => Client().DeleteAsync("/gone", CancellationToken.None));
+        Assert.Equal(CloudErrorKind.NotFound, error.Kind);
+    }
+
+    [Fact]
+    public async Task CreatingAFolderThatIsThereAlreadySucceeds()
+    {
+        WithDrivePage().OnJson(HttpMethod.Post, "/api/create", """{"errno":-8}""");
+        await Client().CreateFolderAsync("/Docs", CancellationToken.None);
+        var form = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "/api/create").Body!);
+        Assert.Equal("1", form["isdir"]);
+        Assert.Equal("/Docs", form["path"]);
     }
 
     [Theory]
-    [InlineData("""{ "errno": -9 }""", HttpStatusCode.OK, CloudErrorKind.NotFound)]
-    [InlineData("""{ "errno": -6 }""", HttpStatusCode.OK, CloudErrorKind.Unauthorized)]
-    [InlineData("""{ "errno": 31066 }""", HttpStatusCode.OK, CloudErrorKind.ServerError)]
-    [InlineData("""{ "error": "invalid token" }""", HttpStatusCode.Unauthorized, CloudErrorKind.Unauthorized)]
-    [InlineData("oops", HttpStatusCode.BadGateway, CloudErrorKind.ServerError)]
-    public async Task ErrorsMap(string body, HttpStatusCode status, CloudErrorKind expected)
-    {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/list", body, status);
-        var provider = SignedIn();
+    [InlineData("a:b.txt", false)]
+    [InlineData("a?b", false)]
+    [InlineData("a|b", false)]
+    [InlineData("a\"b", false)]
+    [InlineData("a<b", false)]
+    [InlineData("a>b", false)]
+    [InlineData("a*b", false)]
+    [InlineData("emoji😀.txt", false)]
+    [InlineData("flag🇩🇪", false)]
+    [InlineData("tab\tx", false)]
+    [InlineData("nl\nx", false)]
+    [InlineData("del\u007Fx", false)]
+    [InlineData("a\\b.txt", true)]
+    [InlineData(" lead.txt", true)]
+    [InlineData("trail.", true)]
+    [InlineData(".DS_Store", true)]
+    [InlineData("Icon\r", true)]
+    [InlineData("sun☀.txt", true)]
+    [InlineData("heart❤️.txt", true)]
+    [InlineData("中文名.txt", true)]
+    [InlineData("a%b#c&d+e;f'g", true)]
+    public void TeraBoxsNameRules(string name, bool accepted) => Assert.Equal(accepted, TeraBoxApiClient.AcceptsName(name));
 
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ListDirectoryAsync("/missing"));
-        Assert.Equal(expected, error.Kind);
+    [Fact]
+    public async Task NamesTeraBoxRefusesAreRefusedBeforeAnythingIsSentNamingTheItem()
+    {
+        var client = Client();
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => client.CreateFolderAsync("/Docs/Notes: 2026", CancellationToken.None));
+        Assert.Equal(CloudErrorKind.CommandFailed, error.Kind);
+        Assert.Contains("Notes: 2026", error.Message);
+        await Assert.ThrowsAsync<CloudProviderException>(() => client.RenameAsync("/a.txt", "a?.txt", CancellationToken.None));
+        await Assert.ThrowsAsync<CloudProviderException>(() => client.MoveAsync("/a.txt", "/B/😀.txt", CancellationToken.None));
+        var file = Path.Combine(_temp, "x.txt");
+        await File.WriteAllTextAsync(file, "x");
+        await Assert.ThrowsAsync<CloudProviderException>(() => client.UploadAsync(file, "/a|b.txt", null, CancellationToken.None));
+        Assert.Empty(_http.Requests);
+    }
+
+    // MARK: - Errors
+
+    [Fact]
+    public void ErrorsMapToWhatTheyMean()
+    {
+        Assert.Null(Error("""{"errno":0}""", TeraBoxApiClient.Check));
+        Assert.Equal(CloudErrorKind.NotAuthenticated, Error("""{"errno":-6}""", TeraBoxApiClient.Check)!.Kind);
+        Assert.Equal(CloudErrorKind.NotFound, Error("""{"errno":-9}""", TeraBoxApiClient.Check)!.Kind);
+        Assert.Equal(CloudErrorKind.QuotaExceeded, Error("""{"errno":-10}""", TeraBoxApiClient.Check)!.Kind);
+        var refused = Error("""{"errno":777,"show_msg":"Nope"}""", TeraBoxApiClient.Check)!;
+        Assert.Equal((CloudErrorKind.CommandFailed, "Nope"), (refused.Kind, refused.Message));
+        var server = Error("""{"errno":"31"}""", TeraBoxApiClient.Check)!;
+        Assert.Equal((CloudErrorKind.ServerError, 31), (server.Kind, server.StatusCode));
     }
 
     [Fact]
-    public async Task MetadataComesFromTheParentListing()
+    public void AMissingFilesDetailsAreNotFoundHoweverTeraBoxSaysIt()
     {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/list", """{ "list": [ { "server_filename": "x.bin", "isdir": 0, "size": 5, "fs_id": 1, "path": "/d/x.bin" } ] }""");
-        var provider = SignedIn();
-
-        Assert.Equal(5, (await provider.GetFileMetadataAsync("/d/x.bin")).Size);
-        var missing = await Assert.ThrowsAsync<CloudProviderException>(() => provider.GetFileMetadataAsync("/d/y.bin"));
-        Assert.Equal(CloudErrorKind.NotFound, missing.Kind);
-    }
-
-    // MARK: - Token refresh
-
-    [Fact]
-    public async Task ConcurrentCallersShareOneRefreshAndItIsPersisted()
-    {
-        var refreshes = 0;
-        _http.On(HttpMethod.Post, "/oauth/refreshtoken", (_, _) =>
-        {
-            Interlocked.Increment(ref refreshes);
-            Thread.Sleep(200);
-            return FakeHttpHandler.Json("""{ "errno": 0, "data": { "access_token": "AT2", "refresh_token": "RT2", "expires_in": 172800 } }""");
-        });
-        _http.OnJson(HttpMethod.Get, "/openapi/api/list", """{ "errno": 0, "list": [] }""");
-        var provider = SignedIn(DateTimeOffset.UtcNow.AddHours(-1));
-
-        await Task.WhenAll(
-            Task.Run(() => provider.ListDirectoryAsync("/")),
-            Task.Run(() => provider.ListDirectoryAsync("/")),
-            Task.Run(() => provider.ListDirectoryAsync("/")));
-
-        Assert.Equal(1, refreshes);
-        var stored = _store.Load<TeraBoxCredentials>(Key)!;
-        Assert.Equal(("AT2", "RT2"), (stored.AccessToken, stored.RefreshToken));
-        Assert.All(
-            _http.Requests.Where(r => r.Uri.AbsolutePath == "/openapi/api/list"),
-            r => Assert.EndsWith("access_tokens=AT2", r.Uri.AbsoluteUri, StringComparison.Ordinal));
-        Assert.Contains("RT", _http.Single(HttpMethod.Post, "/oauth/refreshtoken").Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ARejectedRefreshAsksForSignIn()
-    {
-        _http.OnJson(HttpMethod.Post, "/oauth/refreshtoken", """{ "errno": 200003 }""");
-        var provider = SignedIn(DateTimeOffset.UtcNow.AddHours(-1));
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ListDirectoryAsync("/"));
-        Assert.True(error.NeedsReauthentication);
-    }
-
-    // MARK: - Transfers
-
-    [Fact]
-    public async Task UploadSendsMd5ListShardsAndCreate()
-    {
-        var local = Path.Combine(_temp, "big.bin");
-        var data = new byte[TeraBoxApiClient.SliceSize + 10];
-        new Random(7).NextBytes(data);
-        await File.WriteAllBytesAsync(local, data);
-        var expectedMd5s = new[]
-        {
-            Convert.ToHexStringLower(MD5.HashData(data.AsSpan(0, TeraBoxApiClient.SliceSize))),
-            Convert.ToHexStringLower(MD5.HashData(data.AsSpan(TeraBoxApiClient.SliceSize))),
-        };
-        _http.OnJson(HttpMethod.Post, "/openapi/api/precreate", """{ "errno": 0, "uploadid": "UP 1", "return_type": 1 }""")
-             .OnJson(HttpMethod.Post, "/rest/2.0/pcs/superfile2", """{ "md5": "x" }""")
-             .OnJson(HttpMethod.Post, "/openapi/api/create", """{ "errno": 0 }""");
-        var provider = SignedIn();
-
-        long reported = 0;
-        await provider.UploadFileAsync(local, "/FileFluss/big.bin", d => Interlocked.Add(ref reported, d));
-
-        Assert.Equal(data.Length, reported);
-        var precreate = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "/precreate").Body!);
-        Assert.Equal("/FileFluss/big.bin", precreate["path"]);
-        Assert.Equal(expectedMd5s, JsonSerializer.Deserialize<string[]>(precreate["block_list"]!)!);
-
-        var shards = _http.Requests.Where(r => r.Uri.AbsolutePath == "/rest/2.0/pcs/superfile2").ToList();
-        Assert.Equal(2, shards.Count);
-        Assert.All(shards, s => Assert.Equal("up.terabox.test", s.Uri.Host));
-        Assert.Equal(["0", "1"], shards.Select(s => HttpUtility.ParseQueryString(s.Uri.Query)["partseq"]));
-        Assert.Equal("UP 1", HttpUtility.ParseQueryString(shards[0].Uri.Query)["uploadid"]);
-        Assert.Contains("Content-Disposition: form-data; name=\"file\"; filename=\"blob\"", shards[1].Body, StringComparison.Ordinal);
-
-        var create = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "/openapi/api/create").Body!);
-        Assert.Equal((data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), "UP 1", "3"), (create["size"], create["uploadid"], create["rtype"]));
-    }
-
-    [Fact]
-    public async Task RapidUploadSkipsTheShards()
-    {
-        var local = Path.Combine(_temp, "empty.txt");
-        await File.WriteAllBytesAsync(local, []);
-        _http.OnJson(HttpMethod.Post, "/openapi/api/precreate", """{ "errno": 0, "return_type": 2 }""");
-        var provider = SignedIn();
-
-        await provider.UploadFileAsync(local, "/empty.txt");
-
-        var precreate = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "/precreate").Body!);
-        Assert.Equal(["d41d8cd98f00b204e9800998ecf8427e"], JsonSerializer.Deserialize<string[]>(precreate["block_list"]!)!);
-        Assert.Single(_http.Requests);
-    }
-
-    [Fact]
-    public async Task DownloadResolvesTheDlinkAndSendsTheTeraBoxAgent()
-    {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/filemetas", """{ "errno": 0, "info": [ { "dlink": "https://d.terabox.test/file/abc?fid=1" } ] }""")
-             .OnBytes(HttpMethod.Get, "https://d.terabox.test/file/abc", [9, 8, 7, 6]);
-        var provider = SignedIn();
-        var target = Path.Combine(_temp, "out.bin");
-
-        long reported = 0;
-        await provider.DownloadFileAsync("/FileFluss/a b.txt", target, d => reported += d);
-
-        Assert.Equal([9, 8, 7, 6], await File.ReadAllBytesAsync(target));
-        Assert.Equal(4, reported);
-        var metas = _http.Single(HttpMethod.Get, "/openapi/api/filemetas");
-        Assert.Contains("target=%5B%22%252FFileFluss%252Fa%2520b.txt%22%5D&dlink=1", metas.Uri.AbsoluteUri, StringComparison.Ordinal);
-        var file = _http.Single(HttpMethod.Get, "https://d.terabox.test/");
-        Assert.Equal("pan.baidu.com", file.Headers["User-Agent"]);
-        Assert.Equal("https://d.terabox.test/file/abc?fid=1&access_tokens=AT", file.Uri.AbsoluteUri);
-    }
-
-    [Fact]
-    public async Task DownloadWithoutDlinkIsNotFound()
-    {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/filemetas", """{ "errno": 0, "info": [] }""");
-        var provider = SignedIn();
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.DownloadFileAsync("/nope", Path.Combine(_temp, "x")));
-        Assert.Equal(CloudErrorKind.NotFound, error.Kind);
-    }
-
-    // MARK: - Mutations and quota
-
-    [Fact]
-    public async Task RenameAndMoveSendEscapedFileLists()
-    {
-        _http.OnJson(HttpMethod.Post, "/openapi/api/filemanager", """{ "errno": 0 }""");
-        var provider = SignedIn();
-
-        await provider.RenameItemAsync("/a \"b\".txt", "c.txt");
-        await provider.MoveItemAsync("/c.txt", "/Archive/d.txt");
-
-        var requests = _http.Requests.ToList();
-        Assert.Contains("opera=rename", requests[0].Uri.Query, StringComparison.Ordinal);
-        using (var rename = JsonDocument.Parse(HttpUtility.ParseQueryString(requests[0].Body!)["filelist"]!))
-        {
-            Assert.Equal("/a \"b\".txt", rename.RootElement[0].GetProperty("path").GetString());
-            Assert.Equal("c.txt", rename.RootElement[0].GetProperty("newname").GetString());
-        }
-
-        using var move = JsonDocument.Parse(HttpUtility.ParseQueryString(requests[1].Body!)["filelist"]!);
-        Assert.Equal("/Archive", move.RootElement[0].GetProperty("dest").GetString());
-        Assert.Equal("d.txt", move.RootElement[0].GetProperty("newname").GetString());
-    }
-
-    [Fact]
-    public async Task CreatingAnExistingFolderSucceedsQuietly()
-    {
-        _http.OnJson(HttpMethod.Post, "/openapi/api/create", """{ "errno": -8 }""");
-        var provider = SignedIn();
-
-        await provider.CreateDirectoryAsync("/Docs");
-
-        var body = HttpUtility.ParseQueryString(_http.Single(HttpMethod.Post, "/create").Body!);
-        Assert.Equal(("/Docs", "1", "0"), (body["path"], body["isdir"], body["rtype"]));
-    }
-
-    [Fact]
-    public async Task DeleteReportsErrno()
-    {
-        _http.OnJson(HttpMethod.Post, "/openapi/api/filemanager", """{ "errno": -9 }""");
-        var provider = SignedIn();
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.DeleteItemAsync("/gone.txt"));
-        Assert.Equal(CloudErrorKind.NotFound, error.Kind);
-        Assert.Equal("[\"/gone.txt\"]", HttpUtility.ParseQueryString(_http.Requests.Single().Body!)["filelist"]);
-    }
-
-    [Fact]
-    public async Task QuotaParsesAndFailsSoft()
-    {
-        _http.OnJson(HttpMethod.Get, "/openapi/api/quota", """{ "errno": 0, "total": 1099511627776, "used": 1073741824 }""");
-        var provider = SignedIn();
-
-        var quota = await provider.StorageQuotaAsync();
-        Assert.Equal((1073741824L, (long?)1099511627776L), (quota!.UsedBytes, quota.TotalBytes));
-
-        var failing = new FakeHttpHandler().OnText(HttpMethod.Get, "/openapi/api/quota", "down", HttpStatusCode.ServiceUnavailable);
-        Assert.Null(await new TeraBoxProvider(_accountId, _store, failing, App).StorageQuotaAsync());
-    }
-
-    [Fact]
-    public void FormHasNothingToFillIn()
-    {
-        var provider = new TeraBoxProvider(_accountId, _store, _http, null);
-        Assert.All(provider.ConnectSpec.Modes.SelectMany(m => m.Fields), f => Assert.False(f.HasValue));
-        Assert.Equal(CloudProviderType.TeraBox, provider.ProviderType);
+        static bool IsNotFound(string json) => Error(json, TeraBoxApiClient.CheckMetas)?.Kind == CloudErrorKind.NotFound;
+        Assert.True(IsNotFound("""{"errno":12}"""));
+        Assert.True(IsNotFound("""{"errno":12,"info":[{"errno":-9}]}"""));
+        Assert.True(IsNotFound("""{"errno":0,"info":[{"errno":-9}]}"""));
+        Assert.False(IsNotFound("""{"errno":0,"info":[{"errno":0,"server_filename":"x"}]}"""));
     }
 }

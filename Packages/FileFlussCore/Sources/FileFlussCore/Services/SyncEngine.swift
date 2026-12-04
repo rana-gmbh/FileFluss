@@ -60,6 +60,8 @@ public actor SyncEngine {
         case .qnap: return QNAPProvider()
         case .ugreen: return NASWebDAVProvider(brand: .ugreen)
         case .asustor: return NASWebDAVProvider(brand: .asustor)
+        case .cloud115: return Cloud115Provider()
+        case .idrive: return IDriveProvider()
         }
     }
 }

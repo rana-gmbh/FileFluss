@@ -277,14 +277,11 @@
 "This account type isn't available in this version." = "Dieser Kontotyp ist in dieser Version nicht verfügbar.";
 "Select the folders for FileFluss in your browser…" = "Wähle die Ordner für FileFluss in deinem Browser aus…";
 "Timed out waiting for browser sign-in." = "Zeitüberschreitung beim Warten auf die Anmeldung im Browser.";
-"Authorization code invalid or expired." = "Autorisierungscode ungültig oder abgelaufen.";
 "Server URL is not a valid URL." = "Die Server-URL ist keine gültige URL.";
 "Several cameras were found. Choose the one to add." = "Es wurden mehrere Kameras gefunden. Wähle die aus, die du hinzufügen möchtest.";
 "FileFluss uses iCloud for Windows — no password needed here. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive." = "FileFluss verwendet iCloud für Windows – hier ist kein Passwort nötig. Installiere iCloud für Windows aus dem Microsoft Store, melde dich mit deinem Apple-Account an und aktiviere iCloud Drive.";
 "iCloud Drive wasn't found on this PC. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive, then try again." = "iCloud Drive wurde auf diesem PC nicht gefunden. Installiere iCloud für Windows aus dem Microsoft Store, melde dich mit deinem Apple-Account an, aktiviere iCloud Drive und versuche es dann erneut.";
 "This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead." = "Dieser Nextcloud-Server bietet keinen Login Flow v2 an. Verwende stattdessen die Anmeldung mit App-Passwort.";
-"Waiting for authorization in the TeraBox app." = "Warte auf die Autorisierung in der TeraBox-App.";
-"Authorization timed out — the QR code expired before it was scanned." = "Zeitüberschreitung bei der Autorisierung – der QR-Code ist abgelaufen, bevor er gescannt wurde.";
 "Box authentication failed: %@" = "Box-Authentifizierung fehlgeschlagen: %@";
 
 /* ---------------------------------------------------------------------------------------------
@@ -636,3 +633,6 @@
 "Blue" = "Blau";
 "Purple" = "Lila";
 "Gray" = "Grau";
+
+/* IDrive sign-in window (WebView2) */
+"This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "Für diese Anmeldung wird die Microsoft Edge WebView2 Runtime benötigt, die auf diesem PC nicht installiert ist. Installiere sie von der Website von Microsoft und versuche es dann erneut.";

@@ -104,4 +104,26 @@ public sealed class ScriptedConnectPrompt : IConnectPrompt
     }
 
     public Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken) => until;
+
+    /// <summary>What the web sign-in window "reads" from the page; null as if the window was closed.</summary>
+    public string? WebSignInResult { get; set; }
+
+    /// <summary>Every web sign-in asked for, in order.</summary>
+    public List<WebSignInRequest> WebSignIns { get; } = [];
+
+    /// <summary>The cookies the web sign-in window "holds", for requests that read cookies, and the page they are read on.</summary>
+    public IReadOnlyList<WebCookie>? WebSignInCookies { get; set; }
+
+    public Uri? WebSignInPage { get; set; }
+
+    public Task<string?> SignInOnWebPageAsync(WebSignInRequest request, CancellationToken cancellationToken)
+    {
+        WebSignIns.Add(request);
+        if (request.ReadCookies is { } read && WebSignInCookies is { } cookies)
+        {
+            return Task.FromResult(read(cookies, WebSignInPage ?? request.StartUrl));
+        }
+
+        return Task.FromResult(WebSignInResult);
+    }
 }

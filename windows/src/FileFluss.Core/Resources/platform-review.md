@@ -287,11 +287,8 @@ were left alone and want a human decision.
 | `en` | `Multiple login detected.` | windows override | Multiple login detected. |
 | `en` | `Request denied — too many connections.` | windows override | Request denied — too many connections. |
 | `en` | `Synology rejected the file path.` | windows override | Synology rejected the file path. |
-| `en` | `Authorization timed out — the QR code expired before it was scanned.` | windows override | Authorization timed out — the QR code expired before it was scanned. |
 | `en` | `A file with that name already exists.` | windows override | A file with that name already exists. |
 | `en` | `Invalid file name.` | windows override | Invalid file name. |
-| `en` | `Waiting for authorization in the TeraBox app.` | windows override | Waiting for authorization in the TeraBox app. |
-| `en` | `Authorization code invalid or expired.` | windows override | Authorization code invalid or expired. |
 | `en` | `Failed to open search index: %@` | windows override | Failed to open search index: %@ |
 | `en` | `Search index error: %@` | windows override | Search index error: %@ |
 | `en` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field. |
@@ -574,11 +571,8 @@ were left alone and want a human decision.
 | `de` | `Multiple login detected.` | windows override | Mehrfache Anmeldung erkannt. |
 | `de` | `Request denied — too many connections.` | windows override | Anfrage abgelehnt – zu viele Verbindungen. |
 | `de` | `Synology rejected the file path.` | windows override | Synology hat den Dateipfad abgelehnt. |
-| `de` | `Authorization timed out — the QR code expired before it was scanned.` | windows override | Zeitüberschreitung bei der Autorisierung – der QR-Code ist abgelaufen, bevor er gescannt wurde. |
 | `de` | `A file with that name already exists.` | windows override | Eine Datei mit diesem Namen ist bereits vorhanden. |
 | `de` | `Invalid file name.` | windows override | Ungültiger Dateiname. |
-| `de` | `Waiting for authorization in the TeraBox app.` | windows override | Warte auf die Autorisierung in der TeraBox-App. |
-| `de` | `Authorization code invalid or expired.` | windows override | Autorisierungscode ungültig oder abgelaufen. |
 | `de` | `Failed to open search index: %@` | windows override | Der Suchindex konnte nicht geöffnet werden: %@ |
 | `de` | `Search index error: %@` | windows override | Fehler im Suchindex: %@ |
 | `de` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | Die S3-Endpunkt-URL ist ungültig (Host: „%@“). Prüfe das Feld „Endpunkt-URL“. |
@@ -876,11 +870,8 @@ were left alone and want a human decision.
 | `zh-Hans` | `Multiple login detected.` | windows override | 检测到多处登录。 |
 | `zh-Hans` | `Request denied — too many connections.` | windows override | 请求被拒绝——连接过多。 |
 | `zh-Hans` | `Synology rejected the file path.` | windows override | Synology 拒绝了该文件路径。 |
-| `zh-Hans` | `Authorization timed out — the QR code expired before it was scanned.` | windows override | 授权超时——二维码在扫描前已过期。 |
 | `zh-Hans` | `A file with that name already exists.` | windows override | 已存在同名文件。 |
 | `zh-Hans` | `Invalid file name.` | windows override | 文件名无效。 |
-| `zh-Hans` | `Waiting for authorization in the TeraBox app.` | windows override | 正在等待 TeraBox 应用中的授权。 |
-| `zh-Hans` | `Authorization code invalid or expired.` | windows override | 授权码无效或已过期。 |
 | `zh-Hans` | `Failed to open search index: %@` | windows override | 无法打开搜索索引：%@ |
 | `zh-Hans` | `Search index error: %@` | windows override | 搜索索引错误：%@ |
 | `zh-Hans` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | S3 端点 URL 无效（主机：“%@”）。请检查“端点 URL”字段。 |
@@ -1179,11 +1170,8 @@ were left alone and want a human decision.
 | `zh-Hant` | `Multiple login detected.` | windows override | 偵測到多處登入。 |
 | `zh-Hant` | `Request denied — too many connections.` | windows override | 要求遭拒——連線過多。 |
 | `zh-Hant` | `Synology rejected the file path.` | windows override | Synology 拒絕了該檔案路徑。 |
-| `zh-Hant` | `Authorization timed out — the QR code expired before it was scanned.` | windows override | 授權逾時——QR 碼在掃描前已過期。 |
 | `zh-Hant` | `A file with that name already exists.` | windows override | 已有同名的檔案。 |
 | `zh-Hant` | `Invalid file name.` | windows override | 檔案名稱無效。 |
-| `zh-Hant` | `Waiting for authorization in the TeraBox app.` | windows override | 正在等候 TeraBox 應用程式中的授權。 |
-| `zh-Hant` | `Authorization code invalid or expired.` | windows override | 授權碼無效或已過期。 |
 | `zh-Hant` | `Failed to open search index: %@` | windows override | 無法開啟搜尋索引：%@ |
 | `zh-Hant` | `Search index error: %@` | windows override | 搜尋索引錯誤：%@ |
 | `zh-Hant` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | S3 端點 URL 無效（主機：「%@」）。請檢查「端點 URL」欄位。 |

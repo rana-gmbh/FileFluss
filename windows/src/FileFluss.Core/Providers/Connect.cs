@@ -202,7 +202,32 @@ public interface IConnectPrompt
 
     /// <summary>Shows a PNG (a login QR code) with a caption until <paramref name="until"/> completes.</summary>
     Task ShowImageAsync(byte[] png, string caption, Task until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Shows a service's own sign-in page in a window, for services that guard their sign-in
+    /// with a captcha, and returns what <see cref="WebSignInRequest.Script"/> reads from the page
+    /// once the user is signed in. Null when the window is closed first or no window can be shown.
+    /// </summary>
+    Task<string?> SignInOnWebPageAsync(WebSignInRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<string?>(null);
 }
+
+/// <summary>
+/// A sign-in on a service's own web page (macOS: <c>WebSignInWindow</c>). The page starts at
+/// <see cref="StartUrl"/>; whenever the window shows a page that <see cref="IsSignedIn"/>
+/// accepts, <see cref="Script"/> runs there — or, when the request has
+/// <see cref="ReadCookies"/>, that reads the window's cookies instead — and the first non-empty
+/// string either returns ends the sign-in. The window starts from an empty browser profile, so
+/// one account's session never carries over into the next.
+/// </summary>
+public sealed record WebSignInRequest(string Title, Uri StartUrl, Func<Uri, bool> IsSignedIn, string Script = "")
+{
+    /// <summary>For services whose sign-in is a cookie: gets the window's cookies and the page they were read on.</summary>
+    public Func<IReadOnlyList<WebCookie>, Uri, string?>? ReadCookies { get; init; }
+}
+
+/// <summary>A cookie as the sign-in window's browser keeps it.</summary>
+public sealed record WebCookie(string Name, string Value, string Domain);
 
 /// <summary>A prompt that answers nothing — for reconnecting stored accounts, where nobody is there to ask.</summary>
 public sealed class SilentConnectPrompt : IConnectPrompt

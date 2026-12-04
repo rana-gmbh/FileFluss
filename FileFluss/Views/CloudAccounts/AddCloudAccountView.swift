@@ -180,7 +180,7 @@ struct AddCloudAccountView: View {
     /// branded consumer/business cloud services. Sorted alphabetically
     /// by display name at render time.
     private let cloudStorageProviders: [CloudProviderType] = [
-        .box, .drime, .dropbox, .filen, .gmxCloud, .googleDrive, .googleDrivePicker, .iCloud, .internxt,
+        .cloud115, .box, .drime, .dropbox, .filen, .gmxCloud, .googleDrive, .googleDrivePicker, .iCloud, .idrive, .internxt,
         .jottacloud, .kDrive, .koofr, .mega, .nextCloud, .oneDrive, .pCloud, .seafile, .synologyC2, .terabox,
     ]
 
@@ -243,7 +243,7 @@ struct AddCloudAccountView: View {
 
             providerSection(
                 title: L10n.text("Cloud Storage Providers"),
-                providers: cloudStorageProviders.filter(isOffered).sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+                providers: cloudStorageProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
             )
 
             providerSection(
@@ -269,12 +269,6 @@ struct AddCloudAccountView: View {
             Button(L10n.text("Cancel")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
-    }
-
-    /// TeraBox stays out of the list until TeraBox issues the Open Platform
-    /// keys: without them sign-in can only fail.
-    private func isOffered(_ provider: CloudProviderType) -> Bool {
-        provider != .terabox || TeraBoxAPIClient.isAvailable
     }
 
     private func providerSection(title: String, providers: [CloudProviderType]) -> some View {
@@ -377,6 +371,10 @@ struct AddCloudAccountView: View {
                 gitHubFields
             case .drime:
                 drimeFields
+            case .cloud115:
+                cloud115Fields
+            case .idrive:
+                idriveFields
             }
 
             if CredentialScope.exposesPassword(address: serverURL) {
@@ -1208,21 +1206,75 @@ struct AddCloudAccountView: View {
 
     private var teraboxFields: some View {
         VStack(spacing: 12) {
-            if let qrData = appState.syncManager.teraboxQRImageData, let image = NSImage(data: qrData) {
+            if appState.syncManager.isAuthenticatingTeraBox {
+                ProgressView()
+                    .controlSize(.small)
+                LText("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                LText("TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var idriveFields: some View {
+        VStack(spacing: 12) {
+            if appState.syncManager.isAuthenticatingIDrive {
+                ProgressView()
+                    .controlSize(.small)
+                LText("Sign in to IDrive in the window that opened. FileFluss continues once you're signed in.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                LText("IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var cloud115Fields: some View {
+        VStack(spacing: 12) {
+            if let qrData = appState.syncManager.cloud115QRImageData, let image = NSImage(data: qrData) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.none)
                     .frame(width: 200, height: 200)
-                LText("Open the TeraBox app and scan this QR code to authorize.")
+                LText("Open the 115 app, scan this QR code and confirm the sign-in there.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                ProgressView()
             } else {
-                LText("TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive.")
+                LText("115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField(L10n.text("Open Platform AppID (optional)"), text: $apiToken)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isAuthenticating)
+                    .onSubmit { login() }
+                LText("With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    NSWorkspace.shared.open(Cloud115APIClient.openPlatformURL)
+                } label: {
+                    Label(L10n.text("Open 115 Open Platform"), systemImage: "arrow.up.right.square")
+                }
+                .buttonStyle(.link)
+                .font(.caption)
             }
         }
     }
@@ -1577,7 +1629,9 @@ struct AddCloudAccountView: View {
         case .jottacloud: return apiToken.isEmpty
         case .github: return apiToken.isEmpty
         case .drime: return effectiveDrimeMode == .token && apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .terabox: return false  // device-code flow; the Connect button starts it
+        case .terabox: return false  // TeraBox's own website, in a window
+        case .cloud115: return false  // QR sign-in; the AppID is optional
+        case .idrive: return false  // IDrive's own login page, in a window
         case .ftp: return serverURL.isEmpty || username.isEmpty || password.isEmpty
         case .gopro:
             switch goProMode {
@@ -1790,6 +1844,10 @@ struct AddCloudAccountView: View {
                 )
             case .terabox:
                 await appState.syncManager.connectTeraBox()
+            case .cloud115:
+                await appState.syncManager.connectCloud115(appID: apiToken.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .idrive:
+                await appState.syncManager.connectIDrive()
             case .jottacloud:
                 await appState.syncManager.addJottacloudAccount(
                     personalToken: apiToken.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -43,6 +43,8 @@ public enum CloudProviderType
     [JsonStringEnumMemberName("qnap")] Qnap,
     [JsonStringEnumMemberName("ugreen")] Ugreen,
     [JsonStringEnumMemberName("asustor")] Asustor,
+    [JsonStringEnumMemberName("cloud115")] Cloud115,
+    [JsonStringEnumMemberName("idrive")] IDrive,
 }
 
 /// <summary>How the Add Cloud Account picker groups a provider, as on macOS.</summary>
@@ -95,6 +97,8 @@ public static class CloudProviderTypeExtensions
         CloudProviderType.Qnap => "QNAP",
         CloudProviderType.Ugreen => "UGREEN NAS",
         CloudProviderType.Asustor => "ASUSTOR",
+        CloudProviderType.Cloud115 => "115",
+        CloudProviderType.IDrive => "IDrive",
         _ => type.ToString(),
     };
 
@@ -123,13 +127,6 @@ public static class CloudProviderTypeExtensions
         CloudProviderType.GoogleDrivePicker => "GoogleDrive",
         _ => type.ToString(),
     };
-
-    /// <summary>
-    /// Whether Add Account offers the type. TeraBox stays out of the list until TeraBox issues
-    /// the Open Platform keys: without them sign-in can only fail (macOS 8503dad).
-    /// </summary>
-    public static bool IsOfferedInAddAccount(this CloudProviderType type)
-        => type != CloudProviderType.TeraBox || Providers.TeraBox.TeraBoxProvider.IsAvailable;
 
     public static ProviderCategory Category(this CloudProviderType type) => type switch
     {

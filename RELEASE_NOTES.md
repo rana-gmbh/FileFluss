@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are three new cloud services: IDrive, 115 and TeraBox.** **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -22,6 +22,42 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 
 **Google Drive (Selected Folders)** stays as the option that needs no setup and has no user limit. It now points to "Google Drive" with your own client for anyone who needs the whole Drive.
 
+## IDrive
+
+**FileFluss now works with IDrive's Cloud Drive** ([idrive.com](https://www.idrive.com)), on the Mac and on Windows. It's the Cloud Drive of a personal IDrive account. It doesn't cover your computer backups or IDrive e2.
+
+- **You sign in on IDrive's own login page,** in a window FileFluss opens when you click Connect. IDrive asks for a captcha there, and for your second factor if you've set one up. FileFluss never sees your password: it takes over once IDrive's web app has opened, and the window closes by itself.
+- **IDrive has no public interface for apps,** so FileFluss uses the one IDrive's own web app uses.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Large files go up in pieces,** the way IDrive's web app sends them, and IDrive checks every finished file against its MD5 checksum.
+- **Files keep their modification date** when you upload them.
+- **Each sign-in starts afresh,** so a second IDrive account doesn't pick up the first one's session. If IDrive ends the sign-in, edit the account and choose **Re-authorize**.
+- **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime. It comes with Windows 10 and 11, so it's normally already there. If it's missing, FileFluss says so.
+
+## 115
+
+**FileFluss now works with 115** ([115.com](https://115.com)), on the Mac and on Windows.
+
+- **You sign in with a QR code:** click Connect, then scan the code with the 115 app on your phone and confirm there.
+- **With an AppID from 115's Open Platform,** FileFluss uses 115's official interface, and its sign-in renews itself. Enter the AppID in the optional field before you click Connect; **Open 115 Open Platform** takes you to where you get one.
+- **Without an AppID,** FileFluss signs in the way 115's own apps do. 115 counts this as its Alipay mini program, so if you use that, it gets signed out there.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Files 115 already has are added without uploading them again,** as in 115's own apps.
+- **115 turns away apps that call it too quickly,** so FileFluss spaces its calls out and waits when 115 asks it to.
+
+## TeraBox
+
+**FileFluss now works with TeraBox** ([terabox.com](https://www.terabox.com)), on the Mac and on Windows, and reaches your whole TeraBox drive.
+
+- **You sign in on TeraBox's own website,** in a window FileFluss opens when you click Connect. TeraBox may ask for a captcha there. FileFluss never sees your password: it takes over once you're signed in, and the window closes by itself.
+- **TeraBox's interface for apps would only reach a folder of FileFluss's own,** and TeraBox hands out access to it only on request. So FileFluss uses the interface TeraBox's own website uses. It isn't an official interface, so it may stop working when TeraBox changes its website.
+- **Browse, copy and move, upload and download, rename, delete and create folders**, and the account shows how much of your storage is used.
+- **Files TeraBox already has are added without uploading them again,** as on TeraBox's website.
+- **Files keep their modification date** when you upload them.
+- **TeraBox doesn't accept every name.** Names with `: ? | " < > *`, with most emoji or with control characters can't be stored there. FileFluss tells you which file or folder it is, so you can rename it.
+- **Each sign-in starts afresh,** so a second TeraBox account doesn't pick up the first one's session. If TeraBox ends the sign-in, edit the account and choose **Re-authorize**.
+- **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime, as for IDrive.
+
 ## Select single items from the keyboard
 
 **Toggle Selection** selects or deselects the item at the cursor and leaves the rest of the selection as it is, as in Total Commander. Thanks to MilanMasek for asking for it ([#81](https://github.com/rana-gmbh/FileFluss/issues/81)).
@@ -38,6 +74,7 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 ## Fixed
 
 - **The index of a network drive is no longer lost when FileFluss restarts** (Mac). After a restart, an SMB or other network share indexed with **Tools → Index Current Source** was wrongly treated as a removed cloud account and its index was deleted. **Settings → Index Status** then said "No Indexed Sources". Disks without a volume UUID were affected the same way. An index that was already lost can't be brought back: index the drive once more after updating, and from then on it stays. Thanks to the user who tracked this down to the exact line. The Windows app wasn't affected.
+- **Copying or moving files from one cloud account to another is faster** (Mac and Windows). Each file now goes up to the other account as soon as it has come down, while the next ones are still downloading. Before, the Mac downloaded the whole selection before uploading anything, and Windows waited for each upload before starting the next download. The files still pass through this computer on the way, but only a few at a time, so a big transfer no longer needs room for all of it on your disk.
 
 ## Download
 

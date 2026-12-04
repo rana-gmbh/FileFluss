@@ -1724,9 +1724,6 @@
   <data name="Open my.pcloud.com" xml:space="preserve">
     <value>Open my.pcloud.com</value>
   </data>
-  <data name="Open the TeraBox app and scan this QR code to authorize." xml:space="preserve">
-    <value>Open the TeraBox app and scan this QR code to authorize.</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions.</value>
   </data>
@@ -1810,9 +1807,6 @@
   </data>
   <data name="Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." xml:space="preserve">
     <value>Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage.</value>
-  </data>
-  <data name="TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app&apos;s folder on your TeraBox drive." xml:space="preserve">
-    <value>TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key. Expected file to start with -----BEGIN." xml:space="preserve">
     <value>That doesn't look like a PEM private key. Expected file to start with -----BEGIN.</value>
@@ -1906,9 +1900,6 @@
   </data>
   <data name="Site URL" xml:space="preserve">
     <value>Site URL</value>
-  </data>
-  <data name="TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." xml:space="preserve">
-    <value>TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key." xml:space="preserve">
     <value>That doesn't look like a PEM private key.</value>
@@ -3568,9 +3559,6 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   <data name="Synology rejected the file path." xml:space="preserve">
     <value>Synology rejected the file path.</value>
   </data>
-  <data name="Authorization timed out — the QR code expired before it was scanned." xml:space="preserve">
-    <value>Authorization timed out — the QR code expired before it was scanned.</value>
-  </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>A file with that name already exists.</value>
   </data>
@@ -3579,12 +3567,6 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>Invalid file name.</value>
-  </data>
-  <data name="Waiting for authorization in the TeraBox app." xml:space="preserve">
-    <value>Waiting for authorization in the TeraBox app.</value>
-  </data>
-  <data name="Authorization code invalid or expired." xml:space="preserve">
-    <value>Authorization code invalid or expired.</value>
   </data>
   <data name="WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" xml:space="preserve">
     <value>WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media</value>
@@ -3711,6 +3693,102 @@ Trust this key and connect?</value>
   </data>
   <data name="{0} is stored in iCloud Drive — your Desktop and Documents folders are when they&apos;re synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn&apos;t let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy &amp; Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can&apos;t move it to the Trash either, the cause lies outside FileFluss." xml:space="preserve">
     <value>{0} is stored in iCloud Drive, and Windows didn't let FileFluss move it to the Recycle Bin. Check in iCloud for Windows that iCloud Drive is turned on, then try again. If File Explorer can't move it to the Recycle Bin either, the cause lies outside FileFluss.</value>
+  </data>
+  <data name="The sign-in was declined in the 115 app." xml:space="preserve">
+    <value>The sign-in was declined in the 115 app.</value>
+  </data>
+  <data name="The QR code expired before it was confirmed. Try again for a new one." xml:space="preserve">
+    <value>The QR code expired before it was confirmed. Try again for a new one.</value>
+  </data>
+  <data name="115 reported error {0}." xml:space="preserve">
+    <value>115 reported error {0}.</value>
+  </data>
+  <data name="115 didn&apos;t give a download link for this file." xml:space="preserve">
+    <value>115 didn't give a download link for this file.</value>
+  </data>
+  <data name="115 didn&apos;t accept the upload." xml:space="preserve">
+    <value>115 didn't accept the upload.</value>
+  </data>
+  <data name="115 didn&apos;t give upload credentials." xml:space="preserve">
+    <value>115 didn't give upload credentials.</value>
+  </data>
+  <data name="The root folder can&apos;t be deleted." xml:space="preserve">
+    <value>The root folder can't be deleted.</value>
+  </data>
+  <data name="115 reported the copy as done, but it isn&apos;t in the target folder." xml:space="preserve">
+    <value>115 reported the copy as done, but it isn't in the target folder.</value>
+  </data>
+  <data name="Open the 115 app, scan this QR code and confirm the sign-in there." xml:space="preserve">
+    <value>Open the 115 app, scan this QR code and confirm the sign-in there.</value>
+  </data>
+  <data name="115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." xml:space="preserve">
+    <value>115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm.</value>
+  </data>
+  <data name="Open Platform AppID (optional)" xml:space="preserve">
+    <value>Open Platform AppID (optional)</value>
+  </data>
+  <data name="With an AppID from 115&apos;s Open Platform, FileFluss uses 115&apos;s official interface. Leave it empty to sign in the way 115&apos;s own apps do." xml:space="preserve">
+    <value>With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do.</value>
+  </data>
+  <data name="Open 115 Open Platform" xml:space="preserve">
+    <value>Open 115 Open Platform</value>
+  </data>
+  <data name="115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." xml:space="preserve">
+    <value>115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm.</value>
+  </data>
+  <data name="Sign in to IDrive" xml:space="preserve">
+    <value>Sign in to IDrive</value>
+  </data>
+  <data name="IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." xml:space="preserve">
+    <value>IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive.</value>
+  </data>
+  <data name="Sign in to IDrive in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>Sign in to IDrive in the window that opened. FileFluss continues once you're signed in.</value>
+  </data>
+  <data name="IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." xml:space="preserve">
+    <value>IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens.</value>
+  </data>
+  <data name="IDrive didn&apos;t say which server holds your Cloud Drive." xml:space="preserve">
+    <value>IDrive didn't say which server holds your Cloud Drive.</value>
+  </data>
+  <data name="This IDrive account has been cancelled." xml:space="preserve">
+    <value>This IDrive account has been cancelled.</value>
+  </data>
+  <data name="IDrive reported an error." xml:space="preserve">
+    <value>IDrive reported an error.</value>
+  </data>
+  <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
+    <value>IDrive didn't accept the upload.</value>
+  </data>
+  <data name="Sign in to TeraBox" xml:space="preserve">
+    <value>Sign in to TeraBox</value>
+  </data>
+  <data name="TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox&apos;s website, which isn&apos;t an official interface, so it may stop working when TeraBox changes its website." xml:space="preserve">
+    <value>TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.</value>
+  </data>
+  <data name="Sign in to TeraBox in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.</value>
+  </data>
+  <data name="TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." xml:space="preserve">
+    <value>TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens.</value>
+  </data>
+  <data name="TeraBox&apos;s website has changed, and FileFluss can&apos;t read it anymore." xml:space="preserve">
+    <value>TeraBox's website has changed, and FileFluss can't read it anymore.</value>
+  </data>
+  <data name="TeraBox isn&apos;t available in your region." xml:space="preserve">
+    <value>TeraBox isn't available in your region.</value>
+  </data>
+  <data name="TeraBox didn&apos;t give a download link." xml:space="preserve">
+    <value>TeraBox didn't give a download link.</value>
+  </data>
+  <data name="TeraBox didn&apos;t say where to upload." xml:space="preserve">
+    <value>TeraBox didn't say where to upload.</value>
+  </data>
+  <data name="TeraBox didn&apos;t accept the upload." xml:space="preserve">
+    <value>TeraBox didn't accept the upload.</value>
+  </data>
+  <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
+    <value>TeraBox doesn't accept the name “{0}”: names there can't contain : ? | " &lt; &gt; *, most emoji or control characters. Rename it, then try again.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
@@ -4319,5 +4397,8 @@ Trust the new certificate?</value>
   </data>
   <data name="Gray" xml:space="preserve">
     <value>Gray</value>
+  </data>
+  <data name="This sign-in needs the Microsoft Edge WebView2 Runtime, which isn&apos;t installed on this PC. Install it from Microsoft&apos;s website, then try again." xml:space="preserve">
+    <value>This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again.</value>
   </data>
 </root>

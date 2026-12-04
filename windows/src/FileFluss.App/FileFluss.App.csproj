@@ -35,6 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The sign-in window for services that only sign in on their own web page (IDrive). -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../FileFluss.Core/FileFluss.Core.csproj" />
     <ProjectReference Include="../FileFluss.Native/FileFluss.Native.csproj" />
     <InternalsVisibleTo Include="FileFluss.App.Tests" />
