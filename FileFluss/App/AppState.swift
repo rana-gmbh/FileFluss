@@ -30,6 +30,7 @@ extension Notification.Name {
     /// AppState.
     static let requestShowCompareWindow = Notification.Name("FileFluss.requestShowCompareWindow")
     static let requestShowStorageWindow = Notification.Name("FileFluss.requestShowStorageWindow")
+    static let requestShowDuplicatesWindow = Notification.Name("FileFluss.requestShowDuplicatesWindow")
     /// A cloud panel found its credentials no longer work.
     static let cloudAccountNeedsReAuthentication = Notification.Name("FileFluss.cloudAccountNeedsReAuthentication")
     static let cloudAccountSignInWorks = Notification.Name("FileFluss.cloudAccountSignInWorks")

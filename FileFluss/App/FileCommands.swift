@@ -282,6 +282,10 @@ struct FileCommands: Commands {
                 NotificationCenter.default.post(name: .requestShowStorageWindow, object: nil)
             }
 
+            Button(L10n.text("Find Duplicates…")) {
+                NotificationCenter.default.post(name: .requestShowDuplicatesWindow, object: nil)
+            }
+
             applyShortcut(.swapPanels, to: Button(L10n.text("Swap Panels")) {
                 NotificationCenter.default.post(name: KeyboardCommand.swapPanels.notification, object: nil)
             })

@@ -1516,3 +1516,45 @@
 
 /* Cloud error */
 "This item can't be renamed." = "This item can't be renamed.";
+
+/* Find Duplicates */
+"Find Duplicates" = "Find Duplicates";
+"Find Duplicates…" = "Find Duplicates…";
+"Look in:" = "Look in:";
+"Add Folder…" = "Add Folder…";
+"Add" = "Add";
+"Download files to confirm likely duplicates" = "Download files to confirm likely duplicates";
+"Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." = "Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth.";
+"Sort" = "Sort";
+"Largest first" = "Largest first";
+"Smallest first" = "Smallest first";
+"Most space wasted" = "Most space wasted";
+"Most copies" = "Most copies";
+"Show likely duplicates" = "Show likely duplicates";
+"Files with the same name and size whose contents couldn't be compared" = "Files with the same name and size whose contents couldn't be compared";
+"Stopped early, so not every file was compared." = "Stopped early, so not every file was compared.";
+"Couldn't read: %@" = "Couldn't read: %@";
+"Tick the accounts and folders to compare, then choose Find Duplicates." = "Tick the accounts and folders to compare, then choose Find Duplicates.";
+"Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match." = "Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match.";
+"No duplicates found." = "No duplicates found.";
+"No duplicates match these filters." = "No duplicates match these filters.";
+"%d files found" = "%d files found";
+"%d files found · %@" = "%d files found · %@";
+"Comparing local files: %d of %d (%@ of %@)" = "Comparing local files: %d of %d (%@ of %@)";
+"Downloading to compare: %d of %d (%@ of %@)" = "Downloading to compare: %d of %d (%@ of %@)";
+"%d groups · %@ in extra copies" = "%d groups · %@ in extra copies";
+"%@ each · %d copies" = "%@ each · %d copies";
+"%@ extra" = "%@ extra";
+"Likely" = "Likely";
+"Same size and same checksum" = "Same size and same checksum";
+"Same name and size, but the contents couldn't be compared" = "Same name and size, but the contents couldn't be compared";
+"Reveal in Panel" = "Reveal in Panel";
+"Delete…" = "Delete…";
+"Delete this copy?" = "Delete this copy?";
+"Couldn't delete the copy" = "Couldn't delete the copy";
+"“%@” will be moved to the Trash." = "“%@” will be moved to the Trash.";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.";
+"These files have the same name and size, but their contents weren't compared, so they may differ." = "These files have the same name and size, but their contents weren't compared, so they may differ.";
+"“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it.";
+"None of the chosen places could be read." = "None of the chosen places could be read.";
+"This Mac" = "This Mac";

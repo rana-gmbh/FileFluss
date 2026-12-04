@@ -3919,6 +3919,126 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="This item can&apos;t be renamed." xml:space="preserve">
     <value>此项目无法重命名。</value>
   </data>
+  <data name="Find Duplicates" xml:space="preserve">
+    <value>查找重复文件</value>
+  </data>
+  <data name="Find Duplicates…" xml:space="preserve">
+    <value>查找重复文件……</value>
+  </data>
+  <data name="Look in:" xml:space="preserve">
+    <value>查找位置：</value>
+  </data>
+  <data name="Add Folder…" xml:space="preserve">
+    <value>添加文件夹……</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="Download files to confirm likely duplicates" xml:space="preserve">
+    <value>下载文件以确认可能的重复项</value>
+  </data>
+  <data name="Files whose service can&apos;t vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." xml:space="preserve">
+    <value>服务无法确认内容的文件会被下载并逐字节比较。这可能需要一些时间并占用带宽。</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>排序</value>
+  </data>
+  <data name="Largest first" xml:space="preserve">
+    <value>最大的优先</value>
+  </data>
+  <data name="Smallest first" xml:space="preserve">
+    <value>最小的优先</value>
+  </data>
+  <data name="Most space wasted" xml:space="preserve">
+    <value>浪费空间最多</value>
+  </data>
+  <data name="Most copies" xml:space="preserve">
+    <value>副本最多</value>
+  </data>
+  <data name="Show likely duplicates" xml:space="preserve">
+    <value>显示可能的重复项</value>
+  </data>
+  <data name="Files with the same name and size whose contents couldn&apos;t be compared" xml:space="preserve">
+    <value>名称和大小相同但无法比较内容的文件</value>
+  </data>
+  <data name="Stopped early, so not every file was compared." xml:space="preserve">
+    <value>已提前停止，因此并非所有文件都已比较。</value>
+  </data>
+  <data name="Couldn&apos;t read: {0}" xml:space="preserve">
+    <value>无法读取：{0}</value>
+  </data>
+  <data name="Tick the accounts and folders to compare, then choose Find Duplicates." xml:space="preserve">
+    <value>勾选要比较的账户和文件夹，然后选择“查找重复文件”。</value>
+  </data>
+  <data name="Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can&apos;t be compared are shown as likely duplicates when their names match." xml:space="preserve">
+    <value>文件按大小和服务提供的校验和进行比较。本地文件会被读取并计算哈希；无法比较内容的副本在名称相同时显示为可能的重复项。</value>
+  </data>
+  <data name="No duplicates found." xml:space="preserve">
+    <value>未找到重复文件。</value>
+  </data>
+  <data name="No duplicates match these filters." xml:space="preserve">
+    <value>没有符合这些筛选条件的重复文件。</value>
+  </data>
+  <data name="{0} files found" xml:space="preserve">
+    <value>已找到 {0} 个文件</value>
+  </data>
+  <data name="{0} files found · {1}" xml:space="preserve">
+    <value>已找到 {0} 个文件 · {1}</value>
+  </data>
+  <data name="Comparing local files: {0} of {1} ({2} of {3})" xml:space="preserve">
+    <value>正在比较本地文件：第 {0} 个，共 {1} 个（{2} / {3}）</value>
+  </data>
+  <data name="Downloading to compare: {0} of {1} ({2} of {3})" xml:space="preserve">
+    <value>正在下载以比较：第 {0} 个，共 {1} 个（{2} / {3}）</value>
+  </data>
+  <data name="{0} groups · {1} in extra copies" xml:space="preserve">
+    <value>{0} 组 · 额外副本占用 {1}</value>
+  </data>
+  <data name="{0} each · {1} copies" xml:space="preserve">
+    <value>每个 {0} · {1} 个副本</value>
+  </data>
+  <data name="{0} extra" xml:space="preserve">
+    <value>额外 {0}</value>
+  </data>
+  <data name="Likely" xml:space="preserve">
+    <value>可能</value>
+  </data>
+  <data name="Same size and same checksum" xml:space="preserve">
+    <value>大小和校验和均相同</value>
+  </data>
+  <data name="Same name and size, but the contents couldn&apos;t be compared" xml:space="preserve">
+    <value>名称和大小相同，但无法比较内容</value>
+  </data>
+  <data name="Reveal in Panel" xml:space="preserve">
+    <value>在面板中显示</value>
+  </data>
+  <data name="Delete…" xml:space="preserve">
+    <value>删除……</value>
+  </data>
+  <data name="Delete this copy?" xml:space="preserve">
+    <value>删除此副本？</value>
+  </data>
+  <data name="Couldn&apos;t delete the copy" xml:space="preserve">
+    <value>无法删除副本</value>
+  </data>
+  <data name="“{0}” will be moved to the Trash." xml:space="preserve">
+    <value>“{0}”将被移到回收站。</value>
+  </data>
+  <data name="“{0}” will be deleted from {1}. Some services keep deleted files in their own trash for a while." xml:space="preserve">
+    <value>“{0}”将从 {1} 中删除。某些服务会将已删除的文件在其回收站中保留一段时间。</value>
+  </data>
+  <data name="These files have the same name and size, but their contents weren&apos;t compared, so they may differ." xml:space="preserve">
+    <value>这些文件名称和大小相同，但未比较内容，因此可能不同。</value>
+  </data>
+  <data name="“{0}” has changed since the scan, so it wasn&apos;t deleted. Scan again to compare it." xml:space="preserve">
+    <value>“{0}”自扫描后已更改，因此未被删除。请重新扫描以进行比较。</value>
+  </data>
+  <data name="None of the chosen places could be read." xml:space="preserve">
+    <value>所选位置均无法读取。</value>
+  </data>
+  <data name="This Mac" xml:space="preserve">
+    <value>此电脑</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>
@@ -4526,5 +4646,8 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="This sign-in needs the Microsoft Edge WebView2 Runtime, which isn&apos;t installed on this PC. Install it from Microsoft&apos;s website, then try again." xml:space="preserve">
     <value>此登录需要 Microsoft Edge WebView2 Runtime，但这台电脑上未安装。请从 Microsoft 网站安装后重试。</value>
+  </data>
+  <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
+    <value>“{0}”将被移到回收站。</value>
   </data>
 </root>

@@ -1516,3 +1516,45 @@
 
 /* Cloud error */
 "This item can't be renamed." = "Dieses Objekt kann nicht umbenannt werden.";
+
+/* Find Duplicates */
+"Find Duplicates" = "Duplikate finden";
+"Find Duplicates…" = "Duplikate finden …";
+"Look in:" = "Suchen in:";
+"Add Folder…" = "Ordner hinzufügen …";
+"Add" = "Hinzufügen";
+"Download files to confirm likely duplicates" = "Dateien laden, um mögliche Duplikate zu bestätigen";
+"Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." = "Dateien, deren Inhalt der Dienst nicht belegen kann, werden geladen und Byte für Byte verglichen. Das kann dauern und verbraucht Bandbreite.";
+"Sort" = "Sortierung";
+"Largest first" = "Größte zuerst";
+"Smallest first" = "Kleinste zuerst";
+"Most space wasted" = "Am meisten verschwendeter Platz";
+"Most copies" = "Meiste Kopien";
+"Show likely duplicates" = "Mögliche Duplikate zeigen";
+"Files with the same name and size whose contents couldn't be compared" = "Dateien mit gleichem Namen und gleicher Größe, deren Inhalt nicht verglichen werden konnte";
+"Stopped early, so not every file was compared." = "Vorzeitig angehalten, daher wurden nicht alle Dateien verglichen.";
+"Couldn't read: %@" = "Nicht lesbar: %@";
+"Tick the accounts and folders to compare, then choose Find Duplicates." = "Wähle die Konten und Ordner aus, die verglichen werden sollen, und klicke dann auf „Duplikate finden“.";
+"Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match." = "Dateien werden nach Größe und nach den Prüfsummen der Dienste verglichen. Lokale Dateien werden gelesen und geprüft; Kopien, deren Inhalt sich nicht vergleichen lässt, erscheinen bei gleichem Namen als mögliche Duplikate.";
+"No duplicates found." = "Keine Duplikate gefunden.";
+"No duplicates match these filters." = "Keine Duplikate entsprechen diesen Filtern.";
+"%d files found" = "%d Dateien gefunden";
+"%d files found · %@" = "%d Dateien gefunden · %@";
+"Comparing local files: %d of %d (%@ of %@)" = "Lokale Dateien werden verglichen: %d von %d (%@ von %@)";
+"Downloading to compare: %d of %d (%@ of %@)" = "Zum Vergleich laden: %d von %d (%@ von %@)";
+"%d groups · %@ in extra copies" = "%d Gruppen · %@ in zusätzlichen Kopien";
+"%@ each · %d copies" = "je %@ · %d Kopien";
+"%@ extra" = "%@ zusätzlich";
+"Likely" = "Möglich";
+"Same size and same checksum" = "Gleiche Größe und gleiche Prüfsumme";
+"Same name and size, but the contents couldn't be compared" = "Gleicher Name und gleiche Größe, aber der Inhalt konnte nicht verglichen werden";
+"Reveal in Panel" = "Im Bereich zeigen";
+"Delete…" = "Löschen …";
+"Delete this copy?" = "Diese Kopie löschen?";
+"Couldn't delete the copy" = "Die Kopie konnte nicht gelöscht werden";
+"“%@” will be moved to the Trash." = "„%@“ wird in den Papierkorb gelegt.";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "„%@“ wird aus %@ gelöscht. Manche Dienste bewahren gelöschte Dateien eine Zeit lang in ihrem eigenen Papierkorb auf.";
+"These files have the same name and size, but their contents weren't compared, so they may differ." = "Diese Dateien haben denselben Namen und dieselbe Größe, ihr Inhalt wurde aber nicht verglichen – sie können sich unterscheiden.";
+"“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "„%@“ hat sich seit der Suche geändert und wurde daher nicht gelöscht. Suche erneut, um sie zu vergleichen.";
+"None of the chosen places could be read." = "Keiner der gewählten Orte konnte gelesen werden.";
+"This Mac" = "Dieser Mac";

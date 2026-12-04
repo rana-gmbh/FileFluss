@@ -636,3 +636,11 @@
 
 /* IDrive sign-in window (WebView2) */
 "This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again." = "Für diese Anmeldung wird die Microsoft Edge WebView2 Runtime benötigt, die auf diesem PC nicht installiert ist. Installiere sie von der Website von Microsoft und versuche es dann erneut.";
+
+/* Find Duplicates: deleting a local copy */
+"“%@” will be moved to the Recycle Bin." = "„%@“ wird in den Papierkorb verschoben.";
+
+/* Find Duplicates: macOS wording replaced (the Windows window uses the Recycle Bin string) */
+"This Mac" = "Dieser PC";
+"“%@” will be moved to the Trash." = "„%@“ wird in den Papierkorb verschoben.";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "„%@“ wird aus %@ gelöscht. Manche Dienste bewahren gelöschte Dateien eine Zeit lang in ihrem eigenen Papierkorb auf.";

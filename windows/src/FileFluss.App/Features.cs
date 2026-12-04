@@ -25,6 +25,7 @@ internal static class Features
         WindowsRegistry.Compare = (owner, vm) => Views.Compare.CompareWindow.Show(owner, vm);
         WindowsRegistry.Sync = (owner, vm) => Views.Sync.SyncWindow.Show(owner, vm);
         WindowsRegistry.StorageAnalysis = (owner, vm, location) => Views.Storage.StorageAnalysisWindow.Show(owner, vm, location);
+        WindowsRegistry.Duplicates = (owner, vm) => Views.Duplicates.DuplicatesWindow.Show(owner, vm);
     }
 
     public static void AfterStartup(MainWindow window, MainViewModel vm, AppServices services)

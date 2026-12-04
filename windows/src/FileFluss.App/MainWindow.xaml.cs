@@ -380,6 +380,7 @@ public partial class MainWindow : Window, IShell
         tools.Items.Add(Cmd(KeyboardCommand.SyncPanels, "Sync Left and Right Panels…"));
         tools.Items.Add(Cmd(KeyboardCommand.CompareFolders));
         tools.Items.Add(ContextMenus.Item(L("Storage Analysis…"), null, null, () => ShowStorageAnalysis(_vm.ActivePanel.Location)));
+        tools.Items.Add(ContextMenus.Item(L("Find Duplicates…"), null, null, () => WindowsRegistry.Duplicates?.Invoke(this, _vm)));
         tools.Items.Add(Cmd(KeyboardCommand.SwapPanels));
         tools.Items.Add(new Separator());
         tools.Items.Add(Cmd(KeyboardCommand.IndexCurrentSource));
@@ -992,6 +993,8 @@ public static class WindowsRegistry
     public static Action<Window, MainViewModel>? Sync { get; set; }
 
     public static Action<Window, MainViewModel, PanelLocation>? StorageAnalysis { get; set; }
+
+    public static Action<Window, MainViewModel>? Duplicates { get; set; }
 
     public static Action<Window>? Help { get; set; }
 

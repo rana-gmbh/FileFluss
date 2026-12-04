@@ -1516,3 +1516,45 @@
 
 /* Cloud error */
 "This item can't be renamed." = "此項目無法重新命名。";
+
+/* Find Duplicates */
+"Find Duplicates" = "尋找重複檔案";
+"Find Duplicates…" = "尋找重複檔案……";
+"Look in:" = "搜尋位置：";
+"Add Folder…" = "加入檔案夾……";
+"Add" = "加入";
+"Download files to confirm likely duplicates" = "下載檔案以確認可能的重複項目";
+"Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." = "服務無法確認內容的檔案會被下載並逐位元組比較。這可能需要一些時間並佔用頻寬。";
+"Sort" = "排序";
+"Largest first" = "最大的優先";
+"Smallest first" = "最小的優先";
+"Most space wasted" = "浪費空間最多";
+"Most copies" = "副本最多";
+"Show likely duplicates" = "顯示可能的重複項目";
+"Files with the same name and size whose contents couldn't be compared" = "名稱和大小相同但無法比較內容的檔案";
+"Stopped early, so not every file was compared." = "已提前停止，因此並非所有檔案都已比較。";
+"Couldn't read: %@" = "無法讀取：%@";
+"Tick the accounts and folders to compare, then choose Find Duplicates." = "勾選要比較的帳號和檔案夾，然後選擇「尋找重複檔案」。";
+"Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match." = "檔案依大小和服務提供的校驗和進行比較。本機檔案會被讀取並計算雜湊；無法比較內容的副本在名稱相同時顯示為可能的重複項目。";
+"No duplicates found." = "未找到重複檔案。";
+"No duplicates match these filters." = "沒有符合這些篩選條件的重複檔案。";
+"%d files found" = "已找到 %d 個檔案";
+"%d files found · %@" = "已找到 %d 個檔案 · %@";
+"Comparing local files: %d of %d (%@ of %@)" = "正在比較本機檔案：第 %d 個，共 %d 個（%@ / %@）";
+"Downloading to compare: %d of %d (%@ of %@)" = "正在下載以比較：第 %d 個，共 %d 個（%@ / %@）";
+"%d groups · %@ in extra copies" = "%d 組 · 額外副本佔用 %@";
+"%@ each · %d copies" = "每個 %@ · %d 個副本";
+"%@ extra" = "額外 %@";
+"Likely" = "可能";
+"Same size and same checksum" = "大小和校驗和均相同";
+"Same name and size, but the contents couldn't be compared" = "名稱和大小相同，但無法比較內容";
+"Reveal in Panel" = "在面板中顯示";
+"Delete…" = "刪除……";
+"Delete this copy?" = "刪除此副本？";
+"Couldn't delete the copy" = "無法刪除副本";
+"“%@” will be moved to the Trash." = "「%@」將被移到垃圾桶。";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "「%@」將從 %@ 中刪除。某些服務會將已刪除的檔案在其垃圾桶中保留一段時間。";
+"These files have the same name and size, but their contents weren't compared, so they may differ." = "這些檔案名稱和大小相同，但未比較內容，因此可能不同。";
+"“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "「%@」自掃描後已變更，因此未被刪除。請重新掃描以進行比較。";
+"None of the chosen places could be read." = "所選位置均無法讀取。";
+"This Mac" = "這台 Mac";
