@@ -62,6 +62,7 @@ public actor SyncEngine {
         case .asustor: return NASWebDAVProvider(brand: .asustor)
         case .cloud115: return Cloud115Provider()
         case .idrive: return IDriveProvider()
+        case .telegram: return TelegramProvider()
         }
     }
 }

@@ -3790,6 +3790,135 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
     <value>TeraBox nimmt den Namen „{0}“ nicht an: Namen dürfen dort weder : ? | " &lt; &gt; * noch die meisten Emojis oder Steuerzeichen enthalten. Benenne es um und versuche es dann erneut.</value>
   </data>
+  <data name="Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." xml:space="preserve">
+    <value>Telegram braucht eine eigene api_id und einen eigenen api_hash: Melde dich auf my.telegram.org an, öffne „API development tools“, lege eine App an und kopiere beide Werte hierher.</value>
+  </data>
+  <data name="Open my.telegram.org" xml:space="preserve">
+    <value>my.telegram.org öffnen</value>
+  </data>
+  <data name="api_id" xml:space="preserve">
+    <value>api_id</value>
+  </data>
+  <data name="api_hash" xml:space="preserve">
+    <value>api_hash</value>
+  </data>
+  <data name="Phone number (e.g. +49 170 1234567)" xml:space="preserve">
+    <value>Telefonnummer (z. B. +49 170 1234567)</value>
+  </data>
+  <data name="Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." xml:space="preserve">
+    <value>Dateien liegen in „Saved Messages“ (Gespeicherte Nachrichten) und in Kanälen, die du erstellst. Bis zu 2 GB pro Datei, 4 GB mit Telegram Premium.</value>
+  </data>
+  <data name="Telegram sent a login code to your Telegram app for {0}." xml:space="preserve">
+    <value>Telegram hat einen Anmeldecode an deine Telegram-App für {0} geschickt.</value>
+  </data>
+  <data name="Telegram sent a login code to {0}." xml:space="preserve">
+    <value>Telegram hat einen Anmeldecode an {0} geschickt.</value>
+  </data>
+  <data name="Login code" xml:space="preserve">
+    <value>Anmeldecode</value>
+  </data>
+  <data name="This Telegram account has two-step verification. Enter its password." xml:space="preserve">
+    <value>Für dieses Telegram-Konto ist die zweistufige Bestätigung aktiviert. Gib das Passwort ein.</value>
+  </data>
+  <data name="Telegram password" xml:space="preserve">
+    <value>Telegram-Passwort</value>
+  </data>
+  <data name="Hint: {0}" xml:space="preserve">
+    <value>Hinweis: {0}</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." xml:space="preserve">
+    <value>Gib die api_id (eine Zahl) und den api_hash (32 Zeichen) von my.telegram.org ein.</value>
+  </data>
+  <data name="Telegram doesn&apos;t accept this api_id and api_hash. Copy both again from my.telegram.org." xml:space="preserve">
+    <value>Telegram akzeptiert diese api_id und diesen api_hash nicht. Kopiere beide noch einmal von my.telegram.org.</value>
+  </data>
+  <data name="Telegram doesn&apos;t know this phone number. Enter it with the country code, e.g. +49 170 1234567." xml:space="preserve">
+    <value>Telegram kennt diese Telefonnummer nicht. Gib sie mit Ländervorwahl ein, z. B. +49 170 1234567.</value>
+  </data>
+  <data name="This phone number has no Telegram account. Create one in the Telegram app first." xml:space="preserve">
+    <value>Zu dieser Telefonnummer gibt es kein Telegram-Konto. Lege zuerst eines in der Telegram-App an.</value>
+  </data>
+  <data name="Telegram has banned this phone number." xml:space="preserve">
+    <value>Telegram hat diese Telefonnummer gesperrt.</value>
+  </data>
+  <data name="The login code is wrong. Check it and try again." xml:space="preserve">
+    <value>Der Anmeldecode ist falsch. Prüfe ihn und versuche es erneut.</value>
+  </data>
+  <data name="The login code has expired. Start the sign-in again to get a new one." xml:space="preserve">
+    <value>Der Anmeldecode ist abgelaufen. Starte die Anmeldung neu, um einen neuen zu erhalten.</value>
+  </data>
+  <data name="The password is wrong." xml:space="preserve">
+    <value>Das Passwort ist falsch.</value>
+  </data>
+  <data name="Telegram ended this sign-in. Sign in again." xml:space="preserve">
+    <value>Telegram hat diese Anmeldung beendet. Melde dich erneut an.</value>
+  </data>
+  <data name="Telegram asks FileFluss to wait {0} seconds. Try again later." xml:space="preserve">
+    <value>Telegram bittet FileFluss, {0} Sekunden zu warten. Versuche es später erneut.</value>
+  </data>
+  <data name="Telegram closed the connection (error {0})." xml:space="preserve">
+    <value>Telegram hat die Verbindung beendet (Fehler {0}).</value>
+  </data>
+  <data name="Telegram didn&apos;t answer in time." xml:space="preserve">
+    <value>Telegram hat nicht rechtzeitig geantwortet.</value>
+  </data>
+  <data name="The connection to Telegram was lost." xml:space="preserve">
+    <value>Die Verbindung zu Telegram ist abgebrochen.</value>
+  </data>
+  <data name="Telegram sent an answer FileFluss couldn&apos;t read." xml:space="preserve">
+    <value>Telegram hat eine Antwort geschickt, die FileFluss nicht lesen konnte.</value>
+  </data>
+  <data name="Telegram&apos;s server sent encryption parameters that failed FileFluss&apos;s security checks." xml:space="preserve">
+    <value>Der Server von Telegram hat Verschlüsselungsparameter geschickt, die die Sicherheitsprüfungen von FileFluss nicht bestanden haben.</value>
+  </data>
+  <data name="Telegram reported an error: {0}" xml:space="preserve">
+    <value>Telegram hat einen Fehler gemeldet: {0}</value>
+  </data>
+  <data name="Telegram refused the file&apos;s upload." xml:space="preserve">
+    <value>Telegram hat den Upload der Datei abgelehnt.</value>
+  </data>
+  <data name="Telegram can&apos;t store empty files." xml:space="preserve">
+    <value>Telegram kann keine leeren Dateien speichern.</value>
+  </data>
+  <data name="Telegram doesn&apos;t allow changing this item." xml:space="preserve">
+    <value>Telegram erlaubt nicht, dieses Objekt zu ändern.</value>
+  </data>
+  <data name="The path is too long for Telegram. Use shorter folder or file names." xml:space="preserve">
+    <value>Der Pfad ist für Telegram zu lang. Verwende kürzere Ordner- oder Dateinamen.</value>
+  </data>
+  <data name="This Telegram account has joined or created the maximum number of channels." xml:space="preserve">
+    <value>Dieses Telegram-Konto ist bereits der Höchstzahl an Kanälen beigetreten oder hat sie erstellt.</value>
+  </data>
+  <data name="On Telegram, files go into Saved Messages or a channel, not the top level." xml:space="preserve">
+    <value>Auf Telegram kommen Dateien in „Saved Messages“ oder einen Kanal, nicht auf die oberste Ebene.</value>
+  </data>
+  <data name="Saved Messages can&apos;t be deleted or renamed." xml:space="preserve">
+    <value>„Saved Messages“ kann nicht gelöscht oder umbenannt werden.</value>
+  </data>
+  <data name="A file named “{0}” already exists." xml:space="preserve">
+    <value>Eine Datei namens „{0}“ existiert bereits.</value>
+  </data>
+  <data name="A folder named “{0}” already exists." xml:space="preserve">
+    <value>Ein Ordner namens „{0}“ existiert bereits.</value>
+  </data>
+  <data name="An item named “{0}” already exists." xml:space="preserve">
+    <value>Ein Objekt namens „{0}“ existiert bereits.</value>
+  </data>
+  <data name="A folder can&apos;t be moved into itself." xml:space="preserve">
+    <value>Ein Ordner kann nicht in sich selbst verschoben werden.</value>
+  </data>
+  <data name="Names can&apos;t contain “/”." xml:space="preserve">
+    <value>Namen dürfen kein „/“ enthalten.</value>
+  </data>
+  <data name="This item can&apos;t be deleted." xml:space="preserve">
+    <value>Dieses Objekt kann nicht gelöscht werden.</value>
+  </data>
+  <data name="This item can&apos;t be renamed." xml:space="preserve">
+    <value>Dieses Objekt kann nicht umbenannt werden.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>
   </data>
@@ -4086,9 +4215,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="(optional)" xml:space="preserve">
     <value>(optional)</value>
-  </data>
-  <data name="Continue" xml:space="preserve">
-    <value>Weiter</value>
   </data>
   <data name="Choose File…" xml:space="preserve">
     <value>Datei auswählen…</value>

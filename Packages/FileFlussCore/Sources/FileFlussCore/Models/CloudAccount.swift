@@ -34,6 +34,7 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
     case asustor
     case cloud115
     case idrive
+    case telegram
 
     public var id: String { rawValue }
 
@@ -72,6 +73,7 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .asustor: return "ASUSTOR"
         case .cloud115: return "115"
         case .idrive: return "IDrive"
+        case .telegram: return "Telegram"
         }
     }
 
@@ -108,6 +110,7 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .qnap, .ugreen, .asustor: return "externaldrive.fill"
         case .cloud115: return "cloud.fill"
         case .idrive: return "lock.icloud"
+        case .telegram: return "paperplane.fill"
         }
     }
 
@@ -173,6 +176,7 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         case .asustor: return "ASUSTORLogo"
         case .cloud115: return "Cloud115Logo"
         case .idrive: return "IDriveLogo"
+        case .telegram: return "TelegramLogo"
         }
     }
 }

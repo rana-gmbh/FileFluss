@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are three new cloud services: IDrive, 115 and TeraBox.** **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **And you can now pick single items from the keyboard,** the way Insert works in Total Commander.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -57,6 +57,17 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **TeraBox doesn't accept every name.** Names with `: ? | " < > *`, with most emoji or with control characters can't be stored there. FileFluss tells you which file or folder it is, so you can rename it.
 - **Each sign-in starts afresh,** so a second TeraBox account doesn't pick up the first one's session. If TeraBox ends the sign-in, edit the account and choose **Re-authorize**.
 - **On Windows** the sign-in window needs the Microsoft Edge WebView2 Runtime, as for IDrive.
+
+## Telegram
+
+**FileFluss now uses Telegram as cloud storage** ([telegram.org](https://telegram.org)), on the Mac and on Windows.
+
+- **Your files are kept in Saved Messages and in channels you create.** The top level of the account lists Saved Messages and every channel you created; each is a folder. Creating a folder at the top level creates a new channel. Channels you only joined don't appear.
+- **Folders inside work too.** Each file FileFluss uploads carries its path as its caption, such as `/Projects/2026/report.pdf`. Files you sent to Saved Messages or a channel yourself appear there under their own names.
+- **Renaming and moving within a chat only changes captions,** so nothing is uploaded again. Copying and moving to another chat forwards the files, without uploading them again either.
+- **Browse, copy and move, upload and download, rename, delete and create folders.** Telegram has no storage limit, only a limit per file: 2 GB, or 4 GB with Telegram Premium.
+- **You need an api_id and api_hash of your own.** Sign in at [my.telegram.org](https://my.telegram.org/apps), open "API development tools" and create an app; **Open my.telegram.org** in the account form takes you there. Then enter your phone number, the login code Telegram sends to your Telegram app, and your cloud password if you've set up two-step verification.
+- **FileFluss talks to Telegram directly,** over Telegram's own encrypted protocol (MTProto), the way Telegram's apps do. The sign-in is kept in the Keychain on the Mac and encrypted for your Windows user on Windows. FileFluss never stores your cloud password.
 
 ## Select single items from the keyboard
 
