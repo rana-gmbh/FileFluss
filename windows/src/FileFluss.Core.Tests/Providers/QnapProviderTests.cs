@@ -762,16 +762,6 @@ public sealed class QnapProviderTests : IDisposable
 
 public sealed class AddAccountOfferTests
 {
-    [Fact]
-    public void TeraBoxStaysHiddenUntilItsKeysAreFilledIn()
-    {
-        // This build ships the placeholder Open Platform keys, so sign-in could only fail.
-        Assert.False(FileFluss.Core.Providers.TeraBox.TeraBoxProvider.IsAvailable);
-        Assert.False(CloudProviderType.TeraBox.IsOfferedInAddAccount());
-        Assert.True(CloudProviderType.Qnap.IsOfferedInAddAccount());
-        Assert.True(CloudProviderType.Dropbox.IsOfferedInAddAccount());
-    }
-
     [Theory]
     [InlineData("http://files.example.com", true)]
     [InlineData("  HTTP://dav.example.com:8080/dav ", true)]

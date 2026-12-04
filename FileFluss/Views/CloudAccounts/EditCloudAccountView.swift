@@ -798,17 +798,15 @@ struct EditCloudAccountView: View {
 
     private var teraboxFields: some View {
         VStack(spacing: 12) {
-            if let qrData = appState.syncManager.teraboxQRImageData, let image = NSImage(data: qrData) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.none)
-                    .frame(width: 200, height: 200)
-                LText("Open the TeraBox app and scan this QR code to authorize.")
+            if appState.syncManager.isAuthenticatingTeraBox {
+                ProgressView()
+                    .controlSize(.small)
+                LText("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             } else {
-                LText("TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app.")
+                LText("TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -941,17 +939,9 @@ struct EditCloudAccountView: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(isAuthenticating || appState.syncManager.isAuthenticatingIDrive)
         case .terabox:
-            if appState.syncManager.isAuthenticatingTeraBox {
-                Button(L10n.text("Cancel Sign-In"), role: .destructive) {
-                    saveTask?.cancel()
-                    saveTask = nil
-                    isAuthenticating = false
-                }
-            } else {
-                Button(L10n.text("Re-authorize")) { save() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(isAuthenticating)
-            }
+            Button(L10n.text("Re-authorize")) { save() }
+                .keyboardShortcut(.defaultAction)
+                .disabled(isAuthenticating || appState.syncManager.isAuthenticatingTeraBox)
         case .googleDrive:
             browserSignInButton(isReady: googleClientChoice != .own || googleOwnClient.isComplete)
         case .dropbox, .oneDrive, .box, .pCloud:

@@ -1721,9 +1721,6 @@
   <data name="Open my.pcloud.com" xml:space="preserve">
     <value>my.pcloud.com öffnen</value>
   </data>
-  <data name="Open the TeraBox app and scan this QR code to authorize." xml:space="preserve">
-    <value>Öffne die TeraBox-App und scanne diesen QR-Code zur Autorisierung.</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>Oder gib deinen Benutzernamen und ein App-spezifisches Passwort manuell ein. Erstelle eines unter Einstellungen → Sicherheit → Geräte &amp; Sitzungen.</value>
   </data>
@@ -1807,9 +1804,6 @@
   </data>
   <data name="Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." xml:space="preserve">
     <value>Synology C2 Object Storage ist S3-kompatibel. Erstelle einen Zugriffsschlüssel in der C2-Konsole (Speicherkonto → Zugriffsschlüssel) und füge ihn dann zusammen mit der in der Konsole angezeigten Endpunkt-URL ein.</value>
-  </data>
-  <data name="TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app&apos;s folder on your TeraBox drive." xml:space="preserve">
-    <value>TeraBox verwendet Gerätecode-Anmeldung: Tippe auf „Verbinden“, um einen QR-Code zu erhalten, und scanne ihn dann mit der TeraBox-App zur Autorisierung. Der Zugriff ist auf den Ordner dieser App auf deinem TeraBox-Laufwerk beschränkt.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key. Expected file to start with -----BEGIN." xml:space="preserve">
     <value>Das sieht nicht nach einem privaten PEM-Schlüssel aus. Die Datei sollte mit -----BEGIN beginnen.</value>
@@ -1903,9 +1897,6 @@
   </data>
   <data name="Site URL" xml:space="preserve">
     <value>Site-URL</value>
-  </data>
-  <data name="TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." xml:space="preserve">
-    <value>TeraBox meldet sich mit einem QR-Code an. Klicke auf „Neu autorisieren“, um einen neuen Code zu erhalten, und scanne ihn dann mit der TeraBox-App.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key." xml:space="preserve">
     <value>Das sieht nicht nach einem privaten PEM-Schlüssel aus.</value>
@@ -3565,9 +3556,6 @@ RAR ist Testsoftware von RARLAB: Sie darf bis zu 40 Tage genutzt werden, danach 
   <data name="Synology rejected the file path." xml:space="preserve">
     <value>Synology hat den Dateipfad abgelehnt.</value>
   </data>
-  <data name="Authorization timed out — the QR code expired before it was scanned." xml:space="preserve">
-    <value>Zeitüberschreitung bei der Autorisierung – der QR-Code ist abgelaufen, bevor er gescannt wurde.</value>
-  </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>Eine Datei mit diesem Namen ist bereits vorhanden.</value>
   </data>
@@ -3576,12 +3564,6 @@ RAR ist Testsoftware von RARLAB: Sie darf bis zu 40 Tage genutzt werden, danach 
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>Ungültiger Dateiname.</value>
-  </data>
-  <data name="Waiting for authorization in the TeraBox app." xml:space="preserve">
-    <value>Warte auf die Autorisierung in der TeraBox-App.</value>
-  </data>
-  <data name="Authorization code invalid or expired." xml:space="preserve">
-    <value>Autorisierungscode ungültig oder abgelaufen.</value>
   </data>
   <data name="WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" xml:space="preserve">
     <value>WordPress-REST-API nicht gefunden. Stelle sicher, dass die REST-API der Website unter /wp-json/wp/v2/media aktiviert ist.</value>
@@ -3774,6 +3756,36 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
     <value>IDrive hat den Upload nicht angenommen.</value>
+  </data>
+  <data name="Sign in to TeraBox" xml:space="preserve">
+    <value>Bei TeraBox anmelden</value>
+  </data>
+  <data name="TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox&apos;s website, which isn&apos;t an official interface, so it may stop working when TeraBox changes its website." xml:space="preserve">
+    <value>TeraBox meldet dich auf seiner eigenen Website an: Klicke auf „Verbinden“ und melde dich dann im sich öffnenden Fenster bei TeraBox an. FileFluss erreicht dein ganzes TeraBox-Laufwerk über die Website von TeraBox. Das ist keine offizielle Schnittstelle, deshalb kann es aufhören zu funktionieren, wenn TeraBox seine Website ändert.</value>
+  </data>
+  <data name="Sign in to TeraBox in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>Melde dich im geöffneten Fenster bei TeraBox an. FileFluss macht weiter, sobald du angemeldet bist.</value>
+  </data>
+  <data name="TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." xml:space="preserve">
+    <value>TeraBox meldet dich auf seiner eigenen Website an. Klicke auf „Neu autorisieren“ und melde dich dann im sich öffnenden Fenster bei TeraBox an.</value>
+  </data>
+  <data name="TeraBox&apos;s website has changed, and FileFluss can&apos;t read it anymore." xml:space="preserve">
+    <value>Die Website von TeraBox hat sich geändert, und FileFluss kann sie nicht mehr lesen.</value>
+  </data>
+  <data name="TeraBox isn&apos;t available in your region." xml:space="preserve">
+    <value>TeraBox ist in deiner Region nicht verfügbar.</value>
+  </data>
+  <data name="TeraBox didn&apos;t give a download link." xml:space="preserve">
+    <value>TeraBox hat keinen Download-Link geliefert.</value>
+  </data>
+  <data name="TeraBox didn&apos;t say where to upload." xml:space="preserve">
+    <value>TeraBox hat nicht mitgeteilt, wohin hochgeladen werden soll.</value>
+  </data>
+  <data name="TeraBox didn&apos;t accept the upload." xml:space="preserve">
+    <value>TeraBox hat den Upload nicht angenommen.</value>
+  </data>
+  <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
+    <value>TeraBox nimmt den Namen „{0}“ nicht an: Namen dürfen dort weder : ? | " &lt; &gt; * noch die meisten Emojis oder Steuerzeichen enthalten. Benenne es um und versuche es dann erneut.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>

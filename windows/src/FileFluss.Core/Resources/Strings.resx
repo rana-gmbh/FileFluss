@@ -1721,9 +1721,6 @@
   <data name="Open my.pcloud.com" xml:space="preserve">
     <value>Open my.pcloud.com</value>
   </data>
-  <data name="Open the TeraBox app and scan this QR code to authorize." xml:space="preserve">
-    <value>Open the TeraBox app and scan this QR code to authorize.</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions.</value>
   </data>
@@ -1807,9 +1804,6 @@
   </data>
   <data name="Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." xml:space="preserve">
     <value>Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage.</value>
-  </data>
-  <data name="TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app&apos;s folder on your TeraBox drive." xml:space="preserve">
-    <value>TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key. Expected file to start with -----BEGIN." xml:space="preserve">
     <value>That doesn't look like a PEM private key. Expected file to start with -----BEGIN.</value>
@@ -1903,9 +1897,6 @@
   </data>
   <data name="Site URL" xml:space="preserve">
     <value>Site URL</value>
-  </data>
-  <data name="TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." xml:space="preserve">
-    <value>TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app.</value>
   </data>
   <data name="That doesn&apos;t look like a PEM private key." xml:space="preserve">
     <value>That doesn't look like a PEM private key.</value>
@@ -3565,9 +3556,6 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   <data name="Synology rejected the file path." xml:space="preserve">
     <value>Synology rejected the file path.</value>
   </data>
-  <data name="Authorization timed out — the QR code expired before it was scanned." xml:space="preserve">
-    <value>Authorization timed out — the QR code expired before it was scanned.</value>
-  </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>A file with that name already exists.</value>
   </data>
@@ -3576,12 +3564,6 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>Invalid file name.</value>
-  </data>
-  <data name="Waiting for authorization in the TeraBox app." xml:space="preserve">
-    <value>Waiting for authorization in the TeraBox app.</value>
-  </data>
-  <data name="Authorization code invalid or expired." xml:space="preserve">
-    <value>Authorization code invalid or expired.</value>
   </data>
   <data name="WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" xml:space="preserve">
     <value>WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media</value>
@@ -3774,6 +3756,36 @@ Trust this key and connect?</value>
   </data>
   <data name="IDrive didn&apos;t accept the upload." xml:space="preserve">
     <value>IDrive didn't accept the upload.</value>
+  </data>
+  <data name="Sign in to TeraBox" xml:space="preserve">
+    <value>Sign in to TeraBox</value>
+  </data>
+  <data name="TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox&apos;s website, which isn&apos;t an official interface, so it may stop working when TeraBox changes its website." xml:space="preserve">
+    <value>TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.</value>
+  </data>
+  <data name="Sign in to TeraBox in the window that opened. FileFluss continues once you&apos;re signed in." xml:space="preserve">
+    <value>Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.</value>
+  </data>
+  <data name="TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." xml:space="preserve">
+    <value>TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens.</value>
+  </data>
+  <data name="TeraBox&apos;s website has changed, and FileFluss can&apos;t read it anymore." xml:space="preserve">
+    <value>TeraBox's website has changed, and FileFluss can't read it anymore.</value>
+  </data>
+  <data name="TeraBox isn&apos;t available in your region." xml:space="preserve">
+    <value>TeraBox isn't available in your region.</value>
+  </data>
+  <data name="TeraBox didn&apos;t give a download link." xml:space="preserve">
+    <value>TeraBox didn't give a download link.</value>
+  </data>
+  <data name="TeraBox didn&apos;t say where to upload." xml:space="preserve">
+    <value>TeraBox didn't say where to upload.</value>
+  </data>
+  <data name="TeraBox didn&apos;t accept the upload." xml:space="preserve">
+    <value>TeraBox didn't accept the upload.</value>
+  </data>
+  <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
+    <value>TeraBox doesn't accept the name “{0}”: names there can't contain : ? | " &lt; &gt; *, most emoji or control characters. Rename it, then try again.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>File</value>

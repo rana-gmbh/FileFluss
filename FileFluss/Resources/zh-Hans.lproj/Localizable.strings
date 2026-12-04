@@ -612,7 +612,6 @@
 "Personal Login Token" = "个人登录令牌";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud 没有公开 API，因此 FileFluss 使用与官方命令行工具相同的接口。令牌将被兑换为登录凭据并存储在您的钥匙串中。";
 "Open my.pcloud.com" = "打开 my.pcloud.com";
-"Open the TeraBox app and scan this QR code to authorize." = "打开 TeraBox 应用并扫描此二维码以授权。";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "或手动输入你的用户名和应用专用密码。在 设置 → 安全 → 设备与会话 中创建一个。";
 "Or paste a pCloud access token" = "或粘贴 pCloud 访问令牌";
 "Or type a custom region code" = "或输入自定义区域代码";
@@ -641,7 +640,6 @@
 "Site URL (e.g. https://example.com)" = "站点 URL（例如 https://example.com）";
 "Solving security challenge — may take a moment…" = "正在解决安全验证——可能需要片刻…";
 "Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." = "Synology C2 对象存储是 S3 兼容的。在 C2 控制台（存储账户 → 访问密钥）中生成访问密钥，然后将其与控制台为你的存储显示的端点 URL 一起粘贴到下方。";
-"TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive." = "TeraBox 使用设备码登录：点按“连接”获取二维码，然后用 TeraBox 应用扫描以授权。访问仅限于此应用在你 TeraBox 云盘上的文件夹。";
 "That doesn't look like a PEM private key. Expected file to start with -----BEGIN." = "这看起来不像 PEM 私钥。文件应以 -----BEGIN 开头。";
 "Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed." = "提示：如果未列出你的区域，请从 AWS 控制台 URL 中粘贴确切的区域代码（例如 eu-central-1）。";
 "To use more than one drive, add the kDrive account again with the same token and pick a different drive." = "要使用多个驱动器，请用相同的令牌再次添加 kDrive 账户并选择不同的驱动器。";
@@ -675,7 +673,6 @@
 "Server" = "服务器";
 "Server URL" = "服务器 URL";
 "Site URL" = "站点 URL";
-"TeraBox signs in with a QR code. Click Re-authorize for a new code, then scan it with the TeraBox app." = "TeraBox 使用二维码登录。点按“重新授权”获取新的二维码，然后用 TeraBox App 扫描。";
 "That doesn't look like a PEM private key." = "这看起来不像 PEM 私钥。";
 "iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud." = "iCloud 使用你 Mac 的系统登录——此处无可编辑内容。请在 系统设置 → Apple 账户 → iCloud 中管理 iCloud 云盘。";
 
@@ -1264,12 +1261,9 @@
 "Multiple login detected." = "检测到多次登录。";
 "Request denied — too many connections." = "请求被拒绝——连接过多。";
 "Synology rejected the file path." = "Synology 拒绝了该文件路径。";
-"Authorization timed out — the QR code expired before it was scanned." = "授权超时——二维码在扫描前已过期。";
 "A file with that name already exists." = "已存在同名文件。";
 "Item not found." = "找不到项目。";
 "Invalid file name." = "文件名无效。";
-"Waiting for authorization in the TeraBox app." = "正在等待在 TeraBox App 中授权。";
-"Authorization code invalid or expired." = "授权码无效或已过期。";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "未找到 WordPress REST API。请确认网站已在 /wp-json/wp/v2/media 启用 REST API。";
 "no HTTP response" = "没有 HTTP 响应";
 "HTTP %d (final URL: %@) — %@" = "HTTP %d（最终 URL：%@）——%@";
@@ -1361,3 +1355,33 @@
 
 /* IDrive error */
 "IDrive didn't accept the upload." = "IDrive 未接受此次上传。";
+
+/* TeraBox: title of the window showing TeraBox's login page */
+"Sign in to TeraBox" = "登录 TeraBox";
+
+/* TeraBox: add-account sheet */
+"TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website." = "TeraBox 在其自己的网站上登录：点击“连接”，然后在打开的窗口中登录 TeraBox。FileFluss 通过 TeraBox 的网站访问你的整个 TeraBox 网盘。这不是官方接口，因此当 TeraBox 更改其网站时，它可能会停止工作。";
+
+/* TeraBox: while the login window is open */
+"Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in." = "请在打开的窗口中登录 TeraBox。登录后 FileFluss 会继续。";
+
+/* TeraBox: edit-account sheet */
+"TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." = "TeraBox 在其自己的网站上登录。点击“重新授权”，然后在打开的窗口中登录 TeraBox。";
+
+/* TeraBox error */
+"TeraBox's website has changed, and FileFluss can't read it anymore." = "TeraBox 的网站已更改，FileFluss 无法再读取它。";
+
+/* TeraBox error */
+"TeraBox isn't available in your region." = "TeraBox 在你所在的地区不可用。";
+
+/* TeraBox error */
+"TeraBox didn't give a download link." = "TeraBox 未提供下载链接。";
+
+/* TeraBox error */
+"TeraBox didn't say where to upload." = "TeraBox 未说明要上传到哪里。";
+
+/* TeraBox error */
+"TeraBox didn't accept the upload." = "TeraBox 未接受此次上传。";
+
+/* TeraBox error: a name TeraBox refuses */
+"TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox 不接受名称“%@”：那里的名称不能包含 : ? | \" < > *、大多数表情符号或控制字符。请重命名后再试。";

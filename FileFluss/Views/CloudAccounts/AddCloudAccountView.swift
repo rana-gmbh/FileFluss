@@ -243,7 +243,7 @@ struct AddCloudAccountView: View {
 
             providerSection(
                 title: L10n.text("Cloud Storage Providers"),
-                providers: cloudStorageProviders.filter(isOffered).sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+                providers: cloudStorageProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
             )
 
             providerSection(
@@ -269,12 +269,6 @@ struct AddCloudAccountView: View {
             Button(L10n.text("Cancel")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
-    }
-
-    /// TeraBox stays out of the list until TeraBox issues the Open Platform
-    /// keys: without them sign-in can only fail.
-    private func isOffered(_ provider: CloudProviderType) -> Bool {
-        provider != .terabox || TeraBoxAPIClient.isAvailable
     }
 
     private func providerSection(title: String, providers: [CloudProviderType]) -> some View {
@@ -1212,21 +1206,19 @@ struct AddCloudAccountView: View {
 
     private var teraboxFields: some View {
         VStack(spacing: 12) {
-            if let qrData = appState.syncManager.teraboxQRImageData, let image = NSImage(data: qrData) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.none)
-                    .frame(width: 200, height: 200)
-                LText("Open the TeraBox app and scan this QR code to authorize.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            if appState.syncManager.isAuthenticatingTeraBox {
                 ProgressView()
-            } else {
-                LText("TeraBox uses device-code sign-in: tap Connect to get a QR code, then scan it with the TeraBox app to authorize. Access is limited to this app's folder on your TeraBox drive.")
+                    .controlSize(.small)
+                LText("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+            } else {
+                LText("TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1637,7 +1629,7 @@ struct AddCloudAccountView: View {
         case .jottacloud: return apiToken.isEmpty
         case .github: return apiToken.isEmpty
         case .drime: return effectiveDrimeMode == .token && apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .terabox: return false  // device-code flow; the Connect button starts it
+        case .terabox: return false  // TeraBox's own website, in a window
         case .cloud115: return false  // QR sign-in; the AppID is optional
         case .idrive: return false  // IDrive's own login page, in a window
         case .ftp: return serverURL.isEmpty || username.isEmpty || password.isEmpty

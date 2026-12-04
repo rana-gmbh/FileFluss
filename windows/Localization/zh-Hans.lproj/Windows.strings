@@ -281,14 +281,11 @@
 "This account type isn't available in this version." = "此版本不支持该账户类型。";
 "Select the folders for FileFluss in your browser…" = "请在浏览器中为 FileFluss 选择文件夹…";
 "Timed out waiting for browser sign-in." = "等待浏览器登录超时。";
-"Authorization code invalid or expired." = "授权码无效或已过期。";
 "Server URL is not a valid URL." = "服务器 URL 不是有效的 URL。";
 "Several cameras were found. Choose the one to add." = "找到了多台相机。请选择要添加的相机。";
 "FileFluss uses iCloud for Windows — no password needed here. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive." = "FileFluss 使用 Windows 版 iCloud——此处无需密码。请从 Microsoft Store 安装 Windows 版 iCloud，使用你的 Apple 账户登录并开启 iCloud 云盘。";
 "iCloud Drive wasn't found on this PC. Install iCloud for Windows from the Microsoft Store, sign in with your Apple Account and turn on iCloud Drive, then try again." = "在这台电脑上找不到 iCloud 云盘。请从 Microsoft Store 安装 Windows 版 iCloud，使用你的 Apple 账户登录并开启 iCloud 云盘，然后重试。";
 "This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead." = "此 Nextcloud 服务器未提供 Login Flow v2。请改用应用专用密码登录方式。";
-"Waiting for authorization in the TeraBox app." = "正在等待 TeraBox 应用中的授权。";
-"Authorization timed out — the QR code expired before it was scanned." = "授权超时——二维码在扫描前已过期。";
 "Box authentication failed: %@" = "Box 认证失败：%@";
 
 /* GoPro: macOS keys the macOS Chinese catalogues have not translated yet. */
