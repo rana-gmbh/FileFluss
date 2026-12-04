@@ -179,6 +179,18 @@ public sealed class TransferProgress : INotifyPropertyChanged
         Interlocked.Add(ref _currentFileBytes, delta);
     }
 
+    /// <summary>
+    /// Bytes of a file downloaded ahead of its upload, between two accounts: they count for the
+    /// transfer, not for the file being uploaded meanwhile, whose own bar they'd otherwise fill.
+    /// </summary>
+    public void AddPrefetchedDownloadBytes(long delta)
+    {
+        if (delta > 0)
+        {
+            Interlocked.Add(ref _downloadBytes, delta);
+        }
+    }
+
     public void AddUploadBytes(long delta)
     {
         if (delta <= 0)

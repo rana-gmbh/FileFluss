@@ -288,7 +288,8 @@ public static class TransferEngine
         // Between two accounts every file passes through the staging folder, which may be on a
         // nearly full disk the destination's quota says nothing about. The sizes are summed
         // already, so checking costs nothing; stopping here with a reason beats failing half
-        // way with a disk-full error (macOS 1.6). Windows stages one file at a time.
+        // way with a disk-full error (macOS 1.6). Only the files between their download and the
+        // end of their upload are staged, so it's the largest file that must fit.
         if (progress.IsCloudToCloud && StagingNeedFor(plans) is { WouldExceed: true } need)
         {
             var message = L(
@@ -304,7 +305,9 @@ public static class TransferEngine
         progress.SetPlan(totalFiles, progress.IsCloudToCloud ? expectedBytes * 2 : expectedBytes);
         progress.SetPhase(progress.IsCloudToCloud ? TransferPhase.Downloading : TransferPhase.Copying);
 
-        string? staging = null;
+        // Between two accounts the downloads run ahead of the uploads, so one file goes up
+        // while the next ones come down.
+        Staging? staging = progress.IsCloudToCloud ? StartStaging(request, plans, progress, ct) : null;
         try
         {
             foreach (var plan in plans)
@@ -337,7 +340,7 @@ public static class TransferEngine
 
                     if (progress.IsCloudToCloud || (!source.IsLocal && !destination.IsLocal))
                     {
-                        staging ??= StagingLocation.StagingDirectory("transfer");
+                        staging ??= new Staging(StagingLocation.StagingDirectory("transfer"));
                     }
 
                     var outcome = await CopyItemAsync(request, plan, targetPath, staging, progress, ct).ConfigureAwait(false);
@@ -380,15 +383,127 @@ public static class TransferEngine
                     progress.RecordFailure(plan.Item.Name, Describe(e));
                     SupportLogger.Shared.Log($"Transfer of {plan.Item.Name} failed: {e.Message}", "Transfer", LogLevel.Error);
                 }
+                finally
+                {
+                    // Whatever of this item is still coming down is no longer wanted.
+                    staging?.Done(plan);
+                }
             }
         }
         finally
         {
             if (staging is not null)
             {
-                TryDeleteDirectory(staging);
+                if (staging.Prefetcher is { } prefetcher)
+                {
+                    await prefetcher.DisposeAsync().ConfigureAwait(false);
+                }
+
+                TryDeleteDirectory(staging.Directory);
             }
         }
+    }
+
+    /// <summary>Test seam: other prefetch limits, per async flow so parallel tests don't see each other's.</summary>
+    internal static readonly AsyncLocal<DownloadPrefetcher.Limits?> PrefetchLimitsOverride = new();
+
+    /// <summary>Test seam: told the staging folder of a transfer between two accounts.</summary>
+    internal static readonly AsyncLocal<Action<string>?> StagingStarted = new();
+
+    /// <summary>
+    /// The staging folder of a transfer between two accounts, and the downloads running ahead
+    /// into it: every file of every plan, in the order the copy will reach them.
+    /// </summary>
+    private sealed class Staging(string directory)
+    {
+        public string Directory { get; } = directory;
+
+        public DownloadPrefetcher? Prefetcher { get; set; }
+
+        /// <summary>Each file's place in the prefetcher, by the very item the copy is handed.</summary>
+        public Dictionary<CloudFileItem, int> Indexes { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>One past the last prefetcher index belonging to each plan.</summary>
+        public Dictionary<ItemPlan, int> PlanEnds { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The copy has finished with <paramref name="plan"/>, however it went.</summary>
+        public void Done(ItemPlan plan)
+        {
+            if (Prefetcher is { } prefetcher && PlanEnds.TryGetValue(plan, out var end))
+            {
+                prefetcher.DiscardBelow(end);
+            }
+        }
+    }
+
+    private static Staging StartStaging(TransferRequest request, List<ItemPlan> plans, TransferProgress progress, CancellationToken ct)
+    {
+        var staging = new Staging(StagingLocation.StagingDirectory("transfer"));
+        StagingStarted.Value?.Invoke(staging.Directory);
+        var files = new List<CloudFileItem>();
+        foreach (var plan in plans)
+        {
+            if (plan.WalkFailure is null)
+            {
+                if (!plan.Item.IsDirectory)
+                {
+                    staging.Indexes[plan.Item] = files.Count;
+                    files.Add(plan.Item);
+                }
+                else
+                {
+                    foreach (var entry in plan.Tree ?? [])
+                    {
+                        if (!entry.Item.IsDirectory)
+                        {
+                            staging.Indexes[entry.Item] = files.Count;
+                            files.Add(entry.Item);
+                        }
+                    }
+                }
+            }
+
+            staging.PlanEnds[plan] = files.Count;
+        }
+
+        if (files.Count == 0)
+        {
+            return staging;
+        }
+
+        // Never plan to use more than half of what's free; the largest file was checked to fit.
+        var limits = PrefetchLimitsOverride.Value ?? DownloadPrefetcher.Limits.Standard;
+        var largest = files.Max(f => Math.Max(0, f.Size));
+        if (StagingSpace.For(Math.Max(1, largest)) is { Free: { } free })
+        {
+            limits = limits with { BytesAhead = Math.Min(limits.BytesAhead, Math.Max(largest, free / 2)) };
+        }
+
+        var source = request.Source;
+        staging.Prefetcher = new DownloadPrefetcher(files.Select(f => f.Size).ToList(), staging.Directory, limits, async (index, folder, token) =>
+        {
+            var item = files[index];
+            var requested = SafeLocalPath.Destination(item.Name, folder);
+            long reported = 0;
+            await source.DownloadFileAsync(item.Path, requested, d =>
+            {
+                Interlocked.Add(ref reported, d);
+                progress.AddPrefetchedDownloadBytes(d);
+            }, token).ConfigureAwait(false);
+            progress.TopUp(upload: false, Interlocked.Read(ref reported), item.Size);
+
+            // A Google document arrives exported ("<name>.docx").
+            var staged = DownloadedFile.Locate(requested);
+            if (item.HasKnownModificationDate)
+            {
+                // Some providers (Nextcloud's X-OC-Mtime) carry the local mtime through upload.
+                TrySetLocalDate(staged, item.ModificationDate);
+            }
+
+            return staged;
+        }, ct);
+        staging.Prefetcher.Start();
+        return staging;
     }
 
     /// <summary>The largest file of the planned byte copies: what the staging folder must hold at once.</summary>
@@ -873,7 +988,7 @@ public static class TransferEngine
         TransferRequest request,
         ItemPlan plan,
         string targetPath,
-        string? staging,
+        Staging? staging,
         TransferProgress progress,
         CancellationToken ct)
     {
@@ -992,7 +1107,7 @@ public static class TransferEngine
         TransferRequest request,
         ItemPlan plan,
         string targetPath,
-        string? staging,
+        Staging? staging,
         TransferProgress progress,
         CopyOutcome outcome,
         CancellationToken ct)
@@ -1141,7 +1256,7 @@ public static class TransferEngine
         TransferRequest request,
         CloudFileItem item,
         string targetPath,
-        string? staging,
+        Staging? staging,
         TransferProgress progress,
         CancellationToken ct)
     {
@@ -1197,17 +1312,27 @@ public static class TransferEngine
         }
         else
         {
-            // Cloud → cloud: stage locally, then upload. Every byte travels twice.
-            var requested = SafeLocalPath.Destination(Guid.NewGuid().ToString("N") + "-" + item.Name, staging ?? StagingLocation.StagingDirectory("transfer"));
+            // Cloud → cloud: stage locally, then upload. Every byte travels twice. Normally the
+            // file was downloaded ahead, while the previous one went up.
+            int? prefetched = staging?.Prefetcher is not null && staging.Indexes.TryGetValue(item, out var slot) ? slot : null;
+            var requested = SafeLocalPath.Destination(Guid.NewGuid().ToString("N") + "-" + item.Name, staging?.Directory ?? StagingLocation.StagingDirectory("transfer"));
             var staged = requested;
             try
             {
                 progress.SetPhase(TransferPhase.Downloading);
-                await source.DownloadFileAsync(item.Path, requested, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(d); }, ct).ConfigureAwait(false);
-                progress.TopUp(upload: false, reported, item.Size);
+                if (prefetched is { } index)
+                {
+                    staged = await staging!.Prefetcher!.TakeAsync(index, ct).ConfigureAwait(false);
+                    requested = SafeLocalPath.Destination(item.Name, Path.GetDirectoryName(staged)!);
+                }
+                else
+                {
+                    await source.DownloadFileAsync(item.Path, requested, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(d); }, ct).ConfigureAwait(false);
+                    progress.TopUp(upload: false, reported, item.Size);
+                    staged = DownloadedFile.Locate(requested);
+                }
 
                 // A Google document arrives exported ("<name>.docx"); it travels on under that name.
-                staged = DownloadedFile.Locate(requested);
                 var added = DownloadedFile.AddedExtension(requested, staged);
                 if (added.Length > 0)
                 {
@@ -1236,6 +1361,11 @@ public static class TransferEngine
             }
             finally
             {
+                if (prefetched is { } index)
+                {
+                    staging!.Prefetcher!.Release(index);
+                }
+
                 TryDeleteFile(staged);
                 TryDeleteFile(requested);
                 progress.SetPhase(TransferPhase.Downloading);

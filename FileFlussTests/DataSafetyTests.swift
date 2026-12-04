@@ -13,6 +13,12 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
         providerType = type
     }
 
+    /// Where calls are recorded, in the order they happen, when a test
+    /// cares about order. Set before the provider is used.
+    var log: EventLog?
+    /// Runs before each download, e.g. to hold one back. Set before use.
+    var beforeDownload: (@Sendable (String) async -> Void)?
+
     func stampedDate(of path: String) -> Date? { locked { stampedDates[path] } }
 
     func setModificationDate(at remotePath: String, to date: Date) async throws {
@@ -64,12 +70,16 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     }
 
     func downloadFile(remotePath: String, to localURL: URL) async throws {
+        await beforeDownload?(remotePath)
+        log?.add("down:\(remotePath)")
         let data: Data? = locked { failingDownloads.contains(remotePath) ? nil : files[remotePath] }
         guard let data else { throw CloudProviderError.serverError(503) }
         try data.write(to: localURL)
+        log?.add("downloaded:\(remotePath)")
     }
 
     func uploadFile(from localURL: URL, to remotePath: String) async throws {
+        log?.add("up:\(remotePath)")
         let name = localURL.lastPathComponent
         // Half an upload arrives, then the connection drops.
         if locked({ failingUploads.contains(name) }) {
@@ -89,7 +99,10 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
         }
     }
 
-    func createDirectory(at path: String) async throws { addFolder(path) }
+    func createDirectory(at path: String) async throws {
+        log?.add("mkdir:\(path)")
+        addFolder(path)
+    }
 
     func renameItem(at path: String, to newName: String) async throws {
         let target = ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(newName)
@@ -110,6 +123,17 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     }
 
     func folderSize(at path: String) async throws -> Int64 { 0 }
+}
+
+/// Calls to one or more fakes, in the order they happened.
+final class EventLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String] = []
+
+    func add(_ entry: String) { lock.lock(); entries.append(entry); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return entries }
+    func index(of entry: String) -> Int? { all.firstIndex(of: entry) }
+    func contains(prefix: String) -> Bool { all.contains { $0.hasPrefix(prefix) } }
 }
 
 func temporaryFolder() throws -> URL {
