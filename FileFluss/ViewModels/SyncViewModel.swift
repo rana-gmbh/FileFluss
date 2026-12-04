@@ -17,6 +17,12 @@ final class SyncViewModel {
     /// IDrive's sign-in window is open.
     var isAuthenticatingIDrive: Bool = false
 
+    /// Telegram's sign-in goes in steps (number, code, password); this is
+    /// the step the sheet is on. See `SyncViewModel+Telegram.swift`.
+    var telegramSignInStage: TelegramSignInStage = .idle
+    var isAuthenticatingTelegram: Bool = false
+    @ObservationIgnored var telegramPendingSignIn: TelegramPendingSignIn?
+
     // OneDrive OAuth state
     var isAuthenticatingOneDrive: Bool = false
 
@@ -38,7 +44,7 @@ final class SyncViewModel {
     // NextCloud Login Flow v2 state (browser-based sign-in)
     var isAuthenticatingNextCloud: Bool = false
 
-    private let syncEngine = SyncEngine.shared
+    let syncEngine = SyncEngine.shared
     #if DEBUG
     /// Debug builds keep their own list. They share the bundle ID, and so
     /// the preferences, of the installed release app, which showed every
@@ -1158,7 +1164,7 @@ final class SyncViewModel {
             return .addAgain
         case .nextCloud, .koofr, .mega, .webDAV, .sftp, .ftp, .wordpress, .gmxCloud, .s3,
              .synologyDrive, .qnap, .ugreen, .asustor, .synologyC2, .s3Compatible, .seafile,
-             .filen, .internxt, .terabox, .jottacloud, .github, .kDrive, .cloud115, .idrive:
+             .filen, .internxt, .terabox, .jottacloud, .github, .kDrive, .cloud115, .idrive, .telegram:
             return .credentials
         }
     }
@@ -1246,6 +1252,7 @@ final class SyncViewModel {
         case .drime: provider = DrimeProvider(accountId: id)
         case .cloud115: provider = Cloud115Provider(accountId: id)
         case .idrive: provider = IDriveProvider(accountId: id)
+        case .telegram: provider = TelegramProvider(accountId: id)
         // A paired camera may be off or unplugged now; it's registered
         // anyway so the account is present. The IP is re-resolved lazily on
         // first use, and an unreachable camera surfaces as offline.
@@ -1341,7 +1348,7 @@ final class SyncViewModel {
     // survive. On failure, authError is surfaced and the existing
     // connection is left untouched.
 
-    private func finalizeUpdate(
+    func finalizeUpdate(
         accountId: UUID,
         provider: any CloudProvider,
         derivedDisplayName: String? = nil

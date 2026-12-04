@@ -3790,6 +3790,135 @@ Trust this key and connect?</value>
   <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
     <value>TeraBox doesn't accept the name “{0}”: names there can't contain : ? | " &lt; &gt; *, most emoji or control characters. Rename it, then try again.</value>
   </data>
+  <data name="Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." xml:space="preserve">
+    <value>Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here.</value>
+  </data>
+  <data name="Open my.telegram.org" xml:space="preserve">
+    <value>Open my.telegram.org</value>
+  </data>
+  <data name="api_id" xml:space="preserve">
+    <value>api_id</value>
+  </data>
+  <data name="api_hash" xml:space="preserve">
+    <value>api_hash</value>
+  </data>
+  <data name="Phone number (e.g. +49 170 1234567)" xml:space="preserve">
+    <value>Phone number (e.g. +49 170 1234567)</value>
+  </data>
+  <data name="Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." xml:space="preserve">
+    <value>Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium.</value>
+  </data>
+  <data name="Telegram sent a login code to your Telegram app for {0}." xml:space="preserve">
+    <value>Telegram sent a login code to your Telegram app for {0}.</value>
+  </data>
+  <data name="Telegram sent a login code to {0}." xml:space="preserve">
+    <value>Telegram sent a login code to {0}.</value>
+  </data>
+  <data name="Login code" xml:space="preserve">
+    <value>Login code</value>
+  </data>
+  <data name="This Telegram account has two-step verification. Enter its password." xml:space="preserve">
+    <value>This Telegram account has two-step verification. Enter its password.</value>
+  </data>
+  <data name="Telegram password" xml:space="preserve">
+    <value>Telegram password</value>
+  </data>
+  <data name="Hint: {0}" xml:space="preserve">
+    <value>Hint: {0}</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." xml:space="preserve">
+    <value>Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org.</value>
+  </data>
+  <data name="Telegram doesn&apos;t accept this api_id and api_hash. Copy both again from my.telegram.org." xml:space="preserve">
+    <value>Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org.</value>
+  </data>
+  <data name="Telegram doesn&apos;t know this phone number. Enter it with the country code, e.g. +49 170 1234567." xml:space="preserve">
+    <value>Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567.</value>
+  </data>
+  <data name="This phone number has no Telegram account. Create one in the Telegram app first." xml:space="preserve">
+    <value>This phone number has no Telegram account. Create one in the Telegram app first.</value>
+  </data>
+  <data name="Telegram has banned this phone number." xml:space="preserve">
+    <value>Telegram has banned this phone number.</value>
+  </data>
+  <data name="The login code is wrong. Check it and try again." xml:space="preserve">
+    <value>The login code is wrong. Check it and try again.</value>
+  </data>
+  <data name="The login code has expired. Start the sign-in again to get a new one." xml:space="preserve">
+    <value>The login code has expired. Start the sign-in again to get a new one.</value>
+  </data>
+  <data name="The password is wrong." xml:space="preserve">
+    <value>The password is wrong.</value>
+  </data>
+  <data name="Telegram ended this sign-in. Sign in again." xml:space="preserve">
+    <value>Telegram ended this sign-in. Sign in again.</value>
+  </data>
+  <data name="Telegram asks FileFluss to wait {0} seconds. Try again later." xml:space="preserve">
+    <value>Telegram asks FileFluss to wait {0} seconds. Try again later.</value>
+  </data>
+  <data name="Telegram closed the connection (error {0})." xml:space="preserve">
+    <value>Telegram closed the connection (error {0}).</value>
+  </data>
+  <data name="Telegram didn&apos;t answer in time." xml:space="preserve">
+    <value>Telegram didn't answer in time.</value>
+  </data>
+  <data name="The connection to Telegram was lost." xml:space="preserve">
+    <value>The connection to Telegram was lost.</value>
+  </data>
+  <data name="Telegram sent an answer FileFluss couldn&apos;t read." xml:space="preserve">
+    <value>Telegram sent an answer FileFluss couldn't read.</value>
+  </data>
+  <data name="Telegram&apos;s server sent encryption parameters that failed FileFluss&apos;s security checks." xml:space="preserve">
+    <value>Telegram's server sent encryption parameters that failed FileFluss's security checks.</value>
+  </data>
+  <data name="Telegram reported an error: {0}" xml:space="preserve">
+    <value>Telegram reported an error: {0}</value>
+  </data>
+  <data name="Telegram refused the file&apos;s upload." xml:space="preserve">
+    <value>Telegram refused the file's upload.</value>
+  </data>
+  <data name="Telegram can&apos;t store empty files." xml:space="preserve">
+    <value>Telegram can't store empty files.</value>
+  </data>
+  <data name="Telegram doesn&apos;t allow changing this item." xml:space="preserve">
+    <value>Telegram doesn't allow changing this item.</value>
+  </data>
+  <data name="The path is too long for Telegram. Use shorter folder or file names." xml:space="preserve">
+    <value>The path is too long for Telegram. Use shorter folder or file names.</value>
+  </data>
+  <data name="This Telegram account has joined or created the maximum number of channels." xml:space="preserve">
+    <value>This Telegram account has joined or created the maximum number of channels.</value>
+  </data>
+  <data name="On Telegram, files go into Saved Messages or a channel, not the top level." xml:space="preserve">
+    <value>On Telegram, files go into Saved Messages or a channel, not the top level.</value>
+  </data>
+  <data name="Saved Messages can&apos;t be deleted or renamed." xml:space="preserve">
+    <value>Saved Messages can't be deleted or renamed.</value>
+  </data>
+  <data name="A file named “{0}” already exists." xml:space="preserve">
+    <value>A file named “{0}” already exists.</value>
+  </data>
+  <data name="A folder named “{0}” already exists." xml:space="preserve">
+    <value>A folder named “{0}” already exists.</value>
+  </data>
+  <data name="An item named “{0}” already exists." xml:space="preserve">
+    <value>An item named “{0}” already exists.</value>
+  </data>
+  <data name="A folder can&apos;t be moved into itself." xml:space="preserve">
+    <value>A folder can't be moved into itself.</value>
+  </data>
+  <data name="Names can&apos;t contain “/”." xml:space="preserve">
+    <value>Names can't contain “/”.</value>
+  </data>
+  <data name="This item can&apos;t be deleted." xml:space="preserve">
+    <value>This item can't be deleted.</value>
+  </data>
+  <data name="This item can&apos;t be renamed." xml:space="preserve">
+    <value>This item can't be renamed.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>
@@ -4086,9 +4215,6 @@ Trust this key and connect?</value>
   </data>
   <data name="(optional)" xml:space="preserve">
     <value>(optional)</value>
-  </data>
-  <data name="Continue" xml:space="preserve">
-    <value>Continue</value>
   </data>
   <data name="Choose File…" xml:space="preserve">
     <value>Choose File…</value>

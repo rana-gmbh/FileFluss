@@ -11,6 +11,14 @@
     <RootNamespace>FileFluss.Core</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    Telegram's TL schema (TDLib's telegram_api.tl and mtproto_api.tl), shared with the macOS
+    package rather than copied, so both apps always speak the same API layer.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\Packages\FileFlussCore\Sources\FileFlussCore\Resources\Telegram\*.tl" LogicalName="Telegram.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="FileFluss.Core.Tests" />
     <InternalsVisibleTo Include="FileFluss" />

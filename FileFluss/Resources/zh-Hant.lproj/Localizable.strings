@@ -1386,3 +1386,133 @@
 
 /* TeraBox error: a name TeraBox refuses */
 "TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox 不接受名稱「%@」：那裡的名稱不能包含 : ? | \" < > *、大多數表情符號或控制字元。請重新命名後再試。";
+
+/* ---- Telegram ---- */
+/* Telegram: add-account sheet */
+"Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." = "Telegram 需要你自己的 api_id 和 api_hash：登入 my.telegram.org，開啟「API development tools」，建立一個應用程式，然後將這兩個值複製到這裡。";
+
+/* Telegram: add-account sheet, link button */
+"Open my.telegram.org" = "開啟 my.telegram.org";
+
+/* Telegram: field placeholder */
+"api_id" = "api_id";
+
+/* Telegram: field placeholder */
+"api_hash" = "api_hash";
+
+/* Telegram: field placeholder */
+"Phone number (e.g. +49 170 1234567)" = "電話號碼（例如 +49 170 1234567）";
+
+/* Telegram: add-account sheet */
+"Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." = "檔案存放在「Saved Messages」（儲存的訊息）和你建立的頻道中。每個檔案最大 2 GB，Telegram Premium 為 4 GB。";
+
+/* Telegram: sign-in, after the code was sent to the Telegram app */
+"Telegram sent a login code to your Telegram app for %@." = "Telegram 已將登入碼傳送到 %@ 的 Telegram App。";
+
+/* Telegram: sign-in, after the code was sent by SMS or call */
+"Telegram sent a login code to %@." = "Telegram 已將登入碼傳送到 %@。";
+
+/* Telegram: field placeholder */
+"Login code" = "登入碼";
+
+/* Telegram: sign-in, two-step verification */
+"This Telegram account has two-step verification. Enter its password." = "此 Telegram 帳號已啟用兩步驟驗證。請輸入其密碼。";
+
+/* Telegram: field placeholder */
+"Telegram password" = "Telegram 密碼";
+
+/* Telegram: password hint */
+"Hint: %@" = "提示：%@";
+
+/* Account sheet: button that goes to the next sign-in step */
+"Continue" = "繼續";
+
+/* Telegram error */
+"Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." = "請輸入 my.telegram.org 上的 api_id（一個數字）和 api_hash（32 個字元）。";
+
+/* Telegram error */
+"Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org." = "Telegram 不接受此 api_id 和 api_hash。請從 my.telegram.org 重新複製這兩個值。";
+
+/* Telegram error */
+"Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567." = "Telegram 無法識別此電話號碼。請連同國碼輸入，例如 +49 170 1234567。";
+
+/* Telegram error */
+"This phone number has no Telegram account. Create one in the Telegram app first." = "此電話號碼沒有 Telegram 帳號。請先在 Telegram App 中建立一個。";
+
+/* Telegram error */
+"Telegram has banned this phone number." = "Telegram 已封鎖此電話號碼。";
+
+/* Telegram error */
+"The login code is wrong. Check it and try again." = "登入碼錯誤。請檢查後再試一次。";
+
+/* Telegram error */
+"The login code has expired. Start the sign-in again to get a new one." = "登入碼已過期。請重新開始登入以取得新的登入碼。";
+
+/* Telegram error */
+"The password is wrong." = "密碼錯誤。";
+
+/* Telegram error */
+"Telegram ended this sign-in. Sign in again." = "Telegram 已結束此次登入。請重新登入。";
+
+/* Telegram error */
+"Telegram asks FileFluss to wait %@ seconds. Try again later." = "Telegram 要求 FileFluss 等待 %@ 秒。請稍後再試。";
+
+/* Telegram error */
+"Telegram closed the connection (error %d)." = "Telegram 關閉了連線（錯誤 %d）。";
+
+/* Telegram error */
+"Telegram didn't answer in time." = "Telegram 未及時回應。";
+
+/* Telegram error */
+"The connection to Telegram was lost." = "與 Telegram 的連線已中斷。";
+
+/* Telegram error */
+"Telegram sent an answer FileFluss couldn't read." = "Telegram 傳回了 FileFluss 無法讀取的回應。";
+
+/* Telegram error */
+"Telegram's server sent encryption parameters that failed FileFluss's security checks." = "Telegram 伺服器傳送的加密參數未通過 FileFluss 的安全檢查。";
+
+/* Telegram error */
+"Telegram reported an error: %@" = "Telegram 回報了一個錯誤：%@";
+
+/* Telegram error */
+"Telegram refused the file's upload." = "Telegram 拒絕了該檔案的上傳。";
+
+/* Telegram error */
+"Telegram can't store empty files." = "Telegram 無法儲存空白檔案。";
+
+/* Telegram error */
+"Telegram doesn't allow changing this item." = "Telegram 不允許變更此項目。";
+
+/* Telegram error */
+"The path is too long for Telegram. Use shorter folder or file names." = "路徑對 Telegram 來說太長。請使用較短的資料夾或檔案名稱。";
+
+/* Telegram error */
+"This Telegram account has joined or created the maximum number of channels." = "此 Telegram 帳號加入或建立的頻道已達上限。";
+
+/* Telegram error */
+"On Telegram, files go into Saved Messages or a channel, not the top level." = "在 Telegram 上，檔案需放入「Saved Messages」或某個頻道，不能放在最上層。";
+
+/* Telegram error */
+"Saved Messages can't be deleted or renamed." = "「Saved Messages」無法刪除或重新命名。";
+
+/* Cloud error */
+"A file named “%@” already exists." = "名為「%@」的檔案已存在。";
+
+/* Cloud error */
+"A folder named “%@” already exists." = "名為「%@」的資料夾已存在。";
+
+/* Cloud error */
+"An item named “%@” already exists." = "名為「%@」的項目已存在。";
+
+/* Cloud error */
+"A folder can't be moved into itself." = "資料夾無法移動到其自身中。";
+
+/* Cloud error */
+"Names can't contain “/”." = "名稱不能包含「/」。";
+
+/* Cloud error */
+"This item can't be deleted." = "此項目無法刪除。";
+
+/* Cloud error */
+"This item can't be renamed." = "此項目無法重新命名。";

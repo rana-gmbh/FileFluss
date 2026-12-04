@@ -149,6 +149,12 @@ struct AddCloudAccountView: View {
     @State private var s3CompatibleDisplayName = ""
     @State private var s3CompatiblePath = ""
 
+    @State private var telegramAPIID = ""
+    @State private var telegramAPIHash = ""
+    @State private var telegramPhone = ""
+    @State private var telegramCode = ""
+    @State private var telegramPassword = ""
+
     @State private var isAuthenticating = false
     @State private var didConfigureWindow = false
     @State private var loginTask: Task<Void, Never>?
@@ -173,6 +179,7 @@ struct AddCloudAccountView: View {
         loginTask?.cancel()
         loginTask = nil
         appState.syncManager.cancelPendingBrowserAuth()
+        appState.syncManager.telegramCancelSignIn()
         isAuthenticating = false
     }
 
@@ -181,7 +188,7 @@ struct AddCloudAccountView: View {
     /// by display name at render time.
     private let cloudStorageProviders: [CloudProviderType] = [
         .cloud115, .box, .drime, .dropbox, .filen, .gmxCloud, .googleDrive, .googleDrivePicker, .iCloud, .idrive, .internxt,
-        .jottacloud, .kDrive, .koofr, .mega, .nextCloud, .oneDrive, .pCloud, .seafile, .synologyC2, .terabox,
+        .jottacloud, .kDrive, .koofr, .mega, .nextCloud, .oneDrive, .pCloud, .seafile, .synologyC2, .telegram, .terabox,
     ]
 
     /// Providers that show up under "Other Protocols" — generic transport
@@ -230,6 +237,7 @@ struct AddCloudAccountView: View {
             loginTask?.cancel()
             loginTask = nil
             appState.syncManager.cancelPendingBrowserAuth()
+            appState.syncManager.telegramCancelSignIn()
         }
     }
 
@@ -375,6 +383,10 @@ struct AddCloudAccountView: View {
                 cloud115Fields
             case .idrive:
                 idriveFields
+            case .telegram:
+                TelegramSignInFields(apiID: $telegramAPIID, apiHash: $telegramAPIHash, phoneNumber: $telegramPhone,
+                                     code: $telegramCode, password: $telegramPassword,
+                                     isBusy: isAuthenticating, onSubmit: { if !isLoginDisabled { login() } })
             }
 
             if CredentialScope.exposesPassword(address: serverURL) {
@@ -440,6 +452,12 @@ struct AddCloudAccountView: View {
                     googleClientId = ""
                     googleClientSecret = ""
                     googleReusedClient = nil
+                    telegramAPIID = ""
+                    telegramAPIHash = ""
+                    telegramPhone = ""
+                    telegramCode = ""
+                    telegramPassword = ""
+                    appState.syncManager.telegramCancelSignIn()
                 }
                 .disabled(isAuthenticating)
 
@@ -1632,6 +1650,10 @@ struct AddCloudAccountView: View {
         case .terabox: return false  // TeraBox's own website, in a window
         case .cloud115: return false  // QR sign-in; the AppID is optional
         case .idrive: return false  // IDrive's own login page, in a window
+        case .telegram:
+            return !TelegramSignInFields.isComplete(
+                stage: appState.syncManager.telegramSignInStage, apiID: telegramAPIID, apiHash: telegramAPIHash,
+                phoneNumber: telegramPhone, code: telegramCode, password: telegramPassword)
         case .ftp: return serverURL.isEmpty || username.isEmpty || password.isEmpty
         case .gopro:
             switch goProMode {
@@ -1848,6 +1870,16 @@ struct AddCloudAccountView: View {
                 await appState.syncManager.connectCloud115(appID: apiToken.trimmingCharacters(in: .whitespacesAndNewlines))
             case .idrive:
                 await appState.syncManager.connectIDrive()
+            case .telegram:
+                let finished = await TelegramSignInFields.runStep(
+                    appState.syncManager, apiID: telegramAPIID, apiHash: telegramAPIHash, phoneNumber: telegramPhone,
+                    code: telegramCode, password: telegramPassword, accountId: nil)
+                if !finished {
+                    // The next step (code or password) needs the sheet.
+                    isAuthenticating = false
+                    loginTask = nil
+                    return
+                }
             case .jottacloud:
                 await appState.syncManager.addJottacloudAccount(
                     personalToken: apiToken.trimmingCharacters(in: .whitespacesAndNewlines)

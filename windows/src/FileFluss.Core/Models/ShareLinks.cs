@@ -64,7 +64,7 @@ public sealed record CloudShareLink(Uri Url)
 /// </summary>
 public sealed record ShareLinkCapabilities
 {
-    /// <summary>SFTP, FTP, plain WebDAV, GMX, TeraBox, iCloud, GoPro.</summary>
+    /// <summary>SFTP, FTP, plain WebDAV, GMX, TeraBox, Telegram, iCloud, GoPro.</summary>
     public static readonly ShareLinkCapabilities Unsupported = new() { CanCreate = false };
 
     public bool CanCreate { get; init; }

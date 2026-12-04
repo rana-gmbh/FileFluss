@@ -1386,3 +1386,133 @@
 
 /* TeraBox error: a name TeraBox refuses */
 "TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox nimmt den Namen „%@“ nicht an: Namen dürfen dort weder : ? | \" < > * noch die meisten Emojis oder Steuerzeichen enthalten. Benenne es um und versuche es dann erneut.";
+
+/* ---- Telegram ---- */
+/* Telegram: add-account sheet */
+"Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." = "Telegram braucht eine eigene api_id und einen eigenen api_hash: Melde dich auf my.telegram.org an, öffne „API development tools“, lege eine App an und kopiere beide Werte hierher.";
+
+/* Telegram: add-account sheet, link button */
+"Open my.telegram.org" = "my.telegram.org öffnen";
+
+/* Telegram: field placeholder */
+"api_id" = "api_id";
+
+/* Telegram: field placeholder */
+"api_hash" = "api_hash";
+
+/* Telegram: field placeholder */
+"Phone number (e.g. +49 170 1234567)" = "Telefonnummer (z. B. +49 170 1234567)";
+
+/* Telegram: add-account sheet */
+"Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." = "Dateien liegen in „Saved Messages“ (Gespeicherte Nachrichten) und in Kanälen, die du erstellst. Bis zu 2 GB pro Datei, 4 GB mit Telegram Premium.";
+
+/* Telegram: sign-in, after the code was sent to the Telegram app */
+"Telegram sent a login code to your Telegram app for %@." = "Telegram hat einen Anmeldecode an deine Telegram-App für %@ geschickt.";
+
+/* Telegram: sign-in, after the code was sent by SMS or call */
+"Telegram sent a login code to %@." = "Telegram hat einen Anmeldecode an %@ geschickt.";
+
+/* Telegram: field placeholder */
+"Login code" = "Anmeldecode";
+
+/* Telegram: sign-in, two-step verification */
+"This Telegram account has two-step verification. Enter its password." = "Für dieses Telegram-Konto ist die zweistufige Bestätigung aktiviert. Gib das Passwort ein.";
+
+/* Telegram: field placeholder */
+"Telegram password" = "Telegram-Passwort";
+
+/* Telegram: password hint */
+"Hint: %@" = "Hinweis: %@";
+
+/* Account sheet: button that goes to the next sign-in step */
+"Continue" = "Weiter";
+
+/* Telegram error */
+"Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." = "Gib die api_id (eine Zahl) und den api_hash (32 Zeichen) von my.telegram.org ein.";
+
+/* Telegram error */
+"Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org." = "Telegram akzeptiert diese api_id und diesen api_hash nicht. Kopiere beide noch einmal von my.telegram.org.";
+
+/* Telegram error */
+"Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567." = "Telegram kennt diese Telefonnummer nicht. Gib sie mit Ländervorwahl ein, z. B. +49 170 1234567.";
+
+/* Telegram error */
+"This phone number has no Telegram account. Create one in the Telegram app first." = "Zu dieser Telefonnummer gibt es kein Telegram-Konto. Lege zuerst eines in der Telegram-App an.";
+
+/* Telegram error */
+"Telegram has banned this phone number." = "Telegram hat diese Telefonnummer gesperrt.";
+
+/* Telegram error */
+"The login code is wrong. Check it and try again." = "Der Anmeldecode ist falsch. Prüfe ihn und versuche es erneut.";
+
+/* Telegram error */
+"The login code has expired. Start the sign-in again to get a new one." = "Der Anmeldecode ist abgelaufen. Starte die Anmeldung neu, um einen neuen zu erhalten.";
+
+/* Telegram error */
+"The password is wrong." = "Das Passwort ist falsch.";
+
+/* Telegram error */
+"Telegram ended this sign-in. Sign in again." = "Telegram hat diese Anmeldung beendet. Melde dich erneut an.";
+
+/* Telegram error */
+"Telegram asks FileFluss to wait %@ seconds. Try again later." = "Telegram bittet FileFluss, %@ Sekunden zu warten. Versuche es später erneut.";
+
+/* Telegram error */
+"Telegram closed the connection (error %d)." = "Telegram hat die Verbindung beendet (Fehler %d).";
+
+/* Telegram error */
+"Telegram didn't answer in time." = "Telegram hat nicht rechtzeitig geantwortet.";
+
+/* Telegram error */
+"The connection to Telegram was lost." = "Die Verbindung zu Telegram ist abgebrochen.";
+
+/* Telegram error */
+"Telegram sent an answer FileFluss couldn't read." = "Telegram hat eine Antwort geschickt, die FileFluss nicht lesen konnte.";
+
+/* Telegram error */
+"Telegram's server sent encryption parameters that failed FileFluss's security checks." = "Der Server von Telegram hat Verschlüsselungsparameter geschickt, die die Sicherheitsprüfungen von FileFluss nicht bestanden haben.";
+
+/* Telegram error */
+"Telegram reported an error: %@" = "Telegram hat einen Fehler gemeldet: %@";
+
+/* Telegram error */
+"Telegram refused the file's upload." = "Telegram hat den Upload der Datei abgelehnt.";
+
+/* Telegram error */
+"Telegram can't store empty files." = "Telegram kann keine leeren Dateien speichern.";
+
+/* Telegram error */
+"Telegram doesn't allow changing this item." = "Telegram erlaubt nicht, dieses Objekt zu ändern.";
+
+/* Telegram error */
+"The path is too long for Telegram. Use shorter folder or file names." = "Der Pfad ist für Telegram zu lang. Verwende kürzere Ordner- oder Dateinamen.";
+
+/* Telegram error */
+"This Telegram account has joined or created the maximum number of channels." = "Dieses Telegram-Konto ist bereits der Höchstzahl an Kanälen beigetreten oder hat sie erstellt.";
+
+/* Telegram error */
+"On Telegram, files go into Saved Messages or a channel, not the top level." = "Auf Telegram kommen Dateien in „Saved Messages“ oder einen Kanal, nicht auf die oberste Ebene.";
+
+/* Telegram error */
+"Saved Messages can't be deleted or renamed." = "„Saved Messages“ kann nicht gelöscht oder umbenannt werden.";
+
+/* Cloud error */
+"A file named “%@” already exists." = "Eine Datei namens „%@“ existiert bereits.";
+
+/* Cloud error */
+"A folder named “%@” already exists." = "Ein Ordner namens „%@“ existiert bereits.";
+
+/* Cloud error */
+"An item named “%@” already exists." = "Ein Objekt namens „%@“ existiert bereits.";
+
+/* Cloud error */
+"A folder can't be moved into itself." = "Ein Ordner kann nicht in sich selbst verschoben werden.";
+
+/* Cloud error */
+"Names can't contain “/”." = "Namen dürfen kein „/“ enthalten.";
+
+/* Cloud error */
+"This item can't be deleted." = "Dieses Objekt kann nicht gelöscht werden.";
+
+/* Cloud error */
+"This item can't be renamed." = "Dieses Objekt kann nicht umbenannt werden.";

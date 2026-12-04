@@ -727,6 +727,9 @@ public sealed class AccountDialog : Window, IConnectPrompt
     public Task<string?> RequestCodeAsync(string title, string message, CancellationToken cancellationToken)
         => Dispatcher.InvokeAsync(() => MessageDialog.Prompt(this, title, message, string.Empty, L("Continue"))).Task;
 
+    public Task<string?> RequestPasswordAsync(string title, string message, CancellationToken cancellationToken)
+        => Dispatcher.InvokeAsync(() => MessageDialog.PromptSecret(this, title, message, L("Continue"))).Task;
+
     public Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> options, CancellationToken cancellationToken)
         => Dispatcher.InvokeAsync(() => ChoiceDialog.Ask(this, title, message, options)).Task;
 

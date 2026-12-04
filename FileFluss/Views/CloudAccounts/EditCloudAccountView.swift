@@ -23,6 +23,11 @@ struct EditCloudAccountView: View {
 
     @State private var didConfigureWindow = false
     @State private var isAuthenticating = false
+    @State private var telegramAPIID = ""
+    @State private var telegramAPIHash = ""
+    @State private var telegramPhone = ""
+    @State private var telegramCode = ""
+    @State private var telegramPassword = ""
     @State private var saveTask: Task<Void, Never>?
 
     // Captured prefill so Save can diff against it.
@@ -125,6 +130,7 @@ struct EditCloudAccountView: View {
             // flags as Add — clear them on dismiss so a half-finished
             // re-auth doesn't pollute the next session.
             appState.syncManager.cancelPendingBrowserAuth()
+            appState.syncManager.telegramCancelSignIn()
         }
     }
 
@@ -208,7 +214,17 @@ struct EditCloudAccountView: View {
             cloud115Fields
         case .idrive:
             idriveFields
+        case .telegram:
+            TelegramSignInFields(apiID: $telegramAPIID, apiHash: $telegramAPIHash, phoneNumber: $telegramPhone,
+                                 code: $telegramCode, password: $telegramPassword,
+                                 isBusy: isAuthenticating, onSubmit: { if isTelegramStepComplete { save() } })
         }
+    }
+
+    private var isTelegramStepComplete: Bool {
+        TelegramSignInFields.isComplete(
+            stage: appState.syncManager.telegramSignInStage, apiID: telegramAPIID, apiHash: telegramAPIHash,
+            phoneNumber: telegramPhone, code: telegramCode, password: telegramPassword)
     }
 
     private var goProHint: some View {
@@ -904,6 +920,7 @@ struct EditCloudAccountView: View {
             Button(L10n.text("Cancel")) {
                 saveTask?.cancel()
                 saveTask = nil
+                appState.syncManager.telegramCancelSignIn()
                 dismiss()
             }
                 .keyboardShortcut(.cancelAction)
@@ -938,6 +955,10 @@ struct EditCloudAccountView: View {
             Button(L10n.text("Re-authorize")) { save() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(isAuthenticating || appState.syncManager.isAuthenticatingIDrive)
+        case .telegram:
+            Button(appState.syncManager.telegramSignInStage == .idle ? L10n.text("Re-authorize") : L10n.text("Continue")) { save() }
+                .keyboardShortcut(.defaultAction)
+                .disabled(isAuthenticating || !isTelegramStepComplete)
         case .terabox:
             Button(L10n.text("Re-authorize")) { save() }
                 .keyboardShortcut(.defaultAction)
@@ -995,7 +1016,7 @@ struct EditCloudAccountView: View {
     /// something — matches design decision (a) from issue follow-up.
     private var hasChanges: Bool {
         switch account.providerType {
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive:
+        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive, .telegram:
             return false  // these use Re-authorize / no-op buttons
         case .jottacloud, .github, .drime:
             return !apiToken.isEmpty
@@ -1120,7 +1141,7 @@ struct EditCloudAccountView: View {
         case .drime:
             return effectiveDrimeMode == .browser
                 || !apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive:
+        case .dropbox, .googleDrive, .oneDrive, .box, .pCloud, .iCloud, .terabox, .googleDrivePicker, .gopro, .cloud115, .idrive, .telegram:
             return true
         }
     }
@@ -1146,6 +1167,12 @@ struct EditCloudAccountView: View {
         s3Path = account.rootPath == "/" ? "" : String(account.rootPath.dropFirst())
         seafileAllowSelfSigned = snap.allowSelfSignedCertificate
         synologyAllowSelfSigned = snap.allowSelfSignedCertificate
+        if account.providerType == .telegram, let saved = TelegramProvider.savedSignIn(accountId: account.id) {
+            // Signing in again starts from the details used last time.
+            telegramAPIID = saved.apiID
+            telegramAPIHash = saved.apiHash
+            telegramPhone = saved.phoneNumber
+        }
         if account.providerType == .cloud115 {
             // Signing in again keeps the AppID unless it's changed here.
             apiToken = Cloud115Provider.savedAppID(accountId: account.id) ?? ""
@@ -1316,6 +1343,16 @@ struct EditCloudAccountView: View {
                 await appState.syncManager.updateTeraBoxAccount(accountId: id)
             case .idrive:
                 await appState.syncManager.updateIDriveAccount(accountId: id)
+            case .telegram:
+                let finished = await TelegramSignInFields.runStep(
+                    appState.syncManager, apiID: telegramAPIID, apiHash: telegramAPIHash, phoneNumber: telegramPhone,
+                    code: telegramCode, password: telegramPassword, accountId: id)
+                if !finished {
+                    // The next step (code or password) needs the sheet.
+                    isAuthenticating = false
+                    saveTask = nil
+                    return
+                }
             case .cloud115:
                 await appState.syncManager.updateCloud115Account(
                     accountId: id,

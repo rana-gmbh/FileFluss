@@ -24,7 +24,7 @@ public sealed class ReconnectMethodTests
                  {
                      CloudProviderType.WebDav, CloudProviderType.Sftp, CloudProviderType.Ftp, CloudProviderType.NextCloud, CloudProviderType.S3,
                      CloudProviderType.KDrive, CloudProviderType.GitHub, CloudProviderType.Jottacloud, CloudProviderType.TeraBox, CloudProviderType.Mega,
-                     CloudProviderType.Cloud115, CloudProviderType.IDrive,
+                     CloudProviderType.Cloud115, CloudProviderType.IDrive, CloudProviderType.Telegram,
                  })
         {
             Assert.True(type.ReconnectMethod() == ReconnectMethod.Credentials, type.ToString());

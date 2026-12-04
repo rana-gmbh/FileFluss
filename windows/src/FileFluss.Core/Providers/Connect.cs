@@ -194,6 +194,10 @@ public interface IConnectPrompt
     /// <summary>Asks for a one-time code. Null when the user cancels.</summary>
     Task<string?> RequestCodeAsync(string title, string message, CancellationToken cancellationToken);
 
+    /// <summary>Asks for a password (masked as it is typed). Null when the user cancels.</summary>
+    Task<string?> RequestPasswordAsync(string title, string message, CancellationToken cancellationToken)
+        => RequestCodeAsync(title, message, cancellationToken);
+
     /// <summary>Asks the user to pick one option. The chosen index, or null when cancelled.</summary>
     Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> options, CancellationToken cancellationToken);
 

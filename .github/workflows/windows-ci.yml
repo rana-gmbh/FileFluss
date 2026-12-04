@@ -2,7 +2,8 @@ name: Windows CI
 
 # Scoped to the Windows port so it never runs for macOS-only changes. The macOS release
 # workflow triggers on `v*` tags and is untouched by this. The two Localizable.strings
-# locations are listed because the Windows .resx files are generated from them.
+# locations are listed because the Windows .resx files are generated from them, and
+# Telegram's TL schema because the Windows build embeds the macOS package's copy.
 on:
   push:
     branches: ["**"]
@@ -10,12 +11,14 @@ on:
       - "windows/**"
       - "FileFluss/Resources/*.lproj/Localizable.strings"
       - "Packages/FileFlussCore/Sources/FileFlussCore/Resources/*.lproj/Localizable.strings"
+      - "Packages/FileFlussCore/Sources/FileFlussCore/Resources/Telegram/*.tl"
       - ".github/workflows/windows-ci.yml"
   pull_request:
     paths:
       - "windows/**"
       - "FileFluss/Resources/*.lproj/Localizable.strings"
       - "Packages/FileFlussCore/Sources/FileFlussCore/Resources/*.lproj/Localizable.strings"
+      - "Packages/FileFlussCore/Sources/FileFlussCore/Resources/Telegram/*.tl"
       - ".github/workflows/windows-ci.yml"
   workflow_dispatch:
 

@@ -29,6 +29,7 @@ public sealed record DialogButton(string Result, string Caption, bool IsDefault 
 public sealed class MessageDialog : Window
 {
     private readonly TextBox? _input;
+    private readonly PasswordBox? _secret;
     private readonly CheckBox? _check;
 
     private MessageDialog(
@@ -39,7 +40,8 @@ public sealed class MessageDialog : Window
         string? inputText,
         bool selectStem,
         string? checkText,
-        bool checkInitial)
+        bool checkInitial,
+        bool secret = false)
     {
         Title = title;
         SizeToContent = SizeToContent.Height;
@@ -94,7 +96,14 @@ public sealed class MessageDialog : Window
         header.Children.Add(texts);
         body.Children.Add(header);
 
-        if (inputText is not null)
+        if (inputText is not null && secret)
+        {
+            _secret = new PasswordBox { Margin = new Thickness(0, 12, 0, 0) };
+            System.Windows.Automation.AutomationProperties.SetName(_secret, string.IsNullOrEmpty(message) ? title : message);
+            _secret.Loaded += (_, _) => _secret.Focus();
+            body.Children.Add(_secret);
+        }
+        else if (inputText is not null)
         {
             _input = new TextBox { Text = inputText, Margin = new Thickness(0, 12, 0, 0) };
             System.Windows.Automation.AutomationProperties.SetName(_input, string.IsNullOrEmpty(message) ? title : message);
@@ -175,7 +184,7 @@ public sealed class MessageDialog : Window
 
     public string? Result { get; private set; }
 
-    public string? InputText => _input?.Text;
+    public string? InputText => _secret?.Password ?? _input?.Text;
 
     public bool IsChecked => _check?.IsChecked == true;
 
@@ -215,6 +224,17 @@ public sealed class MessageDialog : Window
             initial, selectStem, null, false) { Owner = OwnerOrMain(owner) };
         return dialog.ShowDialog() == true && dialog.Result == "ok" && !string.IsNullOrWhiteSpace(dialog.InputText)
             ? dialog.InputText!.Trim()
+            : null;
+    }
+
+    /// <summary>Like <see cref="Prompt"/>, but the text is masked (a password). Null when cancelled or empty; never trimmed.</summary>
+    public static string? PromptSecret(Window? owner, string title, string message, string confirmCaption)
+    {
+        var dialog = new MessageDialog(title, message, DialogIcon.None,
+            [new DialogButton("cancel", L("Cancel"), IsCancel: true), new DialogButton("ok", confirmCaption, IsDefault: true)],
+            string.Empty, false, null, false, secret: true) { Owner = OwnerOrMain(owner) };
+        return dialog.ShowDialog() == true && dialog.Result == "ok" && !string.IsNullOrEmpty(dialog.InputText)
+            ? dialog.InputText
             : null;
     }
 

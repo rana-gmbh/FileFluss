@@ -3790,6 +3790,135 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="TeraBox doesn&apos;t accept the name “{0}”: names there can&apos;t contain : ? | &quot; &lt; &gt; *, most emoji or control characters. Rename it, then try again." xml:space="preserve">
     <value>TeraBox 不接受名称“{0}”：那里的名称不能包含 : ? | " &lt; &gt; *、大多数表情符号或控制字符。请重命名后再试。</value>
   </data>
+  <data name="Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." xml:space="preserve">
+    <value>Telegram 需要你自己的 api_id 和 api_hash：登录 my.telegram.org，打开“API development tools”，创建一个应用，然后把这两个值复制到这里。</value>
+  </data>
+  <data name="Open my.telegram.org" xml:space="preserve">
+    <value>打开 my.telegram.org</value>
+  </data>
+  <data name="api_id" xml:space="preserve">
+    <value>api_id</value>
+  </data>
+  <data name="api_hash" xml:space="preserve">
+    <value>api_hash</value>
+  </data>
+  <data name="Phone number (e.g. +49 170 1234567)" xml:space="preserve">
+    <value>电话号码（例如 +49 170 1234567）</value>
+  </data>
+  <data name="Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." xml:space="preserve">
+    <value>文件保存在“Saved Messages”（收藏夹）和你创建的频道中。每个文件最大 2 GB，Telegram Premium 为 4 GB。</value>
+  </data>
+  <data name="Telegram sent a login code to your Telegram app for {0}." xml:space="preserve">
+    <value>Telegram 已将登录码发送到 {0} 的 Telegram 应用。</value>
+  </data>
+  <data name="Telegram sent a login code to {0}." xml:space="preserve">
+    <value>Telegram 已将登录码发送到 {0}。</value>
+  </data>
+  <data name="Login code" xml:space="preserve">
+    <value>登录码</value>
+  </data>
+  <data name="This Telegram account has two-step verification. Enter its password." xml:space="preserve">
+    <value>此 Telegram 账户已启用两步验证。请输入其密码。</value>
+  </data>
+  <data name="Telegram password" xml:space="preserve">
+    <value>Telegram 密码</value>
+  </data>
+  <data name="Hint: {0}" xml:space="preserve">
+    <value>提示：{0}</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." xml:space="preserve">
+    <value>请输入 my.telegram.org 上的 api_id（一个数字）和 api_hash（32 个字符）。</value>
+  </data>
+  <data name="Telegram doesn&apos;t accept this api_id and api_hash. Copy both again from my.telegram.org." xml:space="preserve">
+    <value>Telegram 不接受此 api_id 和 api_hash。请从 my.telegram.org 重新复制这两个值。</value>
+  </data>
+  <data name="Telegram doesn&apos;t know this phone number. Enter it with the country code, e.g. +49 170 1234567." xml:space="preserve">
+    <value>Telegram 无法识别此电话号码。请连同国家代码输入，例如 +49 170 1234567。</value>
+  </data>
+  <data name="This phone number has no Telegram account. Create one in the Telegram app first." xml:space="preserve">
+    <value>此电话号码没有 Telegram 账户。请先在 Telegram 应用中创建一个。</value>
+  </data>
+  <data name="Telegram has banned this phone number." xml:space="preserve">
+    <value>Telegram 已封禁此电话号码。</value>
+  </data>
+  <data name="The login code is wrong. Check it and try again." xml:space="preserve">
+    <value>登录码错误。请检查后重试。</value>
+  </data>
+  <data name="The login code has expired. Start the sign-in again to get a new one." xml:space="preserve">
+    <value>登录码已过期。请重新开始登录以获取新的登录码。</value>
+  </data>
+  <data name="The password is wrong." xml:space="preserve">
+    <value>密码错误。</value>
+  </data>
+  <data name="Telegram ended this sign-in. Sign in again." xml:space="preserve">
+    <value>Telegram 已结束此次登录。请重新登录。</value>
+  </data>
+  <data name="Telegram asks FileFluss to wait {0} seconds. Try again later." xml:space="preserve">
+    <value>Telegram 要求 FileFluss 等待 {0} 秒。请稍后再试。</value>
+  </data>
+  <data name="Telegram closed the connection (error {0})." xml:space="preserve">
+    <value>Telegram 关闭了连接（错误 {0}）。</value>
+  </data>
+  <data name="Telegram didn&apos;t answer in time." xml:space="preserve">
+    <value>Telegram 未及时响应。</value>
+  </data>
+  <data name="The connection to Telegram was lost." xml:space="preserve">
+    <value>与 Telegram 的连接已断开。</value>
+  </data>
+  <data name="Telegram sent an answer FileFluss couldn&apos;t read." xml:space="preserve">
+    <value>Telegram 返回了 FileFluss 无法读取的响应。</value>
+  </data>
+  <data name="Telegram&apos;s server sent encryption parameters that failed FileFluss&apos;s security checks." xml:space="preserve">
+    <value>Telegram 服务器发送的加密参数未通过 FileFluss 的安全检查。</value>
+  </data>
+  <data name="Telegram reported an error: {0}" xml:space="preserve">
+    <value>Telegram 报告了一个错误：{0}</value>
+  </data>
+  <data name="Telegram refused the file&apos;s upload." xml:space="preserve">
+    <value>Telegram 拒绝了该文件的上传。</value>
+  </data>
+  <data name="Telegram can&apos;t store empty files." xml:space="preserve">
+    <value>Telegram 无法存储空文件。</value>
+  </data>
+  <data name="Telegram doesn&apos;t allow changing this item." xml:space="preserve">
+    <value>Telegram 不允许更改此项目。</value>
+  </data>
+  <data name="The path is too long for Telegram. Use shorter folder or file names." xml:space="preserve">
+    <value>路径对 Telegram 来说太长。请使用更短的文件夹名或文件名。</value>
+  </data>
+  <data name="This Telegram account has joined or created the maximum number of channels." xml:space="preserve">
+    <value>此 Telegram 账户加入或创建的频道已达上限。</value>
+  </data>
+  <data name="On Telegram, files go into Saved Messages or a channel, not the top level." xml:space="preserve">
+    <value>在 Telegram 上，文件需放入“Saved Messages”或某个频道，不能放在顶层。</value>
+  </data>
+  <data name="Saved Messages can&apos;t be deleted or renamed." xml:space="preserve">
+    <value>“Saved Messages”无法删除或重命名。</value>
+  </data>
+  <data name="A file named “{0}” already exists." xml:space="preserve">
+    <value>名为“{0}”的文件已存在。</value>
+  </data>
+  <data name="A folder named “{0}” already exists." xml:space="preserve">
+    <value>名为“{0}”的文件夹已存在。</value>
+  </data>
+  <data name="An item named “{0}” already exists." xml:space="preserve">
+    <value>名为“{0}”的项目已存在。</value>
+  </data>
+  <data name="A folder can&apos;t be moved into itself." xml:space="preserve">
+    <value>文件夹无法移动到其自身中。</value>
+  </data>
+  <data name="Names can&apos;t contain “/”." xml:space="preserve">
+    <value>名称不能包含“/”。</value>
+  </data>
+  <data name="This item can&apos;t be deleted." xml:space="preserve">
+    <value>此项目无法删除。</value>
+  </data>
+  <data name="This item can&apos;t be renamed." xml:space="preserve">
+    <value>此项目无法重命名。</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>
@@ -4086,9 +4215,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="(optional)" xml:space="preserve">
     <value>（可选）</value>
-  </data>
-  <data name="Continue" xml:space="preserve">
-    <value>继续</value>
   </data>
   <data name="Choose File…" xml:space="preserve">
     <value>选择文件…</value>

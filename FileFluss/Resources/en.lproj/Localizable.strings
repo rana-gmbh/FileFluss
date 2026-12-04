@@ -1386,3 +1386,133 @@
 
 /* TeraBox error: a name TeraBox refuses */
 "TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again.";
+
+/* ---- Telegram ---- */
+/* Telegram: add-account sheet */
+"Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." = "Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here.";
+
+/* Telegram: add-account sheet, link button */
+"Open my.telegram.org" = "Open my.telegram.org";
+
+/* Telegram: field placeholder */
+"api_id" = "api_id";
+
+/* Telegram: field placeholder */
+"api_hash" = "api_hash";
+
+/* Telegram: field placeholder */
+"Phone number (e.g. +49 170 1234567)" = "Phone number (e.g. +49 170 1234567)";
+
+/* Telegram: add-account sheet */
+"Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." = "Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium.";
+
+/* Telegram: sign-in, after the code was sent to the Telegram app */
+"Telegram sent a login code to your Telegram app for %@." = "Telegram sent a login code to your Telegram app for %@.";
+
+/* Telegram: sign-in, after the code was sent by SMS or call */
+"Telegram sent a login code to %@." = "Telegram sent a login code to %@.";
+
+/* Telegram: field placeholder */
+"Login code" = "Login code";
+
+/* Telegram: sign-in, two-step verification */
+"This Telegram account has two-step verification. Enter its password." = "This Telegram account has two-step verification. Enter its password.";
+
+/* Telegram: field placeholder */
+"Telegram password" = "Telegram password";
+
+/* Telegram: password hint */
+"Hint: %@" = "Hint: %@";
+
+/* Account sheet: button that goes to the next sign-in step */
+"Continue" = "Continue";
+
+/* Telegram error */
+"Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." = "Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org.";
+
+/* Telegram error */
+"Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org." = "Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org.";
+
+/* Telegram error */
+"Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567." = "Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567.";
+
+/* Telegram error */
+"This phone number has no Telegram account. Create one in the Telegram app first." = "This phone number has no Telegram account. Create one in the Telegram app first.";
+
+/* Telegram error */
+"Telegram has banned this phone number." = "Telegram has banned this phone number.";
+
+/* Telegram error */
+"The login code is wrong. Check it and try again." = "The login code is wrong. Check it and try again.";
+
+/* Telegram error */
+"The login code has expired. Start the sign-in again to get a new one." = "The login code has expired. Start the sign-in again to get a new one.";
+
+/* Telegram error */
+"The password is wrong." = "The password is wrong.";
+
+/* Telegram error */
+"Telegram ended this sign-in. Sign in again." = "Telegram ended this sign-in. Sign in again.";
+
+/* Telegram error */
+"Telegram asks FileFluss to wait %@ seconds. Try again later." = "Telegram asks FileFluss to wait %@ seconds. Try again later.";
+
+/* Telegram error */
+"Telegram closed the connection (error %d)." = "Telegram closed the connection (error %d).";
+
+/* Telegram error */
+"Telegram didn't answer in time." = "Telegram didn't answer in time.";
+
+/* Telegram error */
+"The connection to Telegram was lost." = "The connection to Telegram was lost.";
+
+/* Telegram error */
+"Telegram sent an answer FileFluss couldn't read." = "Telegram sent an answer FileFluss couldn't read.";
+
+/* Telegram error */
+"Telegram's server sent encryption parameters that failed FileFluss's security checks." = "Telegram's server sent encryption parameters that failed FileFluss's security checks.";
+
+/* Telegram error */
+"Telegram reported an error: %@" = "Telegram reported an error: %@";
+
+/* Telegram error */
+"Telegram refused the file's upload." = "Telegram refused the file's upload.";
+
+/* Telegram error */
+"Telegram can't store empty files." = "Telegram can't store empty files.";
+
+/* Telegram error */
+"Telegram doesn't allow changing this item." = "Telegram doesn't allow changing this item.";
+
+/* Telegram error */
+"The path is too long for Telegram. Use shorter folder or file names." = "The path is too long for Telegram. Use shorter folder or file names.";
+
+/* Telegram error */
+"This Telegram account has joined or created the maximum number of channels." = "This Telegram account has joined or created the maximum number of channels.";
+
+/* Telegram error */
+"On Telegram, files go into Saved Messages or a channel, not the top level." = "On Telegram, files go into Saved Messages or a channel, not the top level.";
+
+/* Telegram error */
+"Saved Messages can't be deleted or renamed." = "Saved Messages can't be deleted or renamed.";
+
+/* Cloud error */
+"A file named “%@” already exists." = "A file named “%@” already exists.";
+
+/* Cloud error */
+"A folder named “%@” already exists." = "A folder named “%@” already exists.";
+
+/* Cloud error */
+"An item named “%@” already exists." = "An item named “%@” already exists.";
+
+/* Cloud error */
+"A folder can't be moved into itself." = "A folder can't be moved into itself.";
+
+/* Cloud error */
+"Names can't contain “/”." = "Names can't contain “/”.";
+
+/* Cloud error */
+"This item can't be deleted." = "This item can't be deleted.";
+
+/* Cloud error */
+"This item can't be renamed." = "This item can't be renamed.";

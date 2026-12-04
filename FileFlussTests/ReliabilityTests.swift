@@ -361,7 +361,7 @@ struct ReconnectTests {
         for type in [CloudProviderType.googleDrive, .dropbox, .box, .oneDrive, .pCloud] {
             #expect(manager.reconnectMethod(for: type) == .browser, "\(type)")
         }
-        for type in [CloudProviderType.webDAV, .sftp, .ftp, .nextCloud, .s3, .kDrive, .github, .jottacloud, .terabox, .cloud115, .idrive] {
+        for type in [CloudProviderType.webDAV, .sftp, .ftp, .nextCloud, .s3, .kDrive, .github, .jottacloud, .terabox, .cloud115, .idrive, .telegram] {
             #expect(manager.reconnectMethod(for: type) == .credentials, "\(type)")
         }
         #expect(manager.reconnectMethod(for: .iCloud) == .systemSettings)
