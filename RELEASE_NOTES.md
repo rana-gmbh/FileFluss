@@ -48,6 +48,7 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 ## Fixed
 
 - **The index of a network drive is no longer lost when FileFluss restarts** (Mac). After a restart, an SMB or other network share indexed with **Tools → Index Current Source** was wrongly treated as a removed cloud account and its index was deleted. **Settings → Index Status** then said "No Indexed Sources". Disks without a volume UUID were affected the same way. An index that was already lost can't be brought back: index the drive once more after updating, and from then on it stays. Thanks to the user who tracked this down to the exact line. The Windows app wasn't affected.
+- **Copying or moving files from one cloud account to another is faster** (Mac and Windows). Each file now goes up to the other account as soon as it has come down, while the next ones are still downloading. Before, the Mac downloaded the whole selection before uploading anything, and Windows waited for each upload before starting the next download. The files still pass through this computer on the way, but only a few at a time, so a big transfer no longer needs room for all of it on your disk.
 
 ## Download
 

@@ -152,8 +152,11 @@ extension AppState {
     ///
     /// Three shapes, and they need different numbers:
     ///
-    /// - **Cloud to cloud** downloads *everything* into the staging folder
-    ///   and only then starts uploading, so the peak is the whole transfer.
+    /// - **Cloud to cloud** uploads each file as soon as it has come down,
+    ///   with at most `DownloadPrefetcher.Limits.bytesAhead` staged ahead of
+    ///   the uploads — more only for a single file bigger than that. Folder
+    ///   sizes here don't say how big their largest file is, so a folder
+    ///   counts as needing the whole allowance.
     /// - **Cloud to local** stages one file at a time and moves each into
     ///   place, so the peak is the largest single item — and nothing at all
     ///   when the staging folder and the destination share a volume, since
@@ -174,7 +177,10 @@ extension AppState {
 
         let needed: Int64
         if destIsCloud {
-            needed = cloudSizes.reduce(0, +)
+            let total = cloudSizes.reduce(0, +)
+            let largestFile = cloudSources.filter { !$0.item.isDirectory }.map(\.item.size).max() ?? 0
+            let allowance = CloudToCloudTransfer.limits.bytesAhead
+            needed = min(total, max(largestFile, allowance))
         } else {
             guard let destLocalDir else { return nil }
             if SpaceCheck.sameVolume(StagingLocation.base(), destLocalDir) { return nil }
