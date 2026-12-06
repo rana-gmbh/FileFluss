@@ -22,9 +22,10 @@ namespace FileFluss.Core.Providers.Dropbox;
 /// </summary>
 internal sealed class DropboxApiClient
 {
-    // The developer's registered Dropbox app (PKCE flow; the secret is sent as macOS does).
+    // The developer's registered Dropbox app. It signs in with PKCE, which needs no client
+    // secret: the code verifier proves the token request comes from the app that started the
+    // sign-in, and its refresh tokens refresh with the app key alone. None ships in the app.
     internal const string AppKey = "b5v4zgbnycbuimj";
-    internal const string AppSecret = "xcvb8frfc2jyzvj";
 
     /// <summary>
     /// Space-separated scopes requested at authorize time. All must be enabled in the Dropbox
@@ -119,7 +120,6 @@ internal sealed class DropboxApiClient
                 ("code", code),
                 ("grant_type", "authorization_code"),
                 ("client_id", AppKey),
-                ("client_secret", AppSecret),
                 ("redirect_uri", redirectUri),
                 ("code_verifier", codeVerifier)),
         };
@@ -274,8 +274,7 @@ internal sealed class DropboxApiClient
             Content = CloudHttp.FormContent(
                 ("grant_type", "refresh_token"),
                 ("refresh_token", refreshToken),
-                ("client_id", AppKey),
-                ("client_secret", AppSecret)),
+                ("client_id", AppKey)),
         };
 
         using var response = await _http.SendApiAsync(request, CancellationToken.None).ConfigureAwait(false);

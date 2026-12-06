@@ -375,7 +375,7 @@ public sealed class DropboxProviderTests : IDisposable
         Assert.Equal("refresh_token", form["grant_type"]);
         Assert.Equal("refresh-1", form["refresh_token"]);
         Assert.Equal(DropboxApiClient.AppKey, form["client_id"]);
-        Assert.Equal(DropboxApiClient.AppSecret, form["client_secret"]);
+        Assert.Null(form["client_secret"]);
 
         var stored = _store.Load<DropboxCredentials>(Key)!;
         Assert.Equal("access-2", stored.AccessToken);
@@ -686,7 +686,8 @@ public sealed class DropboxProviderTests : IDisposable
         Assert.Equal("authorization_code", form["grant_type"]);
         Assert.Equal("the-code", form["code"]);
         Assert.Equal("http://localhost:53682", form["redirect_uri"]);
-        Assert.Equal(DropboxApiClient.AppSecret, form["client_secret"]);
+        Assert.Equal(DropboxApiClient.AppKey, form["client_id"]);
+        Assert.Null(form["client_secret"]);
         Assert.Equal(query["code_challenge"], Pkce.Challenge(form["code_verifier"]!));
 
         var account = _http.Single(HttpMethod.Post, "/users/get_current_account");
