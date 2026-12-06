@@ -157,7 +157,7 @@ public final class DrimeProvider: CloudProvider, @unchecked Sendable {
         let key = keychainKey
         Task {
             await client.setCredentialsDidChange { creds in
-                try? KeychainService.save(key: key, value: creds)
+                try? KeychainService.update(key: key, value: creds)
             }
         }
     }

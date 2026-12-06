@@ -55,7 +55,7 @@ public final class DropboxProvider: CloudProvider, @unchecked Sendable {
     public func refreshDisplayName() async -> String? {
         guard let client = apiClient else { return nil }
         guard let updated = try? await client.refreshDisplayName() else { return nil }
-        try? KeychainService.save(key: keychainKey, value: updated)
+        try? KeychainService.update(key: keychainKey, value: updated)
         return updated.displayName
     }
 
@@ -184,7 +184,7 @@ public final class DropboxProvider: CloudProvider, @unchecked Sendable {
     public func refreshIfNeeded() async throws {
         guard let client = apiClient else { return }
         let newCreds = try await client.refreshTokenIfNeeded()
-        try? KeychainService.save(key: keychainKey, value: newCreds)
+        try? KeychainService.update(key: keychainKey, value: newCreds)
     }
 
     // MARK: - Private

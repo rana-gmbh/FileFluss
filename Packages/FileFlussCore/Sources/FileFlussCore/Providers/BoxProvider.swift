@@ -43,7 +43,7 @@ public final class BoxProvider: CloudProvider, @unchecked Sendable {
         let key = keychainKey
         Task {
             await client.setCredentialsDidChange { creds in
-                try? KeychainService.save(key: key, value: creds)
+                try? KeychainService.update(key: key, value: creds)
             }
         }
     }
@@ -218,7 +218,7 @@ public final class BoxProvider: CloudProvider, @unchecked Sendable {
     public func refreshIfNeeded() async throws {
         guard let client = apiClient else { return }
         let newCreds = try await client.refreshTokenIfNeeded()
-        try? KeychainService.save(key: keychainKey, value: newCreds)
+        try? KeychainService.update(key: keychainKey, value: newCreds)
     }
 
     // MARK: - Private

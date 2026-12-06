@@ -222,7 +222,7 @@ public final class QNAPProvider: CloudProvider, @unchecked Sendable {
     private func persistTokenChanges(of client: QNAPAPIClient, since before: QNAPCredentials) async {
         let after = await client.credentials
         guard after.qtoken != before.qtoken || after.vtoken != before.vtoken else { return }
-        try? KeychainService.save(key: keychainKey, value: after)
+        try? KeychainService.update(key: keychainKey, value: after)
     }
 
     private func restoreCredentials() {

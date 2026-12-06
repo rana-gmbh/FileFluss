@@ -34,6 +34,10 @@ private enum DevCredentialStore {
         try? Data(contentsOf: file(for: key))
     }
 
+    static func exists(key: String) -> Bool {
+        FileManager.default.fileExists(atPath: file(for: key).path)
+    }
+
     static func delete(key: String) throws {
         let url = file(for: key)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
@@ -86,13 +90,45 @@ public enum KeychainService {
         try DevCredentialStore.save(key: key, data: data)
         return
         #else
+        // Replace in place first, so a failed write never leaves the account
+        // with no item at all (a rotated refresh token lost between a delete
+        // and an add that failed).
+        let updated = SecItemUpdate(
+            baseQuery(key: key) as CFDictionary,
+            [kSecValueData as String: data] as CFDictionary
+        )
+        if updated == errSecSuccess { return }
+
         var query = baseQuery(key: key)
-        SecItemDelete(query as CFDictionary)
+        if updated != errSecItemNotFound {
+            SecItemDelete(query as CFDictionary)
+        }
         query[kSecValueData as String] = data
         query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
 
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {
+            throw KeychainError.saveFailed(status)
+        }
+        #endif
+    }
+
+    /// Replaces an item that is stored already, and does nothing when there
+    /// is none.
+    ///
+    /// For credentials a client renews in the background (refreshed tokens,
+    /// renewed cookies, a pinned host key): a renewal that lands after its
+    /// account was removed must not write the account's sign-in back.
+    public static func update(key: String, data: Data) throws {
+        #if DEBUG
+        guard DevCredentialStore.exists(key: key) else { return }
+        try DevCredentialStore.save(key: key, data: data)
+        #else
+        let status = SecItemUpdate(
+            baseQuery(key: key) as CFDictionary,
+            [kSecValueData as String: data] as CFDictionary
+        )
+        guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.saveFailed(status)
         }
         #endif
@@ -158,6 +194,11 @@ public enum KeychainService {
     public static func save<T: Encodable>(key: String, value: T) throws {
         let data = try JSONEncoder().encode(value)
         try save(key: key, data: data)
+    }
+
+    public static func update<T: Encodable>(key: String, value: T) throws {
+        let data = try JSONEncoder().encode(value)
+        try update(key: key, data: data)
     }
 
     public static func load<T: Decodable>(key: String, as type: T.Type) -> T? {
