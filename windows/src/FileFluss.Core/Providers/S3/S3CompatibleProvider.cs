@@ -135,7 +135,7 @@ public sealed class S3CompatibleProvider : S3FamilyProvider
             && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
             && uri.Host.Length > 0)
         {
-            return HasExplicitPort(trimmed) && !uri.IsDefaultPort ? $"{uri.Host}:{uri.Port}" : uri.Host;
+            return Net.ServerAddress.HasExplicitPort(trimmed) && !uri.IsDefaultPort ? $"{uri.Host}:{uri.Port}" : uri.Host;
         }
 
         // Not a URL: drop a stray scheme and a trailing slash.
@@ -181,18 +181,5 @@ public sealed class S3CompatibleProvider : S3FamilyProvider
         }
 
         return head;
-    }
-
-    /// <summary>True when the authority of a URL names a port ("https://h:9000/x"), IPv6 literals included.</summary>
-    private static bool HasExplicitPort(string url)
-    {
-        var start = url.IndexOf("://", StringComparison.Ordinal);
-        var authority = start < 0 ? url : url[(start + 3)..];
-        var end = authority.IndexOfAny(['/', '?', '#']);
-        authority = end < 0 ? authority : authority[..end];
-        var at = authority.LastIndexOf('@');
-        authority = at < 0 ? authority : authority[(at + 1)..];
-        var bracket = authority.LastIndexOf(']');
-        return authority.IndexOf(':', bracket + 1) >= 0;
     }
 }

@@ -7,8 +7,6 @@ namespace FileFluss.Core.Compare;
 /// <summary>Entries beneath a folder, by status.</summary>
 public readonly record struct CompareCounts(int Different, int OnlyLeft, int OnlyRight, int Identical)
 {
-    public int Total => Different + OnlyLeft + OnlyRight + Identical;
-
     public CompareCounts Add(CompareCounts other)
         => new(Different + other.Different, OnlyLeft + other.OnlyLeft, OnlyRight + other.OnlyRight, Identical + other.Identical);
 

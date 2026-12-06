@@ -62,12 +62,7 @@ public static class CloudProviderRegistry
         }
     }
 
-    public static void Register(CloudProviderType type, Factory factory) => Factories[type] = factory;
-
     public static bool IsAvailable(CloudProviderType type) => Factories.ContainsKey(type);
-
-    public static IReadOnlyList<CloudProviderType> AvailableTypes
-        => Enum.GetValues<CloudProviderType>().Where(IsAvailable).ToList();
 
     public static CloudProvider Create(CloudProviderType type, Guid accountId, ICredentialStore credentials)
         => Factories.TryGetValue(type, out var factory)

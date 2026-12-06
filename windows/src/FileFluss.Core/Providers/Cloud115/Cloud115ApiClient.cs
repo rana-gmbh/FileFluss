@@ -140,8 +140,6 @@ internal sealed class Cloud115ApiClient
     /// <summary>Minimum time between two API calls.</summary>
     internal TimeSpan RequestSpacing { get; set; } = TimeSpan.FromMilliseconds(400);
 
-    internal IDictionary<string, Cloud115Entry> PathCache => _pathCache;
-
     public Cloud115Credentials Credentials
     {
         get
@@ -151,12 +149,6 @@ internal sealed class Cloud115ApiClient
                 return _credentials;
             }
         }
-    }
-
-    public string UserDisplayName()
-    {
-        var credentials = Credentials;
-        return credentials.UserName.Length == 0 ? credentials.UserId : credentials.UserName;
     }
 
     // MARK: - QR sign-in

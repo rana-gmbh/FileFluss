@@ -102,29 +102,6 @@ public sealed class StorageAnalysisSession : INotifyPropertyChanged
         }
     }
 
-    public long BytesSeen
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _bytesSeen;
-            }
-        }
-    }
-
-    /// <summary>The folder being read right now; empty when idle.</summary>
-    public string CurrentPath
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _currentPath;
-            }
-        }
-    }
-
     /// <summary>The scan couldn't start (the root folder can't be read); shown instead of results.</summary>
     public string? ErrorMessage
     {

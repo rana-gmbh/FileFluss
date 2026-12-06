@@ -22,8 +22,6 @@ namespace FileFluss.App.Services;
 /// </summary>
 public static class TestAccountsMenu
 {
-    private const string Title = "Test Accounts";
-
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileFluss Test Accounts", "test-accounts.json");
 

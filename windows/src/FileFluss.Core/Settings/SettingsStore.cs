@@ -73,8 +73,6 @@ public sealed class SettingsStore
     public const string DataFolderName = "FileFluss";
 #endif
 
-    public static string DefaultPath => Path.Combine(DataDirectory, "settings.json");
-
     /// <summary>Several changes, one write.</summary>
     public void Batch(Action<AppSettings> edit)
     {

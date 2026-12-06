@@ -170,8 +170,6 @@ public enum TrustDecision
 public sealed class CertificateChangedException(string host, string previous, string presented)
     : System.Security.Authentication.AuthenticationException($"The certificate of {host} changed from {previous} to {presented}.")
 {
-    public string Host { get; } = host;
-
     public string Previous { get; } = previous;
 
     public string Presented { get; } = presented;

@@ -140,9 +140,6 @@ public static partial class DriveMapper
     /// <summary>The redirector's per-file size cap, or null when it can't be read.</summary>
     public static long? FileSizeLimitBytes() => ReadParameter("FileSizeLimitInBytes", DefaultFileSizeLimitBytes);
 
-    /// <summary>The redirector's cap on one PROPFIND answer (folder listing), or null when it can't be read.</summary>
-    public static long? FileAttributesLimitBytes() => ReadParameter("FileAttributesLimitInBytes", 1_000_000);
-
     /// <summary>
     /// The user-facing explanation of the file size limit, for the mount confirmation.
     /// </summary>

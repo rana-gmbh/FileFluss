@@ -21,7 +21,7 @@
       TestContext.Current.CancellationToken. These tests are short and bounded by their own
       timeouts; threading the token through hundreds of call sites adds noise, not safety.
     -->
-    <NoWarn>$(NoWarn);WPF0001;xUnit1051</NoWarn>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

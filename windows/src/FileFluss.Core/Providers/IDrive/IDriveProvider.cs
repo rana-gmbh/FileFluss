@@ -47,8 +47,6 @@ public sealed class IDriveProvider : CloudProvider
 
     public override bool IsAuthenticated => _client is not null;
 
-    internal IDriveApiClient? Client => _client;
-
     // MARK: - Connecting
 
     public override ConnectSpec ConnectSpec { get; } = new(

@@ -51,9 +51,6 @@ public static class StagingLocation
         return root;
     }
 
-    /// <summary>A unique path for one download's staging file.</summary>
-    public static string DownloadStagingFile() => Path.Combine(Base(), "dl-" + Guid.NewGuid().ToString("N"));
-
     /// <summary>A unique staging subdirectory (cloud↔cloud transfers), created.</summary>
     public static string StagingDirectory(string prefix)
     {

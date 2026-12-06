@@ -50,9 +50,6 @@ internal sealed class SeafileUploadContent : HttpContent
         Headers.ContentType = contentType;
     }
 
-    /// <summary>The bytes before the file data, for tests.</summary>
-    internal string PreambleText => Encoding.UTF8.GetString(_preamble);
-
     /// <summary>A quote or a line break would end the header value early; escape them the way browsers do.</summary>
     private static string QuotedName(string name)
         => name.Replace("\"", "%22", StringComparison.Ordinal)

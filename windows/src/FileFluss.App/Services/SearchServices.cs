@@ -178,6 +178,4 @@ public sealed class SearchServices
 
         return null;
     }
-
-    public bool IsConnected(Guid accountId) => _hub.Get(accountId) is not null;
 }

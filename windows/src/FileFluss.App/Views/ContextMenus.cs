@@ -554,7 +554,4 @@ public static class ContextMenus
 
         return result;
     }
-
-    private static nint WindowHandle(DependencyObject view)
-        => Window.GetWindow(view) is { } window ? new System.Windows.Interop.WindowInteropHelper(window).Handle : 0;
 }

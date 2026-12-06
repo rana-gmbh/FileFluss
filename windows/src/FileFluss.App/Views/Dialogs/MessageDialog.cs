@@ -22,7 +22,7 @@ public enum DialogIcon
 public sealed record DialogButton(string Result, string Caption, bool IsDefault = false, bool IsCancel = false, bool IsDestructive = false);
 
 /// <summary>
-/// A Windows 11 content dialog: title, message, optional text field or check box, and a row
+/// A Windows 11 content dialog: title, message, optional text field, and a row
 /// of buttons with one accent default. Replaces <see cref="MessageBox"/>, which draws with
 /// the old Win32 look and can't follow the app's language or theme.
 /// </summary>
@@ -30,7 +30,6 @@ public sealed class MessageDialog : Window
 {
     private readonly TextBox? _input;
     private readonly PasswordBox? _secret;
-    private readonly CheckBox? _check;
 
     private MessageDialog(
         string title,
@@ -39,8 +38,6 @@ public sealed class MessageDialog : Window
         IReadOnlyList<DialogButton> buttons,
         string? inputText,
         bool selectStem,
-        string? checkText,
-        bool checkInitial,
         bool secret = false)
     {
         Title = title;
@@ -123,12 +120,6 @@ public sealed class MessageDialog : Window
             body.Children.Add(_input);
         }
 
-        if (checkText is not null)
-        {
-            _check = new CheckBox { Content = checkText, IsChecked = checkInitial, Margin = new Thickness(0, 12, 0, 0) };
-            body.Children.Add(_check);
-        }
-
         var buttonRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var definition in buttons)
         {
@@ -186,8 +177,6 @@ public sealed class MessageDialog : Window
 
     public string? InputText => _secret?.Password ?? _input?.Text;
 
-    public bool IsChecked => _check?.IsChecked == true;
-
     public static string? Show(
         Window? owner,
         string title,
@@ -195,7 +184,7 @@ public sealed class MessageDialog : Window
         DialogIcon icon,
         params DialogButton[] buttons)
     {
-        var dialog = new MessageDialog(title, message, icon, buttons, null, false, null, false) { Owner = OwnerOrMain(owner) };
+        var dialog = new MessageDialog(title, message, icon, buttons, null, false) { Owner = OwnerOrMain(owner) };
         dialog.ShowDialog();
         return dialog.Result;
     }
@@ -206,22 +195,12 @@ public sealed class MessageDialog : Window
             new DialogButton("cancel", L("Cancel"), IsCancel: true),
             new DialogButton("ok", confirmCaption, IsDefault: !destructive, IsDestructive: destructive)) == "ok";
 
-    /// <summary>Confirmation with a "don't ask again"-style check box. Null when cancelled.</summary>
-    public static (bool Confirmed, bool Checked) ConfirmWithCheck(Window? owner, string title, string message, string confirmCaption, string checkText, bool destructive)
-    {
-        var dialog = new MessageDialog(title, message, DialogIcon.Warning,
-            [new DialogButton("cancel", L("Cancel"), IsCancel: true), new DialogButton("ok", confirmCaption, IsDefault: !destructive, IsDestructive: destructive)],
-            null, false, checkText, false) { Owner = OwnerOrMain(owner) };
-        dialog.ShowDialog();
-        return (dialog.Result == "ok", dialog.IsChecked);
-    }
-
     /// <summary>A text prompt (new folder, rename). Null when cancelled or left empty.</summary>
     public static string? Prompt(Window? owner, string title, string message, string initial, string confirmCaption, bool selectStem = false)
     {
         var dialog = new MessageDialog(title, message, DialogIcon.None,
             [new DialogButton("cancel", L("Cancel"), IsCancel: true), new DialogButton("ok", confirmCaption, IsDefault: true)],
-            initial, selectStem, null, false) { Owner = OwnerOrMain(owner) };
+            initial, selectStem) { Owner = OwnerOrMain(owner) };
         return dialog.ShowDialog() == true && dialog.Result == "ok" && !string.IsNullOrWhiteSpace(dialog.InputText)
             ? dialog.InputText!.Trim()
             : null;
@@ -232,7 +211,7 @@ public sealed class MessageDialog : Window
     {
         var dialog = new MessageDialog(title, message, DialogIcon.None,
             [new DialogButton("cancel", L("Cancel"), IsCancel: true), new DialogButton("ok", confirmCaption, IsDefault: true)],
-            string.Empty, false, null, false, secret: true) { Owner = OwnerOrMain(owner) };
+            string.Empty, false, secret: true) { Owner = OwnerOrMain(owner) };
         return dialog.ShowDialog() == true && dialog.Result == "ok" && !string.IsNullOrEmpty(dialog.InputText)
             ? dialog.InputText
             : null;

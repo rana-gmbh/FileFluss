@@ -46,8 +46,6 @@ public sealed class TeraBoxProvider : CloudProvider
 
     public override bool IsAuthenticated => _client is not null;
 
-    internal TeraBoxApiClient? Client => _client;
-
     // MARK: - Connecting
 
     public override ConnectSpec ConnectSpec { get; } = new(

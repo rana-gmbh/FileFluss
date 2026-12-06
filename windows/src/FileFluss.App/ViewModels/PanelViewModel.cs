@@ -329,8 +329,6 @@ public sealed class PanelViewModel : Observable
 
     public IReadOnlyList<CloudFileItem> SelectedItems => _selection.Select(r => r.Item).ToList();
 
-    public bool HasSelection => _selection.Count > 0;
-
     public bool IsLoading
     {
         get => _isLoading;

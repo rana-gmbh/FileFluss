@@ -109,8 +109,6 @@ public static class UpdateLookup
     /// <summary>How often the automatic check runs — once a day, like Sparkle's default.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
 
-    public static readonly Uri ReleasesPage = new("https://github.com/rana-gmbh/FileFluss/releases");
-
     private static readonly Uri ReleasesApi = new("https://api.github.com/repos/rana-gmbh/FileFluss/releases?per_page=30");
 
     /// <summary>

@@ -134,7 +134,7 @@ public sealed class ShareLinkDialog : Window
         Loaded += async (_, _) => await LoadExistingAsync();
     }
 
-    public static void Show(Window owner, AppServices services, PanelViewModel panel, CloudFileItem item)
+    public static void Show(Window owner, PanelViewModel panel, CloudFileItem item)
     {
         if (panel.Provider is not CloudProvider provider || !provider.ShareLinkCapabilities.CanCreate)
         {

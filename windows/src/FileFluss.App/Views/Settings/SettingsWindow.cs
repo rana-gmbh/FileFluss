@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using FileFluss.App.Services;
-using FileFluss.App.ViewModels;
 using FileFluss.App.Views.Accounts;
 using FileFluss.App.Views.Dialogs;
 using FileFluss.Core;
@@ -33,7 +32,6 @@ public sealed class SettingsWindow : Window
 {
     private static SettingsWindow? _open;
     private readonly AppServices _services;
-    private readonly MainViewModel _main;
     private readonly ListBox _nav = new();
     private readonly ContentControl _page = new();
     private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(32, 20, 32, 8) };
@@ -48,10 +46,9 @@ public sealed class SettingsWindow : Window
         ("keyboard", "", "Keyboard Map"),
     ];
 
-    private SettingsWindow(AppServices services, MainViewModel main)
+    private SettingsWindow(AppServices services)
     {
         _services = services;
-        _main = main;
         Title = L("FileFluss Settings");
         Width = 980;
         Height = 760;
@@ -141,9 +138,9 @@ public sealed class SettingsWindow : Window
         }
     }
 
-    public static void ShowPage(Window owner, AppServices services, MainViewModel main, string? page)
+    public static void ShowPage(Window owner, AppServices services, string? page)
     {
-        _open ??= new SettingsWindow(services, main) { Owner = owner };
+        _open ??= new SettingsWindow(services) { Owner = owner };
         _open.Show();
         _open.Activate();
         _open.ShowPage(page ?? _open._current);

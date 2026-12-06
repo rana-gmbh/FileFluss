@@ -8,7 +8,6 @@
     <UseWindowsForms>false</UseWindowsForms>
     <RootNamespace>FileFluss.App</RootNamespace>
     <AssemblyName>FileFluss</AssemblyName>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- WPF's Fluent theme (ThemeMode) is still flagged experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Platforms>AnyCPU;x64;ARM64</Platforms>

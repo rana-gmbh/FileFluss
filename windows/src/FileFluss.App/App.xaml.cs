@@ -17,8 +17,6 @@ namespace FileFluss.App;
 
 public partial class App : Application
 {
-    public static new App Current => (App)Application.Current;
-
     /// <summary>How long exit waits for provider connections to close.</summary>
     private static readonly TimeSpan ProviderDisposalWait = TimeSpan.FromSeconds(3);
 
@@ -91,7 +89,7 @@ public partial class App : Application
 #endif
             SupportLogger.Shared.Log($"FileFluss for Windows starting (process {Environment.ProcessId})", "App");
             Lifecycle.Install(this);
-            Features.Register(services);
+            Features.Register();
 
             vm = new MainViewModel(services);
             window = new MainWindow(vm, services);

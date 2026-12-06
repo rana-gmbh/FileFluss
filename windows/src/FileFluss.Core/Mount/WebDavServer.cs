@@ -155,8 +155,6 @@ public sealed class WebDavServer : IAsyncDisposable
 
     public string TempDirectory { get; }
 
-    public string MountRoot => _mountRoot;
-
     /// <summary><c>http://127.0.0.1:port/FileFluss-…/</c> — the URL WebDAV clients use.</summary>
     public Uri BaseUri => new(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{Port}/{Secret}/"));
 

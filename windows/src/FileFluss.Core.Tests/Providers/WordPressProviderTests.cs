@@ -12,8 +12,6 @@ namespace FileFluss.Core.Tests.Providers;
 
 public sealed class WordPressProviderTests : IDisposable
 {
-    private const string Api = "https://example.com/wp-json/wp/v2";
-
     private const string AprilMedia = """
         [
           { "id": 5, "date": "2026-04-08T12:00:00", "title": { "rendered": "photo" },

@@ -27,10 +27,7 @@ public enum GoProConnectionMode
 }
 
 /// <summary>A camera found by <see cref="GoProDiscovery.ScanAsync"/>, ready to connect to.</summary>
-public sealed record GoProCamera(string Name, string IpAddress, GoProConnectionMode Mode)
-{
-    public string Id => IpAddress;
-}
+public sealed record GoProCamera(string Name, string IpAddress, GoProConnectionMode Mode);
 
 /// <summary>
 /// Finds GoPro cameras without any external dependency — port of the macOS

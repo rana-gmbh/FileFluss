@@ -883,7 +883,7 @@ internal sealed class SynologyDriveApiClient
             text = "https://" + text;
         }
 
-        if (!HasExplicitPort(text))
+        if (!ServerAddress.HasExplicitPort(text))
         {
             // Insert the port after the host, keeping anything that follows it.
             var authorityStart = text.IndexOf("://", StringComparison.Ordinal) + 3;
@@ -898,18 +898,6 @@ internal sealed class SynologyDriveApiClient
     /// <summary>The host of the server URL, for the account label and the self-signed exemption.</summary>
     public static string HostFrom(string serverUrl)
         => Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : "synology";
-
-    private static bool HasExplicitPort(string url)
-    {
-        var start = url.IndexOf("://", StringComparison.Ordinal);
-        var authority = start < 0 ? url : url[(start + 3)..];
-        var end = authority.IndexOfAny(['/', '?', '#']);
-        authority = end < 0 ? authority : authority[..end];
-        var at = authority.LastIndexOf('@');
-        authority = at < 0 ? authority : authority[(at + 1)..];
-        var bracket = authority.LastIndexOf(']');
-        return authority.IndexOf(':', bracket + 1) >= 0;
-    }
 
     // MARK: - Errors
 
