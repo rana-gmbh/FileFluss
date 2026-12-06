@@ -482,7 +482,8 @@
 "Different" = "不同";
 "Expanded" = "已展開";
 "Collapsed" = "已摺疊";
-"Delete from %@ Panel" = "從%@面板刪除";
+"Delete from Left Panel" = "從左面板刪除";
+"Delete from Right Panel" = "從右面板刪除";
 
 /* ---------------------------------------------------------------------------------------------
    Updates

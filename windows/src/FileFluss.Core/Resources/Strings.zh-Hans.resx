@@ -917,11 +917,17 @@
   <data name="Kind" xml:space="preserve">
     <value>种类</value>
   </data>
-  <data name="Copy to {0} Panel" xml:space="preserve">
-    <value>复制到{0}面板</value>
+  <data name="Copy to Left Panel" xml:space="preserve">
+    <value>复制到左面板</value>
   </data>
-  <data name="Move to {0} Panel" xml:space="preserve">
-    <value>移动到{0}面板</value>
+  <data name="Copy to Right Panel" xml:space="preserve">
+    <value>复制到右面板</value>
+  </data>
+  <data name="Move to Left Panel" xml:space="preserve">
+    <value>移动到左面板</value>
+  </data>
+  <data name="Move to Right Panel" xml:space="preserve">
+    <value>移动到右面板</value>
   </data>
   <data name="Add to Favorites" xml:space="preserve">
     <value>添加到收藏</value>
@@ -2633,8 +2639,11 @@
   <data name="Extract Here" xml:space="preserve">
     <value>在此解压</value>
   </data>
-  <data name="Extract to {0} Panel" xml:space="preserve">
-    <value>解压到{0}面板</value>
+  <data name="Extract to Left Panel" xml:space="preserve">
+    <value>解压到左面板</value>
+  </data>
+  <data name="Extract to Right Panel" xml:space="preserve">
+    <value>解压到右面板</value>
   </data>
   <data name="Show Archive in Finder" xml:space="preserve">
     <value>在文件资源管理器中显示压缩文件</value>
@@ -4485,8 +4494,11 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Collapsed" xml:space="preserve">
     <value>已折叠</value>
   </data>
-  <data name="Delete from {0} Panel" xml:space="preserve">
-    <value>从{0}面板删除</value>
+  <data name="Delete from Left Panel" xml:space="preserve">
+    <value>从左面板删除</value>
+  </data>
+  <data name="Delete from Right Panel" xml:space="preserve">
+    <value>从右面板删除</value>
   </data>
   <data name="FileFluss {0} is available — you have {1}." xml:space="preserve">
     <value>FileFluss {0} 已推出——你当前的版本是 {1}。</value>

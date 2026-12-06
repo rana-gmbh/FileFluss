@@ -469,7 +469,8 @@
 "Different" = "Différent";
 "Expanded" = "Développé";
 "Collapsed" = "Réduit";
-"Delete from %@ Panel" = "Supprimer du panneau %@";
+"Delete from Left Panel" = "Supprimer du panneau gauche";
+"Delete from Right Panel" = "Supprimer du panneau droit";
 
 /* ---------------------------------------------------------------------------------------------
    Updates

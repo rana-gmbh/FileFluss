@@ -917,11 +917,17 @@
   <data name="Kind" xml:space="preserve">
     <value>Kind</value>
   </data>
-  <data name="Copy to {0} Panel" xml:space="preserve">
-    <value>Copy to {0} Panel</value>
+  <data name="Copy to Left Panel" xml:space="preserve">
+    <value>Copy to Left Panel</value>
   </data>
-  <data name="Move to {0} Panel" xml:space="preserve">
-    <value>Move to {0} Panel</value>
+  <data name="Copy to Right Panel" xml:space="preserve">
+    <value>Copy to Right Panel</value>
+  </data>
+  <data name="Move to Left Panel" xml:space="preserve">
+    <value>Move to Left Panel</value>
+  </data>
+  <data name="Move to Right Panel" xml:space="preserve">
+    <value>Move to Right Panel</value>
   </data>
   <data name="Add to Favorites" xml:space="preserve">
     <value>Add to Favorites</value>
@@ -2633,8 +2639,11 @@
   <data name="Extract Here" xml:space="preserve">
     <value>Extract Here</value>
   </data>
-  <data name="Extract to {0} Panel" xml:space="preserve">
-    <value>Extract to {0} Panel</value>
+  <data name="Extract to Left Panel" xml:space="preserve">
+    <value>Extract to Left Panel</value>
+  </data>
+  <data name="Extract to Right Panel" xml:space="preserve">
+    <value>Extract to Right Panel</value>
   </data>
   <data name="Show Archive in Finder" xml:space="preserve">
     <value>Show Archive in Explorer</value>
@@ -4485,8 +4494,11 @@ Trust the new certificate?</value>
   <data name="Collapsed" xml:space="preserve">
     <value>Collapsed</value>
   </data>
-  <data name="Delete from {0} Panel" xml:space="preserve">
-    <value>Delete from {0} Panel</value>
+  <data name="Delete from Left Panel" xml:space="preserve">
+    <value>Delete from Left Panel</value>
+  </data>
+  <data name="Delete from Right Panel" xml:space="preserve">
+    <value>Delete from Right Panel</value>
   </data>
   <data name="FileFluss {0} is available — you have {1}." xml:space="preserve">
     <value>FileFluss {0} is available — you have {1}.</value>

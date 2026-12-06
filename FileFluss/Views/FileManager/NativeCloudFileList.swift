@@ -825,7 +825,9 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         }
         guard !contextItems.isEmpty else { return }
 
-        let otherPanelName = panelSide == .left ? L10n.text("Right") : L10n.text("Left")
+        // One string per side, not "Left"/"Right" in a placeholder: French, Spanish
+        // and German inflect the word, which a substituted noun can't do.
+        let targetsLeft = panelSide == .right
 
         // "Open With", first, where Finder keeps it. Files only, and real
         // ones: a shared-drive row has nothing to open. Nothing is on this
@@ -845,7 +847,7 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         if archiveMode {
             if !singlePaneMode {
                 let extractItem = NSMenuItem(
-                    title: L10n.format("Extract to %@ Panel", otherPanelName),
+                    title: targetsLeft ? L10n.text("Extract to Left Panel") : L10n.text("Extract to Right Panel"),
                     action: #selector(handleExtractToOtherPanel(_:)), keyEquivalent: ""
                 )
                 extractItem.target = self
@@ -955,14 +957,14 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
 
         // Copy/Move to the other panel only make sense with two panels.
         if !singlePaneMode, !containsVirtualContainer {
-            let copyItem = NSMenuItem(title: L10n.format("Copy to %@ Panel", otherPanelName), action: #selector(handleCopyToOtherPanel(_:)), keyEquivalent: "")
+            let copyItem = NSMenuItem(title: targetsLeft ? L10n.text("Copy to Left Panel") : L10n.text("Copy to Right Panel"), action: #selector(handleCopyToOtherPanel(_:)), keyEquivalent: "")
             copyItem.target = self
             copyItem.representedObject = contextItems
             menu.addItem(copyItem)
         }
 
         if !singlePaneMode, !containsImmovable {
-            let moveItem = NSMenuItem(title: L10n.format("Move to %@ Panel", otherPanelName), action: #selector(handleMoveToOtherPanel(_:)), keyEquivalent: "")
+            let moveItem = NSMenuItem(title: targetsLeft ? L10n.text("Move to Left Panel") : L10n.text("Move to Right Panel"), action: #selector(handleMoveToOtherPanel(_:)), keyEquivalent: "")
             moveItem.target = self
             moveItem.representedObject = contextItems
             menu.addItem(moveItem)
@@ -987,7 +989,7 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
             }
             if !singlePaneMode {
                 let thereItem = NSMenuItem(
-                    title: L10n.format("Extract to %@ Panel", otherPanelName),
+                    title: targetsLeft ? L10n.text("Extract to Left Panel") : L10n.text("Extract to Right Panel"),
                     action: #selector(handleExtractToOtherPanel(_:)), keyEquivalent: ""
                 )
                 thereItem.target = self

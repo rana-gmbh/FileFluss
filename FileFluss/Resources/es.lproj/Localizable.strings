@@ -324,8 +324,10 @@
 "Date Modified" = "Fecha de modificación";
 "Date Created" = "Fecha de creación";
 "Kind" = "Tipo";
-"Copy to %@ Panel" = "Copiar al panel de la %@";
-"Move to %@ Panel" = "Mover al panel de la %@";
+"Copy to Left Panel" = "Copiar al panel izquierdo";
+"Copy to Right Panel" = "Copiar al panel derecho";
+"Move to Left Panel" = "Mover al panel izquierdo";
+"Move to Right Panel" = "Mover al panel derecho";
 "Add to Favorites" = "Añadir a Favoritos";
 "Calculate Folder Size" = "Calcular tamaño de la carpeta";
 "Auto Resize" = "Ajuste automático";
@@ -940,7 +942,8 @@
 "Compress" = "Comprimir";
 "Compress %d Items" = "Comprimir %d elementos";
 "Extract Here" = "Extraer aquí";
-"Extract to %@ Panel" = "Extraer al panel %@";
+"Extract to Left Panel" = "Extraer al panel izquierdo";
+"Extract to Right Panel" = "Extraer al panel derecho";
 "Show Archive in Finder" = "Mostrar archivo comprimido en Finder";
 "The archive could not be read: %@" = "No se ha podido leer el archivo comprimido: %@";
 "This archive is password-protected, which FileFluss cannot open yet." = "Este archivo comprimido está protegido con contraseña, y FileFluss todavía no puede abrirlo.";

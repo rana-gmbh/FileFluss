@@ -76,7 +76,7 @@ public static class ContextMenus
 
         var single = selection.Count == 1 ? selection[0] : null;
         var modifiable = selection.All(r => r.Item.IsModifiable) && !panel.IsReadOnly;
-        var otherName = panel.Side == PanelSide.Left ? L("Right") : L("Left");
+        var toLeft = panel.Side == PanelSide.Right;
 
         if (single is not null)
         {
@@ -128,10 +128,10 @@ public static class ContextMenus
         if (!main.SinglePaneMode)
         {
             items.Add(new Separator());
-            items.Add(Item(L("Copy to {0} Panel", otherName), null, Shortcut(KeyboardCommand.CopyToOtherPanel), () => _ = main.TransferAsync(panel.Provider, panel.SelectedItems, main.OtherPanel.Location, false, main.OtherPanel.Side)));
+            items.Add(Item(toLeft ? L("Copy to Left Panel") : L("Copy to Right Panel"), null, Shortcut(KeyboardCommand.CopyToOtherPanel), () => _ = main.TransferAsync(panel.Provider, panel.SelectedItems, main.OtherPanel.Location, false, main.OtherPanel.Side)));
             if (modifiable)
             {
-                items.Add(Item(L("Move to {0} Panel", otherName), Glyphs.MoveTo, Shortcut(KeyboardCommand.MoveToOtherPanel), () => _ = main.TransferAsync(panel.Provider, panel.SelectedItems, main.OtherPanel.Location, true, main.OtherPanel.Side)));
+                items.Add(Item(toLeft ? L("Move to Left Panel") : L("Move to Right Panel"), Glyphs.MoveTo, Shortcut(KeyboardCommand.MoveToOtherPanel), () => _ = main.TransferAsync(panel.Provider, panel.SelectedItems, main.OtherPanel.Location, true, main.OtherPanel.Side)));
             }
         }
 
@@ -251,8 +251,8 @@ public static class ContextMenus
         var items = new List<object> { new Separator() };
         if (!main.SinglePaneMode)
         {
-            var otherName = panel.Side == PanelSide.Left ? L("Right") : L("Left");
-            items.Add(Item(L("Extract to {0} Panel", otherName), Glyphs.MoveTo, null, () => _ = main.ExtractSelectionToOtherPanelAsync(panel)));
+            var toLeft = panel.Side == PanelSide.Right;
+            items.Add(Item(toLeft ? L("Extract to Left Panel") : L("Extract to Right Panel"), Glyphs.MoveTo, null, () => _ = main.ExtractSelectionToOtherPanelAsync(panel)));
         }
 
         // The archive, not the entry: an entry has no path Explorer could show.
@@ -326,8 +326,8 @@ public static class ContextMenus
 
             if (!main.SinglePaneMode)
             {
-                var otherName = panel.Side == PanelSide.Left ? L("Right") : L("Left");
-                items.Add(Item(L("Extract to {0} Panel", otherName), null, null, () => main.ExtractArchive(panel, archive.Item, main.Panel(panel.Side.Other()))));
+                var toLeft = panel.Side == PanelSide.Right;
+                items.Add(Item(toLeft ? L("Extract to Left Panel") : L("Extract to Right Panel"), null, null, () => main.ExtractArchive(panel, archive.Item, main.Panel(panel.Side.Other()))));
             }
         }
 
