@@ -546,6 +546,14 @@ public actor S3APIClient {
             try sign(&request, host: host, payloadHash: emptyPayloadHash, service: "s3", region: region)
             let (data, response) = try await session.data(for: request)
             try validate(response, body: data)
+            // A copy that fails after it started still answers 200, with an
+            // <Error> body. Treating that as success would let a rename or
+            // move delete its only source. (Windows checks the same.)
+            if S3ErrorParser.isErrorDocument(data) {
+                throw CloudProviderError.commandFailed(
+                    L10n.format("S3 error (HTTP %d): %@", 200, S3ErrorParser.parse(data: data) ?? "")
+                )
+            }
         }
     }
 

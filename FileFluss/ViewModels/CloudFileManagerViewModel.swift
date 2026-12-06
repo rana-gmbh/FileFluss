@@ -1394,21 +1394,37 @@ final class CloudFileManagerViewModel {
         // Quick Look / Open staging: same untrusted name, same guard.
         guard let localURL = try? SafeLocalPath.destination(for: item.name, in: cacheDir) else { return nil }
 
-        // Use cached version if size AND modification date match — size alone
+        // Use the cached copy if size AND modification date match — size alone
         // isn't enough, since a re-uploaded file with identical bytes would
-        // return stale-decrypted content from a prior build.
+        // return stale-decrypted content from a prior build. A copy saved over
+        // since FileFluss wrote it holds the user's edits: it's kept aside,
+        // never deleted.
         if FileManager.default.fileExists(atPath: localURL.path) {
             let attrs = try? FileManager.default.attributesOfItem(atPath: localURL.path)
-            let cachedSize = attrs?[.size] as? Int64 ?? -1
-            let cachedModDate = attrs?[.modificationDate] as? Date
-            let sizeOK = item.size == 0 || cachedSize == item.size
-            let dateOK = cachedModDate.map { abs($0.timeIntervalSince(item.modificationDate)) < 1.0 } ?? false
-            if sizeOK && dateOK {
+            let decision = CachedCopyDecision.decide(
+                localSize: attrs?[.size] as? Int64 ?? -1,
+                localModified: attrs?[.modificationDate] as? Date,
+                remoteSize: item.size,
+                remoteModified: item.modificationDate
+            )
+            switch decision {
+            case .reuse:
                 // A copy cached by an earlier version went unmarked.
                 Quarantine.mark(localURL)
                 return localURL
+            case .refresh:
+                try? FileManager.default.removeItem(at: localURL)
+            case .preserveEditsThenRefresh:
+                do {
+                    let kept = try CachedCopyDecision.preserve(localURL)
+                    preservedEdit = PreservedEdit(fileName: item.name, url: kept)
+                    SupportLogger.shared.log("open: kept an edited copy of \(item.name) before downloading it again", category: cloudCategory)
+                } catch {
+                    // Never write over it: open the user's version as it is.
+                    SupportLogger.shared.log("open: an edited copy of \(item.name) couldn't be moved aside (\(error.localizedDescription)); opening it as it is", category: cloudCategory)
+                    return localURL
+                }
             }
-            try? FileManager.default.removeItem(at: localURL)
         }
         // Only a Google Workspace document comes down under another name.
         // For anything else `Name.pdf` in this folder is a sibling, and

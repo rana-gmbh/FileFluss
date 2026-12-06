@@ -83,4 +83,30 @@ struct CachedCopyDecisionTests {
     func missingLocalDate() {
         #expect(decide(localSize: remoteSize, localModified: nil) == .refresh)
     }
+
+    @Test("An edited copy is kept under a dated name beside it, never overwriting another")
+    func editedCopyIsMovedAside() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cached-copy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let edited = Date(timeIntervalSince1970: 1_700_000_000)
+        let expected = CachedCopyDecision.preservedName("Report.docx", edited: edited)
+        #expect(expected.hasPrefix("Report (edited "))
+        #expect(expected.hasSuffix(").docx"))
+
+        var kept: [URL] = []
+        for content in ["first", "second"] {
+            let copy = folder.appendingPathComponent("Report.docx")
+            try Data(content.utf8).write(to: copy)
+            try FileManager.default.setAttributes([.modificationDate: edited], ofItemAtPath: copy.path)
+            kept.append(try CachedCopyDecision.preserve(copy))
+            #expect(!FileManager.default.fileExists(atPath: copy.path))
+        }
+
+        #expect(kept[0].lastPathComponent == expected)
+        #expect(kept[1].lastPathComponent == expected.replacingOccurrences(of: ").docx", with: ") 2.docx"))
+        #expect(try String(contentsOf: kept[0], encoding: .utf8) == "first")
+        #expect(try String(contentsOf: kept[1], encoding: .utf8) == "second")
+    }
 }
+
