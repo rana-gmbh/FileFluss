@@ -35,6 +35,22 @@ struct LocalizationTests {
         }
     }
 
+    @Test("Resolves a French package string")
+    func frenchPackageString() {
+        withLanguage("fr") {
+            #expect(L10n.text("Storage quota exceeded.") == "Quota de stockage dépassé.")
+            #expect(AppLanguage.selected == .french)
+        }
+    }
+
+    @Test("Resolves a Spanish package string")
+    func spanishPackageString() {
+        withLanguage("es") {
+            #expect(L10n.format("Item not found: %@", "/tmp/x") == "No se ha encontrado el elemento: /tmp/x")
+            #expect(AppLanguage.selected == .spanish)
+        }
+    }
+
     @Test("Unknown key falls back to the English key")
     func fallbackToKey() {
         withLanguage("de") {

@@ -98,12 +98,12 @@ public struct FileItem: Identifiable, Hashable, Sendable {
     }
 
     public var kind: String {
-        if isDirectory { return "Folder" }
+        if isDirectory { return L10n.text("Folder") }
         if let contentType, let description = contentType.localizedDescription {
             return description
         }
         let ext = url.pathExtension
-        return ext.isEmpty ? "Document" : ext.uppercased()
+        return ext.isEmpty ? L10n.text("Document") : ext.uppercased()
     }
 
     private static let dateFormatter: DateFormatter = {

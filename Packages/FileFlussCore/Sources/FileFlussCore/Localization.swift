@@ -10,6 +10,8 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case system
     case english = "en"
     case german = "de"
+    case french = "fr"
+    case spanish = "es"
     case simplifiedChinese = "zh-Hans"
     case traditionalChinese = "zh-Hant"
 
@@ -23,6 +25,8 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         case .system: return "System Default"
         case .english: return "English"
         case .german: return "Deutsch"
+        case .french: return "Français"
+        case .spanish: return "Español"
         case .simplifiedChinese: return "简体中文"
         case .traditionalChinese: return "繁體中文"
         }
@@ -31,7 +35,7 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     public var locale: Locale {
         switch self {
         case .system: return .autoupdatingCurrent
-        case .english, .german, .simplifiedChinese, .traditionalChinese:
+        case .english, .german, .french, .spanish, .simplifiedChinese, .traditionalChinese:
             return Locale(identifier: rawValue)
         }
     }
@@ -54,7 +58,7 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .system:
             return [.main, .module]
-        case .english, .german, .simplifiedChinese, .traditionalChinese:
+        case .english, .german, .french, .spanish, .simplifiedChinese, .traditionalChinese:
             // SwiftPM lowercases the region subtag when it bundles resources
             // (`zh-Hans` → `zh-hans.lproj`), while Xcode keeps the original
             // case in the app bundle. Try both spellings in each base. We only
@@ -85,7 +89,7 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         switch language {
         case .system:
             defaults.removeObject(forKey: "AppleLanguages")
-        case .english, .german, .simplifiedChinese, .traditionalChinese:
+        case .english, .german, .french, .spanish, .simplifiedChinese, .traditionalChinese:
             defaults.set([language.rawValue], forKey: "AppleLanguages")
         }
         // Force the write to disk *now*. The relaunch that follows reads

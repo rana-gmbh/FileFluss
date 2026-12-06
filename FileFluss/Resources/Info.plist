@@ -18,6 +18,8 @@
 	<array>
 		<string>en</string>
 		<string>de</string>
+		<string>fr</string>
+		<string>es</string>
 		<string>zh-Hans</string>
 		<string>zh-Hant</string>
 	</array>

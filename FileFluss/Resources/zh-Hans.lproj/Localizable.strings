@@ -324,8 +324,10 @@
 "Date Modified" = "修改日期";
 "Date Created" = "创建日期";
 "Kind" = "种类";
-"Copy to %@ Panel" = "复制到%@面板";
-"Move to %@ Panel" = "移动到%@面板";
+"Copy to Left Panel" = "复制到左面板";
+"Copy to Right Panel" = "复制到右面板";
+"Move to Left Panel" = "移动到左面板";
+"Move to Right Panel" = "移动到右面板";
 "Add to Favorites" = "添加到收藏";
 "Calculate Folder Size" = "计算文件夹大小";
 "Auto Resize" = "自动调整大小";
@@ -940,7 +942,8 @@
 "Compress" = "压缩";
 "Compress %d Items" = "压缩 %d 个项目";
 "Extract Here" = "在此解压";
-"Extract to %@ Panel" = "解压到%@面板";
+"Extract to Left Panel" = "解压到左面板";
+"Extract to Right Panel" = "解压到右面板";
 "Show Archive in Finder" = "在访达中显示归档";
 "The archive could not be read: %@" = "无法读取此归档：%@";
 "This archive is password-protected, which FileFluss cannot open yet." = "此归档有密码保护，FileFluss 暂时无法打开。";

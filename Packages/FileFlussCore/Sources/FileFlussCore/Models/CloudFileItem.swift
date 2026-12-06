@@ -102,13 +102,13 @@ public struct CloudFileItem: Identifiable, Hashable, Sendable {
 
     public var kind: String {
         if let kindOverride { return kindOverride }
-        if isDirectory { return "Folder" }
+        if isDirectory { return L10n.text("Folder") }
         let ext = (name as NSString).pathExtension
         if !ext.isEmpty, let utType = UTType(filenameExtension: ext),
            let description = utType.localizedDescription {
             return description
         }
-        return ext.isEmpty ? "Document" : ext.uppercased()
+        return ext.isEmpty ? L10n.text("Document") : ext.uppercased()
     }
 
     private static let dateFormatter: DateFormatter = {

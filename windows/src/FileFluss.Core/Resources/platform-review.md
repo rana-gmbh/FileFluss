@@ -589,6 +589,588 @@ were left alone and want a human decision.
 | `de` | `“%@” will be moved to the Trash.` | windows override | „%@“ wird in den Papierkorb verschoben. |
 | `de` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | „%@“ wird aus %@ gelöscht. Manche Dienste bewahren gelöschte Dateien eine Zeit lang in ihrem eigenen Papierkorb auf. |
 | `de` | `This Mac` | windows override | Dieser PC |
+| `fr` | `System Default follows the language selected in macOS.` | windows override | L’option « Valeur par défaut du système » suit la langue sélectionnée dans Windows. |
+| `fr` | `Search all sources (⌘F)` | windows override | Rechercher dans toutes les sources (Ctrl+F) |
+| `fr` | `Open System Settings…` | windows override | Ouvrir les Paramètres Windows… |
+| `fr` | `macOS will ask once per protected folder (Desktop, Documents, Downloads, …). The first open of each may take a few seconds — but only the first time.` | windows override | Windows peut bloquer les modifications dans les dossiers protégés (Bureau, Documents, Téléchargements…) lorsque l’accès contrôlé aux dossiers est activé dans Sécurité Windows. |
+| `fr` | `System Settings is now open. Drag the FileFluss icon below into the **Full Disk Access** list — then click **Quit & Relaunch** so the new permission takes effect.` | windows override | Sécurité Windows est maintenant ouvert. Sous **Accès contrôlé aux dossiers**, choisissez **Autoriser une application via l’accès contrôlé aux dossiers** et ajoutez FileFluss — puis cliquez sur **Quitter et relancer** pour que la nouvelle autorisation prenne effet. |
+| `fr` | `Or click the **+** button in System Settings and pick FileFluss from your Applications folder.` | windows override | Cliquez alors sur **Ajouter une application autorisée** et sélectionnez FileFluss.exe dans le dossier d’installation de FileFluss. |
+| `fr` | `Get Info` | windows override | Propriétés |
+| `fr` | `Move to Trash` | windows override | Déplacer vers la Corbeille |
+| `fr` | `"%@" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone.` | windows override | « %@ » ne peut pas être déplacé vers la Corbeille, car son lecteur n’en possède pas. Le supprimer définitivement ? Cette action est irréversible. |
+| `fr` | `%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone.` | windows override | %d éléments ne peuvent pas être déplacés vers la Corbeille, car leur lecteur n’en possède pas. Les supprimer définitivement ? Cette action est irréversible. |
+| `fr` | `FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks.` | windows override | FileFluss est un gestionnaire de fichiers à deux panneaux pour Windows qui vous permet de travailler côte à côte avec des dossiers locaux et plusieurs comptes de stockage cloud. Il s’articule autour d’un panneau gauche et d’un panneau droit : copiez, déplacez, synchronisez et comparez des fichiers entre eux en quelques clics. |
+| `fr` | `**Search** (⌘F) — open the search window.` | windows override | **Rechercher** (Ctrl+F) — ouvrir la fenêtre de recherche. |
+| `fr` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | La plupart des boutons de la barre d’outils affichent une info-bulle explicative lorsque vous les survolez. |
+| `fr` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Ouvrez **Réglages → Comptes cloud** (Ctrl+,). |
+| `fr` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Connectez-vous via le processus d’authentification du fournisseur. FileFluss enregistre les jetons dans le gestionnaire d’identification Windows, chiffrés pour votre compte d’utilisateur Windows. |
+| `fr` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | Dans **Réglages → Comptes cloud**, cliquez sur **Retirer** à côté du compte. |
+| `fr` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Cliquez sur **Rechercher** dans la barre d’outils ou appuyez sur **Ctrl+F**. |
+| `fr` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Cliquez sur le bouton de fermeture rond (X), appuyez sur **Esc** ou cliquez sur le bouton de fermeture de la fenêtre. |
+| `fr` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **Double‑cliquez** sur n’importe quel fichier. Les documents Word s’ouvrent dans Word, les PDF dans votre lecteur PDF, les images dans Photos, etc. |
+| `fr` | `Are you sure you want to move "%@" to the Trash?` | windows override | Voulez-vous vraiment déplacer « %@ » vers la Corbeille ? |
+| `fr` | `Are you sure you want to move %d items to the Trash?` | windows override | Voulez-vous vraiment déplacer %d éléments vers la Corbeille ? |
+| `fr` | `iCloud Drive isn't available. Check that this Mac is signed in to iCloud with iCloud Drive turned on.` | windows override | iCloud Drive n’est pas disponible. Vérifiez qu’iCloud pour Windows est connecté et qu’iCloud Drive y est activé. |
+| `fr` | `Could not mount in Finder` | windows override | Impossible de connecter comme lecteur réseau |
+| `fr` | `Reveal in Finder` | windows override | Afficher dans l’Explorateur de fichiers |
+| `fr` | `Open this account as a drive in Finder` | windows override | Connecter ce compte comme lecteur réseau |
+| `fr` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Chaque compte cloud que vous connectez comme lecteur réseau conserve localement les fichiers récemment téléchargés jusqu’à cette taille, afin que leur réouverture soit instantanée. Une nouvelle valeur s’applique à la prochaine connexion d’un lecteur. |
+| `fr` | `Eject this drive from Finder` | windows override | Déconnecter ce lecteur réseau |
+| `fr` | `Finder-Mount Read Cache` | windows override | Cache de lecture des lecteurs réseau |
+| `fr` | `Mount in Finder` | windows override | Connecter comme lecteur réseau |
+| `fr` | `macOS / Finder Style` | windows override | Style Windows / Explorateur de fichiers |
+| `fr` | `Open in Finder` | windows override | Ouvrir dans l’Explorateur de fichiers |
+| `fr` | `Do you want to mount “%@” in Finder?` | windows override | Voulez-vous connecter « %@ » comme lecteur réseau ? |
+| `fr` | `This account isn't mounted yet. Mounting it adds it as a drive in Finder so you can open this item there.` | windows override | Ce compte n’est pas encore connecté comme lecteur réseau. Le connecter l’ajoute en tant que lecteur dans l’Explorateur de fichiers, afin que vous puissiez y ouvrir cet élément. |
+| `fr` | `2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)` | windows override | 2. Ouvrez les outils de développement (F12 dans Chrome/Edge/Firefox) |
+| `fr` | `Click Connect to sign in with your Box account. Your browser will open for authentication. Uploads are capped at 50 MB per file in this version.` | windows override | Cliquez sur Connecter pour vous connecter avec votre compte Box. Votre navigateur s’ouvrira pour l’authentification. |
+| `fr` | `FileFluss reads the key file once and stores its contents in the macOS Keychain — moving or deleting the original file later won't affect this account.` | windows override | FileFluss lit le fichier de clé une seule fois et enregistre son contenu dans le gestionnaire d’identification Windows, chiffré pour votre compte d’utilisateur — déplacer ou supprimer le fichier d’origine par la suite n’affectera pas ce compte. |
+| `fr` | `FileFluss uses your Mac's existing iCloud sign-in — no password needed here. iCloud Drive must be turned on in System Settings → Apple Account → iCloud → iCloud Drive.` | windows override | FileFluss utilise iCloud pour Windows — aucun mot de passe n’est nécessaire ici. Installez iCloud pour Windows depuis le Microsoft Store, connectez-vous avec votre compte Apple et activez iCloud Drive. |
+| `fr` | `Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain.` | windows override | Jottacloud n’a pas d’API publique ; FileFluss utilise donc la même interface que l’outil officiel en ligne de commande. Le jeton est échangé contre un identifiant de connexion stocké de manière chiffrée dans le gestionnaire d’identification Windows. |
+| `fr` | `iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud.` | windows override | iCloud utilise la connexion d’iCloud pour Windows — il n’y a rien à modifier ici. Gérez iCloud Drive dans l’application iCloud pour Windows. |
+| `fr` | `Mount this account in Finder first — a cloud folder has no path a terminal can open.` | windows override | Connectez d’abord ce compte comme lecteur réseau — un dossier cloud n’a aucun chemin qu’un terminal puisse ouvrir. |
+| `fr` | `Mount and Open in Terminal` | windows override | Connecter comme lecteur réseau et ouvrir dans un terminal |
+| `fr` | `A terminal can only open a folder that exists on this Mac. Mounting this account adds it as a drive in Finder, and the terminal opens inside it.` | windows override | Un terminal ne peut ouvrir qu’un dossier présent sur ce PC. Connecter ce compte comme lecteur réseau l’ajoute à l’Explorateur de fichiers, et le terminal s’ouvre à l’intérieur. |
+| `fr` | `FileFluss isn't allowed to move this to the Trash` | windows override | FileFluss n’est pas autorisé à déplacer cet élément vers la Corbeille |
+| `fr` | `Your Trash folder can't be written to` | windows override | Impossible d’écrire dans votre Corbeille |
+| `fr` | `macOS refused to move %@ to the Trash because the Trash folder (%@) belongs to the user "%@" instead of you.` | windows override | Windows a refusé de déplacer %@ vers la Corbeille, car le dossier de la Corbeille (%@) appartient à l’utilisateur « %@ » et non à vous. |
+| `fr` | `macOS refused to move %@ to the Trash because the permissions of the Trash folder (%@) don't allow changes.` | windows override | Windows a refusé de déplacer %@ vers la Corbeille, car les autorisations du dossier de la Corbeille (%@) n’autorisent pas les modifications. |
+| `fr` | `Finder runs into the same problem. To repair it, copy the command, paste it into Terminal and enter your password.` | windows override | L’Explorateur de fichiers rencontre le même problème. Pour le réparer, copiez la commande et exécutez-la dans un terminal ouvert en tant qu’administrateur. |
+| `fr` | `You don't have permission to change the folder %@ is in (%@), so it can't be moved to the Trash or deleted. Its owner can change this in Finder under File → Get Info.` | windows override | Vous n’êtes pas autorisé à modifier le dossier contenant %@ (%@) ; il ne peut donc pas être déplacé vers la Corbeille ni supprimé. Son propriétaire peut modifier cela dans l’Explorateur de fichiers, sous Propriétés → Sécurité. |
+| `fr` | `macOS refused to let FileFluss move %@ to the Trash. If FileFluss doesn't have Full Disk Access yet, granting it in System Settings → Privacy & Security may help; FileFluss has to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | Windows a refusé que FileFluss déplace %@ vers la Corbeille. Si l’Explorateur de fichiers ne parvient pas non plus à le déplacer vers la Corbeille, la cause est extérieure à FileFluss. |
+| `fr` | `The files pass through this Mac on the way: that needs %@ on %@, which has %@ free. The folder they pass through is set in Settings → Storage.` | windows override | Les fichiers transitent par ce PC : cela nécessite %@ sur %@, qui dispose de %@ d’espace libre. Le dossier de transit est défini dans Réglages → Stockage. |
+| `fr` | `The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage.` | windows override | Les fichiers transitent par ce PC entre les deux comptes : cela nécessite %@ sur %@, qui dispose de %@ d’espace libre. Libérez de l’espace ou choisissez un autre dossier dans Réglages → Stockage. |
+| `fr` | `The files pass through this Mac: %@ doesn't have room for that.` | windows override | Les fichiers transitent par ce PC : %@ ne dispose pas d’assez d’espace. |
+| `fr` | `Needs on this Mac:` | windows override | Nécessaire sur ce PC : |
+| `fr` | `Show in Finder` | windows override | Afficher dans l’Explorateur de fichiers |
+| `fr` | `“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder.` | windows override | « %@ » a été modifié sur ce PC après son ouverture par FileFluss. FileFluss n’envoie pas encore les modifications effectuées dans une autre application ; la copie modifiée a donc été conservée et la version du compte a été ouverte à la place. Pour modifier le fichier directement, connectez le compte comme lecteur réseau. |
+| `fr` | ` and ` | windows override |  et  |
+| `fr` | `"Copy Share Link" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page.` | windows override | « Copier le lien de partage » copie alors un lien qui télécharge directement le fichier, au lieu de la page d’aperçu du fournisseur. Les fournisseurs qui ne proposent pas de lien direct donnent toujours leur propre page. |
+| `fr` | `%@ usually need a paid plan.` | windows override | %@ nécessitent généralement un abonnement payant. |
+| `fr` | `A folder that no longer exists — a deleted folder, an unplugged drive, a disconnected cloud account — opens at your home folder instead.` | windows override | Un dossier qui n’existe plus — dossier supprimé, lecteur débranché, compte cloud déconnecté — s’ouvre à la place sur votre dossier personnel. |
+| `fr` | `Allow downloading` | windows override | Autoriser le téléchargement |
+| `fr` | `Analyse` | windows override | Analyser |
+| `fr` | `Analyse any folder on this Mac` | windows override | Analyser n’importe quel dossier de ce PC |
+| `fr` | `Anyone with this link can download the file until it expires. The link cannot be revoked early.` | windows override | Toute personne disposant de ce lien peut télécharger le fichier jusqu’à son expiration. Le lien ne peut pas être révoqué avant. |
+| `fr` | `Box kept the public link in place — check whether your administrator manages sharing for this item.` | windows override | Box a conservé le lien public — vérifiez si votre administrateur gère le partage de cet élément. |
+| `fr` | `Change Sharing…` | windows override | Modifier le partage… |
+| `fr` | `Check for updates automatically` | windows override | Rechercher automatiquement les mises à jour |
+| `fr` | `Checked just now: %@` | windows override | Vérifié à l’instant : %@ |
+| `fr` | `Choose Folder…` | windows override | Choisir un dossier… |
+| `fr` | `Cloud account not connected` | windows override | Compte cloud non connecté |
+| `fr` | `Copy Share Link` | windows override | Copier le lien de partage |
+| `fr` | `Copy direct download links when available` | windows override | Copier des liens de téléchargement direct si disponibles |
+| `fr` | `Couldn't change sharing: %@` | windows override | Impossible de modifier le partage : %@ |
+| `fr` | `Couldn't create the share link: %@` | windows override | Impossible de créer le lien de partage : %@ |
+| `fr` | `Couldn't read this file's share link: %@` | windows override | Impossible de lire le lien de partage de ce fichier : %@ |
+| `fr` | `Couldn't stop sharing: %@` | windows override | Impossible d’arrêter le partage : %@ |
+| `fr` | `Create Link` | windows override | Créer un lien |
+| `fr` | `Expires` | windows override | Expire |
+| `fr` | `Expires %@` | windows override | Expire : %@ |
+| `fr` | `Folders` | windows override | Dossiers |
+| `fr` | `Home folder` | windows override | Dossier personnel |
+| `fr` | `Jottacloud accepted the request but returned no public link for this file.` | windows override | Jottacloud a accepté la demande mais n’a renvoyé aucun lien public pour ce fichier. |
+| `fr` | `Largest files` | windows override | Fichiers les plus volumineux |
+| `fr` | `Last checked: %@` | windows override | Dernière vérification : %@ |
+| `fr` | `No files above this size.` | windows override | Aucun fichier au-dessus de cette taille. |
+| `fr` | `OneDrive can't change a link's settings in place, so the previous link was revoked and a new one created — the old address no longer works.` | windows override | OneDrive ne peut pas modifier les paramètres d’un lien existant ; l’ancien lien a donc été révoqué et un nouveau a été créé — l’ancienne adresse ne fonctionne plus. |
+| `fr` | `OneDrive refused to create a public link for this file. Sharing by link can be switched off for an account, and business accounts often allow links only for people inside the organisation.` | windows override | OneDrive a refusé de créer un lien public pour ce fichier. Le partage par lien peut être désactivé pour un compte, et les comptes professionnels n’autorisent souvent les liens que pour les personnes de l’organisation. |
+| `fr` | `Pick a cloud account or a folder, then choose Analyse.` | windows override | Choisissez un compte cloud ou un dossier, puis cliquez sur Analyser. |
+| `fr` | `Protect with password` | windows override | Protéger par mot de passe |
+| `fr` | `Reveal` | windows override | Afficher dans le panneau |
+| `fr` | `Save Changes` | windows override | Enregistrer les modifications |
+| `fr` | `Seafile cannot change a link's settings, so the link was replaced — the previous URL no longer works.` | windows override | Seafile ne peut pas modifier les paramètres d’un lien ; le lien a donc été remplacé — l’URL précédente ne fonctionne plus. |
+| `fr` | `Set an expiry date` | windows override | Définir une date d’expiration |
+| `fr` | `Share Link…` | windows override | Lien de partage… |
+| `fr` | `Shared` | windows override | Partagé |
+| `fr` | `Sharing failed` | windows override | Échec du partage |
+| `fr` | `Show` | windows override | Afficher |
+| `fr` | `Stop Sharing` | windows override | Arrêter le partage |
+| `fr` | `Stop sharing this file?` | windows override | Arrêter le partage de ce fichier ? |
+| `fr` | `Stopped early, so these totals are a lower bound — the real figures are larger.` | windows override | Arrêté prématurément : ces totaux sont donc des valeurs minimales — les chiffres réels sont plus élevés. |
+| `fr` | `Storage Analysis` | windows override | Analyse du stockage |
+| `fr` | `Storage Analysis…` | windows override | Analyse du stockage… |
+| `fr` | `The link couldn't be checked from here: %@` | windows override | Le lien n’a pas pu être vérifié d’ici : %@ |
+| `fr` | `The link to "%@" stops working for everyone who has it. This can't be undone.` | windows override | Le lien vers « %@ » cessera de fonctionner pour toutes les personnes qui le possèdent. Cette action est irréversible. |
+| `fr` | `The server returned an unsafe file name ("%@"), so the download was stopped.` | windows override | Le serveur a renvoyé un nom de fichier non sûr (« %@ ») ; le téléchargement a donc été arrêté. |
+| `fr` | `This Microsoft account doesn't allow apps to change a file's existing link. Open the file in OneDrive on the web to change or remove it.` | windows override | Ce compte Microsoft n’autorise pas les applications à modifier le lien existant d’un fichier. Ouvrez le fichier dans OneDrive sur le web pour modifier ou supprimer le lien. |
+| `fr` | `This Microsoft account doesn't allow apps to manage a file's existing links. Open the file in OneDrive on the web and remove the link there.` | windows override | Ce compte Microsoft n’autorise pas les applications à gérer les liens existants d’un fichier. Ouvrez le fichier dans OneDrive sur le web et supprimez-y le lien. |
+| `fr` | `This Microsoft account doesn't allow apps to remove an existing link. Open the file in OneDrive on the web and remove the link there.` | windows override | Ce compte Microsoft n’autorise pas les applications à supprimer un lien existant. Ouvrez le fichier dans OneDrive sur le web et supprimez-y le lien. |
+| `fr` | `This account can't serve direct download links, so the share page link was copied instead.` | windows override | Ce compte ne peut pas fournir de liens de téléchargement direct ; le lien de la page de partage a donc été copié à la place. |
+| `fr` | `This account refused %@ for the link. Most providers only offer these on paid plans. Sharing without them will still work, and these options are now hidden for this account.` | windows override | Ce compte a refusé %@ pour le lien. La plupart des fournisseurs ne proposent ces options qu’avec un abonnement payant. Le partage sans elles fonctionnera toujours, et ces options sont désormais masquées pour ce compte. |
+| `fr` | `This file already had a public link, so the requested settings were not applied.` | windows override | Ce fichier avait déjà un lien public ; les paramètres demandés n’ont donc pas été appliqués. |
+| `fr` | `This file already had a share link, so that one was returned.` | windows override | Ce fichier avait déjà un lien de partage ; c’est donc celui-ci qui a été renvoyé. |
+| `fr` | `This file already has a public link. Open it in Dropbox to copy that link.` | windows override | Ce fichier possède déjà un lien public. Ouvrez-le dans Dropbox pour copier ce lien. |
+| `fr` | `This file doesn't have a public link.` | windows override | Ce fichier n’a pas de lien public. |
+| `fr` | `This file has no public link to update. Create one first.` | windows override | Ce fichier n’a pas de lien public à mettre à jour. Créez-en d’abord un. |
+| `fr` | `This file is no longer shared.` | windows override | Ce fichier n’est plus partagé. |
+| `fr` | `This file isn't shared with anyone who has the link.` | windows override | Ce fichier n’est partagé avec aucune personne disposant du lien. |
+| `fr` | `This file was already public — WordPress media has no private state.` | windows override | Ce fichier était déjà public — les médias WordPress n’ont pas d’état privé. |
+| `fr` | `This item doesn't have a public link.` | windows override | Cet élément n’a pas de lien public. |
+| `fr` | `This key isn't allowed to list the account's buckets (s3:ListAllMyBuckets). Enter the bucket name in the Path field — FileFluss then works with that bucket alone and won't ask for account-wide permissions.` | windows override | Cette clé n’est pas autorisée à lister les compartiments du compte (s3:ListAllMyBuckets). Saisissez le nom du compartiment dans le champ Chemin — FileFluss travaille alors avec ce seul compartiment et ne demandera pas d’autorisations à l’échelle du compte. |
+| `fr` | `This link is not public: OneDrive granted it as "%@", so opening it asks for a Microsoft sign-in.` | windows override | Ce lien n’est pas public : OneDrive l’a accordé en tant que « %@ », son ouverture demande donc une connexion Microsoft. |
+| `fr` | `When FileFluss opens` | windows override | Au démarrage de FileFluss |
+| `fr` | `Your Box administrator disabled downloads for shared links — recipients can only preview the file.` | windows override | Votre administrateur Box a désactivé les téléchargements pour les liens partagés — les destinataires peuvent seulement prévisualiser le fichier. |
+| `fr` | `Your Box administrator restricted this link to people in your company — it is not publicly accessible.` | windows override | Votre administrateur Box a restreint ce lien aux personnes de votre entreprise — il n’est pas accessible publiquement. |
+| `fr` | `Your Box administrator restricted this link to the file's collaborators — it is not publicly accessible.` | windows override | Votre administrateur Box a restreint ce lien aux collaborateurs du fichier — il n’est pas accessible publiquement. |
+| `fr` | `a password` | windows override | un mot de passe |
+| `fr` | `a password and an expiry date` | windows override | un mot de passe et une date d’expiration |
+| `fr` | `an expiry date` | windows override | une date d’expiration |
+| `fr` | `expiry dates` | windows override | les dates d’expiration |
+| `fr` | `kDrive created the link without download permission — recipients can view the file only.` | windows override | kDrive a créé le lien sans autorisation de téléchargement — les destinataires peuvent seulement afficher le fichier. |
+| `fr` | `password protection` | windows override | la protection par mot de passe |
+| `fr` | `the link is not reachable without signing in.` | windows override | le lien n’est pas accessible sans connexion. |
+| `fr` | `the server didn't answer.` | windows override | le serveur n’a pas répondu. |
+| `fr` | `Cloud Storage Providers` | windows override | Fournisseurs de stockage cloud |
+| `fr` | `Other Protocols` | windows override | Autres protocoles |
+| `fr` | `Cameras & Devices` | windows override | Appareils photo et périphériques |
+| `fr` | `Show Archive in Finder` | windows override | Afficher l’archive dans l’Explorateur de fichiers |
+| `fr` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss peut télécharger WinRAR %@ depuis rarlab.com (environ 4 MB), le vérifier à l’aide d’une empreinte connue et ne conserver que son outil en ligne de commande rar dans son propre dossier. Le programme d’installation n’est jamais exécuté et aucun droit d’administrateur n’est nécessaire.\n\nRAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 40 jours au maximum, après quoi une licence doit être achetée sur rarlab.com. |
+| `fr` | `Open` | windows override | Ouvrir |
+| `fr` | `Other…` | windows override | Choisir une autre application… |
+| `fr` | `Give the token the “All” permission, or write access to Files, Folders and Sharing. It is stored in your keychain.` | windows override | Accordez au jeton l’autorisation « All », ou un accès en écriture à Files, Folders et Sharing. Il est stocké de manière chiffrée dans le gestionnaire d’identification Windows. |
+| `fr` | `The file changed while it was being uploaded.` | windows override | Le fichier a été modifié pendant son envoi. |
+| `fr` | `Quit Anyway` | windows override | Quitter quand même |
+| `fr` | `Cloud` | windows override | Cloud |
+| `fr` | `Home` | windows override | Dossier personnel |
+| `fr` | `%@ of %@` | windows override | %@ sur %@ |
+| `fr` | `~%@ left` | windows override | Reste ~%@ |
+| `fr` | `Cancelling…` | windows override | Annulation… |
+| `fr` | `Downloading %@` | windows override | Téléchargement de %@ |
+| `fr` | `Uploading %@` | windows override | Envoi de %@ |
+| `fr` | `1 folder` | windows override | 1 dossier |
+| `fr` | `1 file` | windows override | 1 fichier |
+| `fr` | `Copied` | windows override | Copié |
+| `fr` | `Moved` | windows override | Déplacé |
+| `fr` | `Downloaded` | windows override | Téléchargé |
+| `fr` | `Uploaded` | windows override | Envoyé |
+| `fr` | `Opened` | windows override | Ouvert |
+| `fr` | `Cancelled: %@ %@` | windows override | Annulé — %@ : %@ |
+| `fr` | `Unknown error` | windows override | Erreur inconnue |
+| `fr` | `Failed: %@ %@ — %@` | windows override | Échec — %@ : %@ — %@ |
+| `fr` | `Done` | windows override | Terminé |
+| `fr` | `Done: %@ %@` | windows override | Terminé — %@ : %@ |
+| `fr` | `Share link copied` | windows override | Lien de partage copié |
+| `fr` | `Link copied — not public` | windows override | Lien copié — non public |
+| `fr` | `Failed to move %@ to the Trash: %@` | windows override | Impossible de déplacer %@ vers la Corbeille : %@ |
+| `fr` | `Left newer` | windows override | Plus récent à gauche |
+| `fr` | `Right newer` | windows override | Plus récent à droite |
+| `fr` | `Could not read folders: %@` | windows override | Impossible de lire les dossiers : %@ |
+| `fr` | `Cancelled` | windows override | Annulé |
+| `fr` | `Could not save the index: %@` | windows override | Impossible d’enregistrer l’index : %@ |
+| `fr` | `Account not connected` | windows override | Compte non connecté |
+| `fr` | `Space` | windows override | Espace |
+| `fr` | `Could not mount in Finder: %@` | windows override | Impossible de connecter comme lecteur réseau : %@ |
+| `fr` | `macOS and the internal server couldn't agree on an authentication method (NetFS status %d). Please report it.` | windows override | Windows et le serveur interne n’ont pas pu s’accorder sur une méthode d’authentification (état %d). Veuillez signaler ce problème. |
+| `fr` | `macOS found nothing to mount at the internal server (NetFS status %d).` | windows override | Windows n’a rien trouvé à connecter sur le serveur interne (état %d). |
+| `fr` | `The internal WebDAV server didn't respond with 200 OK to OPTIONS.` | windows override | Le serveur WebDAV interne n’a pas répondu 200 OK à OPTIONS. |
+| `fr` | `Could not reach the internal WebDAV server on 127.0.0.1:%@: %@` | windows override | Impossible de joindre le serveur WebDAV interne sur 127.0.0.1:%@ : %@ |
+| `fr` | `Current Folder` | windows override | Dossier actuel |
+| `fr` | `This Source` | windows override | Cette source |
+| `fr` | `All Sources` | windows override | Toutes les sources |
+| `fr` | `%@ (offline)` | windows override | %@ (hors ligne) |
+| `fr` | `Local Files` | windows override | Fichiers locaux |
+| `fr` | `Local` | windows override | Local |
+| `fr` | `Reveal “%@” in Finder` | windows override | Afficher « %@ » dans l’Explorateur de fichiers |
+| `fr` | `Clear the cache?` | windows override | Vider le cache ? |
+| `fr` | `Erase all offline indexes?` | windows override | Effacer tous les index hors ligne ? |
+| `fr` | `1 transfer — click for details` | windows override | 1 transfert — cliquez pour plus de détails |
+| `fr` | `1 folder size — click for details` | windows override | 1 taille de dossier — cliquez pour plus de détails |
+| `fr` | `Index for Offline Search…` | windows override | Indexer pour la recherche hors ligne… |
+| `fr` | `Re-index for Offline Search…` | windows override | Réindexer pour la recherche hors ligne… |
+| `fr` | `Unmount from Finder` | windows override | Déconnecter le lecteur réseau |
+| `fr` | `Could not compute plan: %@` | windows override | Impossible de calculer le plan : %@ |
+| `fr` | `Desktop` | windows override | Bureau |
+| `fr` | `Document` | windows override | Document |
+| `fr` | `Text Document` | windows override | Document texte |
+| `fr` | `Downloads` | windows override | Téléchargements |
+| `fr` | `Pictures` | windows override | Images |
+| `fr` | `Music` | windows override | Musique |
+| `fr` | `Folder` | windows override | Dossier |
+| `fr` | `Star` | windows override | Étoile |
+| `fr` | `Heart` | windows override | Cœur |
+| `fr` | `Flag` | windows override | Drapeau |
+| `fr` | `Bookmark` | windows override | Signet |
+| `fr` | `Tag` | windows override | Étiquette |
+| `fr` | `Work` | windows override | Travail |
+| `fr` | `Archive` | windows override | Archive |
+| `fr` | `Inbox` | windows override | Boîte de réception |
+| `fr` | `Sent` | windows override | Envoyés |
+| `fr` | `Personal` | windows override | Personnel |
+| `fr` | `Panel Navigation` | windows override | Navigation dans les panneaux |
+| `fr` | `File Operations` | windows override | Opérations sur les fichiers |
+| `fr` | `Clipboard` | windows override | Presse-papiers |
+| `fr` | `Selection` | windows override | Sélection |
+| `fr` | `View & Sort` | windows override | Affichage et tri |
+| `fr` | `Cross-panel & Tools` | windows override | Entre panneaux et outils |
+| `fr` | `Misc` | windows override | Divers |
+| `fr` | `The folders from last time` | windows override | Les dossiers de la dernière fois |
+| `fr` | `Specific folders` | windows override | Dossiers spécifiques |
+| `fr` | `All sizes` | windows override | Toutes les tailles |
+| `fr` | `1 MB and up` | windows override | 1 MB et plus |
+| `fr` | `10 MB and up` | windows override | 10 MB et plus |
+| `fr` | `100 MB and up` | windows override | 100 MB et plus |
+| `fr` | `1 GB and up` | windows override | 1 GB et plus |
+| `fr` | `Keychain save failed (OSStatus %d)` | windows override | Impossible d’enregistrer dans le gestionnaire d’identification Windows (erreur %d) |
+| `fr` | `Keychain delete failed (OSStatus %d)` | windows override | Impossible de supprimer du gestionnaire d’identification Windows (erreur %d) |
+| `fr` | `Box authentication failed: %@` | windows override | Échec de l’authentification Box : %@ |
+| `fr` | `Could not resolve host. Check the server address.` | windows override | Impossible de résoudre l’hôte. Vérifiez l’adresse du serveur. |
+| `fr` | `Could not connect — check the host, port, and that FTP is reachable.` | windows override | Connexion impossible — vérifiez l’hôte, le port et que le serveur FTP est accessible. |
+| `fr` | `Connection timed out.` | windows override | Délai de connexion dépassé. |
+| `fr` | `TLS/SSL error: %@` | windows override | Erreur TLS/SSL : %@ |
+| `fr` | `the server's certificate could not be verified.` | windows override | le certificat du serveur n’a pas pu être vérifié. |
+| `fr` | `Filen account uses auth version %@. FileFluss currently supports v2 accounts only — Filen v1 / v3 (Argon2) are not yet implemented.` | windows override | Le compte Filen utilise la version d’authentification %@. FileFluss ne prend actuellement en charge que les comptes v2 — Filen v1 / v3 (Argon2) ne sont pas encore implémentés. |
+| `fr` | `Filen login succeeded but the server didn't return an apiKey.` | windows override | La connexion à Filen a réussi, mais le serveur n’a pas renvoyé d’apiKey. |
+| `fr` | `Filen file metadata not cached — listing didn't populate chunk info.` | windows override | Métadonnées du fichier Filen absentes du cache — le listage n’a pas fourni les informations de blocs. |
+| `fr` | `Filen file key isn't 32 ASCII bytes — encrypted with an auth-version we don't support yet.` | windows override | La clé de fichier Filen ne fait pas 32 octets ASCII — elle est chiffrée avec une version d’authentification qui n’est pas encore prise en charge. |
+| `fr` | `Filen file metadata not cached — re-open the folder and try again.` | windows override | Métadonnées du fichier Filen absentes du cache — rouvrez le dossier et réessayez. |
+| `fr` | `Filen /v3/auth/info returned an unexpected payload.` | windows override | Filen /v3/auth/info a renvoyé une réponse inattendue. |
+| `fr` | `Filen /v3/user/baseFolder didn't return a root UUID.` | windows override | Filen /v3/user/baseFolder n’a pas renvoyé d’UUID racine. |
+| `fr` | `You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on.` | windows override | Vous n’êtes pas connecté à iCloud sur ce PC. Ouvrez iCloud pour Windows, connectez-vous avec votre compte Apple et activez iCloud Drive. |
+| `fr` | `This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead.` | windows override | Ce serveur Nextcloud ne propose pas Login Flow v2. Utilisez plutôt l’option de connexion par mot de passe d’application. |
+| `fr` | `Timed out waiting for browser sign-in.` | windows override | Délai dépassé en attendant la connexion dans le navigateur. |
+| `fr` | `SSH key was rejected by the server. Make sure the public key is in the server's ~/.ssh/authorized_keys (or added to the provider's SSH-keys panel for managed services like Hetzner Storage Box).` | windows override | La clé SSH a été refusée par le serveur. Assurez-vous que la clé publique figure dans le fichier ~/.ssh/authorized_keys du serveur (ou qu’elle a été ajoutée dans le panneau des clés SSH du fournisseur pour les services gérés comme Hetzner Storage Box). |
+| `fr` | `SSH authentication failed. Check the username and password.` | windows override | Échec de l’authentification SSH. Vérifiez le nom d’utilisateur et le mot de passe. |
+| `fr` | `SSH authentication failed. The server may not have your public key authorized, or the passphrase is wrong.` | windows override | Échec de l’authentification SSH. Le serveur n’a peut-être pas autorisé votre clé publique, ou la phrase secrète est incorrecte. |
+| `fr` | `Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`).` | windows override | La clé privée est dans un format non pris en charge. Convertissez-la au format OpenSSH (par exemple avec `puttygen key.ppk -O private-openssh -o id_rsa`). |
+| `fr` | `Wrong passphrase for the private key.` | windows override | Phrase secrète incorrecte pour la clé privée. |
+| `fr` | `Connection refused — is the SSH daemon running on this host and port?` | windows override | Connexion refusée — le démon SSH est-il en cours d’exécution sur cet hôte et ce port ? |
+| `fr` | `Connection timed out. Check the hostname, port, and your network.` | windows override | Délai de connexion dépassé. Vérifiez le nom d’hôte, le port et votre réseau. |
+| `fr` | `Network is unreachable from this Mac.` | windows override | Le réseau est inaccessible depuis ce PC. |
+| `fr` | `Could not resolve hostname. Check spelling or DNS.` | windows override | Impossible de résoudre le nom d’hôte. Vérifiez l’orthographe ou le DNS. |
+| `fr` | `Server URL is not a valid URL.` | windows override | L’URL du serveur n’est pas une URL valide. |
+| `fr` | `Cannot upload directly to the Seafile library root — pick a library first.` | windows override | Impossible d’envoyer directement à la racine des bibliothèques Seafile — choisissez d’abord une bibliothèque. |
+| `fr` | `Cannot delete a Seafile library from FileFluss. Use the Seafile web UI.` | windows override | Impossible de supprimer une bibliothèque Seafile depuis FileFluss. Utilisez l’interface web de Seafile. |
+| `fr` | `Create a library in the Seafile web UI before adding folders.` | windows override | Créez une bibliothèque dans l’interface web de Seafile avant d’ajouter des dossiers. |
+| `fr` | `Rename a Seafile library from its web UI.` | windows override | Renommez une bibliothèque Seafile depuis son interface web. |
+| `fr` | `Cannot share the Seafile library list — pick a file or folder inside a library.` | windows override | Impossible de partager la liste des bibliothèques Seafile — choisissez un fichier ou un dossier dans une bibliothèque. |
+| `fr` | `The NAS built this link from the address DSM thinks it has, so it may only work on your local network. Check DSM's external access settings if recipients can't open it.` | windows override | Le NAS a généré ce lien à partir de l’adresse que DSM pense avoir ; il risque donc de ne fonctionner que sur votre réseau local. Vérifiez les paramètres d’accès externe de DSM si les destinataires ne peuvent pas l’ouvrir. |
+| `fr` | `The sharing link does not exist.` | windows override | Le lien de partage n’existe pas. |
+| `fr` | `The NAS has reached its maximum number of sharing links — delete some in File Station and try again.` | windows override | Le NAS a atteint son nombre maximal de liens de partage — supprimez-en quelques-uns dans File Station et réessayez. |
+| `fr` | `Failed to access the NAS's sharing links.` | windows override | Impossible d’accéder aux liens de partage du NAS. |
+| `fr` | `No such account or incorrect password.` | windows override | Compte inexistant ou mot de passe incorrect. |
+| `fr` | `Account is disabled.` | windows override | Le compte est désactivé. |
+| `fr` | `Permission denied.` | windows override | Autorisation refusée. |
+| `fr` | `This account requires a 2-factor authentication (OTP) code.` | windows override | Ce compte nécessite un code d’authentification à deux facteurs (OTP). |
+| `fr` | `OTP code is incorrect.` | windows override | Le code OTP est incorrect. |
+| `fr` | `OTP code authentication has failed too many times.` | windows override | L’authentification par code OTP a échoué trop de fois. |
+| `fr` | `Synology administrator must enforce 2-factor authentication.` | windows override | L’administrateur Synology doit imposer l’authentification à deux facteurs. |
+| `fr` | `Maximum number of OTP retries reached. Try again later.` | windows override | Nombre maximal de tentatives OTP atteint. Réessayez plus tard. |
+| `fr` | `Password expired — please reset it from DSM.` | windows override | Mot de passe expiré — veuillez le réinitialiser depuis DSM. |
+| `fr` | `Password must be changed at first login.` | windows override | Le mot de passe doit être changé à la première connexion. |
+| `fr` | `Invalid parameter for the request.` | windows override | Paramètre non valide pour la requête. |
+| `fr` | `Unknown API method.` | windows override | Méthode d’API inconnue. |
+| `fr` | `Invalid API method version.` | windows override | Version de méthode d’API non valide. |
+| `fr` | `Invalid API method.` | windows override | Méthode d’API non valide. |
+| `fr` | `Insufficient user privilege.` | windows override | Privilèges utilisateur insuffisants. |
+| `fr` | `Multiple login detected.` | windows override | Connexion multiple détectée. |
+| `fr` | `Request denied — too many connections.` | windows override | Requête refusée — trop de connexions. |
+| `fr` | `Synology rejected the file path.` | windows override | Synology a refusé le chemin du fichier. |
+| `fr` | `A file with that name already exists.` | windows override | Un fichier portant ce nom existe déjà. |
+| `fr` | `Invalid file name.` | windows override | Nom de fichier non valide. |
+| `fr` | `Failed to open search index: %@` | windows override | Impossible d’ouvrir l’index de recherche : %@ |
+| `fr` | `Search index error: %@` | windows override | Erreur de l’index de recherche : %@ |
+| `fr` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | L’URL du point de terminaison S3 n’est pas valide (hôte : « %@ »). Vérifiez le champ URL du point de terminaison. |
+| `fr` | `Filen API error` | windows override | Erreur de l’API Filen |
+| `fr` | `View` | windows override | Affichage |
+| `fr` | `**⌘+** and **⌘-** make the thumbnails bigger and smaller, as they do with the rows of the list.` | windows override | **Ctrl+Plus** et **Ctrl+Moins** agrandissent et réduisent les miniatures, comme pour les lignes de la liste. |
+| `fr` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss ne peut pas déplacer cet élément d’iCloud Drive vers la Corbeille |
+| `fr` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ est stocké dans iCloud Drive, et Windows n’a pas permis à FileFluss de le déplacer vers la Corbeille. Vérifiez dans iCloud pour Windows qu’iCloud Drive est activé, puis réessayez. Si l’Explorateur de fichiers ne parvient pas non plus à le déplacer vers la Corbeille, la cause est extérieure à FileFluss. |
+| `fr` | `Continue` | windows override | Continuer |
+| `fr` | `“%@” will be moved to the Trash.` | windows override | « %@ » sera déplacé vers la Corbeille. |
+| `fr` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | « %@ » sera supprimé de %@. Certains services conservent les fichiers supprimés dans leur propre corbeille pendant un certain temps. |
+| `fr` | `This Mac` | windows override | Ce PC |
+| `es` | `System Default follows the language selected in macOS.` | windows override | La opción Predeterminado del sistema usa el idioma seleccionado en Windows. |
+| `es` | `Search all sources (⌘F)` | windows override | Buscar en todas las fuentes (Ctrl+F) |
+| `es` | `Open System Settings…` | windows override | Abrir Configuración de Windows… |
+| `es` | `macOS will ask once per protected folder (Desktop, Documents, Downloads, …). The first open of each may take a few seconds — but only the first time.` | windows override | Windows puede bloquear los cambios en carpetas protegidas (Escritorio, Documentos, Descargas, …) mientras el Acceso controlado a carpetas esté activado en Seguridad de Windows. |
+| `es` | `System Settings is now open. Drag the FileFluss icon below into the **Full Disk Access** list — then click **Quit & Relaunch** so the new permission takes effect.` | windows override | Seguridad de Windows ya está abierto. En **Acceso controlado a carpetas**, elige **Permitir una aplicación a través del Acceso controlado a carpetas** y agrega FileFluss; después haz clic en **Salir y reiniciar** para que el nuevo permiso surta efecto. |
+| `es` | `Or click the **+** button in System Settings and pick FileFluss from your Applications folder.` | windows override | Haz clic allí en **Agregar una aplicación permitida** y elige FileFluss.exe en la carpeta en la que está instalado FileFluss. |
+| `es` | `Get Info` | windows override | Propiedades |
+| `es` | `Move to Trash` | windows override | Mover a la Papelera de reciclaje |
+| `es` | `"%@" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone.` | windows override | “%@” no se puede mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Quieres eliminarlo permanentemente? Esta acción no se puede deshacer. |
+| `es` | `%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone.` | windows override | %d elementos no se pueden mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Quieres eliminarlos permanentemente? Esta acción no se puede deshacer. |
+| `es` | `FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks.` | windows override | FileFluss es un administrador de archivos de doble panel para Windows que te permite trabajar con carpetas locales y varias cuentas de almacenamiento en la nube en paralelo. Se basa en un panel izquierdo y otro derecho: copia, mueve, sincroniza y compara archivos entre ellos con unos pocos clics. |
+| `es` | `**Search** (⌘F) — open the search window.` | windows override | **Buscar** (Ctrl+F): abre la ventana de búsqueda. |
+| `es` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | La mayoría de los botones de la barra de herramientas muestran una descripción al pasar el puntero sobre ellos. |
+| `es` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Abre **Ajustes → Cuentas en la nube** (Ctrl+,). |
+| `es` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Inicia sesión mediante el proceso de autenticación del proveedor. FileFluss guarda los tokens en el almacén de credenciales de Windows, cifrados para tu cuenta de usuario de Windows. |
+| `es` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | En **Ajustes → Cuentas en la nube**, haz clic en **Eliminar** junto a la cuenta. |
+| `es` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Haz clic en **Buscar** en la barra de herramientas o presiona **Ctrl+F**. |
+| `es` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Haz clic en el botón redondo de cierre (X), presiona **Esc** o haz clic en el botón de cierre de la ventana. |
+| `es` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | Haz **doble clic** en cualquier archivo. Los documentos de Word se abren en Word, los PDF en tu visor de PDF, las imágenes en Fotos, etc. |
+| `es` | `Are you sure you want to move "%@" to the Trash?` | windows override | ¿Seguro que quieres mover “%@” a la Papelera de reciclaje? |
+| `es` | `Are you sure you want to move %d items to the Trash?` | windows override | ¿Seguro que quieres mover %d elementos a la Papelera de reciclaje? |
+| `es` | `iCloud Drive isn't available. Check that this Mac is signed in to iCloud with iCloud Drive turned on.` | windows override | iCloud Drive no está disponible. Comprueba que hayas iniciado sesión en iCloud para Windows y que iCloud Drive esté activado. |
+| `es` | `Could not mount in Finder` | windows override | No se pudo conectar como unidad de red |
+| `es` | `Reveal in Finder` | windows override | Mostrar en el Explorador de archivos |
+| `es` | `Open this account as a drive in Finder` | windows override | Conectar esta cuenta como unidad de red |
+| `es` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Cada cuenta en la nube que conectas como unidad de red guarda localmente los archivos descargados recientemente hasta este tamaño, de modo que volver a abrir el mismo archivo es instantáneo. Un valor nuevo se aplica la próxima vez que se conecte una unidad. |
+| `es` | `Eject this drive from Finder` | windows override | Desconectar esta unidad de red |
+| `es` | `Finder-Mount Read Cache` | windows override | Caché de lectura de unidades de red |
+| `es` | `Mount in Finder` | windows override | Conectar a unidad de red |
+| `es` | `macOS / Finder Style` | windows override | Estilo Windows / Explorador de archivos |
+| `es` | `Open in Finder` | windows override | Abrir en el Explorador de archivos |
+| `es` | `Do you want to mount “%@” in Finder?` | windows override | ¿Quieres conectar “%@” como unidad de red? |
+| `es` | `This account isn't mounted yet. Mounting it adds it as a drive in Finder so you can open this item there.` | windows override | Esta cuenta aún no está conectada como unidad de red. Al conectarla, se agrega como unidad en el Explorador de archivos para que puedas abrir este elemento allí. |
+| `es` | `2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)` | windows override | 2. Abre las herramientas de desarrollo (F12 en Chrome/Edge/Firefox) |
+| `es` | `Click Connect to sign in with your Box account. Your browser will open for authentication. Uploads are capped at 50 MB per file in this version.` | windows override | Haz clic en Conectar para iniciar sesión con tu cuenta de Box. Tu navegador se abrirá para la autenticación. |
+| `es` | `FileFluss reads the key file once and stores its contents in the macOS Keychain — moving or deleting the original file later won't affect this account.` | windows override | FileFluss lee el archivo de clave una vez y guarda su contenido en el almacén de credenciales de Windows, cifrado para tu cuenta de usuario; mover o eliminar más adelante el archivo original no afectará a esta cuenta. |
+| `es` | `FileFluss uses your Mac's existing iCloud sign-in — no password needed here. iCloud Drive must be turned on in System Settings → Apple Account → iCloud → iCloud Drive.` | windows override | FileFluss usa iCloud para Windows: aquí no necesitas contraseña. Instala iCloud para Windows desde Microsoft Store, inicia sesión con tu cuenta de Apple y activa iCloud Drive. |
+| `es` | `Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain.` | windows override | Jottacloud no tiene una API pública, por lo que FileFluss usa la misma interfaz que la herramienta de línea de comandos oficial. El token se intercambia por un inicio de sesión que se guarda cifrado en el almacén de credenciales de Windows. |
+| `es` | `iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud.` | windows override | iCloud usa el inicio de sesión de iCloud para Windows: aquí no hay nada que editar. Administra iCloud Drive en la aplicación iCloud para Windows. |
+| `es` | `Mount this account in Finder first — a cloud folder has no path a terminal can open.` | windows override | Primero conecta esta cuenta como unidad de red: una carpeta en la nube no tiene una ruta que un terminal pueda abrir. |
+| `es` | `Mount and Open in Terminal` | windows override | Conectar a unidad de red y abrir en el terminal |
+| `es` | `A terminal can only open a folder that exists on this Mac. Mounting this account adds it as a drive in Finder, and the terminal opens inside it.` | windows override | Un terminal solo puede abrir una carpeta que exista en este equipo. Al conectar esta cuenta como unidad de red, se agrega al Explorador de archivos y el terminal se abre dentro de ella. |
+| `es` | `FileFluss isn't allowed to move this to the Trash` | windows override | FileFluss no tiene permiso para mover esto a la Papelera de reciclaje |
+| `es` | `Your Trash folder can't be written to` | windows override | No se puede escribir en tu Papelera de reciclaje |
+| `es` | `macOS refused to move %@ to the Trash because the Trash folder (%@) belongs to the user "%@" instead of you.` | windows override | Windows se negó a mover %@ a la Papelera de reciclaje porque la carpeta de la Papelera de reciclaje (%@) pertenece al usuario “%@” y no a ti. |
+| `es` | `macOS refused to move %@ to the Trash because the permissions of the Trash folder (%@) don't allow changes.` | windows override | Windows se negó a mover %@ a la Papelera de reciclaje porque los permisos de la carpeta de la Papelera de reciclaje (%@) no permiten cambios. |
+| `es` | `Finder runs into the same problem. To repair it, copy the command, paste it into Terminal and enter your password.` | windows override | El Explorador de archivos tiene el mismo problema. Para repararlo, copia el comando y ejecútalo en un terminal abierto como administrador. |
+| `es` | `You don't have permission to change the folder %@ is in (%@), so it can't be moved to the Trash or deleted. Its owner can change this in Finder under File → Get Info.` | windows override | No tienes permiso para modificar la carpeta en la que está %@ (%@), por lo que no se puede mover a la Papelera de reciclaje ni eliminar. Su propietario puede cambiarlo en el Explorador de archivos, en Propiedades → Seguridad. |
+| `es` | `macOS refused to let FileFluss move %@ to the Trash. If FileFluss doesn't have Full Disk Access yet, granting it in System Settings → Privacy & Security may help; FileFluss has to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | Windows no permitió que FileFluss moviera %@ a la Papelera de reciclaje. Si el Explorador de archivos tampoco puede moverlo a la Papelera de reciclaje, la causa está fuera de FileFluss. |
+| `es` | `The files pass through this Mac on the way: that needs %@ on %@, which has %@ free. The folder they pass through is set in Settings → Storage.` | windows override | Los archivos pasan por este equipo durante la transferencia: se necesitan %@ en %@, que tiene %@ libres. La carpeta por la que pasan se configura en Ajustes → Almacenamiento. |
+| `es` | `The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage.` | windows override | Los archivos pasan por este equipo de camino entre las dos cuentas: se necesitan %@ en %@, que tiene %@ libres. Libera espacio o elige otra carpeta en Ajustes → Almacenamiento. |
+| `es` | `The files pass through this Mac: %@ doesn't have room for that.` | windows override | Los archivos pasan por este equipo: %@ no tiene espacio suficiente para ello. |
+| `es` | `Needs on this Mac:` | windows override | Necesario en este equipo: |
+| `es` | `Show in Finder` | windows override | Mostrar en el Explorador de archivos |
+| `es` | `“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder.` | windows override | “%@” se modificó en este equipo después de que FileFluss lo abriera. FileFluss aún no sube los cambios hechos en otra aplicación, así que se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para editar directamente, conecta la cuenta como unidad de red. |
+| `es` | ` and ` | windows override |  y  |
+| `es` | `"Copy Share Link" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page.` | windows override | “Copiar enlace para compartir” copia entonces un enlace que descarga el archivo directamente, en lugar de la página de vista previa del proveedor. Los proveedores que no ofrecen enlace directo siempre dan su propia página. |
+| `es` | `%@ usually need a paid plan.` | windows override | Para %@ se suele necesitar un plan de pago. |
+| `es` | `A folder that no longer exists — a deleted folder, an unplugged drive, a disconnected cloud account — opens at your home folder instead.` | windows override | Una carpeta que ya no existe (una carpeta eliminada, una unidad desconectada, una cuenta en la nube desconectada) se abre en tu carpeta de inicio. |
+| `es` | `Allow downloading` | windows override | Permitir descargas |
+| `es` | `Analyse` | windows override | Analizar |
+| `es` | `Analyse any folder on this Mac` | windows override | Analizar cualquier carpeta de este equipo |
+| `es` | `Anyone with this link can download the file until it expires. The link cannot be revoked early.` | windows override | Cualquier persona con este enlace puede descargar el archivo hasta que caduque. El enlace no se puede revocar antes. |
+| `es` | `Box kept the public link in place — check whether your administrator manages sharing for this item.` | windows override | Box mantuvo el enlace público: comprueba si tu administrador gestiona el uso compartido de este elemento. |
+| `es` | `Change Sharing…` | windows override | Cambiar uso compartido… |
+| `es` | `Check for updates automatically` | windows override | Buscar actualizaciones automáticamente |
+| `es` | `Checked just now: %@` | windows override | Comprobado ahora mismo: %@ |
+| `es` | `Choose Folder…` | windows override | Elegir carpeta… |
+| `es` | `Cloud account not connected` | windows override | Cuenta en la nube no conectada |
+| `es` | `Copy Share Link` | windows override | Copiar enlace para compartir |
+| `es` | `Copy direct download links when available` | windows override | Copiar enlaces de descarga directa cuando estén disponibles |
+| `es` | `Couldn't change sharing: %@` | windows override | No se pudo cambiar el uso compartido: %@ |
+| `es` | `Couldn't create the share link: %@` | windows override | No se pudo crear el enlace para compartir: %@ |
+| `es` | `Couldn't read this file's share link: %@` | windows override | No se pudo leer el enlace para compartir de este archivo: %@ |
+| `es` | `Couldn't stop sharing: %@` | windows override | No se pudo dejar de compartir: %@ |
+| `es` | `Create Link` | windows override | Crear enlace |
+| `es` | `Expires` | windows override | Caduca |
+| `es` | `Expires %@` | windows override | Caduca el %@ |
+| `es` | `Folders` | windows override | Carpetas |
+| `es` | `Home folder` | windows override | Carpeta de inicio |
+| `es` | `Jottacloud accepted the request but returned no public link for this file.` | windows override | Jottacloud aceptó la solicitud, pero no devolvió ningún enlace público para este archivo. |
+| `es` | `Largest files` | windows override | Archivos más grandes |
+| `es` | `Last checked: %@` | windows override | Última comprobación: %@ |
+| `es` | `No files above this size.` | windows override | No hay archivos por encima de este tamaño. |
+| `es` | `OneDrive can't change a link's settings in place, so the previous link was revoked and a new one created — the old address no longer works.` | windows override | OneDrive no puede cambiar la configuración de un enlace existente, así que se revocó el enlace anterior y se creó uno nuevo: la dirección antigua ya no funciona. |
+| `es` | `OneDrive refused to create a public link for this file. Sharing by link can be switched off for an account, and business accounts often allow links only for people inside the organisation.` | windows override | OneDrive se negó a crear un enlace público para este archivo. El uso compartido mediante enlace se puede desactivar para una cuenta, y las cuentas profesionales a menudo solo permiten enlaces para personas de la organización. |
+| `es` | `Pick a cloud account or a folder, then choose Analyse.` | windows override | Elige una cuenta en la nube o una carpeta y, después, selecciona Analizar. |
+| `es` | `Protect with password` | windows override | Proteger con contraseña |
+| `es` | `Reveal` | windows override | Mostrar en el panel |
+| `es` | `Save Changes` | windows override | Guardar cambios |
+| `es` | `Seafile cannot change a link's settings, so the link was replaced — the previous URL no longer works.` | windows override | Seafile no puede cambiar la configuración de un enlace, así que el enlace se reemplazó: la URL anterior ya no funciona. |
+| `es` | `Set an expiry date` | windows override | Establecer fecha de caducidad |
+| `es` | `Share Link…` | windows override | Enlace para compartir… |
+| `es` | `Shared` | windows override | Compartido |
+| `es` | `Sharing failed` | windows override | Error al compartir |
+| `es` | `Show` | windows override | Mostrar |
+| `es` | `Stop Sharing` | windows override | Dejar de compartir |
+| `es` | `Stop sharing this file?` | windows override | ¿Dejar de compartir este archivo? |
+| `es` | `Stopped early, so these totals are a lower bound — the real figures are larger.` | windows override | Se detuvo antes de tiempo, así que estos totales son un mínimo: las cifras reales son mayores. |
+| `es` | `Storage Analysis` | windows override | Análisis de almacenamiento |
+| `es` | `Storage Analysis…` | windows override | Análisis de almacenamiento… |
+| `es` | `The link couldn't be checked from here: %@` | windows override | No se pudo comprobar el enlace desde aquí: %@ |
+| `es` | `The link to "%@" stops working for everyone who has it. This can't be undone.` | windows override | El enlace a “%@” dejará de funcionar para todas las personas que lo tengan. Esta acción no se puede deshacer. |
+| `es` | `The server returned an unsafe file name ("%@"), so the download was stopped.` | windows override | El servidor devolvió un nombre de archivo no seguro (“%@”), por lo que se detuvo la descarga. |
+| `es` | `This Microsoft account doesn't allow apps to change a file's existing link. Open the file in OneDrive on the web to change or remove it.` | windows override | Esta cuenta de Microsoft no permite que las aplicaciones cambien el enlace existente de un archivo. Abre el archivo en OneDrive en la web para cambiarlo o quitarlo. |
+| `es` | `This Microsoft account doesn't allow apps to manage a file's existing links. Open the file in OneDrive on the web and remove the link there.` | windows override | Esta cuenta de Microsoft no permite que las aplicaciones administren los enlaces existentes de un archivo. Abre el archivo en OneDrive en la web y quita el enlace allí. |
+| `es` | `This Microsoft account doesn't allow apps to remove an existing link. Open the file in OneDrive on the web and remove the link there.` | windows override | Esta cuenta de Microsoft no permite que las aplicaciones quiten un enlace existente. Abre el archivo en OneDrive en la web y quita el enlace allí. |
+| `es` | `This account can't serve direct download links, so the share page link was copied instead.` | windows override | Esta cuenta no puede ofrecer enlaces de descarga directa, así que se copió en su lugar el enlace a la página para compartir. |
+| `es` | `This account refused %@ for the link. Most providers only offer these on paid plans. Sharing without them will still work, and these options are now hidden for this account.` | windows override | Esta cuenta rechazó %@ para el enlace. La mayoría de los proveedores solo ofrecen estas opciones en planes de pago. Compartir sin ellas seguirá funcionando, y a partir de ahora estas opciones se ocultan para esta cuenta. |
+| `es` | `This file already had a public link, so the requested settings were not applied.` | windows override | Este archivo ya tenía un enlace público, así que no se aplicó la configuración solicitada. |
+| `es` | `This file already had a share link, so that one was returned.` | windows override | Este archivo ya tenía un enlace para compartir, así que se devolvió ese. |
+| `es` | `This file already has a public link. Open it in Dropbox to copy that link.` | windows override | Este archivo ya tiene un enlace público. Ábrelo en Dropbox para copiar ese enlace. |
+| `es` | `This file doesn't have a public link.` | windows override | Este archivo no tiene un enlace público. |
+| `es` | `This file has no public link to update. Create one first.` | windows override | Este archivo no tiene un enlace público que actualizar. Crea uno primero. |
+| `es` | `This file is no longer shared.` | windows override | Este archivo ya no está compartido. |
+| `es` | `This file isn't shared with anyone who has the link.` | windows override | Este archivo no está compartido con cualquier persona que tenga el enlace. |
+| `es` | `This file was already public — WordPress media has no private state.` | windows override | Este archivo ya era público: los archivos multimedia de WordPress no tienen un estado privado. |
+| `es` | `This item doesn't have a public link.` | windows override | Este elemento no tiene un enlace público. |
+| `es` | `This key isn't allowed to list the account's buckets (s3:ListAllMyBuckets). Enter the bucket name in the Path field — FileFluss then works with that bucket alone and won't ask for account-wide permissions.` | windows override | Esta clave no tiene permiso para enumerar los buckets de la cuenta (s3:ListAllMyBuckets). Escribe el nombre del bucket en el campo Ruta: FileFluss trabajará entonces solo con ese bucket y no pedirá permisos para toda la cuenta. |
+| `es` | `This link is not public: OneDrive granted it as "%@", so opening it asks for a Microsoft sign-in.` | windows override | Este enlace no es público: OneDrive lo concedió como “%@”, por lo que al abrirlo se pide iniciar sesión con Microsoft. |
+| `es` | `When FileFluss opens` | windows override | Al abrir FileFluss |
+| `es` | `Your Box administrator disabled downloads for shared links — recipients can only preview the file.` | windows override | Tu administrador de Box desactivó las descargas para los enlaces compartidos: los destinatarios solo pueden previsualizar el archivo. |
+| `es` | `Your Box administrator restricted this link to people in your company — it is not publicly accessible.` | windows override | Tu administrador de Box restringió este enlace a las personas de tu empresa: no es accesible públicamente. |
+| `es` | `Your Box administrator restricted this link to the file's collaborators — it is not publicly accessible.` | windows override | Tu administrador de Box restringió este enlace a los colaboradores del archivo: no es accesible públicamente. |
+| `es` | `a password` | windows override | una contraseña |
+| `es` | `a password and an expiry date` | windows override | una contraseña y una fecha de caducidad |
+| `es` | `an expiry date` | windows override | una fecha de caducidad |
+| `es` | `expiry dates` | windows override | fechas de caducidad |
+| `es` | `kDrive created the link without download permission — recipients can view the file only.` | windows override | kDrive creó el enlace sin permiso de descarga: los destinatarios solo pueden ver el archivo. |
+| `es` | `password protection` | windows override | protección con contraseña |
+| `es` | `the link is not reachable without signing in.` | windows override | no se puede acceder al enlace sin iniciar sesión. |
+| `es` | `the server didn't answer.` | windows override | el servidor no respondió. |
+| `es` | `Cloud Storage Providers` | windows override | Proveedores de almacenamiento en la nube |
+| `es` | `Other Protocols` | windows override | Otros protocolos |
+| `es` | `Cameras & Devices` | windows override | Cámaras y dispositivos |
+| `es` | `Show Archive in Finder` | windows override | Mostrar archivo comprimido en el Explorador de archivos |
+| `es` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss puede descargar WinRAR %@ desde rarlab.com (unos 4 MB), comprobarlo con una huella digital conocida y conservar solo su herramienta de línea de comandos rar en su propia carpeta. El programa de instalación nunca se ejecuta y no se necesitan derechos de administrador.\n\nRAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 días; después hay que comprar una licencia en rarlab.com. |
+| `es` | `Open` | windows override | Abrir |
+| `es` | `Other…` | windows override | Elegir otra aplicación… |
+| `es` | `Give the token the “All” permission, or write access to Files, Folders and Sharing. It is stored in your keychain.` | windows override | Concede al token el permiso “Todo” o acceso de escritura a Archivos, Carpetas y Uso compartido. Se guarda cifrado en el almacén de credenciales de Windows. |
+| `es` | `The file changed while it was being uploaded.` | windows override | El archivo cambió mientras se subía. |
+| `es` | `Quit Anyway` | windows override | Salir de todos modos |
+| `es` | `Cloud` | windows override | Nube |
+| `es` | `Home` | windows override | Inicio |
+| `es` | `%@ of %@` | windows override | %@ de %@ |
+| `es` | `~%@ left` | windows override | Quedan ~%@ |
+| `es` | `Cancelling…` | windows override | Cancelando… |
+| `es` | `Downloading %@` | windows override | Descargando %@ |
+| `es` | `Uploading %@` | windows override | Subiendo %@ |
+| `es` | `1 folder` | windows override | 1 carpeta |
+| `es` | `1 file` | windows override | 1 archivo |
+| `es` | `Copied` | windows override | Copiado |
+| `es` | `Moved` | windows override | Movido |
+| `es` | `Downloaded` | windows override | Descargado |
+| `es` | `Uploaded` | windows override | Subido |
+| `es` | `Opened` | windows override | Abierto |
+| `es` | `Cancelled: %@ %@` | windows override | Cancelado: %@ %@ |
+| `es` | `Unknown error` | windows override | Error desconocido |
+| `es` | `Failed: %@ %@ — %@` | windows override | Error: %@ %@ — %@ |
+| `es` | `Done` | windows override | Listo |
+| `es` | `Done: %@ %@` | windows override | Listo: %@ %@ |
+| `es` | `Share link copied` | windows override | Enlace para compartir copiado |
+| `es` | `Link copied — not public` | windows override | Enlace copiado: no es público |
+| `es` | `Failed to move %@ to the Trash: %@` | windows override | No se pudo mover %@ a la Papelera de reciclaje: %@ |
+| `es` | `Left newer` | windows override | Izquierda más reciente |
+| `es` | `Right newer` | windows override | Derecha más reciente |
+| `es` | `Could not read folders: %@` | windows override | No se pudieron leer las carpetas: %@ |
+| `es` | `Cancelled` | windows override | Cancelado |
+| `es` | `Could not save the index: %@` | windows override | No se pudo guardar el índice: %@ |
+| `es` | `Account not connected` | windows override | Cuenta no conectada |
+| `es` | `Space` | windows override | Barra espaciadora |
+| `es` | `Could not mount in Finder: %@` | windows override | No se pudo conectar como unidad de red: %@ |
+| `es` | `macOS and the internal server couldn't agree on an authentication method (NetFS status %d). Please report it.` | windows override | Windows y el servidor interno no se pusieron de acuerdo en un método de autenticación (estado %d). Infórmanos de ello. |
+| `es` | `macOS found nothing to mount at the internal server (NetFS status %d).` | windows override | Windows no encontró nada que conectar en el servidor interno (estado %d). |
+| `es` | `The internal WebDAV server didn't respond with 200 OK to OPTIONS.` | windows override | El servidor WebDAV interno no respondió con 200 OK a OPTIONS. |
+| `es` | `Could not reach the internal WebDAV server on 127.0.0.1:%@: %@` | windows override | No se pudo acceder al servidor WebDAV interno en 127.0.0.1:%@: %@ |
+| `es` | `Current Folder` | windows override | Carpeta actual |
+| `es` | `This Source` | windows override | Esta fuente |
+| `es` | `All Sources` | windows override | Todas las fuentes |
+| `es` | `%@ (offline)` | windows override | %@ (sin conexión) |
+| `es` | `Local Files` | windows override | Archivos locales |
+| `es` | `Local` | windows override | Local |
+| `es` | `Reveal “%@” in Finder` | windows override | Mostrar “%@” en el Explorador de archivos |
+| `es` | `Clear the cache?` | windows override | ¿Borrar la caché? |
+| `es` | `Erase all offline indexes?` | windows override | ¿Borrar todos los índices sin conexión? |
+| `es` | `1 transfer — click for details` | windows override | 1 transferencia: haz clic para ver los detalles |
+| `es` | `1 folder size — click for details` | windows override | 1 tamaño de carpeta: haz clic para ver los detalles |
+| `es` | `Index for Offline Search…` | windows override | Indexar para búsqueda sin conexión… |
+| `es` | `Re-index for Offline Search…` | windows override | Volver a indexar para búsqueda sin conexión… |
+| `es` | `Unmount from Finder` | windows override | Desconectar unidad de red |
+| `es` | `Could not compute plan: %@` | windows override | No se pudo calcular el plan: %@ |
+| `es` | `Desktop` | windows override | Escritorio |
+| `es` | `Document` | windows override | Documento |
+| `es` | `Text Document` | windows override | Documento de texto |
+| `es` | `Downloads` | windows override | Descargas |
+| `es` | `Pictures` | windows override | Imágenes |
+| `es` | `Music` | windows override | Música |
+| `es` | `Folder` | windows override | Carpeta |
+| `es` | `Star` | windows override | Estrella |
+| `es` | `Heart` | windows override | Corazón |
+| `es` | `Flag` | windows override | Bandera |
+| `es` | `Bookmark` | windows override | Marcador |
+| `es` | `Tag` | windows override | Etiqueta |
+| `es` | `Work` | windows override | Trabajo |
+| `es` | `Archive` | windows override | Archivo |
+| `es` | `Inbox` | windows override | Bandeja de entrada |
+| `es` | `Sent` | windows override | Enviados |
+| `es` | `Personal` | windows override | Personal |
+| `es` | `Panel Navigation` | windows override | Navegación de paneles |
+| `es` | `File Operations` | windows override | Operaciones con archivos |
+| `es` | `Clipboard` | windows override | Portapapeles |
+| `es` | `Selection` | windows override | Selección |
+| `es` | `View & Sort` | windows override | Vista y orden |
+| `es` | `Cross-panel & Tools` | windows override | Entre paneles y herramientas |
+| `es` | `Misc` | windows override | Varios |
+| `es` | `The folders from last time` | windows override | Las carpetas de la última vez |
+| `es` | `Specific folders` | windows override | Carpetas específicas |
+| `es` | `All sizes` | windows override | Todos los tamaños |
+| `es` | `1 MB and up` | windows override | 1 MB o más |
+| `es` | `10 MB and up` | windows override | 10 MB o más |
+| `es` | `100 MB and up` | windows override | 100 MB o más |
+| `es` | `1 GB and up` | windows override | 1 GB o más |
+| `es` | `Keychain save failed (OSStatus %d)` | windows override | No se pudo guardar en el almacén de credenciales de Windows (error %d) |
+| `es` | `Keychain delete failed (OSStatus %d)` | windows override | No se pudo eliminar del almacén de credenciales de Windows (error %d) |
+| `es` | `Box authentication failed: %@` | windows override | Error de autenticación de Box: %@ |
+| `es` | `Could not resolve host. Check the server address.` | windows override | No se pudo resolver el host. Comprueba la dirección del servidor. |
+| `es` | `Could not connect — check the host, port, and that FTP is reachable.` | windows override | No se pudo conectar: comprueba el host, el puerto y que FTP sea accesible. |
+| `es` | `Connection timed out.` | windows override | Se agotó el tiempo de espera de la conexión. |
+| `es` | `TLS/SSL error: %@` | windows override | Error de TLS/SSL: %@ |
+| `es` | `the server's certificate could not be verified.` | windows override | no se pudo verificar el certificado del servidor. |
+| `es` | `Filen account uses auth version %@. FileFluss currently supports v2 accounts only — Filen v1 / v3 (Argon2) are not yet implemented.` | windows override | La cuenta de Filen usa la versión de autenticación %@. Actualmente FileFluss solo admite cuentas v2: Filen v1 / v3 (Argon2) aún no están implementadas. |
+| `es` | `Filen login succeeded but the server didn't return an apiKey.` | windows override | El inicio de sesión en Filen se realizó correctamente, pero el servidor no devolvió ninguna apiKey. |
+| `es` | `Filen file metadata not cached — listing didn't populate chunk info.` | windows override | Los metadatos del archivo de Filen no están en caché: la lista no incluyó la información de los fragmentos. |
+| `es` | `Filen file key isn't 32 ASCII bytes — encrypted with an auth-version we don't support yet.` | windows override | La clave del archivo de Filen no tiene 32 bytes ASCII: está cifrada con una versión de autenticación que aún no admitimos. |
+| `es` | `Filen file metadata not cached — re-open the folder and try again.` | windows override | Los metadatos del archivo de Filen no están en caché: vuelve a abrir la carpeta e inténtalo de nuevo. |
+| `es` | `Filen /v3/auth/info returned an unexpected payload.` | windows override | Filen /v3/auth/info devolvió una respuesta inesperada. |
+| `es` | `Filen /v3/user/baseFolder didn't return a root UUID.` | windows override | Filen /v3/user/baseFolder no devolvió un UUID raíz. |
+| `es` | `You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on.` | windows override | No has iniciado sesión en iCloud en este equipo. Abre iCloud para Windows, inicia sesión con tu cuenta de Apple y activa iCloud Drive. |
+| `es` | `This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead.` | windows override | Este servidor de Nextcloud no ofrece Login Flow v2. Usa en su lugar la opción de inicio de sesión con contraseña de aplicación. |
+| `es` | `Timed out waiting for browser sign-in.` | windows override | Se agotó el tiempo de espera del inicio de sesión en el navegador. |
+| `es` | `SSH key was rejected by the server. Make sure the public key is in the server's ~/.ssh/authorized_keys (or added to the provider's SSH-keys panel for managed services like Hetzner Storage Box).` | windows override | El servidor rechazó la clave SSH. Asegúrate de que la clave pública esté en el archivo ~/.ssh/authorized_keys del servidor (o agregada en el panel de claves SSH del proveedor en servicios administrados como Hetzner Storage Box). |
+| `es` | `SSH authentication failed. Check the username and password.` | windows override | Error de autenticación SSH. Comprueba el nombre de usuario y la contraseña. |
+| `es` | `SSH authentication failed. The server may not have your public key authorized, or the passphrase is wrong.` | windows override | Error de autenticación SSH. Puede que el servidor no tenga autorizada tu clave pública o que la frase de contraseña sea incorrecta. |
+| `es` | `Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`).` | windows override | La clave privada tiene un formato no compatible. Conviértela al formato OpenSSH (p. ej., con `puttygen key.ppk -O private-openssh -o id_rsa`). |
+| `es` | `Wrong passphrase for the private key.` | windows override | Frase de contraseña incorrecta para la clave privada. |
+| `es` | `Connection refused — is the SSH daemon running on this host and port?` | windows override | Conexión rechazada: ¿se está ejecutando el demonio SSH en este host y puerto? |
+| `es` | `Connection timed out. Check the hostname, port, and your network.` | windows override | Se agotó el tiempo de espera de la conexión. Comprueba el nombre de host, el puerto y tu red. |
+| `es` | `Network is unreachable from this Mac.` | windows override | No se puede acceder a la red desde este equipo. |
+| `es` | `Could not resolve hostname. Check spelling or DNS.` | windows override | No se pudo resolver el nombre de host. Comprueba la ortografía o el DNS. |
+| `es` | `Server URL is not a valid URL.` | windows override | La URL del servidor no es válida. |
+| `es` | `Cannot upload directly to the Seafile library root — pick a library first.` | windows override | No se puede subir directamente a la raíz de bibliotecas de Seafile: elige primero una biblioteca. |
+| `es` | `Cannot delete a Seafile library from FileFluss. Use the Seafile web UI.` | windows override | No se puede eliminar una biblioteca de Seafile desde FileFluss. Usa la interfaz web de Seafile. |
+| `es` | `Create a library in the Seafile web UI before adding folders.` | windows override | Crea una biblioteca en la interfaz web de Seafile antes de agregar carpetas. |
+| `es` | `Rename a Seafile library from its web UI.` | windows override | Cambia el nombre de una biblioteca de Seafile desde su interfaz web. |
+| `es` | `Cannot share the Seafile library list — pick a file or folder inside a library.` | windows override | No se puede compartir la lista de bibliotecas de Seafile: elige un archivo o una carpeta dentro de una biblioteca. |
+| `es` | `The NAS built this link from the address DSM thinks it has, so it may only work on your local network. Check DSM's external access settings if recipients can't open it.` | windows override | El NAS creó este enlace a partir de la dirección que DSM cree tener, por lo que puede que solo funcione en tu red local. Revisa la configuración de acceso externo de DSM si los destinatarios no pueden abrirlo. |
+| `es` | `The sharing link does not exist.` | windows override | El enlace para compartir no existe. |
+| `es` | `The NAS has reached its maximum number of sharing links — delete some in File Station and try again.` | windows override | El NAS alcanzó su número máximo de enlaces para compartir: elimina algunos en File Station y vuelve a intentarlo. |
+| `es` | `Failed to access the NAS's sharing links.` | windows override | No se pudo acceder a los enlaces para compartir del NAS. |
+| `es` | `No such account or incorrect password.` | windows override | La cuenta no existe o la contraseña es incorrecta. |
+| `es` | `Account is disabled.` | windows override | La cuenta está deshabilitada. |
+| `es` | `Permission denied.` | windows override | Permiso denegado. |
+| `es` | `This account requires a 2-factor authentication (OTP) code.` | windows override | Esta cuenta requiere un código de autenticación en dos pasos (OTP). |
+| `es` | `OTP code is incorrect.` | windows override | El código OTP es incorrecto. |
+| `es` | `OTP code authentication has failed too many times.` | windows override | La autenticación con código OTP falló demasiadas veces. |
+| `es` | `Synology administrator must enforce 2-factor authentication.` | windows override | El administrador de Synology debe exigir la autenticación en dos pasos. |
+| `es` | `Maximum number of OTP retries reached. Try again later.` | windows override | Se alcanzó el número máximo de reintentos de OTP. Inténtalo de nuevo más tarde. |
+| `es` | `Password expired — please reset it from DSM.` | windows override | La contraseña caducó: restablécela desde DSM. |
+| `es` | `Password must be changed at first login.` | windows override | Debes cambiar la contraseña en el primer inicio de sesión. |
+| `es` | `Invalid parameter for the request.` | windows override | Parámetro no válido para la solicitud. |
+| `es` | `Unknown API method.` | windows override | Método de API desconocido. |
+| `es` | `Invalid API method version.` | windows override | Versión del método de API no válida. |
+| `es` | `Invalid API method.` | windows override | Método de API no válido. |
+| `es` | `Insufficient user privilege.` | windows override | Privilegios de usuario insuficientes. |
+| `es` | `Multiple login detected.` | windows override | Se detectaron varios inicios de sesión. |
+| `es` | `Request denied — too many connections.` | windows override | Solicitud denegada: demasiadas conexiones. |
+| `es` | `Synology rejected the file path.` | windows override | Synology rechazó la ruta del archivo. |
+| `es` | `A file with that name already exists.` | windows override | Ya existe un archivo con ese nombre. |
+| `es` | `Invalid file name.` | windows override | Nombre de archivo no válido. |
+| `es` | `Failed to open search index: %@` | windows override | No se pudo abrir el índice de búsqueda: %@ |
+| `es` | `Search index error: %@` | windows override | Error del índice de búsqueda: %@ |
+| `es` | `S3 endpoint URL is invalid (host: "%@"). Double-check the Endpoint URL field.` | windows override | La URL del punto de conexión de S3 no es válida (host: “%@”). Revisa el campo URL del endpoint. |
+| `es` | `Filen API error` | windows override | Error de la API de Filen |
+| `es` | `View` | windows override | Ver |
+| `es` | `**⌘+** and **⌘-** make the thumbnails bigger and smaller, as they do with the rows of the list.` | windows override | **Ctrl+Más** y **Ctrl+Menos** agrandan y reducen las miniaturas, igual que con las filas de la lista. |
+| `es` | `FileFluss isn't allowed to use the iCloud Drive Trash` | windows override | FileFluss no puede mover este elemento de iCloud Drive a la Papelera de reciclaje |
+| `es` | `%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss.` | windows override | %@ está guardado en iCloud Drive y Windows no permitió que FileFluss lo moviera a la Papelera de reciclaje. Comprueba en iCloud para Windows que iCloud Drive esté activado y vuelve a intentarlo. Si el Explorador de archivos tampoco puede moverlo a la Papelera de reciclaje, la causa está fuera de FileFluss. |
+| `es` | `Continue` | windows override | Continuar |
+| `es` | `“%@” will be moved to the Trash.` | windows override | “%@” se moverá a la Papelera de reciclaje. |
+| `es` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@” se eliminará de %@. Algunos servicios conservan durante un tiempo los archivos eliminados en su propia papelera. |
+| `es` | `This Mac` | windows override | Este equipo |
 | `zh-Hans` | `System Default follows the language selected in macOS.` | windows override | “跟随系统”将使用 Windows 中设置的语言。 |
 | `zh-Hans` | `Search all sources (⌘F)` | windows override | 搜索所有来源（Ctrl+F） |
 | `zh-Hans` | `Open System Settings…` | windows override | 打开 Windows 设置… |

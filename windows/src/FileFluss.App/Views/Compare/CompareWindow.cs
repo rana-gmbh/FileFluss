@@ -417,11 +417,12 @@ public sealed class CompareWindow : Window
         Refresh();
     }
 
-    private static string SideName(PanelSide side) => side == PanelSide.Left ? L("Left") : L("Right");
+    // One string per side: languages that inflect "left" and "right" can't take them as a placeholder.
+    private static string CopyCaption(PanelSide destination) =>
+        destination == PanelSide.Left ? L("Copy to Left Panel") : L("Copy to Right Panel");
 
-    private static string CopyCaption(PanelSide destination) => L("Copy to {0} Panel", SideName(destination));
-
-    private static string DeleteCaption(PanelSide side) => L("Delete from {0} Panel", SideName(side));
+    private static string DeleteCaption(PanelSide side) =>
+        side == PanelSide.Left ? L("Delete from Left Panel") : L("Delete from Right Panel");
 
     // MARK: - Comparing
 

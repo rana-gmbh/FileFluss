@@ -70,10 +70,14 @@ MinVersion=10.0.19041
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
 english.LaunchNow=Launch FileFluss
 german.LaunchNow=FileFluss starten
+french.LaunchNow=Lancer FileFluss
+spanish.LaunchNow=Abrir FileFluss
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

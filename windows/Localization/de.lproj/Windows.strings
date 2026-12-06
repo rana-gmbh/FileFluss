@@ -464,7 +464,8 @@
 "Different" = "Unterschiedlich";
 "Expanded" = "Erweitert";
 "Collapsed" = "Reduziert";
-"Delete from %@ Panel" = "Aus Bereich %@ löschen";
+"Delete from Left Panel" = "Aus dem linken Bereich löschen";
+"Delete from Right Panel" = "Aus dem rechten Bereich löschen";
 
 /* ---------------------------------------------------------------------------------------------
    Updates
