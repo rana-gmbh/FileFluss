@@ -25,7 +25,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
     public SynologyDriveProviderTests()
     {
         Directory.CreateDirectory(_temp);
-        _http.On(HttpMethod.Get, "/webapi/auth.cgi", (_, _) => Ok($"{{\"sid\":\"sid-{Interlocked.Increment(ref _logins)}\"}}"));
+        _http.On(HttpMethod.Post, "/webapi/auth.cgi", (_, _) => Ok($"{{\"sid\":\"sid-{Interlocked.Increment(ref _logins)}\"}}"));
         _http.On(HttpMethod.Get, "/webapi/entry.cgi", Dispatch);
         _http.On(HttpMethod.Post, "/webapi/entry.cgi", Dispatch);
     }
@@ -41,6 +41,9 @@ public sealed class SynologyDriveProviderTests : IDisposable
     private static string? Param(Uri uri, string name) => HttpUtility.ParseQueryString(uri.Query)[name];
 
     private static string? Param(HttpRequestMessage request, string name) => Param(request.RequestUri!, name);
+
+    /// <summary>A field of a form-encoded body, such as the login's.</summary>
+    private static string? Form(string? body, string name) => HttpUtility.ParseQueryString(body ?? string.Empty)[name];
 
     private HttpResponseMessage Dispatch(HttpRequestMessage request, string? body)
         => _api.TryGetValue((Param(request, "api") ?? string.Empty, Param(request, "method") ?? string.Empty), out var respond)
@@ -118,15 +121,18 @@ public sealed class SynologyDriveProviderTests : IDisposable
 
         Assert.Equal("robert@nas.local", result.AccountLabel);
         Assert.Equal("Synology Drive (robert@nas.local)", CloudAccount.ComposeDisplayName(CloudProviderType.SynologyDrive, result.AccountLabel));
-        var login = _http.Single(HttpMethod.Get, "auth.cgi");
-        Assert.Equal("https://nas.local:5001/webapi/auth.cgi", login.Uri.GetLeftPart(UriPartial.Path));
-        Assert.Equal("SYNO.API.Auth", Param(login.Uri, "api"));
-        Assert.Equal("6", Param(login.Uri, "version"));
-        Assert.Equal("robert", Param(login.Uri, "account"));
-        Assert.Equal("correct horse", Param(login.Uri, "passwd"));
-        Assert.Equal("FileStation", Param(login.Uri, "session"));
-        Assert.Equal("sid", Param(login.Uri, "format"));
-        Assert.Null(Param(login.Uri, "otp_code"));
+        // A form POST: nothing of the login is in the URL, where access logs would keep the password.
+        var login = _http.Single(HttpMethod.Post, "auth.cgi");
+        Assert.Equal("https://nas.local:5001/webapi/auth.cgi", login.Uri.ToString());
+        Assert.Equal("application/x-www-form-urlencoded", login.Headers["Content-Type"]);
+        Assert.Equal("SYNO.API.Auth", Form(login.Body, "api"));
+        Assert.Equal("6", Form(login.Body, "version"));
+        Assert.Equal("login", Form(login.Body, "method"));
+        Assert.Equal("robert", Form(login.Body, "account"));
+        Assert.Equal("correct horse", Form(login.Body, "passwd"));
+        Assert.Equal("FileStation", Form(login.Body, "session"));
+        Assert.Equal("sid", Form(login.Body, "format"));
+        Assert.Null(Form(login.Body, "otp_code"));
 
         var stored = _store.Load<SynologyDriveCredentials>($"synologyDrive.{AccountId}");
         Assert.Equal("https://nas.local:5001", stored?.ServerUrl);
@@ -143,7 +149,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
     [Fact]
     public async Task ConnectAsksForTheOtpCodeWhenDsmWantsOne()
     {
-        var handler = new FakeHttpHandler().On(HttpMethod.Get, "/webapi/auth.cgi", (request, _) => Param(request, "otp_code") switch
+        var handler = new FakeHttpHandler().On(HttpMethod.Post, "/webapi/auth.cgi", (_, body) => Form(body, "otp_code") switch
         {
             null => Fail(403),
             "123456" => Ok("{\"sid\":\"otp-sid\"}"),
@@ -157,7 +163,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
 
         Assert.Equal("robert@otp-nas.local", result.AccountLabel);
         Assert.True(provider.IsAuthenticated);
-        Assert.Equal([null, "123456"], handler.Requests.Select(r => Param(r.Uri, "otp_code")));
+        Assert.Equal([null, "123456"], handler.Requests.Select(r => Form(r.Body, "otp_code")));
         Assert.NotNull(_store.Load($"synologyDrive.{AccountId}"));
     }
 
@@ -166,7 +172,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
     {
         using var provider = Connected();
         var before = _store.Load($"synologyDrive.{AccountId}");
-        var failing = new FakeHttpHandler().OnJson(HttpMethod.Get, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":400}}");
+        var failing = new FakeHttpHandler().OnJson(HttpMethod.Post, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":400}}");
         using var failingProvider = new SynologyDriveProvider(AccountId, _store, failing);
 
         var error = await Assert.ThrowsAsync<CloudProviderException>(() => failingProvider.ConnectAsync(Values(password: "wrong"), new ScriptedConnectPrompt()));
@@ -179,7 +185,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
     [Fact]
     public async Task OtpRequiredWithoutAnAnswerFailsWithDsmsExplanation()
     {
-        var failing = new FakeHttpHandler().OnJson(HttpMethod.Get, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":403}}");
+        var failing = new FakeHttpHandler().OnJson(HttpMethod.Post, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":403}}");
         using var provider = new SynologyDriveProvider(AccountId, _store, failing);
 
         var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(Values(), new ScriptedConnectPrompt()));
@@ -192,16 +198,16 @@ public sealed class SynologyDriveProviderTests : IDisposable
     // MARK: - Device token (macOS #66, #67)
 
     /// <summary>A DSM that wants an OTP unless the request carries the device token it issued.</summary>
-    private static FakeHttpHandler TwoFactorDsm(string tokenField = "did") => new FakeHttpHandler().On(HttpMethod.Get, "/webapi/auth.cgi", (request, _) =>
+    private static FakeHttpHandler TwoFactorDsm(string tokenField = "did") => new FakeHttpHandler().On(HttpMethod.Post, "/webapi/auth.cgi", (_, body) =>
     {
-        if (Param(request, "otp_code") is { } otp)
+        if (Form(body, "otp_code") is { } otp)
         {
-            return otp == "123456" && Param(request, "enable_device_token") == "yes" && Param(request, "device_name") == "FileFluss"
+            return otp == "123456" && Form(body, "enable_device_token") == "yes" && Form(body, "device_name") == "FileFluss"
                 ? Ok($"{{\"sid\":\"otp-sid\",\"{tokenField}\":\"device-token-1\"}}")
                 : Fail(404);
         }
 
-        return Param(request, "device_id") == "device-token-1" && Param(request, "device_name") == "FileFluss"
+        return Form(body, "device_id") == "device-token-1" && Form(body, "device_name") == "FileFluss"
             ? Ok("{\"sid\":\"token-sid\"}")
             : Fail(403);
     });
@@ -226,8 +232,8 @@ public sealed class SynologyDriveProviderTests : IDisposable
         await relaunched.ListDirectoryAsync("/");
 
         var relogin = dsm.Requests.Where(r => r.Uri.AbsolutePath == "/webapi/auth.cgi").Last();
-        Assert.Null(Param(relogin.Uri, "otp_code"));
-        Assert.Equal("device-token-1", Param(relogin.Uri, "device_id"));
+        Assert.Null(Form(relogin.Body, "otp_code"));
+        Assert.Equal("device-token-1", Form(relogin.Body, "device_id"));
         Assert.Equal("token-sid", Param(dsm.Requests.Last().Uri, "_sid"));
     }
 
@@ -241,7 +247,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
 
         await provider.ConnectAsync(Values(), prompt);
 
-        Assert.Equal([null, "123456"], dsm.Requests.Select(r => Param(r.Uri, "otp_code")));
+        Assert.Equal([null, "123456"], dsm.Requests.Select(r => Form(r.Body, "otp_code")));
         Assert.Equal("123456", SynologyDriveApiClient.NormalizeOtp("12 34\t56"));
         Assert.Equal(string.Empty, SynologyDriveApiClient.NormalizeOtp(null));
     }
@@ -258,7 +264,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
         values["allowSelfSigned"] = "false";
         await provider.ConnectAsync(new ConnectValues("default", values), new ScriptedConnectPrompt());
 
-        Assert.Equal("device-token-1", Param(dsm.Requests.Single().Uri, "device_id"));
+        Assert.Equal("device-token-1", Form(dsm.Requests.Single().Body, "device_id"));
         var stored = _store.Load<SynologyDriveCredentials>($"synologyDrive.{AccountId}");
         Assert.Equal("device-token-1", stored?.DeviceId);
         Assert.Equal("new password", stored?.Password);
@@ -278,7 +284,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
 
         await Assert.ThrowsAsync<CloudProviderException>(() => provider.ConnectAsync(new ConnectValues("default", values), new ScriptedConnectPrompt()));
 
-        Assert.All(dsm.Requests, r => Assert.Null(Param(r.Uri, "device_id")));
+        Assert.All(dsm.Requests, r => Assert.Null(Form(r.Body, "device_id") ?? Param(r.Uri, "device_id")));
         Assert.Equal("device-token-1", _store.Load<SynologyDriveCredentials>($"synologyDrive.{AccountId}")?.DeviceId);
     }
 
@@ -316,7 +322,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
         using var release = new ManualResetEventSlim();
         var logins = 0;
         var handler = new FakeHttpHandler();
-        handler.On(HttpMethod.Get, "/webapi/auth.cgi", (_, _) =>
+        handler.On(HttpMethod.Post, "/webapi/auth.cgi", (_, _) =>
         {
             Interlocked.Increment(ref logins);
             release.Wait(TimeSpan.FromSeconds(10));
@@ -338,7 +344,7 @@ public sealed class SynologyDriveProviderTests : IDisposable
     [Fact]
     public async Task WrongPasswordOnReloginAsksToSignInAgain()
     {
-        var handler = new FakeHttpHandler().OnJson(HttpMethod.Get, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":400}}");
+        var handler = new FakeHttpHandler().OnJson(HttpMethod.Post, "/webapi/auth.cgi", "{\"success\":false,\"error\":{\"code\":400}}");
         _store.Save($"synologyDrive.{AccountId}", new SynologyDriveCredentials("https://nas.local:5001", "robert", "old", true, "robert@nas.local"));
         using var provider = new SynologyDriveProvider(AccountId, _store, handler);
 
@@ -470,7 +476,8 @@ public sealed class SynologyDriveProviderTests : IDisposable
 
         await provider.UploadFileAsync(local, "/home/a.bin");
 
-        Assert.Equal(2, _http.Requests.Count(r => r.Method == HttpMethod.Post));
+        Assert.Equal(2, Calls("SYNO.FileStation.Upload", "upload").Count());
+        Assert.Equal(2, _logins);
     }
 
     [Fact]

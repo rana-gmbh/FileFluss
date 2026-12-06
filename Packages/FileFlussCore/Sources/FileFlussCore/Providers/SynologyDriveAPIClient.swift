@@ -108,8 +108,10 @@ public actor SynologyDriveAPIClient {
         return client
     }
 
+    /// The fields go in a form POST, as QNAP's do: in the URL the password
+    /// would end up in DSM's and any reverse proxy's access logs.
     private func login(otp: String? = nil) async throws {
-        var query: [URLQueryItem] = [
+        var fields: [URLQueryItem] = [
             URLQueryItem(name: "api", value: "SYNO.API.Auth"),
             URLQueryItem(name: "version", value: "6"),
             URLQueryItem(name: "method", value: "login"),
@@ -120,18 +122,21 @@ public actor SynologyDriveAPIClient {
         ]
         let hasOTP = !(otp ?? "").isEmpty
         if hasOTP, let otp {
-            query.append(URLQueryItem(name: "otp_code", value: otp))
+            fields.append(URLQueryItem(name: "otp_code", value: otp))
             // Ask DSM for a device token so later logins can skip the OTP.
-            query.append(URLQueryItem(name: "enable_device_token", value: "yes"))
-            query.append(URLQueryItem(name: "device_name", value: Self.deviceName))
+            fields.append(URLQueryItem(name: "enable_device_token", value: "yes"))
+            fields.append(URLQueryItem(name: "device_name", value: Self.deviceName))
         } else if let deviceId = credentials.deviceId, !deviceId.isEmpty {
             // Re-login without an OTP (after a restart or an expired SID):
             // present the stored device token instead.
-            query.append(URLQueryItem(name: "device_name", value: Self.deviceName))
-            query.append(URLQueryItem(name: "device_id", value: deviceId))
+            fields.append(URLQueryItem(name: "device_name", value: Self.deviceName))
+            fields.append(URLQueryItem(name: "device_id", value: deviceId))
         }
-        let url = try buildURL(path: "/webapi/auth.cgi", queryItems: query)
-        let (data, _) = try await checked { try await session.data(for: URLRequest(url: url)) }
+        var request = URLRequest(url: try buildURL(path: "/webapi/auth.cgi", queryItems: []))
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(Self.encodeQuery(fields).utf8)
+        let (data, _) = try await checked { try await session.data(for: request) }
         let decoded = try JSONDecoder().decode(SynologyAuthResponse.self, from: data)
         if !decoded.success {
             throw SynologyDriveAPIClient.mapAuthError(code: decoded.error?.code ?? -1)
@@ -948,7 +953,7 @@ public actor SynologyDriveAPIClient {
             throw CloudProviderError.invalidResponse
         }
         components.path = path
-        components.percentEncodedQuery = Self.encodeQuery(queryItems)
+        components.percentEncodedQuery = queryItems.isEmpty ? nil : Self.encodeQuery(queryItems)
         guard let url = components.url else { throw CloudProviderError.invalidResponse }
         return url
     }

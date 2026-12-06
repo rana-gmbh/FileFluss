@@ -69,6 +69,24 @@ struct SynologyDriveDataSafetyTests {
         #expect(encoded == "passwd=p%2Bss%26wo%3Drd&path=%2FFotos%20%C3%BC%2Fa%2Cb.txt")
     }
 
+    @Test("The login is a form POST: nothing of it is in the URL")
+    func loginIsAFormPost() async throws {
+        let host = StubHTTP.uniqueHost("syno-login")
+        let client = Self.client(host: host, sid: nil) { request in
+            request.url.path == "/webapi/auth.cgi"
+                ? .json(#"{"success":true,"data":{"sid":"sid2"}}"#)
+                : .json(#"{"success":true,"data":{"shares":[]}}"#)
+        }
+
+        _ = try await client.listFolder(path: "/")
+
+        let login = try #require(StubHTTP.requests(host: host).first)
+        #expect(login.method == "POST")
+        #expect(login.url.absoluteString == "https://\(host):5001/webapi/auth.cgi")
+        #expect(login.bodyText == "api=SYNO.API.Auth&version=6&method=login&account=user&passwd=p%2Bss%26word&session=FileStation&format=sid")
+        #expect(StubHTTP.requests(host: host).last?.query("_sid") == "sid2")
+    }
+
     // MARK: - Download
 
     @Test("DSM's JSON error reply to a download is an error, not the file")

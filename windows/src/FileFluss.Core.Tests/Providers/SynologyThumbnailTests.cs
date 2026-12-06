@@ -26,7 +26,7 @@ public sealed class SynologyThumbnailTests
     private int _logins;
 
     public SynologyThumbnailTests()
-        => _http.On(HttpMethod.Get, "/webapi/auth.cgi", (_, _) => FakeHttpHandler.Json($"{{\"success\":true,\"data\":{{\"sid\":\"sid-{Interlocked.Increment(ref _logins)}\"}}}}"));
+        => _http.On(HttpMethod.Post, "/webapi/auth.cgi", (_, _) => FakeHttpHandler.Json($"{{\"success\":true,\"data\":{{\"sid\":\"sid-{Interlocked.Increment(ref _logins)}\"}}}}"));
 
     private SynologyDriveProvider Connected()
     {
