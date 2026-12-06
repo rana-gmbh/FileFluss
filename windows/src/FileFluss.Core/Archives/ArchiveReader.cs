@@ -5,6 +5,7 @@ using System.Globalization;
 using GZipStream = System.IO.Compression.GZipStream;
 using System.Text;
 using FileFluss.Core.Diagnostics;
+using FileFluss.Core.Net;
 using SharpCompress.Archives;
 using SharpCompress.Archives.Rar;
 using SharpCompress.Archives.SevenZip;
@@ -345,7 +346,7 @@ public static class ArchiveReader
         var count = decompressed.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         if (count == head.Length && LooksLikeTar(head))
         {
-            using var replay = new PrefixedStream(head, decompressed);
+            using var replay = new PrefixedStream(head, decompressed, leaveOpen: true);
             WalkTar(replay, withData, visit, cancellationToken);
             return;
         }
@@ -364,7 +365,7 @@ public static class ArchiveReader
         visit(new ArchiveRecord
         {
             Entry = entry,
-            OpenData = withData ? () => new PrefixedStream(head.AsSpan(0, count).ToArray(), decompressed) : null,
+            OpenData = withData ? () => new PrefixedStream(head.AsSpan(0, count).ToArray(), decompressed, leaveOpen: true) : null,
         });
     }
 
@@ -427,56 +428,6 @@ public static class ArchiveReader
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return 0;
-        }
-    }
-
-    /// <summary>Replays bytes already read off a forward-only stream, then continues with the rest.</summary>
-    private sealed class PrefixedStream(byte[] prefix, Stream rest) : Stream
-    {
-        private int _offset;
-
-        public override bool CanRead => true;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
-
-        public override int Read(Span<byte> buffer)
-        {
-            if (_offset < prefix.Length)
-            {
-                var n = Math.Min(buffer.Length, prefix.Length - _offset);
-                prefix.AsSpan(_offset, n).CopyTo(buffer);
-                _offset += n;
-                return n;
-            }
-
-            return rest.Read(buffer);
-        }
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            // The stream underneath belongs to the walker.
         }
     }
 }

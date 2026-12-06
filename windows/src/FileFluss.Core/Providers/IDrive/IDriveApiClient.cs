@@ -514,6 +514,12 @@ internal sealed class IDriveApiClient
 
     // MARK: - Download
 
+    /// <summary>
+    /// The most a download's body is read into memory to look for an error answer. IDrive's are
+    /// a few hundred bytes; anything longer is the file itself and streams to disk.
+    /// </summary>
+    private const int ErrorAnswerLimit = 4096;
+
     public async Task DownloadAsync(string remotePath, string localPath, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
         var path = CloudPath.Normalize(remotePath);
@@ -525,11 +531,12 @@ internal sealed class IDriveApiClient
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
 
-            // Failures come back as a small JSON answer instead of the file.
+            // Failures come back as a small JSON answer instead of the file. Only a small body is
+            // read into memory to look for one: a JSON file of any size streams to disk below.
             var isJson = response.Content.Headers.ContentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true;
-            if (isJson || !response.IsSuccessStatusCode)
+            if ((isJson || !response.IsSuccessStatusCode)
+                && await HttpTransfer.ReadSmallBodyAsync(response, ErrorAnswerLimit, cancellationToken).ConfigureAwait(false) is { } body)
             {
-                var body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
                 var json = Parse(body);
                 if (json is { } answer && IsInvalidToken(answer))
                 {
@@ -547,14 +554,17 @@ internal sealed class IDriveApiClient
                     throw error;
                 }
 
-                if (response.IsSuccessStatusCode)
+                if (!response.IsSuccessStatusCode)
                 {
-                    // A JSON file that really is a JSON file.
-                    await File.WriteAllBytesAsync(localPath, body, cancellationToken).ConfigureAwait(false);
-                    onBytes?.Invoke(body.Length);
-                    return;
+                    SupportLogger.Shared.Log($"[IDrive] download HTTP {(int)response.StatusCode}", "idrive", LogLevel.Error);
+                    throw MapStatus((int)response.StatusCode, path);
                 }
 
+                // A small JSON file that really is a JSON file: ReadSmallBodyAsync left it in the
+                // response, so it is saved like any other download (through ".fileflusspart").
+            }
+            else if (!response.IsSuccessStatusCode)
+            {
                 SupportLogger.Shared.Log($"[IDrive] download HTTP {(int)response.StatusCode}", "idrive", LogLevel.Error);
                 throw MapStatus((int)response.StatusCode, path);
             }
@@ -616,7 +626,7 @@ internal sealed class IDriveApiClient
             var read = await stream.ReadAtLeastAsync(buffer, (int)Math.Min(chunkSize, size - stream.Position), throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
             await UploadChunkAsync(
                 [("chunk", index.ToString(CultureInfo.InvariantCulture)), ("totalChunks", total), ("upload_session_id", sessionId)],
-                buffer.AsMemory(0, read).ToArray(), name, common, cancellationToken).ConfigureAwait(false);
+                buffer.AsMemory(0, read), name, common, cancellationToken).ConfigureAwait(false);
             onBytes?.Invoke(read);
         }
 
@@ -636,18 +646,23 @@ internal sealed class IDriveApiClient
         return size / 4_194_304.0 > 4 ? 4 * 1024 * 1024 : 1024 * 1024;
     }
 
-    /// <summary>One multipart request to <c>upload</c>. Without <paramref name="file"/> the field still goes along, as the web app sends it on the closing call.</summary>
+    /// <summary>
+    /// One multipart request to <c>upload</c>. Without <paramref name="file"/> the field still goes
+    /// along, as the web app sends it on the closing call. The chunk is sent from the caller's
+    /// buffer as it is, never copied into a body of its own.
+    /// </summary>
     private async Task UploadChunkAsync(
-        IReadOnlyList<(string Key, string Value)> before, byte[]? file, string fileName,
+        IReadOnlyList<(string Key, string Value)> before, ReadOnlyMemory<byte>? file, string fileName,
         IReadOnlyList<(string Key, string Value)> after, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
             var token = await CurrentDriveTokenAsync(cancellationToken).ConfigureAwait(false);
             var boundary = $"FileFluss-{Guid.NewGuid():N}";
+            var (head, tail) = MultipartFrame(boundary, before, file is not null, fileName, after);
             using var request = new HttpRequestMessage(HttpMethod.Post, EvsUrl("upload"))
             {
-                Content = new ByteArrayContent(MultipartBody(boundary, before, file, fileName, after)),
+                Content = file is { } chunk ? new SegmentedContent(head, chunk, tail) : new SegmentedContent(head, tail),
             };
             request.Content.Headers.TryAddWithoutValidation("Content-Type", $"multipart/form-data; boundary={boundary}");
             request.Headers.TryAddWithoutValidation("x-auth-token", token);
@@ -712,37 +727,48 @@ internal sealed class IDriveApiClient
         throw CloudProviderException.CommandFailed(Localization.L("IDrive didn't accept the upload."));
     }
 
+    /// <summary>The whole multipart body, file included, as one array. For tests: uploads send <see cref="MultipartFrame"/> around the chunk.</summary>
     internal static byte[] MultipartBody(
         string boundary, IReadOnlyList<(string Key, string Value)> before, byte[]? file, string fileName, IReadOnlyList<(string Key, string Value)> after)
     {
-        using var body = new MemoryStream();
-        void Write(string text) => body.Write(Encoding.UTF8.GetBytes(text));
-        void Field(string name, string value) => Write($"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
+        var (head, tail) = MultipartFrame(boundary, before, file is not null, fileName, after);
+        return [.. head, .. file ?? [], .. tail];
+    }
+
+    /// <summary>
+    /// What goes before and after the file's bytes in a multipart <c>upload</c> body. Without a
+    /// file, the "file" field is sent as the text "null" and the head is followed directly by the tail.
+    /// </summary>
+    internal static (byte[] Head, byte[] Tail) MultipartFrame(
+        string boundary, IReadOnlyList<(string Key, string Value)> before, bool hasFile, string fileName, IReadOnlyList<(string Key, string Value)> after)
+    {
+        var head = new StringBuilder();
+        void Field(StringBuilder into, string name, string value) => into.Append($"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
 
         foreach (var (key, value) in before)
         {
-            Field(key, value);
+            Field(head, key, value);
         }
 
-        if (file is not null)
+        var tail = new StringBuilder();
+        if (hasFile)
         {
             var quoted = fileName.Replace("\"", "%22", StringComparison.Ordinal).Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal);
-            Write($"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{quoted}\"\r\nContent-Type: application/octet-stream\r\n\r\n");
-            body.Write(file);
-            Write("\r\n");
+            head.Append($"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{quoted}\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+            tail.Append("\r\n");
         }
         else
         {
-            Field("file", "null");
+            Field(head, "file", "null");
         }
 
         foreach (var (key, value) in after)
         {
-            Field(key, value);
+            Field(tail, key, value);
         }
 
-        Write($"--{boundary}--\r\n");
-        return body.ToArray();
+        tail.Append($"--{boundary}--\r\n");
+        return (Encoding.UTF8.GetBytes(head.ToString()), Encoding.UTF8.GetBytes(tail.ToString()));
     }
 
     internal static async Task<string> Md5HexAsync(string localPath, CancellationToken cancellationToken)

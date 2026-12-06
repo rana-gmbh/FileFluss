@@ -119,6 +119,66 @@ public static class HttpTransfer
         }
     }
 
+    /// <summary>
+    /// Returns a response body if it is at most <paramref name="limit"/> bytes, or null for a
+    /// longer one, reading no more than <paramref name="limit"/> + 1 bytes of it to find out.
+    /// Either way the response keeps its whole body (its content is replaced by one that replays
+    /// what was read), so it can still go to <see cref="SaveToFileAsync(HttpResponseMessage, string, ByteProgress?, CancellationToken)"/>.
+    /// For a download that may be an error answer or the file: the answer is looked at without
+    /// holding a large file in memory.
+    /// </summary>
+    public static async Task<byte[]?> ReadSmallBodyAsync(HttpResponseMessage response, int limit, CancellationToken cancellationToken)
+    {
+        var original = response.Content;
+        if (original.Headers.ContentLength > limit)
+        {
+            return null;
+        }
+
+        try
+        {
+            var stream = await original.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var buffer = new byte[limit + 1];
+            var filled = 0;
+            while (filled < buffer.Length)
+            {
+                var read = await stream.ReadAsync(buffer.AsMemory(filled), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                filled += read;
+            }
+
+            byte[]? whole = filled <= limit ? buffer.AsSpan(0, filled).ToArray() : null;
+            HttpContent replacement = whole is not null
+                ? new ByteArrayContent(whole)
+                : new StreamContent(new PrefixedStream(buffer, stream, leaveOpen: false), BufferSize);
+            foreach (var header in original.Headers)
+            {
+                replacement.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            response.Content = replacement;
+            if (whole is not null)
+            {
+                // All of it was read; the replacement owns nothing of the original.
+                original.Dispose();
+            }
+
+            return whole;
+        }
+        catch (HttpRequestException e)
+        {
+            throw CloudProviderException.Network(e);
+        }
+        catch (HttpIOException e)
+        {
+            throw CloudProviderException.Network(e);
+        }
+    }
+
     /// <summary>Copies a stream in chunks, reporting each chunk as a delta.</summary>
     public static async Task CopyAsync(Stream source, Stream target, ByteProgress? onBytes, CancellationToken cancellationToken)
     {

@@ -717,7 +717,7 @@ internal sealed partial class TeraBoxApiClient
 
                 stream.Position = index * blockSize;
                 var read = await stream.ReadAtLeastAsync(buffer.AsMemory(0, length), length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
-                await UploadBlockAsync(buffer.AsMemory(0, read).ToArray(), index, blocks[index], path, uploadId, host, cancellationToken).ConfigureAwait(false);
+                await UploadBlockAsync(buffer.AsMemory(0, read), index, blocks[index], path, uploadId, host, cancellationToken).ConfigureAwait(false);
                 onBytes?.Invoke(read);
             }
         }
@@ -827,7 +827,8 @@ internal sealed partial class TeraBoxApiClient
         return hosts;
     }
 
-    private async Task UploadBlockAsync(byte[] data, int index, string md5, string path, string uploadId, string host, CancellationToken cancellationToken)
+    /// <summary>Sends one block from the caller's buffer as it is, never copied into a body of its own.</summary>
+    private async Task UploadBlockAsync(ReadOnlyMemory<byte> data, int index, string md5, string path, string uploadId, string host, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -838,13 +839,11 @@ internal sealed partial class TeraBoxApiClient
                 ("jsToken", tokens.JsToken), ("path", path), ("uploadid", uploadId), ("partseq", index.ToString(CultureInfo.InvariantCulture)),
             ]);
             var boundary = $"FileFluss-{Guid.NewGuid():N}";
-            using var body = new MemoryStream();
-            body.Write(Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n"));
-            body.Write(data);
-            body.Write(Encoding.UTF8.GetBytes($"\r\n--{boundary}--\r\n"));
+            var head = Encoding.UTF8.GetBytes($"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+            var tail = Encoding.UTF8.GetBytes($"\r\n--{boundary}--\r\n");
             using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{host}/rest/2.0/pcs/superfile2?{query}")
             {
-                Content = new ByteArrayContent(body.ToArray()),
+                Content = new SegmentedContent(head, data, tail),
             };
             request.Content.Headers.TryAddWithoutValidation("Content-Type", $"multipart/form-data; boundary={boundary}");
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
