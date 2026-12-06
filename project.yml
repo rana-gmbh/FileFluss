@@ -39,7 +39,7 @@ packages:
   # can disagree about what a valid signature looks like.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.9.6
+    exactVersion: 2.10.1
 
 targets:
   FileFluss:
