@@ -164,9 +164,6 @@
 "Adding Cloud Accounts" = "Adding Cloud Accounts";
 "Copying and Moving Files" = "Copying and Moving Files";
 "Copy Mode and Move Mode" = "Copy Mode and Move Mode";
-"Sync" = "Sync";
-"Compare Folders" = "Compare Folders";
-"Search" = "Search";
 "Opening Files" = "Opening Files";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks.";
 "At a glance" = "At a glance";
@@ -219,10 +216,8 @@
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip).";
 "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section.";
 "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted.";
-"Copy Mode" = "Copy Mode";
 "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped.";
 "Useful when you're duplicating a lot of files between folders or panels." = "Useful when you're duplicating a lot of files between folders or panels.";
-"Move Mode" = "Move Mode";
 "When active, every drop is automatically a **move** — files are removed from the source." = "When active, every drop is automatically a **move** — files are removed from the source.";
 "Useful when re‑organising a folder." = "Useful when re‑organising a folder.";
 "Important" = "Important";
@@ -436,9 +431,7 @@
 "Open in Right Panel" = "Open in Right Panel";
 
 /* Compare folders */
-"Compare Date" = "Compare Date";
 "Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates." = "Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates.";
-"Compare Again" = "Compare Again";
 "Re-run the comparison against the panels' current folders" = "Re-run the comparison against the panels' current folders";
 "Reading folders…" = "Reading folders…";
 "Open a folder on each side to compare" = "Open a folder on each side to compare";
@@ -529,16 +522,10 @@
 "Adding" = "Adding";
 
 /* Add Cloud Account */
-"   Firefox: Storage tab → Cookies → https://my.pcloud.com" = "   Firefox: Storage tab → Cookies → https://my.pcloud.com";
-"   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" = "   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)";
-"1. Sign in at my.pcloud.com in your browser" = "1. Sign in at my.pcloud.com in your browser";
 "2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" = "2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)";
-"3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" = "3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com";
-"4. Copy the Value of the cookie named \"pcauth\" and paste it below" = "4. Copy the Value of the cookie named \"pcauth\" and paste it below";
 "API Token" = "API Token";
 "Access Key ID" = "Access Key ID";
 "Access Key ID (e.g. AKIA…)" = "Access Key ID (e.g. AKIA…)";
-"Access Token (pcauth cookie value)" = "Access Token (pcauth cookie value)";
 "Add Cloud Account" = "Add Cloud Account";
 "Allow self-signed certificate" = "Allow self-signed certificate";
 "App Password" = "App Password";
@@ -574,7 +561,6 @@
 "GMX Email" = "GMX Email";
 "Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued." = "Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued.";
 "Hostname (e.g. server.example.com)" = "Hostname (e.g. server.example.com)";
-"How to get your token:" = "How to get your token:";
 "Initial path (optional)" = "Initial path (optional)";
 "Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded." = "Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded.";
 "Key file is not a UTF-8 text PEM." = "Key file is not a UTF-8 text PEM.";
@@ -614,9 +600,7 @@
 "Open Jottacloud token page" = "Open Jottacloud token page";
 "Personal Login Token" = "Personal Login Token";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain.";
-"Open my.pcloud.com" = "Open my.pcloud.com";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions.";
-"Or paste a pCloud access token" = "Or paste a pCloud access token";
 "Or type a custom region code" = "Or type a custom region code";
 "Passphrase (leave empty if key has none)" = "Passphrase (leave empty if key has none)";
 "Password" = "Password";
@@ -650,7 +634,6 @@
 "Use FTPS (TLS)" = "Use FTPS (TLS)";
 "Username" = "Username";
 "Waiting for sign-in in browser…" = "Waiting for sign-in in browser…";
-"pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." = "pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token.";
 
 /* Edit Cloud Account */
 "Choose Private Key…" = "Choose Private Key…";
@@ -665,7 +648,6 @@
 "Endpoint URL" = "Endpoint URL";
 "Hostname" = "Hostname";
 "Initial path" = "Initial path";
-"Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." = "Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens).";
 "Password is not stored locally and is re-entered each time you edit." = "Password is not stored locally and is re-entered each time you edit.";
 "Paste a new Infomaniak API token. The existing workspace selection is preserved." = "Paste a new Infomaniak API token. The existing workspace selection is preserved.";
 "Path (optional)" = "Path (optional)";
@@ -684,9 +666,6 @@
 "%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?" = "%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?";
 "%@ Anyway" = "%@ Anyway";
 "/path/to/folder" = "/path/to/folder";
-"Add Rule" = "Add Rule";
-"Add Sync Rule" = "Add Sync Rule";
-"Browse..." = "Browse...";
 "Calculating the size of the items and the destination." = "Calculating the size of the items and the destination.";
 "Checking available space…" = "Checking available space…";
 "%@ free of %@" = "%@ free of %@";
@@ -698,19 +677,11 @@
 "Choose" = "Choose";
 "Choose a folder for FileFluss to stage downloads and cache previews." = "Choose a folder for FileFluss to stage downloads and cache previews.";
 "Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." = "Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used.";
-"Create Rule" = "Create Rule";
-"Create a sync rule to keep your local folders in sync with the cloud." = "Create a sync rule to keep your local folders in sync with the cloud.";
 "FileFluss %@ is available" = "FileFluss %@ is available";
 "Go to Folder" = "Go to Folder";
 "Move" = "Move";
-"New Sync Rule" = "New Sync Rule";
-"No Sync Rules" = "No Sync Rules";
 "Not enough space" = "Not enough space";
 "Recording support log — reproduce the issue now" = "Recording support log — reproduce the issue now";
-"Select a folder..." = "Select a folder...";
-"Select account..." = "Select account...";
-"Sync All" = "Sync All";
-"Sync Rules" = "Sync Rules";
 "Upload" = "Upload";
 "Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it." = "Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it.";
 "Scan for Cameras" = "Scan for Cameras";
@@ -1134,7 +1105,6 @@
 "“%@” isn't connected — sign in first." = "“%@” isn't connected — sign in first.";
 "Could not mount “%@”: %@" = "Could not mount “%@”: %@";
 "Could not compute plan: %@" = "Could not compute plan: %@";
-"pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field." = "pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field.";
 "iCloud Drive is already added." = "iCloud Drive is already added.";
 "GoPro Camera" = "GoPro Camera";
 "Cancel this transfer?" = "Cancel this transfer?";
@@ -1266,7 +1236,6 @@
 "Request denied — too many connections." = "Request denied — too many connections.";
 "Synology rejected the file path." = "Synology rejected the file path.";
 "A file with that name already exists." = "A file with that name already exists.";
-"Item not found." = "Item not found.";
 "Invalid file name." = "Invalid file name.";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media";
 "no HTTP response" = "no HTTP response";

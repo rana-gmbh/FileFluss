@@ -55,7 +55,6 @@
 "Help" = "Help";
 "Exit" = "Exit";
 "Open" = "Open";
-"Open With…" = "Open With…";
 "Close" = "Close";
 "Properties" = "Properties";
 "Move to Recycle Bin" = "Move to Recycle Bin";
@@ -76,7 +75,6 @@
 "Music" = "Music";
 "Videos" = "Videos";
 "Retry" = "Retry";
-"Show only the active panel" = "Show only the active panel";
 "Storage Analysis" = "Storage Analysis";
 "Storage Analysis…" = "Storage Analysis…";
 "Share Link…" = "Share Link…";
@@ -112,7 +110,6 @@
 
 "Are you sure you want to move \"%@\" to the Recycle Bin?" = "Are you sure you want to move \"%@\" to the Recycle Bin?";
 "Are you sure you want to move %@ items to the Recycle Bin?" = "Are you sure you want to move %@ items to the Recycle Bin?";
-"\"%@\" couldn't be moved to the Recycle Bin." = "\"%@\" couldn't be moved to the Recycle Bin.";
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone.";
 "\"%@\" can't be moved." = "\"%@\" can't be moved.";
 "An item named “%@” already exists at the destination." = "An item named “%@” already exists at the destination.";

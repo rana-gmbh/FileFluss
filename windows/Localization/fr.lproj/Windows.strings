@@ -55,7 +55,6 @@
 "Help" = "Aide";
 "Exit" = "Quitter";
 "Open" = "Ouvrir";
-"Open With…" = "Ouvrir avec…";
 "Close" = "Fermer";
 "Properties" = "Propriétés";
 "Move to Recycle Bin" = "Déplacer vers la Corbeille";
@@ -76,7 +75,6 @@
 "Music" = "Musique";
 "Videos" = "Vidéos";
 "Retry" = "Réessayer";
-"Show only the active panel" = "Afficher uniquement le panneau actif";
 "Storage Analysis" = "Analyse du stockage";
 "Storage Analysis…" = "Analyse du stockage…";
 "Share Link…" = "Lien de partage…";
@@ -112,7 +110,6 @@
 
 "Are you sure you want to move \"%@\" to the Recycle Bin?" = "Voulez-vous vraiment déplacer « %@ » vers la Corbeille ?";
 "Are you sure you want to move %@ items to the Recycle Bin?" = "Voulez-vous vraiment déplacer %@ éléments vers la Corbeille ?";
-"\"%@\" couldn't be moved to the Recycle Bin." = "« %@ » n’a pas pu être déplacé vers la Corbeille.";
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ ne peut pas être déplacé vers la Corbeille, car son lecteur n’en possède pas. Supprimer définitivement ? Cette action est irréversible.";
 "\"%@\" can't be moved." = "« %@ » ne peut pas être déplacé.";
 "An item named “%@” already exists at the destination." = "Un élément nommé « %@ » existe déjà à la destination.";

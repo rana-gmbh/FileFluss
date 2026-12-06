@@ -50,7 +50,6 @@
 "Help" = "Hilfe";
 "Exit" = "Beenden";
 "Open" = "Öffnen";
-"Open With…" = "Öffnen mit…";
 "Close" = "Schließen";
 "Properties" = "Eigenschaften";
 "Move to Recycle Bin" = "In den Papierkorb verschieben";
@@ -71,7 +70,6 @@
 "Music" = "Musik";
 "Videos" = "Videos";
 "Retry" = "Wiederholen";
-"Show only the active panel" = "Nur den aktiven Bereich anzeigen";
 "Storage Analysis" = "Speicheranalyse";
 "Storage Analysis…" = "Speicheranalyse…";
 "Share Link…" = "Link teilen…";
@@ -107,7 +105,6 @@
 
 "Are you sure you want to move \"%@\" to the Recycle Bin?" = "Möchtest du „%@“ wirklich in den Papierkorb verschieben?";
 "Are you sure you want to move %@ items to the Recycle Bin?" = "Möchtest du %@ Objekte wirklich in den Papierkorb verschieben?";
-"\"%@\" couldn't be moved to the Recycle Bin." = "„%@“ konnte nicht in den Papierkorb verschoben werden.";
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ kann nicht in den Papierkorb verschoben werden, weil das Laufwerk keinen Papierkorb hat. Endgültig löschen? Dies kann nicht rückgängig gemacht werden.";
 "\"%@\" can't be moved." = "„%@“ kann nicht verschoben werden.";
 "An item named “%@” already exists at the destination." = "Am Ziel ist bereits ein Objekt namens „%@“ vorhanden.";

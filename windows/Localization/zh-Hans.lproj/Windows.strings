@@ -54,7 +54,6 @@
 "Help" = "帮助";
 "Exit" = "退出";
 "Open" = "打开";
-"Open With…" = "打开方式…";
 "Close" = "关闭";
 "Properties" = "属性";
 "Move to Recycle Bin" = "移到回收站";
@@ -75,7 +74,6 @@
 "Music" = "音乐";
 "Videos" = "视频";
 "Retry" = "重试";
-"Show only the active panel" = "仅显示活动面板";
 "Storage Analysis" = "存储分析";
 "Storage Analysis…" = "存储分析…";
 "Share Link…" = "共享链接…";
@@ -111,7 +109,6 @@
 
 "Are you sure you want to move \"%@\" to the Recycle Bin?" = "确定要将“%@”移到回收站吗？";
 "Are you sure you want to move %@ items to the Recycle Bin?" = "确定要将 %@ 个项目移到回收站吗？";
-"\"%@\" couldn't be moved to the Recycle Bin." = "无法将“%@”移到回收站。";
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@无法移到回收站，因为其所在的驱动器没有回收站。要永久删除吗？此操作无法撤销。";
 "\"%@\" can't be moved." = "无法移动“%@”。";
 "An item named “%@” already exists at the destination." = "目标位置已存在名为“%@”的项目。";

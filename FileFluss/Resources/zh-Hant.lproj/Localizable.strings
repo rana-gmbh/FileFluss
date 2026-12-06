@@ -164,9 +164,6 @@
 "Adding Cloud Accounts" = "加入雲端帳戶";
 "Copying and Moving Files" = "複製和移動檔案";
 "Copy Mode and Move Mode" = "複製模式和移動模式";
-"Sync" = "同步";
-"Compare Folders" = "比較資料夾";
-"Search" = "搜尋";
 "Opening Files" = "打開檔案";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss 是一款適用於 macOS 的雙面板檔案管理程式，可讓你並排處理本機資料夾和多個雲端儲存帳戶。它圍繞左右兩個面板建構——只需點按幾下，即可在兩者之間複製、移動、同步和比較檔案。";
 "At a glance" = "概要";
@@ -219,10 +216,8 @@
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "如果目標位置已存在同名檔案，FileFluss 會詢問如何解決衝突（取代、兩者都保留、略過）。";
 "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "如果你覺得 *移動還是複製？* 提示太頻繁，可在工具列中啟用 **複製模式** 或 **移動模式**——見下一節。";
 "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**複製模式** 和 **移動模式** 是工具列中的兩個開關，用於改變每次拖放的解釋方式。";
-"Copy Mode" = "複製模式";
 "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "啟用後，每次放下都會自動執行**複製**——會略過 *移動還是複製？* 提示。";
 "Useful when you're duplicating a lot of files between folders or panels." = "在資料夾或面板之間複製大量檔案時很有用。";
-"Move Mode" = "移動模式";
 "When active, every drop is automatically a **move** — files are removed from the source." = "啟用後，每次放下都會自動執行**移動**——檔案會從來源中移除。";
 "Useful when re‑organising a folder." = "重新整理資料夾時很有用。";
 "Important" = "重要";
@@ -436,9 +431,7 @@
 "Open in Right Panel" = "在右面板中打開";
 
 /* Compare folders */
-"Compare Date" = "比較日期";
 "Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates." = "將大小相同但修改日期不同的檔案視為不同。顯示哪一側較新，並列出修改和建立日期。";
-"Compare Again" = "再次比較";
 "Re-run the comparison against the panels' current folders" = "針對面板目前的資料夾重新執行比較";
 "Reading folders…" = "正在讀取資料夾…";
 "Open a folder on each side to compare" = "在兩側各打開一個資料夾以進行比較";
@@ -529,16 +522,10 @@
 "Adding" = "正在加入";
 
 /* Add Cloud Account */
-"   Firefox: Storage tab → Cookies → https://my.pcloud.com" = "   Firefox：儲存標籤 → Cookies → https://my.pcloud.com";
-"   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" = "   Safari：儲存標籤 → Cookies → my.pcloud.com（需先啟用「開發」選單）";
-"1. Sign in at my.pcloud.com in your browser" = "1. 在瀏覽器中登入 my.pcloud.com";
 "2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" = "2. 打開開發者工具（Chrome/Safari/Firefox 中按 ⌥⌘I）";
-"3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" = "3. Chrome/Edge：Application 標籤 → Storage → Cookies → https://my.pcloud.com";
-"4. Copy the Value of the cookie named \"pcauth\" and paste it below" = "4. 複製名為「pcauth」的 Cookie 的值並貼到下方";
 "API Token" = "API 權杖";
 "Access Key ID" = "Access Key ID";
 "Access Key ID (e.g. AKIA…)" = "Access Key ID（例如 AKIA…）";
-"Access Token (pcauth cookie value)" = "存取權杖（pcauth Cookie 值）";
 "Add Cloud Account" = "加入雲端帳戶";
 "Allow self-signed certificate" = "允許自簽憑證";
 "App Password" = "應用程式專用密碼";
@@ -574,7 +561,6 @@
 "GMX Email" = "GMX 電子郵件";
 "Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued." = "通用 S3 相容儲存——Hetzner Object Storage、MinIO、Wasabi、Backblaze B2、Cloudflare R2、DigitalOcean Spaces、Linode 等。貼上你服務商主控台中的端點 URL 以及它簽發的存取金鑰。";
 "Hostname (e.g. server.example.com)" = "主機名稱（例如 server.example.com）";
-"How to get your token:" = "如何取得你的權杖：";
 "Initial path (optional)" = "初始路徑（可選）";
 "Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded." = "Internxt 是端對端加密的——沒有瀏覽器 OAuth。你的密碼在本機用於解鎖你的帳戶助記詞並衍生每個檔案的金鑰，然後被丟棄。";
 "Key file is not a UTF-8 text PEM." = "金鑰檔案不是 UTF-8 文字 PEM。";
@@ -614,9 +600,7 @@
 "Open Jottacloud token page" = "開啟 Jottacloud 權杖頁面";
 "Personal Login Token" = "個人登入權杖";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud 沒有公開 API，因此 FileFluss 使用與官方命令列工具相同的介面。權杖將被兌換為登入憑證並儲存在您的鑰匙圈中。";
-"Open my.pcloud.com" = "打開 my.pcloud.com";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "或手動輸入你的使用者名稱和應用程式專用密碼。在 設定 → 安全性 → 裝置與工作階段 中建立一個。";
-"Or paste a pCloud access token" = "或貼上 pCloud 存取權杖";
 "Or type a custom region code" = "或輸入自訂區域代碼";
 "Passphrase (leave empty if key has none)" = "通關密語（如果金鑰沒有則留空）";
 "Password" = "密碼";
@@ -650,7 +634,6 @@
 "Use FTPS (TLS)" = "使用 FTPS (TLS)";
 "Username" = "使用者名稱";
 "Waiting for sign-in in browser…" = "正在等待瀏覽器中的登入…";
-"pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." = "pCloud 不再透過密碼登入為第三方應用程式簽發驗證權杖。你仍可在下方嘗試電子郵件 + 密碼，但大多數帳戶需要貼上存取權杖。";
 
 /* Edit Cloud Account */
 "Choose Private Key…" = "選擇私鑰…";
@@ -665,7 +648,6 @@
 "Endpoint URL" = "端點 URL";
 "Hostname" = "主機名稱";
 "Initial path" = "初始路徑";
-"Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." = "或使用電子郵件和密碼登入（pCloud 可能拒絕向第三方應用程式簽發新權杖——如果發生這種情況，請在上方貼上 pcauth Cookie）。";
 "Password is not stored locally and is re-entered each time you edit." = "密碼不會儲存在本機，每次編輯時都需重新輸入。";
 "Paste a new Infomaniak API token. The existing workspace selection is preserved." = "貼上一個新的 Infomaniak API 權杖。現有的工作區選擇將保留。";
 "Path (optional)" = "路徑（可選）";
@@ -684,9 +666,6 @@
 "%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?" = "%1$@ %2$@ 到 %3$@ 將超出可用空間（僅剩 %4$@）。仍要繼續嗎？";
 "%@ Anyway" = "仍然%@";
 "/path/to/folder" = "/路徑/到/資料夾";
-"Add Rule" = "加入規則";
-"Add Sync Rule" = "加入同步規則";
-"Browse..." = "瀏覽…";
 "Calculating the size of the items and the destination." = "正在計算項目和目標的大小。";
 "Checking available space…" = "正在檢查可用空間…";
 "%@ free of %@" = "%@ 可用，共 %@";
@@ -698,19 +677,11 @@
 "Choose" = "選擇";
 "Choose a folder for FileFluss to stage downloads and cache previews." = "選擇一個資料夾，供 FileFluss 暫存下載與快取預覽。";
 "Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." = "用於暫存下載與快取預覽的位置。選擇外接磁碟機上的資料夾，即可從雲端帳戶複製大型檔案而不會佔滿內部磁碟。若該資料夾無法使用，將改用系統資料夾。";
-"Create Rule" = "建立規則";
-"Create a sync rule to keep your local folders in sync with the cloud." = "建立一個同步規則，讓你的本機資料夾與雲端保持同步。";
 "FileFluss %@ is available" = "FileFluss %@ 已發佈";
 "Go to Folder" = "前往資料夾";
 "Move" = "移動";
-"New Sync Rule" = "新增同步規則";
-"No Sync Rules" = "沒有同步規則";
 "Not enough space" = "空間不足";
 "Recording support log — reproduce the issue now" = "正在錄製支援記錄——請立即重現問題";
-"Select a folder..." = "選擇資料夾…";
-"Select account..." = "選擇帳戶…";
-"Sync All" = "全部同步";
-"Sync Rules" = "同步規則";
 "Upload" = "上傳";
 
 /* Transfers toolbar popover and sidebar section toggles */
@@ -1134,7 +1105,6 @@
 "“%@” isn't connected — sign in first." = "「%@」未連線——請先登入。";
 "Could not mount “%@”: %@" = "無法裝載「%1$@」：%2$@";
 "Could not compute plan: %@" = "無法計算計畫：%@";
-"pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field." = "pCloud 現在要求第三方 App 使用 OAuth，且已停止新 App 註冊。請登入 my.pcloud.com，拷貝「pcauth」Cookie 的值，並貼到「Access Token」欄位中。";
 "iCloud Drive is already added." = "已加入 iCloud 雲碟。";
 "GoPro Camera" = "GoPro 相機";
 "Cancel this transfer?" = "要取消此傳輸嗎？";
@@ -1266,7 +1236,6 @@
 "Request denied — too many connections." = "請求被拒絕——連線過多。";
 "Synology rejected the file path." = "Synology 拒絕了該檔案路徑。";
 "A file with that name already exists." = "已存在同名檔案。";
-"Item not found." = "找不到項目。";
 "Invalid file name." = "檔案名稱無效。";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "找不到 WordPress REST API。請確認網站已在 /wp-json/wp/v2/media 啟用 REST API。";
 "no HTTP response" = "沒有 HTTP 回應";

@@ -1472,23 +1472,8 @@
   <data name="Adding" xml:space="preserve">
     <value>正在加入</value>
   </data>
-  <data name="   Firefox: Storage tab → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>   Firefox：儲存標籤 → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" xml:space="preserve">
-    <value>   Safari：儲存標籤 → Cookies → my.pcloud.com（需先啟用「開發」選單）</value>
-  </data>
-  <data name="1. Sign in at my.pcloud.com in your browser" xml:space="preserve">
-    <value>1. 在瀏覽器中登入 my.pcloud.com</value>
-  </data>
   <data name="2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" xml:space="preserve">
     <value>2. 開啟開發人員工具（Chrome/Edge/Firefox 中按 F12）</value>
-  </data>
-  <data name="3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>3. Chrome/Edge：Application 標籤 → Storage → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="4. Copy the Value of the cookie named &quot;pcauth&quot; and paste it below" xml:space="preserve">
-    <value>4. 複製名為「pcauth」的 Cookie 的值並貼到下方</value>
   </data>
   <data name="API Token" xml:space="preserve">
     <value>API 權杖</value>
@@ -1498,9 +1483,6 @@
   </data>
   <data name="Access Key ID (e.g. AKIA…)" xml:space="preserve">
     <value>Access Key ID（例如 AKIA…）</value>
-  </data>
-  <data name="Access Token (pcauth cookie value)" xml:space="preserve">
-    <value>存取權杖（pcauth Cookie 值）</value>
   </data>
   <data name="Add Cloud Account" xml:space="preserve">
     <value>加入雲端帳戶</value>
@@ -1606,9 +1588,6 @@
   </data>
   <data name="Hostname (e.g. server.example.com)" xml:space="preserve">
     <value>主機名稱（例如 server.example.com）</value>
-  </data>
-  <data name="How to get your token:" xml:space="preserve">
-    <value>如何取得你的權杖：</value>
   </data>
   <data name="Initial path (optional)" xml:space="preserve">
     <value>初始路徑（可選）</value>
@@ -1727,14 +1706,8 @@
   <data name="Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that&apos;s stored in your keychain." xml:space="preserve">
     <value>Jottacloud 沒有公開 API，因此 FileFluss 使用與官方命令列工具相同的介面。權杖將被兌換為登入憑證，並加密儲存在 Windows 認證存放區中。</value>
   </data>
-  <data name="Open my.pcloud.com" xml:space="preserve">
-    <value>打開 my.pcloud.com</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>或手動輸入你的使用者名稱和應用程式專用密碼。在 設定 → 安全性 → 裝置與工作階段 中建立一個。</value>
-  </data>
-  <data name="Or paste a pCloud access token" xml:space="preserve">
-    <value>或貼上 pCloud 存取權杖</value>
   </data>
   <data name="Or type a custom region code" xml:space="preserve">
     <value>或輸入自訂區域代碼</value>
@@ -1835,9 +1808,6 @@
   <data name="Waiting for sign-in in browser…" xml:space="preserve">
     <value>正在等待瀏覽器中的登入…</value>
   </data>
-  <data name="pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." xml:space="preserve">
-    <value>pCloud 不再透過密碼登入為第三方應用程式簽發驗證權杖。你仍可在下方嘗試電子郵件 + 密碼，但大多數帳戶需要貼上存取權杖。</value>
-  </data>
   <data name="Choose Private Key…" xml:space="preserve">
     <value>選擇私鑰…</value>
   </data>
@@ -1873,9 +1843,6 @@
   </data>
   <data name="Initial path" xml:space="preserve">
     <value>初始路徑</value>
-  </data>
-  <data name="Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." xml:space="preserve">
-    <value>或使用電子郵件和密碼登入（pCloud 可能拒絕向第三方應用程式簽發新權杖——如果發生這種情況，請在上方貼上 pcauth Cookie）。</value>
   </data>
   <data name="Password is not stored locally and is re-entered each time you edit." xml:space="preserve">
     <value>密碼不會儲存在本機，每次編輯時都需重新輸入。</value>
@@ -1925,15 +1892,6 @@
   <data name="/path/to/folder" xml:space="preserve">
     <value>/路徑/到/資料夾</value>
   </data>
-  <data name="Add Rule" xml:space="preserve">
-    <value>加入規則</value>
-  </data>
-  <data name="Add Sync Rule" xml:space="preserve">
-    <value>加入同步規則</value>
-  </data>
-  <data name="Browse..." xml:space="preserve">
-    <value>瀏覽…</value>
-  </data>
   <data name="Calculating the size of the items and the destination." xml:space="preserve">
     <value>正在計算項目和目標的大小。</value>
   </data>
@@ -1967,12 +1925,6 @@
   <data name="Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." xml:space="preserve">
     <value>用於暫存下載與快取預覽的位置。選擇外接磁碟機上的資料夾，即可從雲端帳戶複製大型檔案而不會佔滿內部磁碟。若該資料夾無法使用，將改用系統資料夾。</value>
   </data>
-  <data name="Create Rule" xml:space="preserve">
-    <value>建立規則</value>
-  </data>
-  <data name="Create a sync rule to keep your local folders in sync with the cloud." xml:space="preserve">
-    <value>建立一個同步規則，讓你的本機資料夾與雲端保持同步。</value>
-  </data>
   <data name="FileFluss {0} is available" xml:space="preserve">
     <value>FileFluss {0} 已發佈</value>
   </data>
@@ -1982,29 +1934,11 @@
   <data name="Move" xml:space="preserve">
     <value>移動</value>
   </data>
-  <data name="New Sync Rule" xml:space="preserve">
-    <value>新增同步規則</value>
-  </data>
-  <data name="No Sync Rules" xml:space="preserve">
-    <value>沒有同步規則</value>
-  </data>
   <data name="Not enough space" xml:space="preserve">
     <value>空間不足</value>
   </data>
   <data name="Recording support log — reproduce the issue now" xml:space="preserve">
     <value>正在錄製支援記錄——請立即重現問題</value>
-  </data>
-  <data name="Select a folder..." xml:space="preserve">
-    <value>選擇資料夾…</value>
-  </data>
-  <data name="Select account..." xml:space="preserve">
-    <value>選擇帳戶…</value>
-  </data>
-  <data name="Sync All" xml:space="preserve">
-    <value>全部同步</value>
-  </data>
-  <data name="Sync Rules" xml:space="preserve">
-    <value>同步規則</value>
   </data>
   <data name="Upload" xml:space="preserve">
     <value>上傳</value>
@@ -3175,9 +3109,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="Could not compute plan: {0}" xml:space="preserve">
     <value>無法計算同步計畫：{0}</value>
   </data>
-  <data name="pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the &apos;pcauth&apos; cookie value, and paste it into the Access Token field." xml:space="preserve">
-    <value>pCloud 現在要求第三方 App 使用 OAuth，且已停止新 App 註冊。請登入 my.pcloud.com，拷貝「pcauth」Cookie 的值，並貼到「Access Token」欄位中。</value>
-  </data>
   <data name="iCloud Drive is already added." xml:space="preserve">
     <value>已加入 iCloud 雲碟。</value>
   </data>
@@ -3570,9 +3501,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>已有同名的檔案。</value>
-  </data>
-  <data name="Item not found." xml:space="preserve">
-    <value>找不到項目。</value>
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>檔案名稱無效。</value>
@@ -4060,9 +3988,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="Exit" xml:space="preserve">
     <value>結束</value>
   </data>
-  <data name="Open With…" xml:space="preserve">
-    <value>開啟方式…</value>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>關閉</value>
   </data>
@@ -4098,9 +4023,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="Retry" xml:space="preserve">
     <value>重試</value>
-  </data>
-  <data name="Show only the active panel" xml:space="preserve">
-    <value>僅顯示使用中的面板</value>
   </data>
   <data name="Where" xml:space="preserve">
     <value>位置</value>
@@ -4164,9 +4086,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="Are you sure you want to move {0} items to the Recycle Bin?" xml:space="preserve">
     <value>確定要將 {0} 個項目移到資源回收筒嗎？</value>
-  </data>
-  <data name="&quot;{0}&quot; couldn&apos;t be moved to the Recycle Bin." xml:space="preserve">
-    <value>無法將「{0}」移到資源回收筒。</value>
   </data>
   <data name="{0} can&apos;t be moved to the Recycle Bin because its drive doesn&apos;t have one. Delete permanently? This can&apos;t be undone." xml:space="preserve">
     <value>{0}無法移到資源回收筒，因為其所在的磁碟機沒有資源回收筒。要永久刪除嗎？此操作無法復原。</value>
