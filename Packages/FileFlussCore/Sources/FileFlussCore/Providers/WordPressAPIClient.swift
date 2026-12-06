@@ -236,10 +236,7 @@ public actor WordPressAPIClient {
     /// whose name must never reach the library.
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
         let fileName = Self.uploadFileName(remotePath: remotePath, localURL: localURL)
-        let fileData = try Data(contentsOf: localURL)
-
         let boundary = UUID().uuidString
-        var body = Data()
 
         // file field. The name goes in as raw UTF-8 (WordPress's PHP ignores
         // RFC 2231 `filename*`); a quote or line break would end the header.
@@ -247,20 +244,16 @@ public actor WordPressAPIClient {
             .replacingOccurrences(of: "\"", with: "'")
             .replacingOccurrences(of: "\r", with: "")
             .replacingOccurrences(of: "\n", with: "")
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(quoteSafeName)\"\r\n".data(using: .utf8)!)
-
+        // Streamed from a staging file: media are often large videos.
         let mimeType = mimeTypeForExtension((fileName as NSString).pathExtension)
-        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
-        body.append(fileData)
-        body.append("\r\n".data(using: .utf8)!)
-        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+        let body = try MultipartFileBody.write(boundary: boundary, fileName: quoteSafeName, contentType: mimeType, from: localURL)
+        defer { try? FileManager.default.removeItem(at: body) }
 
         var request = try makeRequest(path: "/media", query: [])
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-        let (_, response) = try await session.uploadReportingProgress(for: request, body: body, onBytes: onBytes)
+        let (_, response) = try await session.uploadReportingProgress(for: request, fromFile: body, onBytes: onBytes)
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }

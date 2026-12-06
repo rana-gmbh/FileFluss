@@ -158,12 +158,15 @@ public actor KDriveAPIClient {
     }
 
     public func uploadFile(from localURL: URL, toFolderId folderId: Int, fileName: String, onBytes: ByteProgressHandler? = nil) async throws {
-        let fileData = try Data(contentsOf: localURL)
+        // Streamed from disk: the body is the raw file, so URLSession can read
+        // it as it sends and a multi-GB upload needs no more memory than a
+        // small one.
+        let fileSize = try FileChunkReader.size(of: localURL)
 
         var queryItems: [URLQueryItem] = [
             URLQueryItem(name: "directory_id", value: "\(folderId)"),
             URLQueryItem(name: "file_name", value: fileName),
-            URLQueryItem(name: "total_size", value: "\(fileData.count)"),
+            URLQueryItem(name: "total_size", value: "\(fileSize)"),
             URLQueryItem(name: "conflict", value: "version"),
         ]
 
@@ -195,8 +198,8 @@ public actor KDriveAPIClient {
             request.setValue("Bearer \(credentials.apiToken)", forHTTPHeaderField: "Authorization")
             request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
 
-            KDriveProvider.log("[kDrive API] POST upload → folderId=\(folderId), fileName=\(fileName), size=\(fileData.count), attempt=\(attempt + 1)")
-            let (data, response) = try await session.uploadReportingProgress(for: request, body: fileData, onBytes: onBytes)
+            KDriveProvider.log("[kDrive API] POST upload → folderId=\(folderId), fileName=\(fileName), size=\(fileSize), attempt=\(attempt + 1)")
+            let (data, response) = try await session.uploadReportingProgress(for: request, fromFile: localURL, onBytes: onBytes)
             let http = response as? HTTPURLResponse
             let status = http?.statusCode ?? 0
             let bodyStr = String(data: data, encoding: .utf8) ?? ""

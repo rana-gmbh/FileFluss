@@ -114,4 +114,40 @@ struct IDriveTests {
         let none = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [:])!
         #expect(IDriveAPIClient.renewedToken(in: none) == nil)
     }
+
+    @Test("A JSON file of any size is saved; only a small answer is looked at, and an error answer is not saved")
+    func jsonDownloads() async throws {
+        let server = StubHTTP.uniqueHost("idrive-evs")
+        let bigJSON = "[" + (0..<5000).map(String.init).joined(separator: ",") + "]"
+        let calls = CallCounter()
+        let session = StubHTTP.session(host: server) { request in
+            switch calls.next() {
+            case 1: return .json(bigJSON)
+            case 2: return .json(#"{"a":1}"#)
+            default: return .json(#"{"message":"ERROR","desc":"No such file or directory"}"#)
+            }
+        }
+        StubHTTP.register(host: "www.idrive.com") { _ in .json(#"{"driveToken":"drive-1"}"#) }
+        let client = IDriveAPIClient(
+            credentials: IDriveCredentials(accountToken: Self.jwt(["username": "u"]), userName: "u", driveServer: server),
+            session: session
+        )
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("idrive-dl-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let big = folder.appendingPathComponent("big.json")
+        try await client.downloadFile(remotePath: "/big.json", to: big, onBytes: nil)
+        #expect(try String(contentsOf: big, encoding: .utf8) == bigJSON)
+
+        let small = folder.appendingPathComponent("small.json")
+        try await client.downloadFile(remotePath: "/small.json", to: small, onBytes: nil)
+        #expect(try String(contentsOf: small, encoding: .utf8) == #"{"a":1}"#)
+
+        let missing = folder.appendingPathComponent("missing.json")
+        await #expect(throws: CloudProviderError.self) {
+            try await client.downloadFile(remotePath: "/missing.json", to: missing, onBytes: nil)
+        }
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+    }
 }

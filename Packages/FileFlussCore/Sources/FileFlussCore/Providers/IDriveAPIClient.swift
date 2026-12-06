@@ -389,29 +389,44 @@ public actor IDriveAPIClient {
             let http = response as? HTTPURLResponse
             let status = http?.statusCode ?? 0
             // Failures come back as a small JSON answer instead of the file.
+            // Only a small body is read to look for one: a longer JSON body
+            // is the file itself and is placed like any other download.
             let isJSON = http?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("json") == true
-            if isJSON || !(200...299).contains(status) {
-                let data = (try? Data(contentsOf: tempURL)) ?? Data()
-                try? FileManager.default.removeItem(at: tempURL)
+            let succeeded = (200...299).contains(status)
+            let size = (try? FileChunkReader.size(of: tempURL)) ?? 0
+            if (isJSON && size <= Self.errorAnswerLimit) || !succeeded {
+                let data = Self.readPrefix(of: tempURL, upTo: Self.errorAnswerLimit)
                 let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                // Gone once placed; otherwise it was only an answer.
+                defer { try? FileManager.default.removeItem(at: tempURL) }
                 if let json, Self.isInvalidToken(json) {
                     invalidateDriveToken(token)
                     if attempt == 0 { continue }
                     throw CloudProviderError.notAuthenticated
                 }
                 if let json, let error = Self.evsError(json, path: path) { throw error }
-                if (200...299).contains(status), isJSON {
-                    // A JSON file that really is a JSON file.
-                    try data.write(to: localURL, options: .atomic)
-                    return
+                if !succeeded {
+                    idriveLog.error("[IDrive] download HTTP \(status)")
+                    throw Self.mapHTTPStatus(status)
                 }
-                idriveLog.error("[IDrive] download HTTP \(status)")
-                throw Self.mapHTTPStatus(status)
+                // A JSON file that really is a JSON file.
+                try FileSystemService.placeDownload(from: tempURL, at: localURL)
+                return
             }
             try FileSystemService.placeDownload(from: tempURL, at: localURL)
             return
         }
         throw CloudProviderError.notAuthenticated
+    }
+
+    /// The most of a download's body read into memory to look for an error
+    /// answer. IDrive's are a few hundred bytes.
+    static let errorAnswerLimit = 4096
+
+    private static func readPrefix(of url: URL, upTo limit: Int) -> Data {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return Data() }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: limit)) ?? Data()
     }
 
     // MARK: - Upload
