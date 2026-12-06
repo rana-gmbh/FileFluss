@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Threading;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Providers;
+using FileFluss.Core.Settings;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using static FileFluss.Core.Localization;
@@ -20,14 +21,19 @@ namespace FileFluss.App.Views.Accounts;
 /// <see cref="WebSignInRequest.ReadCookies"/>) returns once the page says the sign-in is done.
 /// Nothing typed on the page passes through FileFluss.
 ///
-/// <para>Each sign-in gets an empty, throwaway WebView2 profile under
-/// <c>%LOCALAPPDATA%\FileFluss\WebSignIn</c>, so one account's session never carries over into
-/// the next; it is deleted afterwards, and anything a crash left behind goes the next time.</para>
+/// <para>The page runs in an InPrivate profile, so its cookies, storage and cache stay in memory
+/// and are gone with the window — the macOS window's non-persistent data store. WebView2 still
+/// needs a user-data folder for its browser process: each sign-in gets an empty one under
+/// <c>WebSignIn</c> in the app's data folder (<c>FileFluss-Debug</c> for Debug builds), deleted
+/// afterwards. Anything a crash left behind goes at the next start, exit or sign-in.</para>
 /// </summary>
 internal sealed class WebSignInWindow : Window
 {
-    private static readonly string ProfilesFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileFluss", "WebSignIn");
+    private static readonly string ProfilesFolder = Path.Combine(SettingsStore.DataDirectory, "WebSignIn");
+
+    /// <summary>Folders of sign-ins still running, which a cleanup must leave alone.</summary>
+    private static readonly HashSet<string> ActiveProfiles = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Lock ProfilesGate = new();
 
     private readonly WebSignInRequest _request;
     private readonly WebView2 _webView = new();
@@ -56,6 +62,11 @@ internal sealed class WebSignInWindow : Window
     {
         RemoveLeftoverProfiles();
         var profile = Path.Combine(ProfilesFolder, Guid.NewGuid().ToString("N"));
+        lock (ProfilesGate)
+        {
+            ActiveProfiles.Add(profile);
+        }
+
         CoreWebView2Environment environment;
         try
         {
@@ -63,6 +74,7 @@ internal sealed class WebSignInWindow : Window
         }
         catch (WebView2RuntimeNotFoundException e)
         {
+            Release(profile);
             SupportLogger.Shared.Log("[WebSignIn] WebView2 Runtime not installed", "accounts", LogLevel.Error);
             throw CloudProviderException.CommandFailed(
                 L("This sign-in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC. Install it from Microsoft's website, then try again."), e);
@@ -73,7 +85,10 @@ internal sealed class WebSignInWindow : Window
         window.Show();
         try
         {
-            await window._webView.EnsureCoreWebView2Async(environment);
+            // InPrivate: nothing the service sets reaches the disk.
+            var options = environment.CreateCoreWebView2ControllerOptions();
+            options.IsInPrivateModeEnabled = true;
+            await window._webView.EnsureCoreWebView2Async(environment, options);
             window._webView.CoreWebView2.NavigationCompleted += (_, _) => _ = window.LookForResultAsync();
             window._webView.CoreWebView2.Navigate(request.StartUrl.AbsoluteUri);
             window._poll.Start();
@@ -155,19 +170,51 @@ internal sealed class WebSignInWindow : Window
 
         _webView.Dispose();
         // The browser processes let go of the profile a moment after the control is gone.
-        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => TryDelete(_profile), TaskScheduler.Default);
+        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ =>
+        {
+            TryDelete(_profile);
+            Release(_profile);
+        }, TaskScheduler.Default);
     }
 
-    private static void RemoveLeftoverProfiles()
+    private static void Release(string profile)
     {
-        if (!Directory.Exists(ProfilesFolder))
+        lock (ProfilesGate)
         {
-            return;
+            ActiveProfiles.Remove(profile);
         }
+    }
 
-        foreach (var folder in Directory.EnumerateDirectories(ProfilesFolder))
+    /// <summary>
+    /// Deletes the profile folders of sign-ins no longer running: what a crash, a quick exit or a
+    /// folder still in use left behind. Called at startup and exit too, so a session never stays
+    /// on disk until the next web sign-in, which may never come. Best effort and quick.
+    /// </summary>
+    internal static void RemoveLeftoverProfiles()
+    {
+        try
         {
-            TryDelete(folder);
+            if (!Directory.Exists(ProfilesFolder))
+            {
+                return;
+            }
+
+            foreach (var folder in Directory.EnumerateDirectories(ProfilesFolder))
+            {
+                lock (ProfilesGate)
+                {
+                    if (ActiveProfiles.Contains(folder))
+                    {
+                        continue;
+                    }
+                }
+
+                TryDelete(folder);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The folder itself can't be read; the next attempt tries again.
         }
     }
 
