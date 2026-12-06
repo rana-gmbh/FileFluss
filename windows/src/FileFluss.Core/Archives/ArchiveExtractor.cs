@@ -44,6 +44,7 @@ public static class ArchiveExtractor
         Directory.CreateDirectory(destination);
         var remaining = new HashSet<string>(entryPaths, StringComparer.Ordinal);
         var written = new List<string>();
+        var writtenSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filesWritten = new Dictionary<string, string>(StringComparer.Ordinal);
 
         void NoteTopLevel(string entryPath)
@@ -53,7 +54,8 @@ public static class ArchiveExtractor
                 : entryPath[(entryPath.LastIndexOf('/') + 1)..];
             var slash = relative.IndexOf('/');
             var top = TargetPath(slash < 0 ? relative : relative[..slash], string.Empty, destination);
-            if (!written.Contains(top, StringComparer.OrdinalIgnoreCase))
+            // A set beside the list: Contains on the list made every entry scan all before it.
+            if (writtenSet.Add(top))
             {
                 written.Add(top);
             }
@@ -210,11 +212,15 @@ public static class ArchiveExtractor
         }
     }
 
-    /// <summary>Unpacks the whole archive into <paramref name="destination"/>, which is created if needed.</summary>
-    public static ArchiveTree ExtractAll(string archivePath, ArchiveFormat format, string destination, ByteProgress? onBytes = null, CancellationToken cancellationToken = default, string? archiveName = null, Action<string, string>? onFileWritten = null)
+    /// <summary>
+    /// Unpacks the whole archive into <paramref name="destination"/>, which is created if needed.
+    /// <paramref name="listed"/> is the archive's listing when the caller has it already: listing
+    /// a .tar.gz, .tar.xz or .tar.bz2 means decompressing all of it, so it isn't done twice.
+    /// </summary>
+    public static ArchiveTree ExtractAll(string archivePath, ArchiveFormat format, string destination, ByteProgress? onBytes = null, CancellationToken cancellationToken = default, string? archiveName = null, Action<string, string>? onFileWritten = null, ArchiveTree? listed = null)
     {
         // Listed first: an encrypted archive has to be reported as one before anything is written.
-        var tree = ArchiveReader.List(archivePath, format, archiveName, cancellationToken);
+        var tree = listed ?? ArchiveReader.List(archivePath, format, archiveName, cancellationToken);
         if (tree.ContainsEncryptedEntries)
         {
             throw ArchiveException.Encrypted();
@@ -240,7 +246,8 @@ public static class ArchiveExtractor
         Func<string, bool> isTaken,
         ByteProgress? onBytes = null,
         CancellationToken cancellationToken = default,
-        Action<string, string>? onFileWritten = null)
+        Action<string, string>? onFileWritten = null,
+        ArchiveTree? listed = null)
         => Task.Run(() =>
         {
             var work = Path.Combine(directory, $".FileFluss-extract-{Guid.NewGuid():N}");
@@ -250,7 +257,7 @@ public static class ArchiveExtractor
 
                 // Hidden while it fills, so the panel showing this folder doesn't flash it.
                 info.Attributes |= FileAttributes.Hidden;
-                var tree = ExtractAll(archivePath, format, work, onBytes, cancellationToken, archiveName, onFileWritten);
+                var tree = ExtractAll(archivePath, format, work, onBytes, cancellationToken, archiveName, onFileWritten, listed);
                 var roots = Directory.GetFileSystemEntries(work);
                 var preferred = roots.Length == 1 ? Path.GetFileName(roots[0]) : ArchiveFormats.BaseName(archiveName);
                 var destination = Path.Combine(directory, AvailableName(preferred, isTaken));

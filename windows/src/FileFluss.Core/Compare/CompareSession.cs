@@ -425,8 +425,9 @@ public sealed class CompareSession : INotifyPropertyChanged
             leftEntries = await leftTask.ConfigureAwait(false);
             rightEntries = await rightTask.ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            // Cancelled by the user or a newer calculation. A timeout is an error, below.
         }
         catch (Exception e)
         {

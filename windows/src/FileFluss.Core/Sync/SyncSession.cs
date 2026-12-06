@@ -409,8 +409,9 @@ public sealed class SyncSession : INotifyPropertyChanged
             available = await SpaceCheck.AvailableSpaceAsync(destination.Provider, destination.Path, token).ConfigureAwait(false);
             staging = StagingNeedFor(plan);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            // Cancelled by the user or a newer calculation. A timeout is an error, below.
             plan = null;
         }
         catch (Exception e)
