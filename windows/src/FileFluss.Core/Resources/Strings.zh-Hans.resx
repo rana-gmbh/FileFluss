@@ -4110,15 +4110,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="An item named “{0}” already exists at the destination." xml:space="preserve">
     <value>目标位置已存在名为“{0}”的项目。</value>
   </data>
-  <data name="The items need {0}, but only {1} is available at the destination." xml:space="preserve">
-    <value>这些项目需要 {0}，但目标位置只有 {1} 可用空间。</value>
-  </data>
-  <data name="Copy Anyway" xml:space="preserve">
-    <value>仍要复制</value>
-  </data>
-  <data name="Move Anyway" xml:space="preserve">
-    <value>仍要移动</value>
-  </data>
   <data name="Replace or Skip" xml:space="preserve">
     <value>替换或跳过</value>
   </data>

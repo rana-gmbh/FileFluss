@@ -108,9 +108,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ kann nicht in den Papierkorb verschoben werden, weil das Laufwerk keinen Papierkorb hat. Endgültig löschen? Dies kann nicht rückgängig gemacht werden.";
 "\"%@\" can't be moved." = "„%@“ kann nicht verschoben werden.";
 "An item named “%@” already exists at the destination." = "Am Ziel ist bereits ein Objekt namens „%@“ vorhanden.";
-"The items need %@, but only %@ is available at the destination." = "Die Objekte benötigen %@, am Ziel sind aber nur %@ verfügbar.";
-"Copy Anyway" = "Trotzdem kopieren";
-"Move Anyway" = "Trotzdem verschieben";
 "Replace or Skip" = "Ersetzen oder überspringen";
 "Source" = "Quelle";
 "Destination" = "Ziel";

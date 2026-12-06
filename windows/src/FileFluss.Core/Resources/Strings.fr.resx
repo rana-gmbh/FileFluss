@@ -4110,15 +4110,6 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="An item named “{0}” already exists at the destination." xml:space="preserve">
     <value>Un élément nommé « {0} » existe déjà à la destination.</value>
   </data>
-  <data name="The items need {0}, but only {1} is available at the destination." xml:space="preserve">
-    <value>Les éléments nécessitent {0}, mais seuls {1} sont disponibles à la destination.</value>
-  </data>
-  <data name="Copy Anyway" xml:space="preserve">
-    <value>Copier quand même</value>
-  </data>
-  <data name="Move Anyway" xml:space="preserve">
-    <value>Déplacer quand même</value>
-  </data>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Remplacer ou ignorer</value>
   </data>

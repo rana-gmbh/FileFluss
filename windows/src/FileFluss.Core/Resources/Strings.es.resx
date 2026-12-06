@@ -4110,15 +4110,6 @@ Ahora: {2}
   <data name="An item named “{0}” already exists at the destination." xml:space="preserve">
     <value>Ya existe un elemento llamado “{0}” en el destino.</value>
   </data>
-  <data name="The items need {0}, but only {1} is available at the destination." xml:space="preserve">
-    <value>Los elementos necesitan {0}, pero solo hay {1} disponibles en el destino.</value>
-  </data>
-  <data name="Copy Anyway" xml:space="preserve">
-    <value>Copiar de todos modos</value>
-  </data>
-  <data name="Move Anyway" xml:space="preserve">
-    <value>Mover de todos modos</value>
-  </data>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Reemplazar u omitir</value>
   </data>

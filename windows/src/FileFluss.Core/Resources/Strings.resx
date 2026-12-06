@@ -4110,15 +4110,6 @@ Trust this key and connect?</value>
   <data name="An item named “{0}” already exists at the destination." xml:space="preserve">
     <value>An item named “{0}” already exists at the destination.</value>
   </data>
-  <data name="The items need {0}, but only {1} is available at the destination." xml:space="preserve">
-    <value>The items need {0}, but only {1} is available at the destination.</value>
-  </data>
-  <data name="Copy Anyway" xml:space="preserve">
-    <value>Copy Anyway</value>
-  </data>
-  <data name="Move Anyway" xml:space="preserve">
-    <value>Move Anyway</value>
-  </data>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Replace or Skip</value>
   </data>

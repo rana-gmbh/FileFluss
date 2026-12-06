@@ -113,9 +113,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ no se puede mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Eliminar permanentemente? Esta acción no se puede deshacer.";
 "\"%@\" can't be moved." = "“%@” no se puede mover.";
 "An item named “%@” already exists at the destination." = "Ya existe un elemento llamado “%@” en el destino.";
-"The items need %@, but only %@ is available at the destination." = "Los elementos necesitan %@, pero solo hay %@ disponibles en el destino.";
-"Copy Anyway" = "Copiar de todos modos";
-"Move Anyway" = "Mover de todos modos";
 "Replace or Skip" = "Reemplazar u omitir";
 "Source" = "Origen";
 "Destination" = "Destino";

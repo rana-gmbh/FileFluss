@@ -113,9 +113,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone.";
 "\"%@\" can't be moved." = "\"%@\" can't be moved.";
 "An item named “%@” already exists at the destination." = "An item named “%@” already exists at the destination.";
-"The items need %@, but only %@ is available at the destination." = "The items need %@, but only %@ is available at the destination.";
-"Copy Anyway" = "Copy Anyway";
-"Move Anyway" = "Move Anyway";
 "Replace or Skip" = "Replace or Skip";
 "Source" = "Source";
 "Destination" = "Destination";

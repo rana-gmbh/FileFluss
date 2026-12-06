@@ -113,9 +113,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ ne peut pas être déplacé vers la Corbeille, car son lecteur n’en possède pas. Supprimer définitivement ? Cette action est irréversible.";
 "\"%@\" can't be moved." = "« %@ » ne peut pas être déplacé.";
 "An item named “%@” already exists at the destination." = "Un élément nommé « %@ » existe déjà à la destination.";
-"The items need %@, but only %@ is available at the destination." = "Les éléments nécessitent %@, mais seuls %@ sont disponibles à la destination.";
-"Copy Anyway" = "Copier quand même";
-"Move Anyway" = "Déplacer quand même";
 "Replace or Skip" = "Remplacer ou ignorer";
 "Source" = "Source";
 "Destination" = "Destination";

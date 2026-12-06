@@ -112,9 +112,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@无法移到回收站，因为其所在的驱动器没有回收站。要永久删除吗？此操作无法撤销。";
 "\"%@\" can't be moved." = "无法移动“%@”。";
 "An item named “%@” already exists at the destination." = "目标位置已存在名为“%@”的项目。";
-"The items need %@, but only %@ is available at the destination." = "这些项目需要 %@，但目标位置只有 %@ 可用空间。";
-"Copy Anyway" = "仍要复制";
-"Move Anyway" = "仍要移动";
 "Replace or Skip" = "替换或跳过";
 "Source" = "源";
 "Destination" = "目标";

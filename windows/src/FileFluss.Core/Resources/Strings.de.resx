@@ -4110,15 +4110,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="An item named “{0}” already exists at the destination." xml:space="preserve">
     <value>Am Ziel ist bereits ein Objekt namens „{0}“ vorhanden.</value>
   </data>
-  <data name="The items need {0}, but only {1} is available at the destination." xml:space="preserve">
-    <value>Die Objekte benötigen {0}, am Ziel sind aber nur {1} verfügbar.</value>
-  </data>
-  <data name="Copy Anyway" xml:space="preserve">
-    <value>Trotzdem kopieren</value>
-  </data>
-  <data name="Move Anyway" xml:space="preserve">
-    <value>Trotzdem verschieben</value>
-  </data>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Ersetzen oder überspringen</value>
   </data>
