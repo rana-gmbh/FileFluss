@@ -1147,7 +1147,36 @@ internal sealed class TelegramApiClient : IDisposable
         },
     };
 
+    /// <summary>
+    /// Downloads into a sibling "*.fileflusspart" file and renames it on success, as
+    /// <see cref="HttpTransfer"/> does: the transfer engine downloads straight onto the target,
+    /// so writing there directly would leave a cut-off file in place of the user's own copy
+    /// when the download fails or is cancelled.
+    /// </summary>
     public async Task DownloadAsync(TelegramMediaFile initial, TelegramChat chat, string localPath, ByteProgress? onBytes, CancellationToken cancellationToken)
+    {
+        var partial = localPath + ".fileflusspart";
+        try
+        {
+            await DownloadToAsync(initial, chat, partial, onBytes, cancellationToken).ConfigureAwait(false);
+            File.Move(partial, localPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(partial);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Best effort; the next attempt overwrites it.
+            }
+
+            throw;
+        }
+    }
+
+    private async Task DownloadToAsync(TelegramMediaFile initial, TelegramChat chat, string localPath, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
         var file = initial;
         await using var stream = new FileStream(localPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);

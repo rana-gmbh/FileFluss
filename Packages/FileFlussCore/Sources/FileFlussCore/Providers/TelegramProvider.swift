@@ -245,7 +245,19 @@ public final class TelegramProvider: CloudProvider, @unchecked Sendable {
         guard case .file(let chat, _, let entry, _) = try await resolve(remotePath) else {
             throw CloudProviderError.notFound(remotePath)
         }
-        try await client().download(entry.file, in: chat, to: localURL, onBytes: onBytes)
+        // Into a temporary file first, like every URLSession download: the
+        // client writes in place, and a failed or cancelled download straight
+        // onto `localURL` would leave a cut-off file where the user's own
+        // copy was.
+        let temporary = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FileFluss-telegram-\(UUID().uuidString)")
+        do {
+            try await client().download(entry.file, in: chat, to: temporary, onBytes: onBytes)
+            try FileSystemService.placeDownload(from: temporary, at: localURL)
+        } catch {
+            try? FileManager.default.removeItem(at: temporary)
+            throw error
+        }
     }
 
     public func uploadFile(from localURL: URL, to remotePath: String) async throws {
@@ -434,7 +446,7 @@ public final class TelegramProvider: CloudProvider, @unchecked Sendable {
         Task {
             await client.setCredentialsDidChange { creds in
                 guard creds.isSignedIn else { return }
-                try? KeychainService.save(key: key, value: creds)
+                try? KeychainService.update(key: key, value: creds)
             }
         }
     }
