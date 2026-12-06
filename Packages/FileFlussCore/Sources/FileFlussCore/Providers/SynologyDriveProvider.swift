@@ -39,7 +39,8 @@ public final class SynologyDriveProvider: CloudProvider, @unchecked Sendable {
         username: String,
         password: String,
         otp: String? = nil,
-        allowSelfSignedCertificate: Bool
+        allowSelfSignedCertificate: Bool,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
     ) async throws {
         // Carry a device token this account already has into the new login,
         // so editing a 2FA account — a changed password, a toggled
@@ -54,14 +55,22 @@ public final class SynologyDriveProvider: CloudProvider, @unchecked Sendable {
             return existing.deviceId
         }
 
-        let client = try await SynologyDriveAPIClient.authenticatedClient(
-            serverURL: serverURL,
-            username: username,
-            password: password,
-            otp: otp,
-            allowSelfSignedCertificate: allowSelfSignedCertificate,
-            deviceId: reusableDeviceId
-        )
+        let client = try await CertificatePins.connect(
+            credentialKey: keychainKey,
+            host: SynologyDriveAPIClient.host(from: SynologyDriveAPIClient.normalizeServerURL(serverURL)),
+            allowSelfSigned: allowSelfSignedCertificate,
+            confirmChange: confirmCertificateChange
+        ) { trust in
+            try await SynologyDriveAPIClient.authenticatedClient(
+                serverURL: serverURL,
+                username: username,
+                password: password,
+                otp: otp,
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                trust: trust,
+                deviceId: reusableDeviceId
+            )
+        }
         let credentials = await client.credentials
         // Keep the client that logged in: it already holds the session, so the
         // first folder listing doesn't trigger a second login without an OTP.
@@ -76,6 +85,7 @@ public final class SynologyDriveProvider: CloudProvider, @unchecked Sendable {
 
     public func disconnect() async throws {
         apiClient = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -260,7 +270,11 @@ public final class SynologyDriveProvider: CloudProvider, @unchecked Sendable {
 
     private func restoreCredentials() {
         if let creds = KeychainService.load(key: keychainKey, as: SynologyDriveCredentials.self) {
-            apiClient = SynologyDriveAPIClient(credentials: creds)
+            apiClient = SynologyDriveAPIClient(credentials: creds, trust: CertificatePins.trust(
+                credentialKey: keychainKey,
+                host: SynologyDriveAPIClient.host(from: creds.serverURL),
+                allowSelfSigned: creds.allowSelfSignedCertificate
+            ))
         }
     }
 }

@@ -29,6 +29,8 @@ public struct QNAPCredentials: Codable, Sendable {
 public actor QNAPAPIClient {
     private(set) var credentials: QNAPCredentials
     private let session: URLSession
+    /// The certificate pin for "Allow self-signed certificate"; nil without it.
+    private let trust: SelfSignedTrust?
     /// Session id from `authLogin.cgi`. Nil until the first call, and again
     /// after File Station reports the session gone.
     private var sid: String?
@@ -36,18 +38,16 @@ public actor QNAPAPIClient {
     private static let clientApp = "FileFluss"
     private static let listPageSize = 1000
 
-    public init(credentials: QNAPCredentials) {
+    /// `trust` pins the NAS's certificate when the account allows a
+    /// self-signed one. Without it such an account trusts the first
+    /// certificate this client sees, and remembers it for no longer.
+    public init(credentials: QNAPCredentials, trust: SelfSignedTrust? = nil) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        if credentials.allowSelfSignedCertificate {
-            self.session = URLSession(
-                configuration: config,
-                delegate: SynologyTrustingDelegate(host: Self.host(from: credentials.serverURL)),
-                delegateQueue: nil
-            )
-        } else {
-            self.session = URLSession(configuration: config)
-        }
+        let trust = trust ?? (credentials.allowSelfSignedCertificate
+            ? SelfSignedTrust(host: Self.host(from: credentials.serverURL), pin: nil)
+            : nil)
+        self.trust = trust
+        self.session = URLSession.trusting(trust, configuration: URLSessionConfiguration.fileTransfer())
         self.landingBaseTimeout = .seconds(60)
         self.pollInterval = .milliseconds(500)
     }
@@ -63,6 +63,7 @@ public actor QNAPAPIClient {
     ) {
         self.credentials = credentials
         self.session = session
+        self.trust = nil
         self.sid = sid
         self.landingBaseTimeout = landingBaseTimeout
         self.pollInterval = pollInterval
@@ -76,6 +77,11 @@ public actor QNAPAPIClient {
 
     public func userDisplayName() -> String { credentials.displayName }
 
+    /// Names a refused certificate change in a request's failure.
+    private func checked<T>(_ body: () async throws -> T) async throws -> T {
+        try await withCertificateCheck(trust, body)
+    }
+
     // MARK: - Authentication
 
     /// Logs in and hands back the client that did it, so the session the
@@ -88,6 +94,7 @@ public actor QNAPAPIClient {
         password: String,
         securityCode: String?,
         allowSelfSignedCertificate: Bool,
+        trust: SelfSignedTrust? = nil,
         previous: QNAPCredentials?
     ) async throws -> QNAPAPIClient {
         let normalized = normalizeServerURL(serverURL)
@@ -104,7 +111,7 @@ public actor QNAPAPIClient {
             qtoken: nil,
             vtoken: previous?.vtoken
         )
-        let client = QNAPAPIClient(credentials: creds)
+        let client = QNAPAPIClient(credentials: creds, trust: trust)
         try await client.login(securityCode: securityCode, allowToken: false)
         return client
     }
@@ -166,7 +173,7 @@ public actor QNAPAPIClient {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(Self.formEncode(fields).utf8)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         try validateHTTP(response)
         return QNAPXMLReader.topLevelValues(data)
     }
@@ -356,7 +363,7 @@ public actor QNAPAPIClient {
             ("source_total", "1"),
         ]) else { throw CloudProviderError.invalidResponse }
 
-        let (tmp, response) = try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes)
+        let (tmp, response) = try await checked { try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes) }
         do {
             try validateHTTP(response)
             // A refused download is still HTTP 200, carrying a JSON status
@@ -414,7 +421,7 @@ public actor QNAPAPIClient {
             request.httpMethod = "POST"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-            let (data, response) = try await session.uploadReportingProgress(for: request, fromFile: bodyFile, onBytes: onBytes)
+            let (data, response) = try await checked { try await session.uploadReportingProgress(for: request, fromFile: bodyFile, onBytes: onBytes) }
             try validateHTTP(response)
             let status = Self.status(in: data)
             if status == nil || status == 1 { return }
@@ -722,7 +729,7 @@ public actor QNAPAPIClient {
                 query: [("func", function), ("sid", sid)] + params
             ) else { throw CloudProviderError.invalidResponse }
 
-            let (data, response) = try await session.data(for: URLRequest(url: url))
+            let (data, response) = try await checked { try await session.data(for: URLRequest(url: url)) }
             try validateHTTP(response)
             guard let status = Self.status(in: data), status != 1 else { return data }
             if status == 3, attempt == 0 {
@@ -830,7 +837,7 @@ public actor QNAPAPIClient {
         return s
     }
 
-    private static func host(from serverURL: String) -> String {
+    static func host(from serverURL: String) -> String {
         URLComponents(string: serverURL)?.host ?? "qnap"
     }
 

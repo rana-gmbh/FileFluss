@@ -22,6 +22,8 @@ public struct SynologyDriveCredentials: Codable, Sendable {
 public actor SynologyDriveAPIClient {
     private(set) var credentials: SynologyDriveCredentials
     private let session: URLSession
+    /// The certificate pin for "Allow self-signed certificate"; nil without it.
+    private let trust: SelfSignedTrust?
     /// Session ID returned by `SYNO.API.Auth` on login. Re-login when nil
     /// or after the server reports it has expired.
     private var sid: String?
@@ -33,18 +35,16 @@ public actor SynologyDriveAPIClient {
     private let copyMoveTimeout: Duration
     private let pollInterval: Duration
 
-    public init(credentials: SynologyDriveCredentials) {
+    /// `trust` pins the NAS's certificate when the account allows a
+    /// self-signed one. Without it such an account trusts the first
+    /// certificate this client sees, and remembers it for no longer.
+    public init(credentials: SynologyDriveCredentials, trust: SelfSignedTrust? = nil) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        if credentials.allowSelfSignedCertificate {
-            self.session = URLSession(
-                configuration: config,
-                delegate: SynologyTrustingDelegate(host: SynologyDriveAPIClient.host(from: credentials.serverURL)),
-                delegateQueue: nil
-            )
-        } else {
-            self.session = URLSession(configuration: config)
-        }
+        let trust = trust ?? (credentials.allowSelfSignedCertificate
+            ? SelfSignedTrust(host: SynologyDriveAPIClient.host(from: credentials.serverURL), pin: nil)
+            : nil)
+        self.trust = trust
+        self.session = URLSession.trusting(trust, configuration: URLSessionConfiguration.fileTransfer())
         self.copyMoveTimeout = .seconds(30 * 60)
         self.pollInterval = .milliseconds(500)
     }
@@ -60,12 +60,18 @@ public actor SynologyDriveAPIClient {
     ) {
         self.credentials = credentials
         self.session = session
+        self.trust = nil
         self.sid = sid
         self.copyMoveTimeout = copyMoveTimeout
         self.pollInterval = pollInterval
     }
 
     public func userDisplayName() -> String { credentials.displayName }
+
+    /// Names a refused certificate change in a request's failure.
+    private func checked<T>(_ body: () async throws -> T) async throws -> T {
+        try await withCertificateCheck(trust, body)
+    }
 
     // MARK: - Authentication
 
@@ -85,6 +91,7 @@ public actor SynologyDriveAPIClient {
         password: String,
         otp: String? = nil,
         allowSelfSignedCertificate: Bool,
+        trust: SelfSignedTrust? = nil,
         deviceId: String? = nil
     ) async throws -> SynologyDriveAPIClient {
         let normalized = normalizeServerURL(serverURL)
@@ -96,7 +103,7 @@ public actor SynologyDriveAPIClient {
             displayName: "\(username)@\(host(from: normalized))",
             deviceId: deviceId
         )
-        let client = SynologyDriveAPIClient(credentials: creds)
+        let client = SynologyDriveAPIClient(credentials: creds, trust: trust)
         try await client.login(otp: otp)
         return client
     }
@@ -124,7 +131,7 @@ public actor SynologyDriveAPIClient {
             query.append(URLQueryItem(name: "device_id", value: deviceId))
         }
         let url = try buildURL(path: "/webapi/auth.cgi", queryItems: query)
-        let (data, _) = try await session.data(for: URLRequest(url: url))
+        let (data, _) = try await checked { try await session.data(for: URLRequest(url: url)) }
         let decoded = try JSONDecoder().decode(SynologyAuthResponse.self, from: data)
         if !decoded.success {
             throw SynologyDriveAPIClient.mapAuthError(code: decoded.error?.code ?? -1)
@@ -226,7 +233,7 @@ public actor SynologyDriveAPIClient {
                 ]
             )
 
-            let (tmp, response) = try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes)
+            let (tmp, response) = try await checked { try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes) }
             // DSM reports a failed download (missing file, expired session)
             // as a small JSON envelope with HTTP 200. Saved as it was, that
             // envelope became the file's contents and the download a success.
@@ -288,7 +295,7 @@ public actor SynologyDriveAPIClient {
             var request = URLRequest(url: url)
             request.setValue("image/*", forHTTPHeaderField: "Accept")
 
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await checked { try await session.data(for: request) }
             if let http = response as? HTTPURLResponse, http.statusCode == 404 {
                 return nil
             }
@@ -414,7 +421,7 @@ public actor SynologyDriveAPIClient {
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
             let progressDelegate = onBytes.map { ByteProgressDelegate(onBytes: $0) }
-            let (data, response) = try await session.upload(for: request, fromFile: bodyFile, delegate: progressDelegate)
+            let (data, response) = try await checked { try await session.upload(for: request, fromFile: bodyFile, delegate: progressDelegate) }
             try validateHTTP(response)
             let envelope = try JSONDecoder().decode(SynologyEnvelope<SynologyEmptyData>.self, from: data)
             if envelope.success { return }
@@ -911,7 +918,7 @@ public actor SynologyDriveAPIClient {
             query.append(contentsOf: extra)
             let url = try buildURL(path: "/webapi/entry.cgi", queryItems: query)
 
-            let (data, response) = try await session.data(for: URLRequest(url: url))
+            let (data, response) = try await checked { try await session.data(for: URLRequest(url: url)) }
             try validateHTTP(response)
 
             let envelope = try JSONDecoder().decode(SynologyEnvelope<T>.self, from: data)
@@ -989,7 +996,7 @@ public actor SynologyDriveAPIClient {
         return s
     }
 
-    private static func host(from serverURL: String) -> String {
+    static func host(from serverURL: String) -> String {
         URLComponents(string: serverURL)?.host ?? "synology"
     }
 
@@ -1024,36 +1031,6 @@ public actor SynologyDriveAPIClient {
         default: return .serverError(code)
         }
     }
-}
-
-// MARK: - URLSession delegate for self-signed certs
-
-/// Trusts the certificate presented by the configured Synology host even
-/// when it doesn't chain to a system-trusted CA. Used only when the user
-/// opts in via the "Allow self-signed certificate" checkbox.
-public final class SynologyTrustingDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionDownloadDelegate, @unchecked Sendable {
-    let host: String
-    public init(host: String) { self.host = host }
-
-    public func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              challenge.protectionSpace.host == host,
-              let trust = challenge.protectionSpace.serverTrust
-        else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        completionHandler(.useCredential, URLCredential(trust: trust))
-    }
-
-    // The download/upload delegate methods are inherited via NSObject; this
-    // class just acts as the SSL trust evaluator and stays out of the way
-    // for everything else.
-    public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
 }
 
 // MARK: - JSON envelope models

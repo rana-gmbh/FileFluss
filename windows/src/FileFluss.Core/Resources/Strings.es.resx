@@ -3595,6 +3595,20 @@ RAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 día
   <data name="The downloaded file is corrupted: its MEGA integrity check (MAC) does not match." xml:space="preserve">
     <value>El archivo descargado está dañado: su comprobación de integridad de MEGA (MAC) no coincide.</value>
   </data>
+  <data name="Certificate changed" xml:space="preserve">
+    <value>El certificado cambió</value>
+  </data>
+  <data name="Certificate verification failed — the server&apos;s certificate changed. If you expected this, edit the account and connect again to accept the new certificate." xml:space="preserve">
+    <value>Error al verificar el certificado: el certificado del servidor cambió. Si lo esperabas, edita la cuenta y vuelve a conectarte para aceptar el nuevo certificado.</value>
+  </data>
+  <data name="The certificate of {0} has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.&#10;&#10;Previously: {1}&#10;Now: {2}&#10;&#10;Trust the new certificate?" xml:space="preserve">
+    <value>El certificado de {0} cambió desde la última vez que te conectaste. Esto ocurre cuando el servidor obtiene un certificado nuevo o cuando alguien intercepta la conexión.
+
+Antes: {1}
+Ahora: {2}
+
+¿Confiar en el nuevo certificado?</value>
+  </data>
   <data name="Host key changed" xml:space="preserve">
     <value>La clave del host ha cambiado</value>
   </data>
@@ -4332,20 +4346,6 @@ Ahora: {2}
   </data>
   <data name="This SFTP operation is not supported by the bundled SSH library." xml:space="preserve">
     <value>La biblioteca SSH incluida no admite esta operación SFTP.</value>
-  </data>
-  <data name="Certificate changed" xml:space="preserve">
-    <value>El certificado cambió</value>
-  </data>
-  <data name="Certificate verification failed — the server&apos;s certificate changed. If you expected this, edit the account and connect again to accept the new certificate." xml:space="preserve">
-    <value>Error al verificar el certificado: el certificado del servidor cambió. Si lo esperabas, edita la cuenta y vuelve a conectarte para aceptar el nuevo certificado.</value>
-  </data>
-  <data name="The certificate of {0} has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.&#10;&#10;Previously: {1}&#10;Now: {2}&#10;&#10;Trust the new certificate?" xml:space="preserve">
-    <value>El certificado de {0} cambió desde la última vez que te conectaste. Esto ocurre cuando el servidor obtiene un certificado nuevo o cuando alguien intercepta la conexión.
-
-Antes: {1}
-Ahora: {2}
-
-¿Confiar en el nuevo certificado?</value>
   </data>
   <data name="This library is encrypted. Unlock it in the Seafile web interface, then try again." xml:space="preserve">
     <value>Esta biblioteca está cifrada. Desbloquéala en la interfaz web de Seafile y vuelve a intentarlo.</value>
