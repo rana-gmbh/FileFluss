@@ -294,7 +294,6 @@ struct ShortcutBinding: Codable, Hashable {
     static func cmdShift(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: [.command, .shift]) }
     static func cmdOption(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: [.command, .option]) }
     static func cmdControl(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: [.command, .control]) }
-    static func cmdOptionShift(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: [.command, .option, .shift]) }
     static func plain(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: []) }
     static func fn(_ key: String) -> ShortcutBinding { .init(key: key, modifiers: []) }
 

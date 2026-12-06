@@ -45,10 +45,6 @@ public actor WebDAVReadCache {
         }
     }
 
-    public func setMaxBytes(_ newValue: Int64) {
-        maxBytes = max(0, newValue)
-        evictIfNeeded()
-    }
 
     /// Returns the cached file's URL when a (path, version) hit exists.
     /// Updates the entry's `lastAccessed` so the LRU stays accurate.

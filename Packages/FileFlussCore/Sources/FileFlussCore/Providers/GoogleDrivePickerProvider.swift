@@ -57,11 +57,6 @@ public final class GoogleDrivePickerProvider: CloudProvider, @unchecked Sendable
         try await persistCredentials(from: client)
     }
 
-    /// Current access token for handing to the Picker UI.
-    public func pickerAccessToken() async throws -> String {
-        guard let client = apiClient else { throw CloudProviderError.notAuthenticated }
-        return try await client.validAccessToken()
-    }
 
     public func authenticate() async throws {
         if apiClient == nil { throw CloudProviderError.notAuthenticated }

@@ -53,10 +53,6 @@ struct SpaceImpact: Sendable {
         }
     }
 
-    /// Free space remaining after the transfer, or `nil` when unlimited.
-    var projectedFree: Int64? {
-        available.map { $0 - addedBytes }
-    }
 
     /// True when the destination can't take it.
     var destinationWouldExceed: Bool {

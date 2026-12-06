@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import FileFlussCore
 import AppKit
@@ -880,3 +881,4 @@ enum VersionTestRunner {
         }
     }
 }
+#endif

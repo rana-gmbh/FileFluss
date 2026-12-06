@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import os
 
 #if DEBUG
 /// Dev-only credential store: a 0600-permissions JSON-per-key folder

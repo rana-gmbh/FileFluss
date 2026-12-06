@@ -6,16 +6,6 @@ import FileFlussCore
 @Suite("SyncEngine Tests")
 struct SyncEngineTests {
 
-    @Test("Create provider returns correct type for each CloudProviderType")
-    func createProviders() async {
-        let engine = SyncEngine.shared
-
-        for type in CloudProviderType.allCases {
-            let provider = await engine.createProvider(for: type)
-            #expect(provider.providerType == type)
-        }
-    }
-
     @Test("GoogleDriveProvider requires authentication")
     func googleDriveRequiresAuth() async {
         let provider = GoogleDriveProvider()

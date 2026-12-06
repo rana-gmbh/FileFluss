@@ -701,12 +701,6 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         FileListNameColumn.resizeNameColumn(in: tableView, nameColumnID: .cloudNameColumn, floor: floor)
     }
 
-    private static let dateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
 
     // MARK: - Data Source
 
