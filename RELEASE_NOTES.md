@@ -1,6 +1,6 @@
 # FileFluss 1.7.1
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **You can now pick single items from the keyboard,** the way Insert works in Total Commander. **And Tools → Find Duplicates… finds the copies of your files** across your cloud services and folders.
+**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **You can now pick single items from the keyboard,** the way Insert works in Total Commander. **Tools → Find Duplicates… finds the copies of your files** across your cloud services and folders. **And FileFluss now speaks French and Spanish.**
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
@@ -92,6 +92,14 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **Sort the groups** by size, largest or smallest first, by the space the extra copies take, or by the number of copies. **Show** hides groups below 1 MB, 10 MB, 100 MB or 1 GB, and **Show likely duplicates** can be turned off.
 - **For each copy:** Reveal in Panel opens its folder with the file selected; files on your computer can also be opened directly. **Delete…** asks first, and for a likely duplicate it reminds you that the contents weren't compared. A file on your computer goes to the Trash (the Recycle Bin on Windows); a file in a cloud account is deleted there. FileFluss checks first that the file hasn't changed since the scan, and the last copy of a group is never offered for deletion.
 - **Placeholders aren't downloaded.** Files that iCloud Drive or OneDrive keep only in the cloud are listed, but not read.
+
+## French and Spanish
+
+**FileFluss is now available in French and Spanish,** on the Mac and on Windows, next to English, German and Simplified and Traditional Chinese.
+
+- **Pick it in Settings → General → Language.** The window switches at once; on the Mac, the menu bar follows after a relaunch.
+- **System Default picks it by itself** when French or Spanish is your system language.
+- **The Windows installer speaks both languages too.**
 
 ## Fixed
 

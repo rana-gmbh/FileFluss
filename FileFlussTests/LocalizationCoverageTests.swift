@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import FileFluss
 
-/// Keeps the four translations in step with the strings the app actually
+/// Keeps the translations in step with the strings the app actually
 /// asks for.
 ///
 /// A sweep found 112 strings that went through `L10n` or `LText` but existed
@@ -14,7 +14,7 @@ import Foundation
 @Suite("Localization coverage")
 struct LocalizationCoverageTests {
 
-    private static let languages = ["en", "de", "zh-Hans", "zh-Hant"]
+    private static let languages = ["en", "de", "fr", "es", "zh-Hans", "zh-Hant"]
 
     /// The repository, found from this file rather than from a bundle: the
     /// point is to read the sources, not what was compiled.

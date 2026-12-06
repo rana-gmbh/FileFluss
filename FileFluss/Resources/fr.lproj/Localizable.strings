@@ -1,0 +1,1560 @@
+/* FileFluss — app UI strings (French). Keys are the English source text. */
+
+/* Language picker (Settings → General) */
+"Language" = "Langue";
+"System Default" = "Valeur par défaut du système";
+"System Default follows the language selected in macOS." = "« Valeur par défaut du système » suit la langue sélectionnée dans macOS.";
+"Relaunch" = "Relancer";
+
+/* Window titles */
+"FileFluss Settings" = "Réglages de FileFluss";
+"Search" = "Rechercher";
+"Compare Folders" = "Comparer des dossiers";
+"FileFluss Help" = "Aide FileFluss";
+
+/* Settings tabs */
+"General" = "Général";
+"Cloud Accounts" = "Comptes cloud";
+"Storage" = "Stockage";
+"Index Status" = "État de l’index";
+"Keyboard Map" = "Raccourcis clavier";
+
+/* Settings → General */
+"Show hidden files by default" = "Afficher les fichiers masqués par défaut";
+"Confirm before deleting" = "Demander confirmation avant de supprimer";
+"Show \"Add Cloud Account\" in sidebars" = "Afficher « Ajouter un compte cloud » dans les barres latérales";
+"Allow removing cloud accounts from sidebar context menu" = "Autoriser la suppression de comptes cloud depuis le menu contextuel de la barre latérale";
+"Check available space before copy or move" = "Vérifier l’espace disponible avant de copier ou déplacer";
+"Warns before a transfer that would exceed the destination's storage quota or free disk space. Calculating sizes can add a noticeable delay, so this is off by default for faster file operations." = "Avertit avant un transfert qui dépasserait le quota de stockage de la destination ou l’espace disque libre. Le calcul des tailles peut entraîner un délai notable ; cette option est donc désactivée par défaut pour accélérer les opérations sur les fichiers.";
+"Show Welcome Screen Again" = "Afficher à nouveau l’écran de bienvenue";
+
+/* Toolbar */
+"Search all sources (⌘F)" = "Rechercher dans toutes les sources (⌘F)";
+"Refresh" = "Actualiser";
+"Refresh both panels" = "Actualiser les deux panneaux";
+"Hidden Files" = "Fichiers masqués";
+"Show hidden files" = "Afficher les fichiers masqués";
+"Copy Mode" = "Mode copie";
+"Force all drag & drop operations to copy (skips the Move/Copy prompt)" = "Forcer la copie pour toutes les opérations de glisser-déposer (ignore la question Déplacer/Copier)";
+"Move Mode" = "Mode déplacement";
+"Force all drag & drop operations to move (skips the Move/Copy prompt)" = "Forcer le déplacement pour toutes les opérations de glisser-déposer (ignore la question Déplacer/Copier)";
+"Sync" = "Synchroniser";
+"It's not possible to sync with an offline folder." = "Impossible de synchroniser avec un dossier hors ligne.";
+"Sync left and right panels" = "Synchroniser les panneaux gauche et droit";
+"Compare" = "Comparer";
+"Single Pane" = "Panneau unique";
+"Show a single pane (hides the second panel)" = "Afficher un seul panneau (masque le second panneau)";
+"Compare the two folders side by side" = "Comparer les deux dossiers côte à côte";
+"Filter visible items…" = "Filtrer les éléments visibles…";
+"Clear filter" = "Effacer le filtre";
+"Close filter (Esc)" = "Fermer le filtre (Esc)";
+
+/* About */
+"Version %@" = "Version %@";
+"Release Notes ↗" = "Notes de version ↗";
+"Made by Rana GmbH" = "Créé par Rana GmbH";
+"If you want to support this project," = "Si vous souhaitez soutenir ce projet,";
+"please consider to " = "pensez à ";
+"Buy me a coffee ↗" = "m’offrir un café ↗";
+"Released under the" = "Publié sous la";
+"Check for Updates" = "Rechercher des mises à jour";
+"Download" = "Télécharger";
+"Try Again" = "Réessayer";
+
+/* Welcome / onboarding */
+"Continue without granting Full Disk Access" = "Continuer sans accorder l’accès complet au disque";
+"Done, Don't Relaunch" = "Terminé, ne pas relancer";
+"Quit & Relaunch" = "Quitter et relancer";
+"Open System Settings…" = "Ouvrir Réglages Système…";
+"Welcome to FileFluss" = "Bienvenue dans FileFluss";
+"A few seconds of setup will make FileFluss feel instant." = "Quelques secondes de configuration suffisent pour que FileFluss réagisse instantanément.";
+"Grant Full Disk Access (recommended)" = "Accorder l’accès complet au disque (recommandé)";
+"FileFluss can browse every folder instantly, with no per-folder permission prompts." = "FileFluss peut parcourir chaque dossier instantanément, sans demande d’autorisation pour chaque dossier.";
+"Or continue without it" = "Ou continuer sans";
+"macOS will ask once per protected folder (Desktop, Documents, Downloads, …). The first open of each may take a few seconds — but only the first time." = "macOS demandera une fois par dossier protégé (Bureau, Documents, Téléchargements, …). La première ouverture de chacun peut prendre quelques secondes, mais seulement la première fois.";
+"Add FileFluss to Full Disk Access" = "Ajouter FileFluss à l’accès complet au disque";
+"System Settings is now open. Drag the FileFluss icon below into the **Full Disk Access** list — then click **Quit & Relaunch** so the new permission takes effect." = "Réglages Système est maintenant ouvert. Faites glisser l’icône FileFluss ci-dessous dans la liste **Accès complet au disque**, puis cliquez sur **Quitter et relancer** pour que la nouvelle autorisation prenne effet.";
+"Or click the **+** button in System Settings and pick FileFluss from your Applications folder." = "Ou cliquez sur le bouton **+** dans Réglages Système et choisissez FileFluss dans votre dossier Applications.";
+"Drag into the Full Disk Access list" = "Faire glisser dans la liste Accès complet au disque";
+"Drag me into the list" = "Faites-moi glisser dans la liste";
+
+/* Menu bar */
+"New Folder" = "Nouveau dossier";
+"Rename" = "Renommer";
+"Rename…" = "Renommer…";
+"Rename Account" = "Renommer le compte";
+"Open cloud accounts settings" = "Ouvrir les réglages des comptes cloud";
+"Duplicate" = "Dupliquer";
+"Get Info" = "Lire les informations";
+"Copy to Other Panel" = "Copier vers l’autre panneau";
+"Move to Other Panel" = "Déplacer vers l’autre panneau";
+"Copy Path" = "Copier le chemin";
+"Move to Trash" = "Placer dans la corbeille";
+"Delete Immediately?" = "Supprimer immédiatement ?";
+"Delete Permanently" = "Supprimer définitivement";
+"\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "« %@ » ne peut pas être placé dans la corbeille, car son volume n’en possède pas. Le supprimer définitivement ? Cette action est irréversible.";
+"%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d éléments ne peuvent pas être placés dans la corbeille, car leur volume n’en possède pas. Les supprimer définitivement ? Cette action est irréversible.";
+"Cut" = "Couper";
+"Copy" = "Copier";
+"Paste" = "Coller";
+"Select All" = "Tout sélectionner";
+"Deselect All" = "Tout désélectionner";
+"Invert Selection" = "Inverser la sélection";
+"Toggle Selection" = "Basculer la sélection";
+"Search…" = "Rechercher…";
+"Quick Filter…" = "Filtre rapide…";
+"Go" = "Aller";
+"Open Folder" = "Ouvrir le dossier";
+"Parent Directory" = "Dossier parent";
+"Back" = "Précédent";
+"Forward" = "Suivant";
+"Open in Other Panel" = "Ouvrir dans l’autre panneau";
+"Target → Source" = "Cible → Source";
+"Go to Folder…" = "Aller au dossier…";
+"Jump to Root" = "Aller à la racine";
+"Toggle Active Panel" = "Changer de panneau actif";
+"Refresh Both Panels" = "Actualiser les deux panneaux";
+"Refresh Active Panel" = "Actualiser le panneau actif";
+"Sort by Name" = "Trier par nom";
+"Sort by Date" = "Trier par date";
+"Sort by Size" = "Trier par taille";
+"Sort by Kind" = "Trier par type";
+"Toggle Hidden Files" = "Afficher/masquer les fichiers masqués";
+"Show Status Bar" = "Afficher la barre d’état";
+"Hide File Extensions" = "Masquer les extensions de fichier";
+"Increase Row Size" = "Augmenter la hauteur des lignes";
+"Decrease Row Size" = "Réduire la hauteur des lignes";
+"Tools" = "Outils";
+"Sync Left and Right Panels…" = "Synchroniser les panneaux gauche et droit…";
+"Swap Panels" = "Permuter les panneaux";
+"Index Current Source" = "Indexer la source actuelle";
+"About FileFluss" = "À propos de FileFluss";
+"FileFluss Homepage" = "Site web de FileFluss";
+"Check for Updates…" = "Rechercher des mises à jour…";
+"GitHub Repository" = "Dépôt GitHub";
+"Support the FileFluss Project" = "Soutenir le projet FileFluss";
+"Run Version Test…" = "Lancer le test de version…";
+"Settings…" = "Réglages…";
+
+/* Offline source view + table columns */
+"Offline Source" = "Source hors ligne";
+"Never indexed" = "Jamais indexée";
+"Indexed today" = "Indexée aujourd’hui";
+"Indexed 1 day ago" = "Indexée il y a 1 jour";
+"Indexed %d days ago" = "Indexée il y a %d jours";
+"Offline view — %@" = "Vue hors ligne — %@";
+"Read only" = "Lecture seule";
+"Go back" = "Revenir";
+"No indexed contents" = "Aucun contenu indexé";
+"Re-index this source while it's online to populate offline contents." = "Réindexez cette source pendant qu’elle est en ligne pour remplir le contenu hors ligne.";
+"Name" = "Nom";
+"Size" = "Taille";
+"Modified" = "Modifié";
+
+/* Language relaunch prompt */
+"The menu bar and window titles change after relaunching FileFluss." = "La barre des menus et les titres des fenêtres changent après la relance de FileFluss.";
+"Relaunch to finish switching the language?" = "Relancer pour terminer le changement de langue ?";
+"Relaunch Now" = "Relancer maintenant";
+"Later" = "Plus tard";
+"The app window updated immediately. The menu bar and window titles switch after FileFluss relaunches." = "La fenêtre de l’app a été mise à jour immédiatement. La barre des menus et les titres des fenêtres changeront après la relance de FileFluss.";
+
+/* Help (FileFluss Help window) */
+"Overview" = "Vue d’ensemble";
+"Two‑Panel Layout" = "Disposition à deux panneaux";
+"Adding Cloud Accounts" = "Ajouter des comptes cloud";
+"Copying and Moving Files" = "Copier et déplacer des fichiers";
+"Copy Mode and Move Mode" = "Mode copie et mode déplacement";
+"Sync" = "Synchroniser";
+"Compare Folders" = "Comparer des dossiers";
+"Search" = "Rechercher";
+"Opening Files" = "Ouvrir des fichiers";
+"FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss est un gestionnaire de fichiers à deux panneaux pour macOS qui vous permet de travailler côte à côte avec des dossiers locaux et plusieurs comptes de stockage cloud. Il s’articule autour d’un panneau gauche et d’un panneau droit : copiez, déplacez, synchronisez et comparez des fichiers entre eux en quelques clics.";
+"At a glance" = "En bref";
+"**Two independent panels**, each can show a local folder or a connected cloud account." = "**Deux panneaux indépendants**, chacun pouvant afficher un dossier local ou un compte cloud connecté.";
+"**Drag & drop** between panels to copy or move files." = "**Glisser-déposer** entre les panneaux pour copier ou déplacer des fichiers.";
+"**Sync** to make the two sides match (mirror, newer, or additive)." = "**Synchroniser** pour rendre les deux côtés identiques (miroir, plus récents ou ajout).";
+"**Compare** to see which files differ, are missing, or match between the two sides." = "**Comparer** pour voir quels fichiers diffèrent, manquent ou sont identiques entre les deux côtés.";
+"**Search** across local files and every connected cloud account at once." = "**Rechercher** dans les fichiers locaux et tous les comptes cloud connectés à la fois.";
+"Toolbar" = "Barre d’outils";
+"**Search** (⌘F) — open the search window." = "**Rechercher** (⌘F) — ouvre la fenêtre de recherche.";
+"**Sync** — open the Sync planner." = "**Synchroniser** — ouvre le planificateur de synchronisation.";
+"**Compare** — open the Compare Folders window." = "**Comparer** — ouvre la fenêtre Comparer des dossiers.";
+"**Refresh** — reload both panels." = "**Actualiser** — recharge les deux panneaux.";
+"**Hidden Files** — toggle showing dotfiles in the active panel." = "**Fichiers masqués** — affiche ou masque les fichiers commençant par un point dans le panneau actif.";
+"**Copy Mode** / **Move Mode** — force every drag & drop to that operation." = "**Mode copie** / **Mode déplacement** — impose cette opération à chaque glisser-déposer.";
+"Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "Cliquez avec le bouton droit sur la barre d’outils et choisissez *Personnaliser la barre d’outils…* pour réorganiser ou masquer des boutons.";
+"FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active." = "FileFluss affiche un panneau gauche et un panneau droit. Le panneau actif est signalé par une fine ligne de couleur d’accentuation en haut ; la plupart des actions (boutons de la barre d’outils, raccourcis clavier, cible de la recherche) s’appliquent au panneau actif.";
+"Switching panels" = "Changer de panneau";
+"Click anywhere inside a panel to make it active." = "Cliquez n’importe où dans un panneau pour l’activer.";
+"The sidebar of each panel is independent — choose a different favourite, location, or cloud account on each side." = "La barre latérale de chaque panneau est indépendante : choisissez un favori, un emplacement ou un compte cloud différent de chaque côté.";
+"The path bar" = "La barre du chemin";
+"The breadcrumb at the top of each panel shows the current folder path. Click any segment to navigate up." = "Le fil d’Ariane en haut de chaque panneau affiche le chemin du dossier actuel. Cliquez sur un segment pour remonter.";
+"You can drop files onto a path‑bar segment to move/copy them into that folder." = "Vous pouvez déposer des fichiers sur un segment de la barre du chemin pour les déplacer ou les copier dans ce dossier.";
+"Cloud accounts on both sides" = "Comptes cloud des deux côtés";
+"If you open the same cloud account in both panels (e.g. kDrive on the left and on the right), the two panels behave **independently**: you can browse to different folders on each side and drag between them." = "Si vous ouvrez le même compte cloud dans les deux panneaux (par exemple kDrive à gauche et à droite), les deux panneaux fonctionnent **indépendamment** : vous pouvez parcourir des dossiers différents de chaque côté et faire glisser des éléments de l’un à l’autre.";
+"Dragging a file from the same cloud account on the left to a folder on the right does an **in‑cloud** move/copy — the data stays on the server, no re‑upload." = "Faire glisser un fichier du même compte cloud depuis la gauche vers un dossier à droite effectue un déplacement ou une copie **dans le cloud** : les données restent sur le serveur, sans nouvel envoi.";
+"Cloud accounts are connected once and then appear in the sidebar of both panels." = "Les comptes cloud sont connectés une seule fois, puis apparaissent dans la barre latérale des deux panneaux.";
+"Add an account" = "Ajouter un compte";
+"Open **Settings → Cloud Accounts** (⌘,)." = "Ouvrez **Réglages → Comptes cloud** (⌘,).";
+"Click **Add Cloud Account** and pick the provider (kDrive, pCloud, OneDrive, Google Drive, Dropbox, MEGA, Koofr, NextCloud, WebDAV, SFTP, GMX Cloud, WordPress, …)." = "Cliquez sur **Ajouter un compte cloud** et choisissez le fournisseur (kDrive, pCloud, OneDrive, Google Drive, Dropbox, MEGA, Koofr, NextCloud, WebDAV, SFTP, GMX Cloud, WordPress, …).";
+"Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "Connectez-vous via le processus d’authentification du fournisseur. FileFluss stocke les jetons en toute sécurité dans votre trousseau macOS.";
+"The new account immediately appears in both panels' sidebars." = "Le nouveau compte apparaît immédiatement dans les barres latérales des deux panneaux.";
+"Use an account" = "Utiliser un compte";
+"Click the account in either sidebar to load it in that panel." = "Cliquez sur le compte dans l’une des barres latérales pour le charger dans ce panneau.";
+"Navigate folders the same way as local — double‑click to enter, or click breadcrumbs to go back up." = "Parcourez les dossiers comme en local : double-cliquez pour ouvrir un dossier, ou cliquez sur le fil d’Ariane pour remonter.";
+"Remove an account" = "Supprimer un compte";
+"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "Dans **Réglages → Comptes cloud**, cliquez sur l’icône de corbeille à côté du compte.";
+"FileFluss disconnects the account, removes the cached login, and clears its panels." = "FileFluss déconnecte le compte, supprime les identifiants en cache et vide ses panneaux.";
+"Some providers expose a sandboxed root (e.g. WordPress' media library). Behaviour like *create folder* may be unavailable for those providers — FileFluss greys out the actions that don't apply." = "Certains fournisseurs exposent une racine isolée (par exemple la médiathèque de WordPress). Des fonctions comme *créer un dossier* peuvent ne pas être disponibles chez ces fournisseurs ; FileFluss grise alors les actions qui ne s’appliquent pas.";
+"There are several ways to move or copy files between the two panels:" = "Il existe plusieurs façons de déplacer ou de copier des fichiers entre les deux panneaux :";
+"Drag & drop" = "Glisser-déposer";
+"Drag selected files from one panel and drop them on the other." = "Faites glisser les fichiers sélectionnés depuis un panneau et déposez-les dans l’autre.";
+"By default a prompt appears asking *Move or Copy?*." = "Par défaut, une fenêtre vous demande *Déplacer ou copier ?*.";
+"Drop directly onto a folder row to land inside that folder, or onto the table background to drop into the panel's current directory." = "Déposez directement sur la ligne d’un dossier pour placer les éléments dans ce dossier, ou sur le fond du tableau pour les placer dans le dossier actuel du panneau.";
+"You can also drop onto a breadcrumb in the path bar to land in that ancestor folder." = "Vous pouvez aussi déposer sur un segment du fil d’Ariane dans la barre du chemin pour placer les éléments dans ce dossier parent.";
+"Right‑click" = "Clic droit";
+"Select files, right‑click, and choose **Copy to Other Panel** or **Move to Other Panel**." = "Sélectionnez des fichiers, cliquez avec le bouton droit et choisissez **Copier vers l’autre panneau** ou **Déplacer vers l’autre panneau**.";
+"Same effect as drag & drop, but no prompt — the action is taken immediately." = "Même effet que le glisser-déposer, mais sans question : l’action est effectuée immédiatement.";
+"Conflicts" = "Conflits";
+"If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "Si un fichier du même nom existe déjà à la destination, FileFluss vous demande comment résoudre le conflit (remplacer, conserver les deux, ignorer).";
+"If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "Si la question *Déplacer ou copier ?* vous semble répétitive, activez **Mode copie** ou **Mode déplacement** dans la barre d’outils (voir la section suivante).";
+"**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**Mode copie** et **Mode déplacement** sont deux boutons bascules de la barre d’outils qui changent la façon dont chaque glisser-déposer est interprété.";
+"Copy Mode" = "Mode copie";
+"When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "Lorsqu’il est actif, chaque dépôt est automatiquement une **copie** : la question *Déplacer ou copier ?* est ignorée.";
+"Useful when you're duplicating a lot of files between folders or panels." = "Pratique lorsque vous dupliquez de nombreux fichiers entre des dossiers ou des panneaux.";
+"Move Mode" = "Mode déplacement";
+"When active, every drop is automatically a **move** — files are removed from the source." = "Lorsqu’il est actif, chaque dépôt est automatiquement un **déplacement** : les fichiers sont supprimés de la source.";
+"Useful when re‑organising a folder." = "Pratique pour réorganiser un dossier.";
+"Important" = "Important";
+"The two toggles are **mutually exclusive** — turning one on turns the other off." = "Les deux boutons bascules sont **mutuellement exclusifs** : activer l’un désactive l’autre.";
+"Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions." = "Les deux sont désactivés à chaque relance de FileFluss, afin qu’un *Mode déplacement* resté actif par erreur ne puisse pas détruire des fichiers à votre insu d’une session à l’autre.";
+"When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." = "Si aucun mode n’est actif, FileFluss revient à la question habituelle *Déplacer ou copier ?*.";
+"**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." = "**Synchroniser** rend le dossier de destination identique au dossier source selon la règle choisie. Utilisez cette fonction pour des réplications ponctuelles entre le local et le cloud, ou entre deux comptes cloud.";
+"Run a sync" = "Lancer une synchronisation";
+"Open one folder on the left and one on the right." = "Ouvrez un dossier à gauche et un autre à droite.";
+"Click **Sync** in the toolbar." = "Cliquez sur **Synchroniser** dans la barre d’outils.";
+"Choose the **direction** (Left → Right or Right → Left)." = "Choisissez le **sens** (Gauche → Droite ou Droite → Gauche).";
+"Choose the **mode** (see below)." = "Choisissez le **mode** (voir ci-dessous).";
+"FileFluss enumerates both sides and shows a plan: how many files will be added, replaced, deleted, and how many bytes will be transferred. Click **Start Sync**." = "FileFluss analyse les deux côtés et affiche un plan : combien de fichiers seront ajoutés, remplacés ou supprimés, et combien d’octets seront transférés. Cliquez sur **Lancer la synchronisation**.";
+"Modes" = "Modes";
+"**Newer** — copy files from the source whose modification date is newer than the destination's. Existing files only get replaced if they're truly newer." = "**Plus récents** — copie les fichiers de la source dont la date de modification est plus récente que celle de la destination. Les fichiers existants ne sont remplacés que s’ils sont réellement plus récents.";
+"**Mirror** — make the destination an exact copy of the source. **Files at the destination that are not on the source are deleted.** This is destructive — FileFluss requires explicit confirmation." = "**Miroir** — fait de la destination une copie exacte de la source. **Les fichiers de la destination absents de la source sont supprimés.** Cette opération est destructive : FileFluss exige une confirmation explicite.";
+"**Additive** — only copy files that are missing on the destination. If a file already exists, the source is added next to it with a unique name. Nothing is overwritten or deleted." = "**Ajout** — copie uniquement les fichiers absents de la destination. Si un fichier existe déjà, le fichier source est ajouté à côté sous un nom unique. Rien n’est écrasé ni supprimé.";
+"During sync, if a file with the same name exists on both sides but neither mode handles it cleanly, FileFluss asks per‑file how to resolve." = "Pendant la synchronisation, si un fichier du même nom existe des deux côtés sans qu’aucun mode ne le traite proprement, FileFluss vous demande, fichier par fichier, comment résoudre le conflit.";
+"Sync runs in the background — you can keep working in either panel while it transfers. Progress shows in the destination panel's sidebar; click it to see details." = "La synchronisation s’exécute en arrière-plan : vous pouvez continuer à travailler dans les deux panneaux pendant le transfert. La progression s’affiche dans la barre latérale du panneau de destination ; cliquez dessus pour voir les détails.";
+"**Compare** shows you the differences between the two panels' folders without changing anything." = "**Comparer** vous montre les différences entre les dossiers des deux panneaux sans rien modifier.";
+"Run a comparison" = "Lancer une comparaison";
+"Click **Compare** in the toolbar." = "Cliquez sur **Comparer** dans la barre d’outils.";
+"FileFluss enumerates both sides recursively and opens a window with the result." = "FileFluss analyse les deux côtés de manière récursive et ouvre une fenêtre avec le résultat.";
+"Reading the result" = "Lire le résultat";
+"**Different** (red ⚠) — file exists on both sides but its size (or modification date, if enabled) differs." = "**Différent** (⚠ rouge) — le fichier existe des deux côtés, mais sa taille (ou sa date de modification, si l’option est activée) diffère.";
+"**Only on Left** (← blue) — file exists only in the left folder." = "**Uniquement à gauche** (← bleu) — le fichier n’existe que dans le dossier de gauche.";
+"**Only on Right** (→ orange) — file exists only in the right folder." = "**Uniquement à droite** (→ orange) — le fichier n’existe que dans le dossier de droite.";
+"**Identical** (✓ green) — file matches on both sides." = "**Identique** (✓ vert) — le fichier est identique des deux côtés.";
+"Folders are **collapsible** — click the disclosure arrow to expand and see what's inside. The folder header shows aggregate counts for the active filter." = "Les dossiers sont **repliables** : cliquez sur le triangle d’affichage pour les développer et voir leur contenu. L’en-tête du dossier affiche les totaux pour le filtre actif.";
+"Use the **filter chips** at the top to narrow to one status, e.g. show only differences." = "Utilisez les **pastilles de filtre** en haut pour vous limiter à un seul état, par exemple pour n’afficher que les différences.";
+"Compare Date" = "Comparer la date";
+"Off by default — only file size is compared." = "Désactivé par défaut : seule la taille des fichiers est comparée.";
+"When on, files with the same size but a different modification date count as **Different**, and each row shows both modify and create timestamps along with a *Left newer* / *Right newer* badge." = "Lorsque cette option est activée, les fichiers de même taille mais avec une date de modification différente sont considérés comme **Différents**, et chaque ligne affiche les dates de modification et de création ainsi qu’un badge *Gauche plus récent* / *Droite plus récent*.";
+"Compare Again" = "Comparer à nouveau";
+"The comparison only re‑runs when you click **Compare** in the toolbar or **Compare Again** in the window — browsing folders while the window is open does not trigger a fresh scan." = "La comparaison n’est relancée que lorsque vous cliquez sur **Comparer** dans la barre d’outils ou sur **Comparer à nouveau** dans la fenêtre ; parcourir des dossiers pendant que la fenêtre est ouverte ne déclenche pas de nouvelle analyse.";
+"The compare window stays open and is **movable** — drag it aside to see both panels behind it." = "La fenêtre de comparaison reste ouverte et est **déplaçable** : faites-la glisser sur le côté pour voir les deux panneaux derrière elle.";
+"**Search** queries the active local panel and every connected cloud account simultaneously." = "**Rechercher** interroge simultanément le panneau local actif et tous les comptes cloud connectés.";
+"Run a search" = "Lancer une recherche";
+"Click **Search** in the toolbar, or press **⌘F**." = "Cliquez sur **Rechercher** dans la barre d’outils, ou appuyez sur **⌘F**.";
+"Type a query — results stream in as each source responds." = "Saisissez une requête : les résultats s’affichent au fur et à mesure que chaque source répond.";
+"Filter by source using the chips below the search field." = "Filtrez par source à l’aide des pastilles sous le champ de recherche.";
+"Acting on results" = "Agir sur les résultats";
+"**Double‑click** a result to load its parent folder in the active panel." = "**Double-cliquez** sur un résultat pour charger son dossier parent dans le panneau actif.";
+"**Right‑click** to choose **Open in Left Panel** or **Open in Right Panel** explicitly." = "**Cliquez avec le bouton droit** pour choisir explicitement **Ouvrir dans le panneau gauche** ou **Ouvrir dans le panneau droit**.";
+"The search window stays open after picking a result, so you can pick more." = "La fenêtre de recherche reste ouverte après le choix d’un résultat, pour que vous puissiez en choisir d’autres.";
+"Closing" = "Fermeture";
+"Click the round X close button, press **Esc**, or click the red traffic‑light button." = "Cliquez sur le bouton de fermeture rond en forme de X, appuyez sur **Esc**, ou cliquez sur le bouton rouge de la fenêtre.";
+"The search window is movable and resizable — its size is remembered across launches." = "La fenêtre de recherche est déplaçable et redimensionnable ; sa taille est conservée d’un lancement à l’autre.";
+"Files on local panels and on cloud accounts open the same way." = "Les fichiers des panneaux locaux et des comptes cloud s’ouvrent de la même façon.";
+"Open in the default app" = "Ouvrir dans l’app par défaut";
+"**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**Double-cliquez** sur n’importe quel fichier. Les documents Word s’ouvrent dans Word, les PDF dans Aperçu, les images dans votre visionneuse d’images, etc.";
+"Cloud files are downloaded to a temporary cache the first time, so reopening the same file is instant." = "Les fichiers cloud sont téléchargés dans un cache temporaire la première fois ; rouvrir le même fichier est donc instantané.";
+"Edits made in the local app are **not** synced back to the cloud automatically — use Sync or drag the modified file back if you want it uploaded." = "Les modifications effectuées dans l’app locale ne sont **pas** synchronisées automatiquement vers le cloud : utilisez Synchroniser ou faites glisser le fichier modifié pour le renvoyer si vous voulez l’envoyer.";
+"Quick Look" = "Coup d’œil";
+"Select a file and press **Space** to preview it without opening it." = "Sélectionnez un fichier et appuyez sur la **barre d’espace** pour le prévisualiser sans l’ouvrir.";
+"File icons" = "Icônes des fichiers";
+"Local images and PDFs show a real preview thumbnail of the file content." = "Les images et PDF locaux affichent une véritable vignette d’aperçu du contenu du fichier.";
+"Cloud files show a colourful generic icon based on the file extension." = "Les fichiers cloud affichent une icône générique colorée selon l’extension du fichier.";
+
+/* File list panel (dialogs + status) */
+"Move or Copy?" = "Déplacer ou copier ?";
+"Copy Here" = "Copier ici";
+"Move Here" = "Déplacer ici";
+"Cancel" = "Annuler";
+"What would you like to do with \"%@\" in \"%@\"?" = "Que voulez-vous faire de « %@ » dans « %@ » ?";
+"What would you like to do with %d items in \"%@\"?" = "Que voulez-vous faire de %d éléments dans « %@ » ?";
+"Are you sure you want to move \"%@\" to the Trash?" = "Voulez-vous vraiment placer « %@ » dans la corbeille ?";
+"Are you sure you want to move %d items to the Trash?" = "Voulez-vous vraiment placer %d éléments dans la corbeille ?";
+"Folder name" = "Nom du dossier";
+"Create" = "Créer";
+"%d files, %d folders — %@" = "%d fichiers, %d dossiers — %@";
+"Selected: %d items, calculating…" = "Sélection : %d éléments, calcul en cours…";
+"Selected: %d items, %@" = "Sélection : %d éléments, %@";
+"No Files" = "Aucun fichier";
+"This folder is empty" = "Ce dossier est vide";
+
+/* Cloud file panel */
+"Delete from Cloud" = "Supprimer du cloud";
+"Delete" = "Supprimer";
+"Are you sure you want to delete \"%@\" from %@?" = "Voulez-vous vraiment supprimer « %@ » de %@ ?";
+"Are you sure you want to delete %d items from %@?" = "Voulez-vous vraiment supprimer %d éléments de %@ ?";
+"Loading..." = "Chargement…";
+"Sign-In Required" = "Connexion requise";
+"Error" = "Erreur";
+"Sign In Again" = "Se reconnecter";
+"Open Settings…" = "Ouvrir les réglages…";
+"iCloud Drive isn't available. Check that this Mac is signed in to iCloud with iCloud Drive turned on." = "iCloud Drive n’est pas disponible. Vérifiez que ce Mac est connecté à iCloud et qu’iCloud Drive est activé.";
+"FileFluss couldn't use the saved sign-in for this account. Reconnect it to see your files again." = "FileFluss n’a pas pu utiliser les identifiants enregistrés pour ce compte. Reconnectez-le pour voir à nouveau vos fichiers.";
+"Reconnect…" = "Reconnecter…";
+"Open iCloud Settings…" = "Ouvrir les réglages iCloud…";
+"Your browser opens so you can sign in to %@ again." = "Votre navigateur s’ouvre pour que vous puissiez vous reconnecter à %@.";
+"Enter your %@ sign-in details again. Nothing else about the account changes." = "Saisissez à nouveau vos identifiants %@. Rien d’autre ne change pour ce compte.";
+"%@ can't be signed in again from here. Remove the account in Settings and add it again." = "Impossible de se reconnecter à %@ depuis ici. Supprimez le compte dans les Réglages, puis ajoutez-le à nouveau.";
+"Could not download file" = "Impossible de télécharger le fichier";
+"Empty Folder" = "Dossier vide";
+"This cloud folder is empty" = "Ce dossier cloud est vide";
+
+/* Context menu + table columns */
+"Date Modified" = "Date de modification";
+"Date Created" = "Date de création";
+"Kind" = "Type";
+"Copy to %@ Panel" = "Copier vers le panneau %@";
+"Move to %@ Panel" = "Déplacer vers le panneau %@";
+"Add to Favorites" = "Ajouter aux favoris";
+"Calculate Folder Size" = "Calculer la taille du dossier";
+"Auto Resize" = "Redimensionnement automatique";
+"Left" = "Gauche";
+"Right" = "Droite";
+
+/* Sidebar */
+"Calculating…" = "Calcul en cours…";
+"Change Icon" = "Changer l’icône";
+"%@ Logo" = "Logo %@";
+"Remove from Favorites" = "Retirer des favoris";
+"Favorites" = "Favoris";
+"Drives" = "Disques";
+"Rename..." = "Renommer…";
+"Remove from FileFluss…" = "Retirer de FileFluss…";
+"Add Cloud Account…" = "Ajouter un compte cloud…";
+"Transfers" = "Transferts";
+"Folder Sizes" = "Tailles des dossiers";
+"Rename Favorite" = "Renommer le favori";
+"Enter a new name for this favorite." = "Saisissez un nouveau nom pour ce favori.";
+"Rename Cloud Account" = "Renommer le compte cloud";
+"Enter a new name for this cloud account." = "Saisissez un nouveau nom pour ce compte cloud.";
+"Remove" = "Retirer";
+"This disconnects %@ from FileFluss. Files in the cloud aren't deleted." = "Cette action déconnecte %@ de FileFluss. Les fichiers dans le cloud ne sont pas supprimés.";
+"Could not mount in Finder" = "Impossible de monter dans le Finder";
+"OK" = "OK";
+"Indexed %@" = "Indexé %@";
+"Not indexed yet" = "Pas encore indexé";
+"Cancel Indexing" = "Annuler l’indexation";
+"Remove Offline Index" = "Supprimer l’index hors ligne";
+"Forget Drive" = "Oublier le disque";
+"Reveal in Finder" = "Afficher dans le Finder";
+"Open this account as a drive in Finder" = "Ouvrir ce compte comme disque dans le Finder";
+"Go Online" = "Passer en ligne";
+"Go Offline" = "Passer hors ligne";
+"Browse and search this account's last-indexed contents without contacting the server." = "Parcourez et recherchez le dernier contenu indexé de ce compte sans contacter le serveur.";
+"Index this account for offline use first." = "Indexez d’abord ce compte pour une utilisation hors ligne.";
+"Not fully indexed yet" = "Pas encore entièrement indexé";
+"Offline" = "Hors ligne";
+"Details" = "Détails";
+"Cancel this transfer" = "Annuler ce transfert";
+"Cancel Transfer" = "Annuler le transfert";
+"Keep Running" = "Continuer";
+"Files already transferred will remain. Any partial file currently in flight will be discarded." = "Les fichiers déjà transférés seront conservés. Tout fichier partiellement transféré en cours sera abandonné.";
+"Transfer Details" = "Détails du transfert";
+"%d succeeded" = "%d réussis";
+"%d failed" = "%d échoués";
+"%d skipped" = "%d ignorés";
+"Items (%d)" = "Éléments (%d)";
+"just now" = "à l’instant";
+"today" = "aujourd’hui";
+"yesterday" = "hier";
+"%d days ago" = "il y a %d jours";
+"%@ · %@ files" = "%@ · %@ fichiers";
+
+/* Sync planner */
+"No folder open" = "Aucun dossier ouvert";
+"Direction" = "Sens";
+"Left → Right" = "Gauche → Droite";
+"Left ← Right" = "Gauche ← Droite";
+"Mode" = "Mode";
+"I understand files on the destination will be deleted." = "Je comprends que des fichiers seront supprimés à la destination.";
+"Plan" = "Plan";
+"Calculate" = "Calculer";
+"Files to add:" = "Fichiers à ajouter :";
+"Files to replace:" = "Fichiers à remplacer :";
+"Files to delete:" = "Fichiers à supprimer :";
+"Folders to add:" = "Dossiers à ajouter :";
+"Folders to delete:" = "Dossiers à supprimer :";
+"Download:" = "Téléchargement :";
+"Upload:" = "Envoi :";
+"Transfer:" = "Transfert :";
+"Available:" = "Disponible :";
+"After sync:" = "Après la synchronisation :";
+"This sync would exceed the available space at the destination." = "Cette synchronisation dépasserait l’espace disponible à la destination.";
+"Press Calculate to compute how many files will be added, replaced, or deleted." = "Cliquez sur Calculer pour déterminer combien de fichiers seront ajoutés, remplacés ou supprimés.";
+"Start Sync" = "Lancer la synchronisation";
+"Mirror (replace all)" = "Miroir (tout remplacer)";
+"Update newer files" = "Mettre à jour les fichiers plus récents";
+"Add only (keep both on conflict)" = "Ajouter uniquement (conserver les deux en cas de conflit)";
+"Destination will match source exactly. Extra files on the destination will be deleted." = "La destination sera identique à la source. Les fichiers supplémentaires de la destination seront supprimés.";
+"Copies missing files and replaces files that are older than the source." = "Copie les fichiers manquants et remplace ceux qui sont plus anciens que la source.";
+"Copies missing files. When a file exists on both sides, the source copy is added with a unique name." = "Copie les fichiers manquants. Lorsqu’un fichier existe des deux côtés, la copie source est ajoutée sous un nom unique.";
+
+/* Conflict resolution */
+"An item named \"%@\" already exists in this location. What would you like to do?" = "Un élément nommé « %@ » existe déjà à cet emplacement. Que voulez-vous faire ?";
+"This file is newer." = "Ce fichier est plus récent.";
+"This file is older." = "Ce fichier est plus ancien.";
+"Same date." = "Même date.";
+"Apply to all" = "Appliquer à tous";
+"Stop" = "Arrêter";
+"Skip" = "Ignorer";
+"Keep Both" = "Conserver les deux";
+"Replace" = "Remplacer";
+
+/* Search */
+"Search files across all sources..." = "Rechercher des fichiers dans toutes les sources…";
+"Clear search" = "Effacer la recherche";
+"Close (Esc)" = "Fermer (Esc)";
+"%d results" = "%d résultats";
+"Show offline results" = "Afficher les résultats hors ligne";
+"Includes indexed drives & disconnected accounts" = "Inclut les disques indexés et les comptes déconnectés";
+"Search All Sources" = "Rechercher dans toutes les sources";
+"Search across local files and all connected cloud accounts" = "Rechercher dans les fichiers locaux et tous les comptes cloud connectés";
+"Open in Left Panel" = "Ouvrir dans le panneau gauche";
+"Open in Right Panel" = "Ouvrir dans le panneau droit";
+
+/* Compare folders */
+"Compare Date" = "Comparer la date";
+"Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates." = "Considère comme différents les fichiers de même taille mais avec des dates de modification différentes. Indique quel côté est le plus récent, avec les dates de modification et de création.";
+"Compare Again" = "Comparer à nouveau";
+"Re-run the comparison against the panels' current folders" = "Relancer la comparaison avec les dossiers actuels des panneaux";
+"Reading folders…" = "Lecture des dossiers…";
+"Open a folder on each side to compare" = "Ouvrez un dossier de chaque côté pour comparer";
+"Both panels need a folder selected to run a comparison." = "Un dossier doit être sélectionné dans chaque panneau pour lancer une comparaison.";
+"Nothing matches this filter." = "Aucun élément ne correspond à ce filtre.";
+"All" = "Tous";
+"Differences" = "Différences";
+"Only Left" = "Uniquement à gauche";
+"Only Right" = "Uniquement à droite";
+"Identical" = "Identiques";
+"Folders are identical (%d items)" = "Les dossiers sont identiques (%d éléments)";
+"%d different • %d only-left • %d only-right • %d same" = "%d différents • %d uniquement à gauche • %d uniquement à droite • %d identiques";
+"Modified — Left: %@  •  Right: %@" = "Modifié — Gauche : %@  •  Droite : %@";
+"Created  — Left: %@  •  Right: %@" = "Créé  — Gauche : %@  •  Droite : %@";
+"Left: %@" = "Gauche : %@";
+"Right: %@" = "Droite : %@";
+"Same size: %@" = "Même taille : %@";
+"Left: %@ • Right: %@ — different size" = "Gauche : %@ • Droite : %@ — taille différente";
+
+/* Settings tabs + keyboard map */
+"%@ files" = "%@ fichiers";
+"%@ folders" = "%@ dossiers";
+"%d MB" = "%d MB";
+"%d days" = "%d jours";
+"1 day" = "1 jour";
+"Add Account…" = "Ajouter un compte…";
+"Add a cloud account to get started." = "Ajoutez un compte cloud pour commencer.";
+"All shortcuts will revert to the %@ preset." = "Tous les raccourcis reviendront au préréglage %@.";
+"Automatic Management" = "Gestion automatique";
+"Automatically manage cache" = "Gérer le cache automatiquement";
+"Cache Size Limit" = "Taille maximale du cache";
+"Cache Usage" = "Utilisation du cache";
+"Clear Cache" = "Vider le cache";
+"Clear Cache…" = "Vider le cache…";
+"Clear shortcut" = "Effacer le raccourci";
+"Click a shortcut to record. Esc cancels." = "Cliquez sur un raccourci pour l’enregistrer. Esc pour annuler.";
+"Click to record a new shortcut" = "Cliquer pour enregistrer un nouveau raccourci";
+"Cloud Account" = "Compte cloud";
+"Commander Style" = "Style Commander";
+"Current cache size" = "Taille actuelle du cache";
+"Currently used" = "Utilisé actuellement";
+"Delete files older than" = "Supprimer les fichiers de plus de";
+"Drive" = "Disque";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Chaque compte cloud monté dans le Finder conserve localement les fichiers récemment téléchargés jusqu’à cette taille, pour que la réouverture d’un même fichier soit instantanée. La nouvelle valeur s’applique au prochain montage.";
+"Edit…" = "Modifier…";
+"Eject this drive from Finder" = "Éjecter ce disque du Finder";
+"Erase All Indexes" = "Effacer tous les index";
+"Erase Everything" = "Tout effacer";
+"Finder-Mount Read Cache" = "Cache de lecture pour le montage dans le Finder";
+"Index a drive or cloud account from its sidebar context menu to make its contents searchable while offline." = "Indexez un disque ou un compte cloud depuis son menu contextuel dans la barre latérale pour pouvoir rechercher dans son contenu hors ligne.";
+"MB" = "MB";
+"Mount in Finder" = "Monter dans le Finder";
+"No Cloud Accounts" = "Aucun compte cloud";
+"No Indexed Sources" = "Aucune source indexée";
+"On launch, FileFluss removes cached previews older than the selected age and trims the cache to the size limit below." = "Au lancement, FileFluss supprime les aperçus en cache plus anciens que la durée choisie et réduit le cache à la taille limite ci-dessous.";
+"Pick a preset, then customise individual commands below." = "Choisissez un préréglage, puis personnalisez les commandes une par une ci-dessous.";
+"Press a key combo…" = "Appuyez sur une combinaison de touches…";
+"Quick Filter" = "Filtre rapide";
+"Re-index this source" = "Réindexer cette source";
+"Record Shortcut" = "Enregistrer le raccourci";
+"Refresh All" = "Tout actualiser";
+"Reset" = "Réinitialiser";
+"Reset All to Preset Defaults" = "Tout rétablir selon le préréglage";
+"Reset to preset default" = "Rétablir la valeur du préréglage";
+"Settings" = "Réglages";
+"Show Hidden Files" = "Afficher les fichiers masqués";
+"Sync Left and Right Panels" = "Synchroniser les panneaux gauche et droit";
+"The account isn't connected — sign in first." = "Le compte n’est pas connecté — connectez-vous d’abord.";
+"This removes all cached cloud previews and downloaded files. Files will be re-downloaded on next preview." = "Cette action supprime tous les aperçus cloud en cache et les fichiers téléchargés. Les fichiers seront à nouveau téléchargés au prochain aperçu.";
+"This removes the offline search index for every drive and cloud account. Indexing can be redone later." = "Cette action supprime l’index de recherche hors ligne de tous les disques et comptes cloud. L’indexation pourra être relancée plus tard.";
+"Unmount" = "Démonter";
+"When the cache exceeds this size, the oldest files are removed first. Applied on launch and when this value changes." = "Lorsque le cache dépasse cette taille, les fichiers les plus anciens sont supprimés en premier. S’applique au lancement et lorsque cette valeur change.";
+"macOS / Finder Style" = "Style macOS / Finder";
+
+/* Open in Finder context menu */
+"Open in Finder" = "Ouvrir dans le Finder";
+"Do you want to mount “%@” in Finder?" = "Voulez-vous monter « %@ » dans le Finder ?";
+"This account isn't mounted yet. Mounting it adds it as a drive in Finder so you can open this item there." = "Ce compte n’est pas encore monté. Le monter l’ajoute comme disque dans le Finder, ce qui vous permet d’y ouvrir cet élément.";
+
+/* Transfer operation labels */
+"Copying" = "Copie";
+"Moving" = "Déplacement";
+"Uploading" = "Envoi";
+"Downloading" = "Téléchargement";
+"Opening" = "Ouverture";
+"Mirroring" = "Mise en miroir";
+"Syncing newer" = "Synchronisation des plus récents";
+"Adding" = "Ajout";
+
+/* Add Cloud Account */
+"   Firefox: Storage tab → Cookies → https://my.pcloud.com" = "   Firefox : onglet Stockage → Cookies → https://my.pcloud.com";
+"   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" = "   Safari : onglet Stockage → Cookies → my.pcloud.com (activez d’abord le menu Développement)";
+"1. Sign in at my.pcloud.com in your browser" = "1. Connectez-vous à my.pcloud.com dans votre navigateur";
+"2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" = "2. Ouvrez les outils de développement (⌥⌘I dans Chrome/Safari/Firefox)";
+"3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" = "3. Chrome/Edge : onglet Application → Stockage → Cookies → https://my.pcloud.com";
+"4. Copy the Value of the cookie named \"pcauth\" and paste it below" = "4. Copiez la valeur du cookie nommé « pcauth » et collez-la ci-dessous";
+"API Token" = "Jeton d’API";
+"Access Key ID" = "ID de clé d’accès";
+"Access Key ID (e.g. AKIA…)" = "ID de clé d’accès (p. ex. AKIA…)";
+"Access Token (pcauth cookie value)" = "Jeton d’accès (valeur du cookie pcauth)";
+"Add Cloud Account" = "Ajouter un compte cloud";
+"Allow self-signed certificate" = "Autoriser un certificat auto-signé";
+"App Password" = "Mot de passe d’app";
+"Application Password" = "Mot de passe d’application";
+"Authentication" = "Authentification";
+"Browser Login" = "Connexion via le navigateur";
+"Cancel Sign-In" = "Annuler la connexion";
+"Choose a drive to add" = "Choisissez un lecteur à ajouter";
+"Click Connect to open your Nextcloud server's login page in the browser. Sign in there with your normal username and password (2FA supported); FileFluss receives an app-specific password back automatically." = "Cliquez sur Connecter pour ouvrir la page de connexion de votre serveur Nextcloud dans le navigateur. Connectez-vous-y avec vos nom d’utilisateur et mot de passe habituels (2FA prise en charge) ; FileFluss reçoit automatiquement en retour un mot de passe propre à l’app.";
+"Click Connect to sign in with your Box account. Your browser will open for authentication. Uploads are capped at 50 MB per file in this version." = "Cliquez sur Connecter pour vous connecter avec votre compte Box. Votre navigateur s’ouvrira pour l’authentification. Dans cette version, les envois sont limités à 50 MB par fichier.";
+"Click Connect to sign in with your Dropbox account. Your browser will open for authentication." = "Cliquez sur Connecter pour vous connecter avec votre compte Dropbox. Votre navigateur s’ouvrira pour l’authentification.";
+"Click Connect to sign in with your Google account. Your browser will open for authentication." = "Cliquez sur Connecter pour vous connecter avec votre compte Google. Votre navigateur s’ouvrira pour l’authentification.";
+"Click Connect to sign in with your Microsoft account. Your browser will open for authentication." = "Cliquez sur Connecter pour vous connecter avec votre compte Microsoft. Votre navigateur s’ouvrira pour l’authentification.";
+"Connect" = "Connecter";
+"Could not read key file: %@" = "Impossible de lire le fichier de clé : %@";
+"Create an API token in your Infomaniak account, then paste it below." = "Créez un jeton d’API dans votre compte Infomaniak, puis collez-le ci-dessous.";
+"Create an app password at koofr.net → Preferences → Password, then enter your credentials below." = "Créez un mot de passe d’app sur koofr.net → Préférences → Mot de passe, puis saisissez vos identifiants ci-dessous.";
+"Display name (optional, e.g. \"Hetzner FSN1\")" = "Nom affiché (facultatif, p. ex. « Hetzner FSN1 »)";
+"Email" = "E-mail";
+"Enable when the server presents a self-signed or LAN-only TLS certificate. Trust is scoped to the host you entered." = "Activez cette option lorsque le serveur présente un certificat TLS auto-signé ou réservé au réseau local. La confiance est limitée à l’hôte que vous avez saisi.";
+"Endpoint URL (e.g. https://eu-005.s3.synologyc2.net)" = "URL du point de terminaison (p. ex. https://eu-005.s3.synologyc2.net)";
+"Endpoint URL (e.g. https://fsn1.your-objectstorage.com)" = "URL du point de terminaison (p. ex. https://fsn1.your-objectstorage.com)";
+"Enter an AWS access key with S3 permissions and the region your buckets live in. You can create a key under IAM → Users → Security credentials → Access keys." = "Saisissez une clé d’accès AWS disposant des autorisations S3 et la région où se trouvent vos compartiments. Vous pouvez créer une clé sous IAM → Utilisateurs → Informations d’identification de sécurité → Clés d’accès.";
+"Enter your NAS hostname (or QuickConnect URL) and DSM credentials. The default port is 5001 for HTTPS." = "Saisissez le nom d’hôte de votre NAS (ou l’URL QuickConnect) et vos identifiants DSM. Le port par défaut est 5001 pour HTTPS.";
+"Enter your SFTP server details. You can authenticate with either a password or a private SSH key, and pin the panel to a specific remote folder on first open." = "Saisissez les informations de votre serveur SFTP. Vous pouvez vous authentifier avec un mot de passe ou une clé SSH privée, et fixer le panneau sur un dossier distant précis à la première ouverture.";
+"Enter your WebDAV server URL, username, and password." = "Saisissez l’URL de votre serveur WebDAV, votre nom d’utilisateur et votre mot de passe.";
+"Enter your WordPress site URL and an Application Password. Create one in WordPress under Users → Profile → Application Passwords." = "Saisissez l’URL de votre site WordPress et un mot de passe d’application. Créez-en un dans WordPress sous Utilisateurs → Profil → Mots de passe d’application.";
+"FileFluss reads the key file once and stores its contents in the macOS Keychain — moving or deleting the original file later won't affect this account." = "FileFluss lit le fichier de clé une seule fois et enregistre son contenu dans le trousseau macOS — déplacer ou supprimer le fichier d’origine par la suite n’aura aucun effet sur ce compte.";
+"FileFluss uses your Mac's existing iCloud sign-in — no password needed here. iCloud Drive must be turned on in System Settings → Apple Account → iCloud → iCloud Drive." = "FileFluss utilise la connexion iCloud existante de votre Mac — aucun mot de passe n’est nécessaire ici. iCloud Drive doit être activé dans Réglages Système → Compte Apple → iCloud → iCloud Drive.";
+"Filen is end-to-end encrypted, so there's no browser OAuth — the password is used locally to derive your master key, then discarded. Only v2 accounts are supported in this release; new Filen accounts default to v2." = "Filen est chiffré de bout en bout, il n’y a donc pas d’OAuth via le navigateur — le mot de passe sert localement à dériver votre clé principale, puis il est effacé. Seuls les comptes v2 sont pris en charge dans cette version ; les nouveaux comptes Filen sont en v2 par défaut.";
+"Files that aren't currently downloaded show a small iCloud badge in the file list. Copying or syncing them triggers a transparent download first." = "Les fichiers qui ne sont pas téléchargés affichent un petit badge iCloud dans la liste des fichiers. Les copier ou les synchroniser déclenche d’abord un téléchargement transparent.";
+"Find the exact endpoint in your C2 console on the bucket detail page. Pasting the full URL is fine; FileFluss extracts the hostname and region automatically." = "Vous trouverez le point de terminaison exact dans votre console C2, sur la page de détails du compartiment. Vous pouvez coller l’URL complète ; FileFluss en extrait automatiquement le nom d’hôte et la région.";
+"GMX Email" = "E-mail GMX";
+"Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued." = "Stockage générique compatible S3 — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, etc. Collez l’URL du point de terminaison indiquée dans la console de votre fournisseur ainsi que la clé d’accès qu’il a émise.";
+"Hostname (e.g. server.example.com)" = "Nom d’hôte (p. ex. server.example.com)";
+"How to get your token:" = "Comment obtenir votre jeton :";
+"Initial path (optional)" = "Chemin initial (facultatif)";
+"Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded." = "Internxt est chiffré de bout en bout — il n’y a pas d’OAuth via le navigateur. Votre mot de passe sert localement à déverrouiller la phrase mnémonique de votre compte et à dériver une clé pour chaque fichier, puis il est effacé.";
+"Key file is not a UTF-8 text PEM." = "Le fichier de clé n’est pas un fichier PEM au format texte UTF-8.";
+"Leave blank to see all buckets. Otherwise the panel opens directly at this bucket or sub-folder." = "Laissez vide pour voir tous les compartiments. Sinon, le panneau s’ouvre directement sur ce compartiment ou ce sous-dossier.";
+"Looking up your drives…" = "Recherche de vos lecteurs…";
+"Most home Synology NAS units use a self-signed certificate. Turn this off only if you've installed a real CA-signed cert (e.g. Let's Encrypt)." = "La plupart des NAS Synology domestiques utilisent un certificat auto-signé. Ne désactivez cette option que si vous avez installé un véritable certificat signé par une autorité de certification (p. ex. Let’s Encrypt).";
+"OTP Code (only if 2-factor auth is on)" = "Code OTP (uniquement si l’authentification à deux facteurs est activée)";
+"Open Infomaniak token page" = "Ouvrir la page des jetons Infomaniak";
+"Generate a Personal Login Token in your Jottacloud account, then paste it below." = "Générez un jeton de connexion personnel (Personal Login Token) dans votre compte Jottacloud, puis collez-le ci-dessous.";
+"Own Google Client" = "Client Google personnel";
+"FileFluss Client" = "Client FileFluss";
+"Google Client" = "Client Google";
+"Full access to your whole Drive needs your own Google OAuth client. It's free, takes about five minutes to set up, and has no user limit." = "L’accès complet à l’ensemble de votre Drive nécessite votre propre client OAuth Google. Il est gratuit, se configure en cinq minutes environ et n’a pas de limite d’utilisateurs.";
+"Client ID" = "ID client";
+"Client Secret" = "Code secret du client";
+"A Client ID ends in .apps.googleusercontent.com." = "Un ID client se termine par .apps.googleusercontent.com.";
+"Filled in from %@." = "Rempli à partir de %@.";
+"How do I get a Client ID and Secret?" = "Comment obtenir un ID client et un code secret ?";
+"1. Create a project in Google Cloud Console." = "1. Créez un projet dans Google Cloud Console.";
+"2. Enable the Google Drive API for it." = "2. Activez l’API Google Drive pour ce projet.";
+"3. Set up Google Auth Platform and choose External as the audience." = "3. Configurez Google Auth Platform et choisissez Externe comme audience.";
+"4. Under Audience, publish the app so its status is In production. In Testing, Google ends the sign-in after 7 days." = "4. Sous Audience, publiez l’app pour que son état soit En production. En mode Test, Google met fin à la connexion au bout de 7 jours.";
+"5. Create an OAuth client of type Desktop app and copy its Client ID and Client Secret here." = "5. Créez un client OAuth de type Application de bureau et copiez ici son ID client et son code secret.";
+"When you sign in, Google warns that it hasn't verified the app. That's expected for your own client: choose Advanced and continue to your app." = "Lors de la connexion, Google avertit qu’il n’a pas validé l’app. C’est normal pour votre propre client : choisissez Paramètres avancés et continuez vers votre app.";
+"FileFluss's own Google client has reached Google's limit of 100 users. It only works for Google accounts that were connected with it before." = "Le client Google de FileFluss a atteint la limite de 100 utilisateurs fixée par Google. Il ne fonctionne que pour les comptes Google qui ont déjà été connectés avec lui.";
+"Signs in with FileFluss's Google client." = "Se connecte avec le client Google de FileFluss.";
+"Signs in with your own Google client." = "Se connecte avec votre propre client Google.";
+"If Google ends the sign-in every 7 days, your Google Cloud project is still in Testing. Publish it under Audience so its status is In production." = "Si Google met fin à la connexion tous les 7 jours, votre projet Google Cloud est encore en mode Test. Publiez-le sous Audience pour que son état soit En production.";
+"Open Audience in Google Cloud Console" = "Ouvrir Audience dans Google Cloud Console";
+"No setup needed — no user limit" = "Aucune configuration nécessaire — pas de limite d’utilisateurs";
+"Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick." = "Connectez-vous avec Google et sélectionnez les dossiers que FileFluss peut utiliser. Vous pouvez ajouter et gérer des fichiers dans ces dossiers. Les fichiers qui s’y trouvent déjà ne sont pas listés — ce mode d’accès n’expose que ce que FileFluss ajoute ou ce que vous choisissez.";
+"For access to your whole Drive, use “Google Drive” with your own Google client." = "Pour accéder à l’ensemble de votre Drive, utilisez « Google Drive » avec votre propre client Google.";
+"Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." = "Google n’a pas accepté cet ID client et ce code secret. Copiez-les à nouveau tous les deux depuis le même client OAuth de type Application de bureau.";
+"The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again." = "L’API Google Drive n’est pas activée dans votre projet Google Cloud. Activez-la, patientez une minute, puis connectez-vous à nouveau.";
+"FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page." = "FileFluss n’a pas obtenu l’accès à votre Google Drive. Connectez-vous à nouveau et autorisez l’accès à Drive sur la page de Google.";
+"To change which folders FileFluss can access, remove this account and add it again, then pick the folders you want." = "Pour modifier les dossiers auxquels FileFluss peut accéder, supprimez ce compte et ajoutez-le à nouveau, puis choisissez les dossiers souhaités.";
+"Open Jottacloud token page" = "Ouvrir la page des jetons Jottacloud";
+"Personal Login Token" = "Jeton de connexion personnel";
+"Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud n’a pas d’API publique ; FileFluss utilise donc la même interface que l’outil officiel en ligne de commande. Le jeton est échangé contre une connexion enregistrée dans votre trousseau.";
+"Open my.pcloud.com" = "Ouvrir my.pcloud.com";
+"Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "Ou saisissez manuellement votre nom d’utilisateur et un mot de passe propre à l’app. Créez-en un dans Paramètres → Sécurité → Appareils et sessions.";
+"Or paste a pCloud access token" = "Ou collez un jeton d’accès pCloud";
+"Or type a custom region code" = "Ou saisissez un code de région personnalisé";
+"Passphrase (leave empty if key has none)" = "Phrase secrète (laissez vide si la clé n’en a pas)";
+"Password" = "Mot de passe";
+"Path (optional, e.g. my-bucket or my-bucket/my-folder)" = "Chemin (facultatif, p. ex. my-bucket ou my-bucket/my-folder)";
+"Plain FTP sends credentials and data unencrypted. Enable FTPS when the server supports it." = "Le FTP simple envoie les identifiants et les données sans chiffrement. Activez FTPS si le serveur le prend en charge.";
+"Port" = "Port";
+"Region" = "Région";
+"Region (leave empty to auto-detect, e.g. fsn1, us-east-1, auto)" = "Région (laissez vide pour la détection automatique, p. ex. fsn1, us-east-1, auto)";
+"Region tips: Hetzner uses the location code (fsn1, nbg1, hel1). Cloudflare R2 expects \"auto\". MinIO and most Backblaze B2 setups want \"us-east-1\"." = "Conseils sur la région : Hetzner utilise le code d’emplacement (fsn1, nbg1, hel1). Cloudflare R2 attend « auto ». MinIO et la plupart des configurations Backblaze B2 attendent « us-east-1 ».";
+"Remote Path (e.g. /home/me or leave as /)" = "Chemin distant (p. ex. /home/me, ou laissez /)";
+"SSH Key" = "Clé SSH";
+"Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too." = "Seafile ne prend pas en charge l’OAuth via le navigateur — le mot de passe est échangé une seule fois contre un jeton d’API de longue durée, puis il est effacé. Les serveurs auto-hébergés fonctionnent aussi.";
+"Secret Access Key" = "Clé d’accès secrète";
+"Select a cloud provider to connect:" = "Sélectionnez le fournisseur cloud à connecter :";
+"Server (e.g. ftp.example.com)" = "Serveur (p. ex. ftp.example.com)";
+"Server URL (e.g. https://cloud.example.com)" = "URL du serveur (p. ex. https://cloud.example.com)";
+"Server URL (e.g. https://dav.example.com/files)" = "URL du serveur (p. ex. https://dav.example.com/files)";
+"Server URL (e.g. https://my-nas.local:5001)" = "URL du serveur (p. ex. https://my-nas.local:5001)";
+"Server URL (e.g. https://seafile.example.com)" = "URL du serveur (p. ex. https://seafile.example.com)";
+"Sign in to %@" = "Se connecter à %@";
+"Sign in with your GMX email and password. GMX Cloud is accessed over WebDAV; this may not work with GMX accounts that have two-factor authentication enabled." = "Connectez-vous avec votre adresse e-mail et votre mot de passe GMX. GMX Cloud est accessible via WebDAV ; cela peut ne pas fonctionner avec les comptes GMX dont l’authentification à deux facteurs est activée.";
+"Sign in with your Mega email and password." = "Connectez-vous avec votre adresse e-mail et votre mot de passe Mega.";
+"Sign-in method" = "Méthode de connexion";
+"Site URL (e.g. https://example.com)" = "URL du site (p. ex. https://example.com)";
+"Solving security challenge — may take a moment…" = "Résolution du défi de sécurité — cela peut prendre un moment…";
+"Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage." = "Synology C2 Object Storage est compatible S3. Générez une clé d’accès dans la console C2 (Compte de stockage → Clés d’accès), puis collez-la ci-dessous avec l’URL du point de terminaison que la console affiche pour votre stockage.";
+"That doesn't look like a PEM private key. Expected file to start with -----BEGIN." = "Cela ne ressemble pas à une clé privée PEM. Le fichier devrait commencer par -----BEGIN.";
+"Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed." = "Astuce : collez le code de région exact (p. ex. eu-central-1) depuis l’URL de la console AWS si votre région ne figure pas dans la liste.";
+"To use more than one drive, add the kDrive account again with the same token and pick a different drive." = "Pour utiliser plusieurs lecteurs, ajoutez à nouveau le compte kDrive avec le même jeton et choisissez un autre lecteur.";
+"Two-factor code (only if enabled)" = "Code à deux facteurs (uniquement si activé)";
+"Use FTPS (TLS)" = "Utiliser FTPS (TLS)";
+"Username" = "Nom d’utilisateur";
+"Waiting for sign-in in browser…" = "En attente de la connexion dans le navigateur…";
+"pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." = "pCloud ne délivre plus de jetons d’authentification par connexion avec mot de passe aux apps tierces. Vous pouvez toujours essayer l’adresse e-mail et le mot de passe ci-dessous, mais la plupart des comptes devront coller un jeton d’accès.";
+
+/* Edit Cloud Account */
+"Choose Private Key…" = "Choisir une clé privée…";
+"Click Re-authorize to open your server's login page in the browser. A new app password is issued and replaces the stored one." = "Cliquez sur Autoriser à nouveau pour ouvrir la page de connexion de votre serveur dans le navigateur. Un nouveau mot de passe d’app est émis et remplace celui enregistré.";
+"Click Re-authorize to sign in again. Your browser will open and the existing token is replaced once you complete the flow." = "Cliquez sur Autoriser à nouveau pour vous reconnecter. Votre navigateur s’ouvrira et le jeton existant sera remplacé une fois la procédure terminée.";
+"Credentials (password or key) are not prefilled and must be re-entered." = "Les identifiants (mot de passe ou clé) ne sont pas préremplis et doivent être saisis à nouveau.";
+"Display name (optional)" = "Nom affiché (facultatif)";
+"Edit %@" = "Modifier %@";
+"Reconnect %@" = "Reconnecter %@";
+"FileFluss can no longer sign in to this account. Sign in again below — your folders, sync rules and favorites stay as they are." = "FileFluss ne peut plus se connecter à ce compte. Reconnectez-vous ci-dessous — vos dossiers, règles de synchronisation et favoris restent inchangés.";
+"Reconnect" = "Reconnecter";
+"Endpoint URL" = "URL du point de terminaison";
+"Hostname" = "Nom d’hôte";
+"Initial path" = "Chemin initial";
+"Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." = "Ou connectez-vous avec votre adresse e-mail et votre mot de passe (pCloud peut refuser de délivrer un nouveau jeton aux apps tierces — dans ce cas, collez un cookie pcauth ci-dessus).";
+"Password is not stored locally and is re-entered each time you edit." = "Le mot de passe n’est pas stocké localement et doit être saisi à chaque modification.";
+"Paste a new Infomaniak API token. The existing workspace selection is preserved." = "Collez un nouveau jeton d’API Infomaniak. La sélection d’espace de travail existante est conservée.";
+"Path (optional)" = "Chemin (facultatif)";
+"Re-authorize" = "Autoriser à nouveau";
+"Remote Path" = "Chemin distant";
+"Replace Private Key…" = "Remplacer la clé privée…";
+"Save" = "Enregistrer";
+"Server" = "Serveur";
+"Server URL" = "URL du serveur";
+"Site URL" = "URL du site";
+"That doesn't look like a PEM private key." = "Cela ne ressemble pas à une clé privée PEM.";
+"iCloud uses your Mac's system sign-in — there's nothing to edit here. Manage iCloud Drive in System Settings → Apple Account → iCloud." = "iCloud utilise la connexion système de votre Mac — il n’y a rien à modifier ici. Gérez iCloud Drive dans Réglages Système → Compte Apple → iCloud.";
+
+/* Sync rules, update notice, space HUD */
+"%@ %@ into %@ may exceed the available space. Continue anyway?" = "%@ de %@ vers %@ : l’espace disponible risque d’être insuffisant. Continuer quand même ?";
+"%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?" = "%@ de %@ vers %@ : cela dépasserait l’espace disponible (%@ libres seulement). Continuer quand même ?";
+"%@ Anyway" = "%@ quand même";
+"/path/to/folder" = "/path/to/folder";
+"Add Rule" = "Ajouter une règle";
+"Add Sync Rule" = "Ajouter une règle de synchronisation";
+"Browse..." = "Parcourir...";
+"Calculating the size of the items and the destination." = "Calcul de la taille des éléments et de la destination.";
+"Checking available space…" = "Vérification de l’espace disponible…";
+"%@ free of %@" = "%@ libres sur %@";
+"Cache Location" = "Emplacement du cache";
+"Location" = "Emplacement";
+"Default (system folder)" = "Par défaut (dossier système)";
+"Reset to Default" = "Rétablir la valeur par défaut";
+"Choose…" = "Choisir…";
+"Choose" = "Choisir";
+"Choose a folder for FileFluss to stage downloads and cache previews." = "Choisissez un dossier où FileFluss prépare les téléchargements et met en cache les aperçus.";
+"Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." = "Emplacement où les téléchargements sont préparés et les aperçus mis en cache. Choisissez un dossier sur un disque externe pour copier de gros fichiers depuis un compte cloud sans remplir votre disque interne. Si le dossier n’est pas disponible, le dossier système est utilisé.";
+"Create Rule" = "Créer la règle";
+"Create a sync rule to keep your local folders in sync with the cloud." = "Créez une règle de synchronisation pour garder vos dossiers locaux synchronisés avec le cloud.";
+"FileFluss %@ is available" = "FileFluss %@ est disponible";
+"Go to Folder" = "Aller au dossier";
+"Move" = "Déplacer";
+"New Sync Rule" = "Nouvelle règle de synchronisation";
+"No Sync Rules" = "Aucune règle de synchronisation";
+"Not enough space" = "Espace insuffisant";
+"Recording support log — reproduce the issue now" = "Enregistrement du journal d’assistance — reproduisez le problème maintenant";
+"Select a folder..." = "Sélectionner un dossier...";
+"Select account..." = "Sélectionner un compte...";
+"Sync All" = "Tout synchroniser";
+"Sync Rules" = "Règles de synchronisation";
+"Upload" = "Envoyer";
+"Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it." = "Allumez la caméra, puis connectez-la en USB ou rejoignez son réseau Wi-Fi. Lancez une recherche pour la trouver.";
+"Scan for Cameras" = "Rechercher des caméras";
+"Scanning…" = "Recherche…";
+"No camera found. Make sure it's on and connected by USB or Wi-Fi, then scan again." = "Aucune caméra trouvée. Vérifiez qu’elle est allumée et connectée en USB ou en Wi-Fi, puis relancez la recherche.";
+"GoPro cameras connect automatically when on and reachable. To pair a different camera, remove this one and add it again." = "Les caméras GoPro se connectent automatiquement lorsqu’elles sont allumées et accessibles. Pour associer une autre caméra, supprimez celle-ci, puis ajoutez de nouveau une caméra.";
+"USB or Wi-Fi" = "USB ou Wi-Fi";
+"Home Wi-Fi (COHN)" = "Wi-Fi domestique (COHN)";
+"Set up \"Camera on Home Network\" in the GoPro Quik app, then enter the camera's IP address and the COHN username and password it shows." = "Configurez « Camera on Home Network » dans l’app GoPro Quik, puis saisissez l’adresse IP de la caméra ainsi que le nom d’utilisateur et le mot de passe COHN qu’elle affiche.";
+"Camera IP address" = "Adresse IP de la caméra";
+"COHN Username" = "Nom d’utilisateur COHN";
+"COHN Password" = "Mot de passe COHN";
+
+/* Transfers toolbar popover and sidebar section toggles */
+"Finished transfers" = "Transferts terminés";
+"No transfers" = "Aucun transfert";
+"1 transfer — %d%%" = "1 transfert — %d %%";
+"%d transfers — %d%%" = "%d transferts — %d %%";
+"%d transfers running" = "%d transferts en cours";
+"Clear Finished" = "Effacer les terminés";
+"Remove transfers that have finished. Running transfers are left alone." = "Retire les transferts terminés. Les transferts en cours ne sont pas affectés.";
+"Nothing is being transferred." = "Aucun transfert en cours.";
+"Copies, moves, uploads and downloads show up here." = "Les copies, déplacements, envois et téléchargements apparaissent ici.";
+"Left panel" = "Panneau gauche";
+"Right panel" = "Panneau droit";
+"Show transfers in sidebars" = "Afficher les transferts dans les barres latérales";
+"Transfers are always available from the Transfers button in the toolbar." = "Les transferts sont toujours accessibles depuis le bouton Transferts de la barre d’outils.";
+"Show calculated folder sizes in sidebars" = "Afficher la taille calculée des dossiers dans les barres latérales";
+
+/* Live transfer details (issue #50) */
+"Current file" = "Fichier en cours";
+"Preparing…" = "Préparation…";
+"Speed" = "Vitesse";
+"Transferred" = "Transféré";
+"Time Left" = "Temps restant";
+"Elapsed" = "Écoulé";
+"Operation" = "Opération";
+"Finished" = "Terminé";
+"Total Size" = "Taille totale";
+"Download Speed" = "Vitesse de téléchargement";
+"Upload Speed" = "Vitesse d’envoi";
+"Avg. Speed" = "Vitesse moy.";
+"Finished so far (%d)" = "Terminés jusqu’ici (%d)";
+"Show the current file, speed and per-file progress" = "Afficher le fichier en cours, la vitesse et la progression par fichier";
+
+/* Drives: volumes on a built-in disk */
+"Internal Volume" = "Volume interne";
+"External Drive" = "Disque externe";
+"Network Drive" = "Disque réseau";
+
+/* Open in Terminal (issue #61) */
+"Open in Terminal" = "Ouvrir dans Terminal";
+"Open in Terminal uses" = "« Ouvrir dans Terminal » utilise";
+"Couldn't open a terminal" = "Impossible d’ouvrir un terminal";
+"No terminal application could be found." = "Aucune application de terminal n’a été trouvée.";
+"%@ is not a folder." = "%@ n’est pas un dossier.";
+"Mount this account in Finder first — a cloud folder has no path a terminal can open." = "Montez d’abord ce compte dans le Finder — un dossier cloud n’a pas de chemin qu’un terminal puisse ouvrir.";
+"Mount and Open in Terminal" = "Monter et ouvrir dans Terminal";
+"A terminal can only open a folder that exists on this Mac. Mounting this account adds it as a drive in Finder, and the terminal opens inside it." = "Un terminal ne peut ouvrir qu’un dossier qui existe sur ce Mac. Monter ce compte l’ajoute comme disque dans le Finder, et le terminal s’ouvre à l’intérieur.";
+"Privacy Policy" = "Politique de confidentialité";
+"Record Support Log" = "Enregistrer un journal d’assistance";
+"Stop Support Log & Save…" = "Arrêter le journal d’assistance et enregistrer…";
+"Stop & Save…" = "Arrêter et enregistrer…";
+
+/* Trash refused for want of permission */
+"FileFluss isn't allowed to move this to the Trash" = "FileFluss n’est pas autorisé à placer cet élément dans la Corbeille";
+"Open Privacy Settings…" = "Ouvrir les réglages de confidentialité…";
+"Copy Repair Command" = "Copier la commande de réparation";
+"Your Trash folder can't be written to" = "Impossible d’écrire dans votre dossier Corbeille";
+"macOS refused to move %@ to the Trash because the Trash folder (%@) belongs to the user \"%@\" instead of you." = "macOS a refusé de placer %@ dans la Corbeille, car le dossier Corbeille (%@) appartient à l’utilisateur « %@ » et non à vous.";
+"macOS refused to move %@ to the Trash because the permissions of the Trash folder (%@) don't allow changes." = "macOS a refusé de placer %@ dans la Corbeille, car les autorisations du dossier Corbeille (%@) n’autorisent pas les modifications.";
+"Finder runs into the same problem. To repair it, copy the command, paste it into Terminal and enter your password." = "Le Finder rencontre le même problème. Pour le réparer, copiez la commande, collez-la dans Terminal et saisissez votre mot de passe.";
+"You don't have permission to change the folder %@ is in (%@), so it can't be moved to the Trash or deleted. Its owner can change this in Finder under File → Get Info." = "Vous n’avez pas l’autorisation de modifier le dossier qui contient %@ (%@) ; il ne peut donc être ni placé dans la Corbeille ni supprimé. Son propriétaire peut modifier cela dans le Finder, via Fichier → Lire les informations.";
+"macOS refused to let FileFluss move %@ to the Trash. If FileFluss doesn't have Full Disk Access yet, granting it in System Settings → Privacy & Security may help; FileFluss has to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "macOS a refusé à FileFluss de placer %@ dans la Corbeille. Si FileFluss ne dispose pas encore de l’accès complet au disque, l’accorder dans Réglages Système → Confidentialité et sécurité peut aider ; FileFluss doit ensuite être redémarré. Si le Finder ne parvient pas non plus à le placer dans la Corbeille, la cause est extérieure à FileFluss.";
+
+/* Local staging space for transfers */
+"The files pass through this Mac on the way: that needs %@ on %@, which has %@ free. The folder they pass through is set in Settings → Storage." = "Les fichiers transitent par ce Mac : cela nécessite %@ sur %@, qui dispose de %@ libres. Le dossier de transit se règle dans Réglages → Stockage.";
+"The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage." = "Les fichiers transitent par ce Mac entre les deux comptes : cela nécessite %@ sur %@, qui dispose de %@ libres. Libérez de l’espace ou choisissez un autre dossier dans Réglages → Stockage.";
+"The files pass through this Mac: %@ doesn't have room for that." = "Les fichiers transitent par ce Mac : %@ n’a pas assez d’espace pour cela.";
+"Continue anyway?" = "Continuer quand même ?";
+"Needs on this Mac:" = "Nécessaire sur ce Mac :";
+"free space unknown" = "espace libre inconnu";
+"%@ free" = "%@ libres";
+"%@ to %@ — %@ free" = "%@ vers %@ — %@ libres";
+"%@ to %@" = "%@ vers %@";
+"needs %@ on %@ on the way (%@ free)" = "nécessite %@ sur %@ pendant le transfert (%@ libres)";
+"needs %@ on %@ on the way" = "nécessite %@ sur %@ pendant le transfert";
+"%@ %@ into %@ would exceed the available space (only %@ free)." = "%@ de %@ vers %@ : cela dépasserait l’espace disponible (%@ libres seulement).";
+"%@ %@ into %@ may exceed the available space." = "%@ de %@ vers %@ : l’espace disponible risque d’être insuffisant.";
+
+/* A locally edited cached copy, kept rather than overwritten */
+"Your changes were kept, but not uploaded" = "Vos modifications ont été conservées, mais pas envoyées";
+"Show in Finder" = "Afficher dans le Finder";
+"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "« %@ » a été modifié sur ce Mac après son ouverture par FileFluss. FileFluss n’envoie pas encore les modifications effectuées dans une autre app ; la copie modifiée a donc été conservée et c’est la version du compte qui a été ouverte. Pour modifier le fichier sur place, montez le compte dans le Finder.";
+
+/* Strings that were reaching the interface untranslated */
+" and " = " et ";
+"\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "« Copier le lien de partage » copie alors un lien qui télécharge directement le fichier, au lieu de la page d’aperçu du fournisseur. Les fournisseurs qui n’offrent pas de lien direct donnent toujours leur propre page.";
+"%.1f%% of the total" = "%.1f %% du total";
+"%@ usually need a paid %@ plan." = "Pour %@, un forfait %@ payant est généralement nécessaire.";
+"%@ usually need a paid plan." = "Pour %@, un forfait payant est généralement nécessaire.";
+"%@ · %d files · %d folders" = "%@ · %d fichiers · %d dossiers";
+"%d files · %@" = "%d fichiers · %@";
+"%d files · %@ · %@" = "%d fichiers · %@ · %@";
+"%d item(s) dropped on \"%@\"." = "%d élément(s) déposé(s) sur « %@ ».";
+"%d items" = "%d éléments";
+"A folder that no longer exists — a deleted folder, an unplugged drive, a disconnected cloud account — opens at your home folder instead." = "Un dossier qui n’existe plus — dossier supprimé, disque débranché, compte cloud déconnecté — s’ouvre à la place sur votre dossier de départ.";
+"Allow downloading" = "Autoriser le téléchargement";
+"An account that was indexed for offline search is shown instantly, without any network requests." = "Un compte indexé pour la recherche hors ligne s’affiche instantanément, sans aucune requête réseau.";
+"Analyse" = "Analyser";
+"Analyse any folder on this Mac" = "Analyser n’importe quel dossier de ce Mac";
+"Anyone with this link can download the file until it expires. The link cannot be revoked early." = "Toute personne disposant de ce lien peut télécharger le fichier jusqu’à son expiration. Le lien ne peut pas être révoqué avant.";
+"Authorization expired. Please sign in again." = "L’autorisation a expiré. Veuillez vous reconnecter.";
+"Box kept the public link in place — check whether your administrator manages sharing for this item." = "Box a conservé le lien public — vérifiez si votre administrateur gère le partage de cet élément.";
+"Change Sharing…" = "Modifier le partage…";
+"Check for updates automatically" = "Rechercher automatiquement les mises à jour";
+"Checked just now: %@" = "Vérifié à l’instant : %@";
+"Choose Folder…" = "Choisir un dossier…";
+"Cloud account not connected" = "Compte cloud non connecté";
+"Copy Share Link" = "Copier le lien de partage";
+"Copy direct download links when available" = "Copier des liens de téléchargement direct si possible";
+"Copy or move?" = "Copier ou déplacer ?";
+"Copy to %@" = "Copier vers %@";
+"Couldn't change sharing: %@" = "Impossible de modifier le partage : %@";
+"Couldn't create the share link: %@" = "Impossible de créer le lien de partage : %@";
+"Couldn't read this file's share link: %@" = "Impossible de lire le lien de partage de ce fichier : %@";
+"Couldn't stop sharing: %@" = "Impossible d’arrêter le partage : %@";
+"Create Link" = "Créer le lien";
+"Expires" = "Expiration";
+"Expires %@" = "Expire le %@";
+"File is too large to upload (%@). The provider rejected it. Try splitting the file or using a different cloud." = "Le fichier est trop volumineux pour être envoyé (%@). Le fournisseur l’a refusé. Essayez de scinder le fichier ou d’utiliser un autre cloud.";
+"File is too large to upload (%@). This provider's limit is %@." = "Le fichier est trop volumineux pour être envoyé (%@). La limite de ce fournisseur est de %@.";
+"FileFluss checks daily, verifies each update's signature, and asks before installing." = "FileFluss vérifie chaque jour, contrôle la signature de chaque mise à jour et demande confirmation avant de l’installer.";
+"Folders" = "Dossiers";
+"From the offline index of %@ — anything changed since then isn't reflected. Use Rescan for current figures." = "D’après l’index hors ligne du %@ — les modifications effectuées depuis n’y figurent pas. Utilisez « Réanalyser » pour obtenir des chiffres à jour.";
+"Home folder" = "Dossier de départ";
+"Invalid email or password." = "Adresse e-mail ou mot de passe incorrect.";
+"Invalid response from server." = "Réponse du serveur non valide.";
+"Item not found: %@" = "Élément introuvable : %@";
+"Jottacloud accepted the request but returned no public link for this file." = "Jottacloud a accepté la demande mais n’a renvoyé aucun lien public pour ce fichier.";
+"Largest files" = "Fichiers les plus volumineux";
+"Last checked: %@" = "Dernière vérification : %@";
+"Links from this account weren't publicly reachable last time — opening one asked for a sign-in. The file itself is shared, but only people with an account can open it." = "Les liens de ce compte n’étaient pas accessibles publiquement la dernière fois — en ouvrir un demandait une connexion. Le fichier lui-même est partagé, mais seules les personnes disposant d’un compte peuvent l’ouvrir.";
+"Move to %@" = "Déplacer vers %@";
+"Network error: %@" = "Erreur réseau : %@";
+"No files above this size." = "Aucun fichier au-dessus de cette taille.";
+"Not authenticated. Please sign in." = "Non authentifié. Veuillez vous connecter.";
+"OneDrive can't change a link's settings in place, so the previous link was revoked and a new one created — the old address no longer works." = "OneDrive ne peut pas modifier les réglages d’un lien existant ; l’ancien lien a donc été révoqué et un nouveau a été créé — l’ancienne adresse ne fonctionne plus.";
+"OneDrive refused to create a public link for this file. Sharing by link can be switched off for an account, and business accounts often allow links only for people inside the organisation." = "OneDrive a refusé de créer un lien public pour ce fichier. Le partage par lien peut être désactivé pour un compte, et les comptes professionnels n’autorisent souvent les liens que pour les personnes de l’organisation.";
+"Opens the releases page in your browser." = "Ouvre la page des versions dans votre navigateur.";
+"Pick a cloud account or a folder, then choose Analyse." = "Choisissez un compte cloud ou un dossier, puis cliquez sur Analyser.";
+"Protect with password" = "Protéger par mot de passe";
+"Rate limited. Please try again later." = "Trop de requêtes. Veuillez réessayer plus tard.";
+"Read the account again instead of using the offline index" = "Relire le compte au lieu d’utiliser l’index hors ligne";
+"Rescan" = "Réanalyser";
+"Reveal" = "Afficher";
+"Save Changes" = "Enregistrer les modifications";
+"Seafile cannot change a link's settings, so the link was replaced — the previous URL no longer works." = "Seafile ne peut pas modifier les réglages d’un lien ; le lien a donc été remplacé — l’URL précédente ne fonctionne plus.";
+"Server error (HTTP %d)." = "Erreur du serveur (HTTP %d).";
+"Set an expiry date" = "Définir une date d’expiration";
+"Share Link…" = "Lien de partage…";
+"Shared" = "Partagé";
+"Sharing failed" = "Échec du partage";
+"Show" = "Afficher";
+"Show them anyway" = "Les afficher quand même";
+"Stop Sharing" = "Arrêter le partage";
+"Stop sharing this file?" = "Arrêter de partager ce fichier ?";
+"Stopped early, so these totals are a lower bound — the real figures are larger." = "Arrêt anticipé : ces totaux sont donc un minimum — les chiffres réels sont plus élevés.";
+"Storage Analysis" = "Analyse du stockage";
+"Storage Analysis…" = "Analyse du stockage…";
+"Storage quota exceeded." = "Quota de stockage dépassé.";
+"The link couldn't be checked from here: %@" = "Le lien n’a pas pu être vérifié depuis ici : %@";
+"The link to \"%@\" stops working for everyone who has it. This can't be undone." = "Le lien vers « %@ » cessera de fonctionner pour toutes les personnes qui l’ont. Cette action est irréversible.";
+"The server returned an unsafe file name (\"%@\"), so the download was stopped." = "Le serveur a renvoyé un nom de fichier dangereux (« %@ »), le téléchargement a donc été interrompu.";
+"This Microsoft account doesn't allow apps to change a file's existing link. Open the file in OneDrive on the web to change or remove it." = "Ce compte Microsoft n’autorise pas les apps à modifier le lien existant d’un fichier. Ouvrez le fichier dans OneDrive sur le web pour le modifier ou le supprimer.";
+"This Microsoft account doesn't allow apps to manage a file's existing links. Open the file in OneDrive on the web and remove the link there." = "Ce compte Microsoft n’autorise pas les apps à gérer les liens existants d’un fichier. Ouvrez le fichier dans OneDrive sur le web et supprimez-y le lien.";
+"This Microsoft account doesn't allow apps to remove an existing link. Open the file in OneDrive on the web and remove the link there." = "Ce compte Microsoft n’autorise pas les apps à supprimer un lien existant. Ouvrez le fichier dans OneDrive sur le web et supprimez-y le lien.";
+"This account can't serve direct download links, so the share page link was copied instead." = "Ce compte ne peut pas fournir de liens de téléchargement direct ; le lien de la page de partage a donc été copié à la place.";
+"This account isn't connected." = "Ce compte n’est pas connecté.";
+"This account refused %@ for the link. Most providers only offer these on paid plans. Sharing without them will still work, and these options are now hidden for this account." = "Ce compte a refusé %@ pour le lien. La plupart des fournisseurs ne proposent ces options qu’avec un forfait payant. Le partage sans elles fonctionne toujours, et ces options sont désormais masquées pour ce compte.";
+"This account refused a password or expiry date before, so those options are hidden." = "Ce compte a déjà refusé un mot de passe ou une date d’expiration ; ces options sont donc masquées.";
+"This feature is not yet implemented." = "Cette fonctionnalité n’est pas encore disponible.";
+"This file already had a public link, so the requested settings were not applied." = "Ce fichier avait déjà un lien public ; les réglages demandés n’ont donc pas été appliqués.";
+"This file already had a share link, so that one was returned." = "Ce fichier avait déjà un lien de partage ; c’est celui-ci qui a été renvoyé.";
+"This file already has a public link. Open it in Dropbox to copy that link." = "Ce fichier a déjà un lien public. Ouvrez-le dans Dropbox pour copier ce lien.";
+"This file doesn't have a public link." = "Ce fichier n’a pas de lien public.";
+"This file has no public link to update. Create one first." = "Ce fichier n’a pas de lien public à mettre à jour. Créez-en un d’abord.";
+"This file is no longer shared." = "Ce fichier n’est plus partagé.";
+"This file isn't shared with anyone who has the link." = "Ce fichier n’est partagé avec aucune personne disposant du lien.";
+"This file was already public — WordPress media has no private state." = "Ce fichier était déjà public — les médias WordPress n’ont pas d’état privé.";
+"This item doesn't have a public link." = "Cet élément n’a pas de lien public.";
+"This key isn't allowed to list the account's buckets (s3:ListAllMyBuckets). Enter the bucket name in the Path field — FileFluss then works with that bucket alone and won't ask for account-wide permissions." = "Cette clé n’est pas autorisée à lister les compartiments du compte (s3:ListAllMyBuckets). Saisissez le nom du compartiment dans le champ Chemin — FileFluss travaille alors uniquement avec ce compartiment et ne demande pas d’autorisations sur l’ensemble du compte.";
+"This link already has a password. Type a new one to replace it." = "Ce lien a déjà un mot de passe. Saisissez-en un nouveau pour le remplacer.";
+"This link is not public: OneDrive granted it as \"%@\", so opening it asks for a Microsoft sign-in." = "Ce lien n’est pas public : OneDrive l’a accordé en tant que « %@ », son ouverture demande donc une connexion Microsoft.";
+"Two-factor authentication required. Enter your 6-digit code and try again." = "Authentification à deux facteurs requise. Saisissez votre code à 6 chiffres et réessayez.";
+"When FileFluss opens" = "À l’ouverture de FileFluss";
+"Your Box administrator disabled downloads for shared links — recipients can only preview the file." = "Votre administrateur Box a désactivé les téléchargements pour les liens partagés — les destinataires peuvent seulement prévisualiser le fichier.";
+"Your Box administrator restricted this link to people in your company — it is not publicly accessible." = "Votre administrateur Box a limité ce lien aux personnes de votre entreprise — il n’est pas accessible publiquement.";
+"Your Box administrator restricted this link to the file's collaborators — it is not publicly accessible." = "Votre administrateur Box a limité ce lien aux collaborateurs du fichier — il n’est pas accessible publiquement.";
+"a password" = "un mot de passe";
+"a password and an expiry date" = "un mot de passe et une date d’expiration";
+"an expiry date" = "une date d’expiration";
+"expiry dates" = "les dates d’expiration";
+"kDrive created the link without download permission — recipients can view the file only." = "kDrive a créé le lien sans autorisation de téléchargement — les destinataires peuvent seulement afficher le fichier.";
+"password protection" = "la protection par mot de passe";
+"the link is not reachable without signing in." = "le lien n’est pas accessible sans connexion.";
+"the server didn't answer." = "le serveur n’a pas répondu.";
+"·" = "·";
+
+/* GitHub account: repository overview, snapshot archives, provider groups */
+"1 repository" = "1 dépôt";
+"%d repositories" = "%d dépôts";
+"Private repository" = "Dépôt privé";
+"Public repository" = "Dépôt public";
+"Private repository (archived)" = "Dépôt privé (archivé)";
+"Public repository (archived)" = "Dépôt public (archivé)";
+"Branch: %@" = "Branche : %@";
+"Snapshot archive (no history)" = "Archive instantanée (sans historique)";
+"Cloud Storage Providers" = "Fournisseurs de stockage cloud";
+"Other Protocols" = "Autres protocoles";
+"Code Hosting" = "Hébergement de code";
+"Cameras & Devices" = "Caméras et appareils";
+"Personal Access Token" = "Jeton d’accès personnel";
+"Open GitHub token settings" = "Ouvrir les réglages des jetons GitHub";
+"Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories." = "Créez un jeton d’accès personnel sur GitHub, puis collez-le ci-dessous. Un jeton à granularité fine nécessite un accès en lecture à Contents et Metadata ; un jeton classique nécessite la portée repo pour voir les dépôts privés.";
+"FileFluss only reads from GitHub. Repositories can be browsed, single files pulled out, and each repository offers a snapshot archive of its default branch to copy to another account." = "FileFluss ne fait que lire depuis GitHub. Vous pouvez parcourir les dépôts et en extraire des fichiers individuels, et chaque dépôt propose une archive instantanée de sa branche par défaut à copier vers un autre compte.";
+
+/* Archives: browsing inside zip/rar/7z, compressing and extracting */
+"Compress" = "Compresser";
+"Compress %d Items" = "Compresser %d éléments";
+"Extract Here" = "Extraire ici";
+"Extract to %@ Panel" = "Extraire dans le panneau %@";
+"Show Archive in Finder" = "Afficher l’archive dans le Finder";
+"The archive could not be read: %@" = "Impossible de lire l’archive : %@";
+"This archive is password-protected, which FileFluss cannot open yet." = "Cette archive est protégée par mot de passe, ce que FileFluss ne peut pas encore ouvrir.";
+"The archive contains an unsafe entry name (\"%@\"), so it was skipped." = "L’archive contient un nom d’entrée dangereux (« %@ »), qui a donc été ignoré.";
+"\"%@\" is not in the archive." = "« %@ » ne figure pas dans l’archive.";
+"\"%@\" already exists." = "« %@ » existe déjà.";
+"Could not create \"%@\"." = "Impossible de créer « %@ ».";
+"%@ failed with status %d." = "%@ a échoué avec le code %d.";
+"%@ failed: %@" = "Échec de %@ : %@";
+"%@ is missing from this system." = "%@ est absent de ce système.";
+"Out of memory." = "Mémoire insuffisante.";
+"Error %d." = "Erreur %d.";
+"Archive failed" = "Échec de l’archivage";
+"Compressing" = "Compression";
+"Extracting" = "Extraction";
+"Not every selected item could be downloaded, so no archive was made." = "Certains éléments sélectionnés n’ont pas pu être téléchargés ; aucune archive n’a donc été créée.";
+"\"%@\" could not be downloaded." = "« %@ » n’a pas pu être téléchargé.";
+"Choose Compress › RAR to make RAR archives." = "Choisissez Compresser › RAR pour créer des archives RAR.";
+"Download and Install" = "Télécharger et installer";
+"FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com." = "FileFluss peut télécharger RAR %@ pour macOS depuis rarlab.com (moins de 1 MB), le vérifier à l’aide d’une empreinte connue et le conserver dans son propre dossier. Aucun mot de passe administrateur n’est nécessaire.\n\nRAR est un logiciel d’essai de RARLAB : il peut être utilisé pendant 40 jours au maximum, après quoi une licence doit être achetée sur rarlab.com.";
+"Install the rar tool?" = "Installer l’outil rar ?";
+"Open rarlab.com" = "Ouvrir rarlab.com";
+"RAR archives can only be made with RARLAB's rar tool. FileFluss can download it for you." = "Les archives RAR ne peuvent être créées qu’avec l’outil rar de RARLAB. FileFluss peut le télécharger pour vous.";
+"RAR — Install rar Tool…" = "RAR — Installer l’outil rar…";
+"The download did not contain the rar tool." = "Le téléchargement ne contenait pas l’outil rar.";
+"The downloaded rar tool did not match its expected fingerprint, so it was discarded. You can download it from rarlab.com instead." = "L’outil rar téléchargé ne correspondait pas à l’empreinte attendue et a donc été supprimé. Vous pouvez plutôt le télécharger sur rarlab.com.";
+"The rar tool could not be downloaded: %@" = "Impossible de télécharger l’outil rar : %@";
+"The rar tool could not be installed" = "Impossible d’installer l’outil rar";
+"The rar tool is installed" = "L’outil rar est installé";
+"%@ (default)" = "%@ (par défaut)";
+"Choose Application" = "Choisir une application";
+"No Suitable Applications" = "Aucune application adaptée";
+"Open" = "Ouvrir";
+"Open With" = "Ouvrir avec";
+"Other…" = "Autre…";
+
+/* Drime */
+"Access Token" = "Jeton d’accès";
+"Click Connect to sign in with your Drime account. Your browser will open for authentication." = "Cliquez sur « Connecter » pour vous connecter avec votre compte Drime. Votre navigateur s’ouvrira pour l’authentification.";
+"Create a personal access token in your Drime account under Settings → Developers, then paste it below." = "Créez un jeton d’accès personnel dans votre compte Drime, sous Paramètres → Développeurs, puis collez-le ci-dessous.";
+"Open Drime token settings" = "Ouvrir les paramètres de jeton Drime";
+"Give the token the “All” permission, or write access to Files, Folders and Sharing. It is stored in your keychain." = "Accordez au jeton l’autorisation « All », ou l’accès en écriture à Files, Folders et Sharing. Il est stocké dans votre trousseau.";
+"Drime didn't accept this token. Check that it was copied completely and hasn't been deleted." = "Drime n’a pas accepté ce jeton. Vérifiez qu’il a été copié en entier et qu’il n’a pas été supprimé.";
+"Drime sign-in failed: %@" = "Échec de la connexion à Drime : %@";
+"This Drime folder holds more items than Drime will list. Split it into smaller folders to browse it here." = "Ce dossier Drime contient plus d’éléments que Drime ne peut en lister. Répartissez-le en dossiers plus petits pour le parcourir ici.";
+"A folder named “%@” is already there." = "Un dossier nommé « %@ » existe déjà à cet endroit.";
+"The file changed while it was being uploaded." = "Le fichier a été modifié pendant son envoi.";
+
+/* NAS: QNAP, UGREEN, ASUSTOR */
+"NAS" = "NAS";
+"No WebDAV service answered at %@. Turn on WebDAV on the NAS, check the port, and allow a self-signed certificate if the NAS uses one." = "Aucun service WebDAV n’a répondu à l’adresse %@. Activez WebDAV sur le NAS, vérifiez le port et autorisez les certificats autosignés si le NAS en utilise un.";
+"The 2-step verification code is incorrect." = "Le code de vérification en deux étapes est incorrect.";
+"The password has expired. Change it in QTS, then sign in again." = "Le mot de passe a expiré. Modifiez-le dans QTS, puis reconnectez-vous.";
+"This account is disabled on the NAS." = "Ce compte est désactivé sur le NAS.";
+"Enter your NAS address and QTS account. HTTPS uses port 443 unless you add another one; plain HTTP uses 8080." = "Saisissez l’adresse de votre NAS et votre compte QTS. HTTPS utilise le port 443, sauf si vous en indiquez un autre ; le HTTP simple utilise le port 8080.";
+"Turn on WebDAV on the NAS first (Control Panel → File Service → WebDAV), then enter its address and your UGOS account. The default port is 5006 for HTTPS." = "Activez d’abord WebDAV sur le NAS (Panneau de configuration → Service de fichiers → WebDAV), puis saisissez son adresse et votre compte UGOS. Le port par défaut est 5006 pour HTTPS.";
+"Turn on WebDAV on the NAS first (Services → WebDAV in ADM), then enter its address and your ADM account. The default port is 9802 for HTTPS." = "Activez d’abord WebDAV sur le NAS (Services → WebDAV dans ADM), puis saisissez son adresse et votre compte ADM. Le port par défaut est 9802 pour HTTPS.";
+"2-step verification code (only if it's on)" = "Code de vérification en deux étapes (uniquement si elle est activée)";
+"Most home NAS units use a self-signed certificate. Turn this off only if you've installed a real CA-signed cert (e.g. Let's Encrypt)." = "La plupart des NAS domestiques utilisent un certificat autosigné. Ne désactivez cette option que si vous avez installé un véritable certificat signé par une autorité de certification (par exemple Let’s Encrypt).";
+"Server URL (e.g. https://my-nas.local)" = "URL du serveur (par ex. https://my-nas.local)";
+"Server URL (e.g. https://my-nas.local:5006)" = "URL du serveur (par ex. https://my-nas.local:5006)";
+"Server URL (e.g. https://my-nas.local:9802)" = "URL du serveur (par ex. https://my-nas.local:9802)";
+
+/* Data safety */
+"The server sent a folder listing FileFluss couldn't read." = "Le serveur a envoyé une liste de dossiers que FileFluss n’a pas pu lire.";
+"FileFluss couldn't read “%@”, so it can't tell what needs syncing." = "FileFluss n’a pas pu lire « %@ » et ne peut donc pas déterminer ce qui doit être synchronisé.";
+"An offline source can't be changed." = "Une source hors ligne ne peut pas être modifiée.";
+"The server listed an unsafe path (“%@”), so the sync was stopped." = "Le serveur a listé un chemin non sécurisé (« %@ »), la synchronisation a donc été arrêtée.";
+"The source is empty, so Mirror would delete everything at the destination. Check that the right folder is open." = "La source est vide : le mode « Miroir » supprimerait donc tout à la destination. Vérifiez que le bon dossier est ouvert.";
+"Yes, delete %d of the %d items at the destination." = "Oui, supprimer %d des %d éléments à la destination.";
+"“%@” can't replace a folder it's inside." = "« %@ » ne peut pas remplacer un dossier dans lequel il se trouve.";
+"A folder can't be copied or moved into itself." = "Un dossier ne peut pas être copié ou déplacé dans lui-même.";
+"The new copy of “%@” was uploaded, but it couldn't be renamed and is still called “%@”." = "La nouvelle copie de « %@ » a été envoyée, mais elle n’a pas pu être renommée et s’appelle toujours « %@ ».";
+"Couldn't check the destination for items with the same name: %@" = "Impossible de vérifier si la destination contient des éléments portant le même nom : %@";
+
+/* Sync, transfers, shortcuts */
+"%@ can't be written to, so it can't be a sync destination." = "%@ n’est pas accessible en écriture et ne peut donc pas servir de destination de synchronisation.";
+"Leaving %d file(s) alone: a folder with the same name is at the destination." = "%d fichier(s) ignoré(s) : un dossier du même nom se trouve à la destination.";
+"Quit while transfers are running?" = "Quitter alors que des transferts sont en cours ?";
+"%d transfer(s) will stop where they are." = "%d transfert(s) seront interrompus là où ils en sont.";
+"Quit Anyway" = "Quitter quand même";
+"Shortcut already in use" = "Raccourci déjà utilisé";
+"This shortcut is assigned to “%@”. Replacing it leaves that command without one." = "Ce raccourci est attribué à « %@ ». Si vous le remplacez, cette commande n’aura plus de raccourci.";
+"This address uses plain HTTP, so your password would cross the network unencrypted. Use https:// unless you trust every network in between." = "Cette adresse utilise le HTTP simple : votre mot de passe circulerait donc sur le réseau sans chiffrement. Utilisez https://, sauf si vous faites confiance à tous les réseaux intermédiaires.";
+
+/* Accounts */
+"Remove %@?" = "Supprimer %@ ?";
+"Remove Cloud Account?" = "Supprimer le compte cloud ?";
+
+/* Formerly written straight into the code */
+"Cloud" = "Cloud";
+"Unsafe file name from the server — transfer refused." = "Nom de fichier non sécurisé reçu du serveur — transfert refusé.";
+"Unsafe file name from the server — download refused." = "Nom de fichier non sécurisé reçu du serveur — téléchargement refusé.";
+"Download failed: %@" = "Échec du téléchargement : %@";
+"Upload failed: %@" = "Échec de l’envoi : %@";
+"Home" = "Départ";
+"Unknown" = "Inconnu";
+"%@ of %@" = "%@ sur %@";
+"~%@ left" = "~%@ restant";
+"%d s" = "%d s";
+"%d min" = "%d min";
+"%d h" = "%d h";
+"%d h %d min" = "%d h %d min";
+"Cancelling…" = "Annulation…";
+"Downloading %@" = "Téléchargement de %@";
+"Uploading %@" = "Envoi de %@";
+"%@ %@ — %d of %d files" = "%@ %@ — %d fichiers sur %d";
+"1 folder" = "1 dossier";
+"%d folders" = "%d dossiers";
+"1 file" = "1 fichier";
+"%d files" = "%d fichiers";
+"1 item" = "1 élément";
+"Copied" = "Copié";
+"Moved" = "Déplacé";
+"Downloaded" = "Téléchargé";
+"Uploaded" = "Envoyé";
+"Opened" = "Ouvert";
+"Compressed" = "Compressé";
+"Extracted" = "Extrait";
+"Cancelled: %@ %@" = "Annulé : %@ %@";
+"%@ %d of %d — %d failed" = "%@ %d sur %d — %d en échec";
+"Unknown error" = "Erreur inconnue";
+"Failed: %@ %@ — %@" = "Échec : %@ %@ — %@";
+"Done" = "Terminé";
+"%@ (%d files)" = "%@ (%d fichiers)";
+"%@ +%d more" = "%@ et %d autres";
+"Done: %@ %@" = "Terminé : %@ %@";
+"this account" = "ce compte";
+"Share link copied" = "Lien de partage copié";
+"Link copied — not public" = "Lien copié — non public";
+"Create Share Link" = "Créer un lien de partage";
+"Change Sharing" = "Modifier le partage";
+"Failed to create folder: %@" = "Impossible de créer le dossier : %@";
+"Failed to rename: %@" = "Impossible de renommer : %@";
+"Failed to delete %@: %@" = "Impossible de supprimer %@ : %@";
+"Failed to download %@: %@" = "Impossible de télécharger %@ : %@";
+"Failed to move %@ to the Trash: %@" = "Impossible de placer %@ dans la Corbeille : %@";
+"Failed to move %@: %@" = "Impossible de déplacer %@ : %@";
+"Failed to copy %@: %@" = "Impossible de copier %@ : %@";
+"\"%@\" is already in this folder." = "« %@ » se trouve déjà dans ce dossier.";
+"Couldn't stage a copy for \"Keep Both\": %@" = "Impossible de préparer une copie pour « Conserver les deux » : %@";
+"The server wouldn't move this item — try copying it and deleting the original." = "Le serveur a refusé de déplacer cet élément — essayez de le copier, puis de supprimer l’original.";
+"The server wouldn't copy this item." = "Le serveur a refusé de copier cet élément.";
+"%@: %@ used" = "%@ : %@ utilisés";
+"%@: %@ of %@ used (%@)" = "%@ : %@ utilisés sur %@ (%@)";
+"%d different" = "%d différents";
+"%d only left" = "%d uniquement à gauche";
+"%d only right" = "%d uniquement à droite";
+"%d same" = "%d identiques";
+"Left newer" = "Plus récent à gauche";
+"Right newer" = "Plus récent à droite";
+"Could not read folders: %@" = "Impossible de lire les dossiers : %@";
+"Cancelled" = "Annulé";
+"Could not save the index: %@" = "Impossible d’enregistrer l’index : %@";
+"Account not connected" = "Compte non connecté";
+"Space" = "Espace";
+"Reset every customised shortcut?" = "Réinitialiser tous les raccourcis personnalisés ?";
+"Couldn't build the loopback URL." = "Impossible de créer l’URL de bouclage locale.";
+"Could not mount in Finder: %@" = "Impossible de monter dans le Finder : %@";
+"the mount needed credentials (errno %d). The internal server asks for none, so this shouldn't happen — please report it." = "le montage a demandé des identifiants (errno %d). Le serveur interne n’en demande aucun, cela ne devrait donc pas arriver — veuillez le signaler.";
+"macOS and the internal server couldn't agree on an authentication method (NetFS status %d). Please report it." = "macOS et le serveur interne n’ont pas pu s’accorder sur une méthode d’authentification (état NetFS %d). Veuillez le signaler.";
+"macOS found nothing to mount at the internal server (NetFS status %d)." = "macOS n’a rien trouvé à monter sur le serveur interne (état NetFS %d).";
+"The internal WebDAV server didn't respond with 200 OK to OPTIONS." = "Le serveur WebDAV interne n’a pas répondu 200 OK à OPTIONS.";
+"Could not reach the internal WebDAV server on 127.0.0.1:%@: %@" = "Impossible de joindre le serveur WebDAV interne sur 127.0.0.1:%@ : %@";
+"Offline Drive" = "Disque hors ligne";
+"Offline Account" = "Compte hors ligne";
+"Searching…" = "Recherche…";
+"Current Folder" = "Dossier actuel";
+"This Source" = "Cette source";
+"All Sources" = "Toutes les sources";
+"%@ (offline): %@" = "%@ (hors ligne) : %@";
+"%@ (offline)" = "%@ (hors ligne)";
+"Local Files" = "Fichiers locaux";
+"Local" = "Local";
+"Reveal “%@” in Finder" = "Afficher « %@ » dans le Finder";
+"Clear the cache?" = "Vider le cache ?";
+"Erase all offline indexes?" = "Effacer tous les index hors ligne ?";
+"1 transfer — click for details" = "1 transfert — cliquez pour les détails";
+"%d transfers — click for details" = "%d transferts — cliquez pour les détails";
+"No folder sizes" = "Aucune taille de dossier";
+"1 folder size — click for details" = "1 taille de dossier — cliquez pour les détails";
+"%d folder sizes — click for details" = "%d tailles de dossiers — cliquez pour les détails";
+"Index for Offline Search…" = "Indexer pour la recherche hors ligne…";
+"Re-index for Offline Search…" = "Réindexer pour la recherche hors ligne…";
+"Unmounting…" = "Démontage…";
+"Unmount from Finder" = "Démonter du Finder";
+"Mounting…" = "Montage…";
+"“%@” isn't connected — sign in first." = "« %@ » n’est pas connecté — connectez-vous d’abord.";
+"Could not mount “%@”: %@" = "Impossible de monter « %@ » : %@";
+"Could not compute plan: %@" = "Impossible de calculer le plan : %@";
+"pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field." = "pCloud exige désormais OAuth pour les apps tierces, et l’enregistrement de nouvelles apps est désactivé. Connectez-vous sur my.pcloud.com, copiez la valeur du cookie « pcauth » et collez-la dans le champ « Jeton d’accès ».";
+"iCloud Drive is already added." = "iCloud Drive est déjà ajouté.";
+"GoPro Camera" = "Caméra GoPro";
+"Cancel this transfer?" = "Annuler ce transfert ?";
+"Desktop" = "Bureau";
+"Document" = "Document";
+"Text Document" = "Document texte";
+"Downloads" = "Téléchargements";
+"Pictures" = "Images";
+"Music" = "Musique";
+"Movies" = "Films";
+"Folder" = "Dossier";
+"Star" = "Étoile";
+"Heart" = "Cœur";
+"Flag" = "Drapeau";
+"Bookmark" = "Signet";
+"Tag" = "Tag";
+"Work" = "Travail";
+"Archive" = "Archive";
+"Inbox" = "Boîte de réception";
+"Sent" = "Envoyés";
+"Personal" = "Personnel";
+"Panel Navigation" = "Navigation dans les panneaux";
+"File Operations" = "Opérations sur les fichiers";
+"Clipboard" = "Presse-papiers";
+"Selection" = "Sélection";
+"View & Sort" = "Présentation et tri";
+"Cross-panel & Tools" = "Entre panneaux et outils";
+"Misc" = "Divers";
+"The folders from last time" = "Les dossiers de la dernière fois";
+"Specific folders" = "Dossiers spécifiques";
+"All sizes" = "Toutes les tailles";
+"1 MB and up" = "1 MB et plus";
+"10 MB and up" = "10 MB et plus";
+"100 MB and up" = "100 MB et plus";
+"1 GB and up" = "1 GB et plus";
+"%@: %@" = "%@ : %@";
+"Keychain save failed (OSStatus %d)" = "Échec de l’enregistrement dans le trousseau (OSStatus %d)";
+"Keychain delete failed (OSStatus %d)" = "Échec de la suppression dans le trousseau (OSStatus %d)";
+"S3-Compatible Storage" = "Stockage compatible S3";
+"Google Drive (Selected Folders)" = "Google Drive (dossiers sélectionnés)";
+"Box authentication failed: %@" = "Échec de l’authentification Box : %@";
+"Box user" = "Utilisateur Box";
+"Resource not found" = "Ressource introuvable";
+"Path not found" = "Chemin introuvable";
+"Could not resolve host. Check the server address." = "Impossible de résoudre l’hôte. Vérifiez l’adresse du serveur.";
+"Could not connect — check the host, port, and that FTP is reachable." = "Connexion impossible — vérifiez l’hôte, le port et que le serveur FTP est joignable.";
+"Connection timed out." = "Délai de connexion dépassé.";
+"Access denied to that path on the server." = "Accès refusé à ce chemin sur le serveur.";
+"File or directory not found." = "Fichier ou dossier introuvable.";
+"TLS/SSL error: %@" = "Erreur TLS/SSL : %@";
+"the server's certificate could not be verified." = "le certificat du serveur n’a pas pu être vérifié.";
+"FTP command failed (curl exit %d)." = "Échec de la commande FTP (code de sortie curl %d).";
+"Filen account uses auth version %@. FileFluss currently supports v2 accounts only — Filen v1 / v3 (Argon2) are not yet implemented." = "Le compte Filen utilise la version d’authentification %@. FileFluss ne prend actuellement en charge que les comptes v2 — Filen v1 / v3 (Argon2) ne sont pas encore implémentés.";
+"Filen login succeeded but the server didn't return an apiKey." = "La connexion à Filen a réussi, mais le serveur n’a pas renvoyé d’apiKey.";
+"Filen file metadata not cached — listing didn't populate chunk info." = "Métadonnées du fichier Filen absentes du cache — la liste n’a pas fourni les informations sur les blocs.";
+"Filen file key isn't 32 ASCII bytes — encrypted with an auth-version we don't support yet." = "La clé du fichier Filen ne fait pas 32 octets ASCII — elle est chiffrée avec une version d’authentification qui n’est pas encore prise en charge.";
+"Couldn't open destination file for writing." = "Impossible d’ouvrir le fichier de destination en écriture.";
+"Couldn't mint a 32-byte file key." = "Impossible de générer une clé de fichier de 32 octets.";
+"Filen file metadata not cached — re-open the folder and try again." = "Métadonnées du fichier Filen absentes du cache — rouvrez le dossier et réessayez.";
+"Filen /v3/auth/info returned an unexpected payload." = "Filen /v3/auth/info a renvoyé une réponse inattendue.";
+"Filen /v3/user/baseFolder failed (HTTP %d)" = "Échec de Filen /v3/user/baseFolder (HTTP %d)";
+"Filen /v3/user/baseFolder didn't return a root UUID." = "Filen /v3/user/baseFolder n’a pas renvoyé d’UUID racine.";
+"Couldn't render Filen metadata nonce as ASCII." = "Impossible de convertir le nonce des métadonnées Filen en ASCII.";
+"PBKDF2 derivation failed (status=%@)" = "Échec de la dérivation PBKDF2 (statut=%@)";
+"You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on." = "Vous n’êtes pas connecté à iCloud sur ce Mac. Ouvrez Réglages Système → Compte Apple → iCloud → iCloud Drive et activez-le.";
+"iCloud Drive is enabled, but the CloudDocs folder isn't available yet. Wait a moment for the system to set it up and try again." = "iCloud Drive est activé, mais le dossier CloudDocs n’est pas encore disponible. Patientez un instant le temps que le système le configure, puis réessayez.";
+"Timed out waiting for iCloud to download %@." = "Délai dépassé en attendant qu’iCloud télécharge %@.";
+"No kDrive found for this account" = "Aucun kDrive trouvé pour ce compte";
+"No mount found" = "Aucun point de montage trouvé";
+"Root folder not found" = "Dossier racine introuvable";
+"Object not found" = "Objet introuvable";
+"Temporary not available" = "Temporairement indisponible";
+"This Nextcloud server doesn't expose Login Flow v2. Use the App Password sign-in option instead." = "Ce serveur Nextcloud ne propose pas Login Flow v2. Utilisez plutôt l’option de connexion par mot de passe d’application.";
+"Timed out waiting for browser sign-in." = "Délai dépassé en attendant la connexion dans le navigateur.";
+"File not found: %@" = "Fichier introuvable : %@";
+"Directory not found" = "Dossier introuvable";
+"File not found" = "Fichier introuvable";
+"The NAS built this link from the address you connect to it with. If that's a local address, recipients outside your network can't open it — set up myQNAPcloud or port forwarding for that." = "Le NAS a créé ce lien à partir de l’adresse que vous utilisez pour vous y connecter. S’il s’agit d’une adresse locale, les destinataires extérieurs à votre réseau ne pourront pas l’ouvrir — configurez pour cela myQNAPcloud ou une redirection de port.";
+"An item with this name already exists on the NAS." = "Un élément portant ce nom existe déjà sur le NAS.";
+"The NAS couldn't write the file." = "Le NAS n’a pas pu écrire le fichier.";
+"File Station is turned off on the NAS." = "File Station est désactivé sur le NAS.";
+"The NAS doesn't allow this name." = "Le NAS n’autorise pas ce nom.";
+"The NAS is busy. Try again in a moment." = "Le NAS est occupé. Réessayez dans un instant.";
+"Not Found" = "Introuvable";
+"S3 error (HTTP %d): %@" = "Erreur S3 (HTTP %d) : %@";
+"SSH key was rejected by the server. Make sure the public key is in the server's ~/.ssh/authorized_keys (or added to the provider's SSH-keys panel for managed services like Hetzner Storage Box)." = "La clé SSH a été refusée par le serveur. Assurez-vous que la clé publique figure dans le fichier ~/.ssh/authorized_keys du serveur (ou qu’elle a été ajoutée dans la section des clés SSH du fournisseur pour les services gérés comme Hetzner Storage Box).";
+"SSH authentication failed. Check the username and password." = "Échec de l’authentification SSH. Vérifiez le nom d’utilisateur et le mot de passe.";
+"SSH authentication failed. The server may not have your public key authorized, or the passphrase is wrong." = "Échec de l’authentification SSH. Il se peut que votre clé publique ne soit pas autorisée sur le serveur, ou que la phrase de passe soit incorrecte.";
+"Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`)." = "La clé privée est dans un format non pris en charge. Convertissez-la au format OpenSSH (par exemple avec `puttygen key.ppk -O private-openssh -o id_rsa`).";
+"Private key file has unsafe permissions. Run `chmod 600 <keyfile>` and try again." = "Le fichier de la clé privée a des autorisations non sécurisées. Exécutez `chmod 600 <keyfile>` et réessayez.";
+"Wrong passphrase for the private key." = "Phrase de passe incorrecte pour la clé privée.";
+"Connection refused — is the SSH daemon running on this host and port?" = "Connexion refusée — le démon SSH est-il en cours d’exécution sur cet hôte et ce port ?";
+"Connection timed out. Check the hostname, port, and your network." = "Délai de connexion dépassé. Vérifiez le nom d’hôte, le port et votre réseau.";
+"Network is unreachable from this Mac." = "Le réseau est inaccessible depuis ce Mac.";
+"Could not resolve hostname. Check spelling or DNS." = "Impossible de résoudre le nom d’hôte. Vérifiez l’orthographe ou le DNS.";
+"SFTP command failed (exit %d)." = "Échec de la commande SFTP (code de sortie %d).";
+"SFTP failed (exit %d): %@" = "Échec de SFTP (code de sortie %d) : %@";
+"SFTP failed with exit code %d. Check the server is reachable and the credentials are correct." = "Échec de SFTP avec le code de sortie %d. Vérifiez que le serveur est joignable et que les identifiants sont corrects.";
+"Server URL is not a valid URL." = "L’URL du serveur n’est pas une URL valide.";
+"Library %@" = "Bibliothèque %@";
+"Cannot upload directly to the Seafile library root — pick a library first." = "Impossible d’envoyer directement à la racine des bibliothèques Seafile — choisissez d’abord une bibliothèque.";
+"Cannot delete a Seafile library from FileFluss. Use the Seafile web UI." = "Impossible de supprimer une bibliothèque Seafile depuis FileFluss. Utilisez l’interface web de Seafile.";
+"Create a library in the Seafile web UI before adding folders." = "Créez une bibliothèque dans l’interface web de Seafile avant d’ajouter des dossiers.";
+"Rename a Seafile library from its web UI." = "Renommez une bibliothèque Seafile depuis son interface web.";
+"Library root has no file metadata." = "La racine de la bibliothèque n’a pas de métadonnées de fichier.";
+"Cannot share the Seafile library list — pick a file or folder inside a library." = "Impossible de partager la liste des bibliothèques Seafile — choisissez un fichier ou un dossier dans une bibliothèque.";
+"The NAS built this link from the address DSM thinks it has, so it may only work on your local network. Check DSM's external access settings if recipients can't open it." = "Le NAS a créé ce lien à partir de l’adresse que DSM pense être la sienne ; il ne fonctionnera donc peut-être que sur votre réseau local. Vérifiez les paramètres d’accès externe de DSM si les destinataires ne peuvent pas l’ouvrir.";
+"The sharing link does not exist." = "Le lien de partage n’existe pas.";
+"The NAS has reached its maximum number of sharing links — delete some in File Station and try again." = "Le NAS a atteint le nombre maximal de liens de partage — supprimez-en quelques-uns dans File Station et réessayez.";
+"Failed to access the NAS's sharing links." = "Impossible d’accéder aux liens de partage du NAS.";
+"No such account or incorrect password." = "Compte inexistant ou mot de passe incorrect.";
+"Account is disabled." = "Le compte est désactivé.";
+"Permission denied." = "Autorisation refusée.";
+"This account requires a 2-factor authentication (OTP) code." = "Ce compte exige un code d’authentification à deux facteurs (OTP).";
+"OTP code is incorrect." = "Le code OTP est incorrect.";
+"OTP code authentication has failed too many times." = "L’authentification par code OTP a échoué trop de fois.";
+"Synology administrator must enforce 2-factor authentication." = "L’administrateur Synology doit imposer l’authentification à deux facteurs.";
+"Maximum number of OTP retries reached. Try again later." = "Nombre maximal de tentatives OTP atteint. Réessayez plus tard.";
+"Password expired — please reset it from DSM." = "Mot de passe expiré — réinitialisez-le depuis DSM.";
+"Password must be changed at first login." = "Le mot de passe doit être modifié lors de la première connexion.";
+"Synology login failed (code %d)." = "Échec de la connexion à Synology (code %d).";
+"Invalid parameter for the request." = "Paramètre de requête non valide.";
+"Unknown API method." = "Méthode d’API inconnue.";
+"Invalid API method version." = "Version de méthode d’API non valide.";
+"Invalid API method." = "Méthode d’API non valide.";
+"Insufficient user privilege." = "Privilèges utilisateur insuffisants.";
+"Connection time out." = "Délai de connexion dépassé.";
+"Multiple login detected." = "Connexion multiple détectée.";
+"Request denied — too many connections." = "Requête refusée — trop de connexions.";
+"Synology rejected the file path." = "Synology a refusé le chemin du fichier.";
+"A file with that name already exists." = "Un fichier portant ce nom existe déjà.";
+"Item not found." = "Élément introuvable.";
+"Invalid file name." = "Nom de fichier non valide.";
+"WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "API REST WordPress introuvable. Assurez-vous que l’API REST est activée sur le site à l’adresse /wp-json/wp/v2/media";
+"no HTTP response" = "aucune réponse HTTP";
+"HTTP %d (final URL: %@) — %@" = "HTTP %d (URL finale : %@) — %@";
+"empty response body" = "corps de réponse vide";
+"the link redirects to a sign-in page at %@ — it is not public" = "le lien redirige vers une page de connexion sur %@ — il n’est pas public";
+"Failed to open search index: %@" = "Impossible d’ouvrir l’index de recherche : %@";
+"Search index error: %@" = "Erreur de l’index de recherche : %@";
+"S3 endpoint URL is invalid (host: \"%@\"). Double-check the Endpoint URL field." = "L’URL du point de terminaison S3 n’est pas valide (hôte : « %@ »). Vérifiez le champ « URL du point de terminaison ».";
+"Filen API error" = "Erreur de l’API Filen";
+"Click Connect to sign in with your pCloud account. Your browser will open for authentication." = "Cliquez sur « Connecter » pour vous connecter avec votre compte pCloud. Votre navigateur s’ouvrira pour l’authentification.";
+"pCloud didn't issue a token." = "pCloud n’a pas délivré de jeton.";
+"The sign-in needs a free local port, and all of them are in use by other apps." = "La connexion nécessite un port local libre, mais ils sont tous utilisés par d’autres apps.";
+
+/* Gallery view */
+"as List" = "Par liste";
+"as Gallery" = "Par galerie";
+"View as List" = "Afficher par liste";
+"View as Gallery" = "Afficher par galerie";
+"List" = "Liste";
+"Gallery" = "Galerie";
+"View" = "Présentation";
+"Show this panel as a list or as a gallery" = "Afficher ce panneau sous forme de liste ou de galerie";
+"List or gallery" = "Liste ou galerie";
+"The switch at the right end of each path bar shows a panel as a **list** or as a **gallery** of thumbnails. Each panel remembers its choice." = "Le sélecteur situé à l’extrémité droite de chaque barre de chemin affiche un panneau sous forme de **liste** ou de **galerie** de vignettes. Chaque panneau mémorise son choix.";
+"**View → as List** and **View → as Gallery** switch the active panel from the menu or keyboard." = "**Présentation → Par liste** et **Présentation → Par galerie** changent la présentation du panneau actif depuis le menu ou le clavier.";
+"In the gallery, local images, videos, PDFs and documents show a preview; cloud files show the icon of their file type." = "Dans la galerie, les images, vidéos, PDF et documents locaux affichent un aperçu ; les fichiers cloud affichent l’icône de leur type de fichier.";
+"**⌘+** and **⌘-** make the thumbnails bigger and smaller, as they do with the rows of the list." = "**⌘+** et **⌘-** agrandissent et réduisent les vignettes, comme pour les lignes de la liste.";
+
+/* Tags */
+"Tags" = "Tags";
+"Remove All Tags" = "Supprimer tous les tags";
+"Tags couldn't be changed" = "Impossible de modifier les tags";
+"The tags of “%@” couldn't be changed: %@" = "Impossible de modifier les tags de « %@ » : %@";
+
+/* MEGA download that fails its integrity check */
+"The downloaded file is corrupted: its MEGA integrity check (MAC) does not match." = "Le fichier téléchargé est corrompu : son contrôle d’intégrité MEGA (MAC) ne correspond pas.";
+
+/* SFTP host keys */
+"Host key changed" = "Clé d’hôte modifiée";
+"Host key verification failed — the server's host key changed. If you expected this, edit the account and connect again to accept the new key." = "Échec de la vérification de la clé d’hôte — la clé d’hôte du serveur a changé. Si vous vous y attendiez, modifiez le compte et reconnectez-vous pour accepter la nouvelle clé.";
+"The SSH host key of %@ has changed since you last connected. This happens when the server was reinstalled — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new key?" = "La clé d’hôte SSH de %@ a changé depuis votre dernière connexion. Cela se produit lorsque le serveur a été réinstallé — ou lorsque quelqu’un intercepte la connexion.\n\nAvant : %@\nMaintenant : %@\n\nFaire confiance à la nouvelle clé ?";
+"Trust this server?" = "Faire confiance à ce serveur ?";
+"This is the first connection to %@. Check that this SSH host key fingerprint is the server's — your provider or administrator can confirm it:\n\n%@\n\nTrust this key and connect?" = "Il s’agit de la première connexion à %@. Vérifiez que cette empreinte de clé d’hôte SSH est bien celle du serveur — votre fournisseur ou votre administrateur peut la confirmer :\n\n%@\n\nFaire confiance à cette clé et se connecter ?";
+"SFTP can't work with a name that contains a line break." = "SFTP ne peut pas traiter un nom contenant un saut de ligne.";
+"The server's host key wasn't trusted, so FileFluss didn't connect." = "La clé d’hôte du serveur n’a pas été approuvée, FileFluss ne s’est donc pas connecté.";
+
+/* Trash refused for an iCloud Drive item */
+"FileFluss isn't allowed to use the iCloud Drive Trash" = "FileFluss n’est pas autorisé à utiliser la Corbeille d’iCloud Drive";
+"%@ is stored in iCloud Drive — your Desktop and Documents folders are when they're synced with iCloud — so it goes to the iCloud Drive Trash, and macOS didn't let FileFluss use it. Allow FileFluss to access iCloud Drive in System Settings → Privacy & Security → Files and Folders, or give it Full Disk Access; FileFluss may have to be restarted afterwards. If Finder can't move it to the Trash either, the cause lies outside FileFluss." = "%@ est stocké dans iCloud Drive — comme vos dossiers Bureau et Documents lorsqu’ils sont synchronisés avec iCloud — et va donc dans la Corbeille d’iCloud Drive, que macOS n’a pas autorisé FileFluss à utiliser. Autorisez FileFluss à accéder à iCloud Drive dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, ou accordez-lui l’Accès complet au disque ; il faudra peut-être redémarrer FileFluss ensuite. Si le Finder ne parvient pas non plus à le placer dans la Corbeille, la cause est extérieure à FileFluss.";
+
+/* 115 cloud: sign-in and errors */
+"The sign-in was declined in the 115 app." = "La connexion a été refusée dans l’app 115.";
+"The QR code expired before it was confirmed. Try again for a new one." = "Le code QR a expiré avant d’être confirmé. Réessayez pour en obtenir un nouveau.";
+"115 reported error %@." = "115 a signalé l’erreur %@.";
+"115 didn't give a download link for this file." = "115 n’a pas fourni de lien de téléchargement pour ce fichier.";
+"115 didn't accept the upload." = "115 n’a pas accepté l’envoi.";
+"115 didn't give upload credentials." = "115 n’a pas fourni d’identifiants d’envoi.";
+"The root folder can't be deleted." = "Le dossier racine ne peut pas être supprimé.";
+"115 reported the copy as done, but it isn't in the target folder." = "115 a signalé la copie comme terminée, mais elle ne se trouve pas dans le dossier cible.";
+
+/* 115 cloud: add and edit account */
+"Open the 115 app, scan this QR code and confirm the sign-in there." = "Ouvrez l’app 115, scannez ce code QR et confirmez-y la connexion.";
+"115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm." = "115 utilise un code QR pour la connexion : cliquez sur « Connecter », puis scannez le code avec l’app 115 sur votre téléphone et confirmez.";
+"Open Platform AppID (optional)" = "AppID Open Platform (facultatif)";
+"With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do." = "Avec un AppID de l’Open Platform de 115, FileFluss utilise l’interface officielle de 115. Laissez ce champ vide pour vous connecter comme le font les apps de 115.";
+"Open 115 Open Platform" = "Ouvrir l’Open Platform de 115";
+"115 signs in with a QR code. Click Re-authorize for a new code, then scan it with the 115 app and confirm." = "115 utilise un code QR pour la connexion. Cliquez sur « Autoriser à nouveau » pour obtenir un nouveau code, puis scannez-le avec l’app 115 et confirmez.";
+
+/* IDrive: title of the window showing IDrive's login page */
+"Sign in to IDrive" = "Se connecter à IDrive";
+
+/* IDrive: add-account sheet */
+"IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive." = "La connexion à IDrive se fait sur son propre site web : cliquez sur « Connecter », puis connectez-vous à IDrive dans la fenêtre qui s’ouvre. FileFluss fonctionne avec votre IDrive Cloud Drive.";
+
+/* IDrive: while the login window is open */
+"Sign in to IDrive in the window that opened. FileFluss continues once you're signed in." = "Connectez-vous à IDrive dans la fenêtre qui s’est ouverte. FileFluss continuera une fois que vous serez connecté.";
+
+/* IDrive: edit-account sheet */
+"IDrive signs in on its own website. Click Re-authorize, then sign in to IDrive in the window that opens." = "La connexion à IDrive se fait sur son propre site web. Cliquez sur « Autoriser à nouveau », puis connectez-vous à IDrive dans la fenêtre qui s’ouvre.";
+
+/* IDrive error */
+"IDrive didn't say which server holds your Cloud Drive." = "IDrive n’a pas indiqué quel serveur héberge votre Cloud Drive.";
+
+/* IDrive error */
+"This IDrive account has been cancelled." = "Ce compte IDrive a été résilié.";
+
+/* IDrive error */
+"IDrive reported an error." = "IDrive a signalé une erreur.";
+
+/* IDrive error */
+"IDrive didn't accept the upload." = "IDrive n’a pas accepté l’envoi.";
+
+/* TeraBox: title of the window showing TeraBox's login page */
+"Sign in to TeraBox" = "Se connecter à TeraBox";
+
+/* TeraBox: add-account sheet */
+"TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website." = "La connexion à TeraBox se fait sur son propre site web : cliquez sur « Connecter », puis connectez-vous à TeraBox dans la fenêtre qui s’ouvre. FileFluss accède à l’ensemble de votre espace TeraBox via le site web de TeraBox, qui n’est pas une interface officielle ; cela peut donc cesser de fonctionner si TeraBox modifie son site.";
+
+/* TeraBox: while the login window is open */
+"Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in." = "Connectez-vous à TeraBox dans la fenêtre qui s’est ouverte. FileFluss continuera une fois que vous serez connecté.";
+
+/* TeraBox: edit-account sheet */
+"TeraBox signs in on its own website. Click Re-authorize, then sign in to TeraBox in the window that opens." = "La connexion à TeraBox se fait sur son propre site web. Cliquez sur « Autoriser à nouveau », puis connectez-vous à TeraBox dans la fenêtre qui s’ouvre.";
+
+/* TeraBox error */
+"TeraBox's website has changed, and FileFluss can't read it anymore." = "Le site web de TeraBox a changé, et FileFluss ne peut plus le lire.";
+
+/* TeraBox error */
+"TeraBox isn't available in your region." = "TeraBox n’est pas disponible dans votre région.";
+
+/* TeraBox error */
+"TeraBox didn't give a download link." = "TeraBox n’a pas fourni de lien de téléchargement.";
+
+/* TeraBox error */
+"TeraBox didn't say where to upload." = "TeraBox n’a pas indiqué où envoyer le fichier.";
+
+/* TeraBox error */
+"TeraBox didn't accept the upload." = "TeraBox n’a pas accepté l’envoi.";
+
+/* TeraBox error: a name TeraBox refuses */
+"TeraBox doesn't accept the name “%@”: names there can't contain : ? | \" < > *, most emoji or control characters. Rename it, then try again." = "TeraBox n’accepte pas le nom « %@ » : les noms ne peuvent y contenir ni : ? | \" < > *, ni la plupart des emoji, ni de caractères de contrôle. Renommez l’élément, puis réessayez.";
+
+/* ---- Telegram ---- */
+/* Telegram: add-account sheet */
+"Telegram needs an api_id and api_hash of your own: sign in at my.telegram.org, open “API development tools”, create an app and copy both values here." = "Telegram nécessite vos propres api_id et api_hash : connectez-vous sur my.telegram.org, ouvrez « API development tools », créez une app et copiez ici les deux valeurs.";
+
+/* Telegram: add-account sheet, link button */
+"Open my.telegram.org" = "Ouvrir my.telegram.org";
+
+/* Telegram: field placeholder */
+"api_id" = "api_id";
+
+/* Telegram: field placeholder */
+"api_hash" = "api_hash";
+
+/* Telegram: field placeholder */
+"Phone number (e.g. +49 170 1234567)" = "Numéro de téléphone (par ex. +33 6 12 34 56 78)";
+
+/* Telegram: add-account sheet */
+"Files are kept in Saved Messages and in channels you create. Up to 2 GB per file, 4 GB with Telegram Premium." = "Les fichiers sont conservés dans « Saved Messages » (Messages enregistrés) et dans les canaux que vous créez. Jusqu’à 2 GB par fichier, 4 GB avec Telegram Premium.";
+
+/* Telegram: sign-in, after the code was sent to the Telegram app */
+"Telegram sent a login code to your Telegram app for %@." = "Telegram a envoyé un code de connexion à votre app Telegram pour %@.";
+
+/* Telegram: sign-in, after the code was sent by SMS or call */
+"Telegram sent a login code to %@." = "Telegram a envoyé un code de connexion à %@.";
+
+/* Telegram: field placeholder */
+"Login code" = "Code de connexion";
+
+/* Telegram: sign-in, two-step verification */
+"This Telegram account has two-step verification. Enter its password." = "Ce compte Telegram utilise la validation en deux étapes. Saisissez son mot de passe.";
+
+/* Telegram: field placeholder */
+"Telegram password" = "Mot de passe Telegram";
+
+/* Telegram: password hint */
+"Hint: %@" = "Indice : %@";
+
+/* Account sheet: button that goes to the next sign-in step */
+"Continue" = "Continuer";
+
+/* Telegram error */
+"Enter the api_id (a number) and the api_hash (32 characters) from my.telegram.org." = "Saisissez l’api_id (un nombre) et l’api_hash (32 caractères) obtenus sur my.telegram.org.";
+
+/* Telegram error */
+"Telegram doesn't accept this api_id and api_hash. Copy both again from my.telegram.org." = "Telegram n’accepte pas cet api_id et cet api_hash. Copiez-les à nouveau depuis my.telegram.org.";
+
+/* Telegram error */
+"Telegram doesn't know this phone number. Enter it with the country code, e.g. +49 170 1234567." = "Telegram ne connaît pas ce numéro de téléphone. Saisissez-le avec l’indicatif du pays, par ex. +33 6 12 34 56 78.";
+
+/* Telegram error */
+"This phone number has no Telegram account. Create one in the Telegram app first." = "Ce numéro de téléphone n’a pas de compte Telegram. Créez-en d’abord un dans l’app Telegram.";
+
+/* Telegram error */
+"Telegram has banned this phone number." = "Telegram a banni ce numéro de téléphone.";
+
+/* Telegram error */
+"The login code is wrong. Check it and try again." = "Le code de connexion est incorrect. Vérifiez-le et réessayez.";
+
+/* Telegram error */
+"The login code has expired. Start the sign-in again to get a new one." = "Le code de connexion a expiré. Recommencez la connexion pour en obtenir un nouveau.";
+
+/* Telegram error */
+"The password is wrong." = "Le mot de passe est incorrect.";
+
+/* Telegram error */
+"Telegram ended this sign-in. Sign in again." = "Telegram a mis fin à cette connexion. Reconnectez-vous.";
+
+/* Telegram error */
+"Telegram asks FileFluss to wait %@ seconds. Try again later." = "Telegram demande à FileFluss de patienter %@ secondes. Réessayez plus tard.";
+
+/* Telegram error */
+"Telegram closed the connection (error %d)." = "Telegram a fermé la connexion (erreur %d).";
+
+/* Telegram error */
+"Telegram didn't answer in time." = "Telegram n’a pas répondu à temps.";
+
+/* Telegram error */
+"The connection to Telegram was lost." = "La connexion à Telegram a été perdue.";
+
+/* Telegram error */
+"Telegram sent an answer FileFluss couldn't read." = "Telegram a envoyé une réponse que FileFluss n’a pas pu lire.";
+
+/* Telegram error */
+"Telegram's server sent encryption parameters that failed FileFluss's security checks." = "Le serveur de Telegram a envoyé des paramètres de chiffrement qui n’ont pas passé les contrôles de sécurité de FileFluss.";
+
+/* Telegram error */
+"Telegram reported an error: %@" = "Telegram a signalé une erreur : %@";
+
+/* Telegram error */
+"Telegram refused the file's upload." = "Telegram a refusé l’envoi du fichier.";
+
+/* Telegram error */
+"Telegram can't store empty files." = "Telegram ne peut pas stocker de fichiers vides.";
+
+/* Telegram error */
+"Telegram doesn't allow changing this item." = "Telegram ne permet pas de modifier cet élément.";
+
+/* Telegram error */
+"The path is too long for Telegram. Use shorter folder or file names." = "Le chemin est trop long pour Telegram. Utilisez des noms de dossiers ou de fichiers plus courts.";
+
+/* Telegram error */
+"This Telegram account has joined or created the maximum number of channels." = "Ce compte Telegram a rejoint ou créé le nombre maximal de canaux.";
+
+/* Telegram error */
+"On Telegram, files go into Saved Messages or a channel, not the top level." = "Sur Telegram, les fichiers vont dans « Saved Messages » ou dans un canal, pas au niveau supérieur.";
+
+/* Telegram error */
+"Saved Messages can't be deleted or renamed." = "« Saved Messages » ne peut être ni supprimé ni renommé.";
+
+/* Cloud error */
+"A file named “%@” already exists." = "Un fichier nommé « %@ » existe déjà.";
+
+/* Cloud error */
+"A folder named “%@” already exists." = "Un dossier nommé « %@ » existe déjà.";
+
+/* Cloud error */
+"An item named “%@” already exists." = "Un élément nommé « %@ » existe déjà.";
+
+/* Cloud error */
+"A folder can't be moved into itself." = "Un dossier ne peut pas être déplacé dans lui-même.";
+
+/* Cloud error */
+"Names can't contain “/”." = "Les noms ne peuvent pas contenir « / ».";
+
+/* Cloud error */
+"This item can't be deleted." = "Cet élément ne peut pas être supprimé.";
+
+/* Cloud error */
+"This item can't be renamed." = "Cet élément ne peut pas être renommé.";
+
+/* Find Duplicates */
+"Find Duplicates" = "Rechercher les doublons";
+"Find Duplicates…" = "Rechercher les doublons…";
+"Look in:" = "Rechercher dans :";
+"Add Folder…" = "Ajouter un dossier…";
+"Add" = "Ajouter";
+"Download files to confirm likely duplicates" = "Télécharger les fichiers pour confirmer les doublons probables";
+"Files whose service can't vouch for their contents are downloaded and compared byte for byte. This can take a while and uses bandwidth." = "Les fichiers dont le service ne peut pas garantir le contenu sont téléchargés et comparés octet par octet. Cela peut prendre du temps et consomme de la bande passante.";
+"Sort" = "Tri";
+"Largest first" = "Les plus grands d’abord";
+"Smallest first" = "Les plus petits d’abord";
+"Most space wasted" = "Le plus d’espace gaspillé";
+"Most copies" = "Le plus de copies";
+"Show likely duplicates" = "Afficher les doublons probables";
+"Files with the same name and size whose contents couldn't be compared" = "Fichiers de même nom et de même taille dont le contenu n’a pas pu être comparé";
+"Stopped early, so not every file was compared." = "Arrêt anticipé : tous les fichiers n’ont donc pas été comparés.";
+"Couldn't read: %@" = "Lecture impossible : %@";
+"Tick the accounts and folders to compare, then choose Find Duplicates." = "Cochez les comptes et les dossiers à comparer, puis choisissez « Rechercher les doublons ».";
+"Files are compared by size and by the checksums the services report. Local files are read and hashed; copies whose contents can't be compared are shown as likely duplicates when their names match." = "Les fichiers sont comparés selon leur taille et les sommes de contrôle fournies par les services. Les fichiers locaux sont lus et hachés ; les copies dont le contenu ne peut pas être comparé sont affichées comme doublons probables lorsque leurs noms correspondent.";
+"No duplicates found." = "Aucun doublon trouvé.";
+"No duplicates match these filters." = "Aucun doublon ne correspond à ces filtres.";
+"%d files found" = "%d fichiers trouvés";
+"%d files found · %@" = "%d fichiers trouvés · %@";
+"Comparing local files: %d of %d (%@ of %@)" = "Comparaison des fichiers locaux : %d sur %d (%@ sur %@)";
+"Downloading to compare: %d of %d (%@ of %@)" = "Téléchargement pour comparaison : %d sur %d (%@ sur %@)";
+"%d groups · %@ in extra copies" = "%d groupes · %@ en copies supplémentaires";
+"%@ each · %d copies" = "%@ chacun · %d copies";
+"%@ extra" = "%@ en trop";
+"Likely" = "Probable";
+"Same size and same checksum" = "Même taille et même somme de contrôle";
+"Same name and size, but the contents couldn't be compared" = "Même nom et même taille, mais le contenu n’a pas pu être comparé";
+"Reveal in Panel" = "Afficher dans le panneau";
+"Delete…" = "Supprimer…";
+"Delete this copy?" = "Supprimer cette copie ?";
+"Couldn't delete the copy" = "Impossible de supprimer la copie";
+"“%@” will be moved to the Trash." = "« %@ » sera placé dans la Corbeille.";
+"“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "« %@ » sera supprimé de %@. Certains services conservent les fichiers supprimés dans leur propre corbeille pendant un certain temps.";
+"These files have the same name and size, but their contents weren't compared, so they may differ." = "Ces fichiers ont le même nom et la même taille, mais leur contenu n’a pas été comparé : ils peuvent donc être différents.";
+"“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "« %@ » a été modifié depuis l’analyse et n’a donc pas été supprimé. Relancez l’analyse pour le comparer.";
+"None of the chosen places could be read." = "Aucun des emplacements choisis n’a pu être lu.";
+"This Mac" = "Ce Mac";

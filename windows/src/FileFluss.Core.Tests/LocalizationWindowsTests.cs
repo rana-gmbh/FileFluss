@@ -17,9 +17,9 @@ public partial class LocalizationWindowsTests
 {
     private static readonly ResourceManager Resources = new("FileFluss.Core.Resources.Strings", typeof(Localization).Assembly);
 
-    public static TheoryData<string> Translations => new() { "de", "zh-Hans", "zh-Hant" };
+    public static TheoryData<string> Translations => new() { "de", "fr", "es", "zh-Hans", "zh-Hant" };
 
-    public static TheoryData<string> AllLanguages => new() { string.Empty, "de", "zh-Hans", "zh-Hant" };
+    public static TheoryData<string> AllLanguages => new() { string.Empty, "de", "fr", "es", "zh-Hans", "zh-Hant" };
 
     [Theory]
     [MemberData(nameof(Translations))]
@@ -51,7 +51,7 @@ public partial class LocalizationWindowsTests
         string[] macTerms =
         [
             "⌘", "⌥", "Finder", "Keychain", "keychain", "Schlüsselbund", "访达", "钥匙串", "鑰匙圈", "废纸篓", "垃圾桶", "Credential Manager",
-            "this Mac", "diesem Mac", "这台 Mac", "這台 Mac", "OSStatus", "NetFS", "Systemeinstellungen", "系统设置", "系統設定",
+            "this Mac", "diesem Mac", "ce Mac", "este Mac", "这台 Mac", "這台 Mac", "OSStatus", "NetFS", "Systemeinstellungen", "Réglages Système", "Ajustes del Sistema", "trousseau", "llavero", "系统设置", "系統設定",
         ];
         var offenders = Entries(language)
             .Where(entry => macTerms.Any(entry.Value.Contains))
@@ -92,6 +92,14 @@ public partial class LocalizationWindowsTests
 
             // The translation puts the arguments the other way round ("%2$@ … %1$@").
             Assert.Equal("确定要从 右侧 删除“a.txt”吗？", Localization.L("Are you sure you want to delete \"{0}\" from {1}?", "a.txt", "右侧"));
+
+            Localization.Use(AppLanguage.French);
+            Assert.Equal("Afficher dans l’Explorateur de fichiers", Localization.L("Reveal in Finder"));
+            Assert.Equal("Rechercher dans toutes les sources (Ctrl+F)", Localization.L("Search all sources (⌘F)"));
+
+            Localization.Use(AppLanguage.Spanish);
+            Assert.Equal("Mostrar en el Explorador de archivos", Localization.L("Reveal in Finder"));
+            Assert.Equal("Buscar en todas las fuentes (Ctrl+F)", Localization.L("Search all sources (⌘F)"));
 
             Localization.Use(AppLanguage.TraditionalChinese);
             Assert.Equal("移到資源回收筒", Localization.L("Move to Recycle Bin"));

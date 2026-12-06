@@ -11,7 +11,7 @@ single source of truth for every shared string.
 | Archives | ZIP, RAR, 7z and TAR (.tar.gz/.tgz/.tar.bz2/.tar.xz) open in the panel like folders, on this PC and on cloud accounts; preview, open, drag or extract single entries; Extract Here / Extract to the other panel; Compress to ZIP, 7-Zip, TAR.GZ, TAR.BZ2, TAR.XZ (and RAR with RARLAB's rar tool) |
 | Tools | Transfers with details and conflict handling, search across disks and accounts, offline index of drives and accounts (browse and search them while unplugged or offline), compare folders, sync, storage analysis, share links, Quick Look previews |
 | Windows integration | Map any account as a network drive in File Explorer (local WebDAV server), drag and paste cloud files into Explorer, Recycle Bin, shell icons and Properties, Open With, Open in Terminal (Windows Terminal, PowerShell, cmd, Git Bash), Explorer or Commander keyboard layouts, light and dark mode |
-| Languages | English, German, Simplified and Traditional Chinese |
+| Languages | English, German, French, Spanish, Simplified and Traditional Chinese |
 | Updates | Installed copies update in place from GitHub releases, checksum-verified |
 
 ## Install
@@ -105,7 +105,7 @@ builds both architectures (win-x64, win-arm64) into `windows/artifacts/release/`
 installer (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php); without it the script
 warns and builds the rest), a portable zip per architecture, and `SHA256SUMS.txt`, which the
 in-app updater requires — it installs nothing it cannot match against that file. The script
-checks each publish for the parts that are easy to lose: `Assets\`, the de / zh-Hans / zh-Hant
+checks each publish for the parts that are easy to lose: `Assets\`, the de / fr / es / zh-Hans / zh-Hant
 satellite assemblies, SQLite's native `e_sqlite3.dll` and the stamped version. For a local
 signed build, set `FILEFLUSS_SIGN_PFX` and `FILEFLUSS_SIGN_PASSWORD` to Authenticode-sign
 with a .pfx; unsigned builds work, but SmartScreen warns on first run.

@@ -5,10 +5,10 @@
 // that order — the app wins when both define a key.
 //
 // The macOS .strings files stay the single source of truth for every string the two apps
-// share: 700-odd keys across en/de/zh-Hans/zh-Hant already exist and are reviewed, and
+// share: the keys across en/de/fr/es/zh-Hans/zh-Hant already exist and are reviewed, and
 // forking them would guarantee the two apps drift apart. Strings that only exist on
 // Windows — "Show in Explorer", "Recycle Bin" — live in a second catalogue in the same
-// format under windows/Localization/<lang>.lproj/Windows.strings, so they get the same four
+// format under windows/Localization/<lang>.lproj/Windows.strings, so they get the same
 // languages and the same tooling without putting Windows vocabulary into the Mac bundle.
 //
 // A key in the Windows catalogue that also exists in a Mac one *overrides* it. That is the
@@ -44,6 +44,8 @@ internal static class Program
     [
         ("en", ""),
         ("de", ".de"),
+        ("fr", ".fr"),
+        ("es", ".es"),
         ("zh-Hans", ".zh-Hans"),
         ("zh-Hant", ".zh-Hant"),
     ];

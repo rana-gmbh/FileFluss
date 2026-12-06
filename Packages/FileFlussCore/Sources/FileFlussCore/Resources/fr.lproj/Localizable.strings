@@ -1,0 +1,29 @@
+/* FileFlussCore — package-owned, user-facing strings (cloud error messages). */
+"Not authenticated. Please sign in." = "Non authentifié. Veuillez vous connecter.";
+"This feature is not yet implemented." = "Cette fonctionnalité n’est pas encore disponible.";
+"Network error: %@" = "Erreur réseau : %@";
+"Authorization expired. Please sign in again." = "L’autorisation a expiré. Veuillez vous reconnecter.";
+"Two-factor authentication required. Enter your 6-digit code and try again." = "Authentification à deux facteurs requise. Saisissez votre code à 6 chiffres et réessayez.";
+"Item not found: %@" = "Élément introuvable : %@";
+"Storage quota exceeded." = "Quota de stockage dépassé.";
+"Rate limited. Please try again later." = "Trop de requêtes. Veuillez réessayer plus tard.";
+"Server error (HTTP %d)." = "Erreur du serveur (HTTP %d).";
+"Invalid response from server." = "Réponse du serveur non valide.";
+"Invalid email or password." = "Adresse e-mail ou mot de passe incorrect.";
+"File is too large to upload (%@). This provider's limit is %@." = "Le fichier est trop volumineux pour être envoyé (%@). La limite de ce fournisseur est de %@.";
+"File is too large to upload (%@). The provider rejected it. Try splitting the file or using a different cloud." = "Le fichier est trop volumineux pour être envoyé (%@). Le fournisseur l’a refusé. Essayez de scinder le fichier ou d’utiliser un autre cloud.";
+
+/* MEGA download that fails its integrity check */
+"The downloaded file is corrupted: its MEGA integrity check (MAC) does not match." = "Le fichier téléchargé est corrompu : son contrôle d’intégrité MEGA (MAC) ne correspond pas.";
+
+/* SFTP host keys */
+"Host key changed" = "Clé d’hôte modifiée";
+"Host key verification failed — the server's host key changed. If you expected this, edit the account and connect again to accept the new key." = "Échec de la vérification de la clé d’hôte — la clé d’hôte du serveur a changé. Si vous vous y attendiez, modifiez le compte et reconnectez-vous pour accepter la nouvelle clé.";
+"The SSH host key of %@ has changed since you last connected. This happens when the server was reinstalled — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new key?" = "La clé d’hôte SSH de %@ a changé depuis votre dernière connexion. Cela se produit lorsque le serveur a été réinstallé — ou lorsque quelqu’un intercepte la connexion.\n\nAvant : %@\nMaintenant : %@\n\nFaire confiance à la nouvelle clé ?";
+"Trust this server?" = "Faire confiance à ce serveur ?";
+"This is the first connection to %@. Check that this SSH host key fingerprint is the server's — your provider or administrator can confirm it:\n\n%@\n\nTrust this key and connect?" = "Il s’agit de la première connexion à %@. Vérifiez que cette empreinte de clé d’hôte SSH est bien celle du serveur — votre fournisseur ou votre administrateur peut la confirmer :\n\n%@\n\nFaire confiance à cette clé et se connecter ?";
+"SFTP can't work with a name that contains a line break." = "SFTP ne peut pas traiter un nom contenant un saut de ligne.";
+"The server's host key wasn't trusted, so FileFluss didn't connect." = "La clé d’hôte du serveur n’a pas été approuvée, FileFluss ne s’est donc pas connecté.";
+"Google didn't accept this Client ID and Client Secret. Copy both again from the same OAuth client of type Desktop app." = "Google n’a pas accepté cet ID client et ce code secret. Copiez-les à nouveau tous les deux depuis le même client OAuth de type Application de bureau.";
+"The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again." = "L’API Google Drive n’est pas activée dans votre projet Google Cloud. Activez-la, patientez une minute, puis connectez-vous à nouveau.";
+"FileFluss wasn't given access to your Google Drive. Connect again and allow access to Drive on Google's page." = "FileFluss n’a pas obtenu l’accès à votre Google Drive. Connectez-vous à nouveau et autorisez l’accès à Drive sur la page de Google.";

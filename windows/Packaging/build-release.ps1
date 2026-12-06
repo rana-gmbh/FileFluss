@@ -96,6 +96,8 @@ function Assert-Publish([string] $Folder, [string] $Arch) {
         'Assets\ProviderLogos',
         # Satellite assemblies: without them the app silently falls back to English.
         'de\FileFluss.Core.resources.dll',
+        'fr\FileFluss.Core.resources.dll',
+        'es\FileFluss.Core.resources.dll',
         'zh-Hans\FileFluss.Core.resources.dll',
         'zh-Hant\FileFluss.Core.resources.dll'
     )

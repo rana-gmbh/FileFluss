@@ -152,7 +152,7 @@ Mount any connected cloud account as a drive in **Finder** and use it from every
 
 ![Multiple languages](Screenshots/FileFluss%20Multilanguage%20Chinese.webp)
 
-FileFluss is fully localized in **English, German, Simplified Chinese, and Traditional Chinese**. Pick your language in Settings → General — the window updates immediately and the menu bar follows after a quick relaunch. By default it follows your macOS system language.
+FileFluss is fully localized in **English, German, French, Spanish, Simplified Chinese, and Traditional Chinese**. Pick your language in Settings → General — the window updates immediately and the menu bar follows after a quick relaunch. By default it follows your macOS system language.
 
 ### Offline Mode & offline search
 

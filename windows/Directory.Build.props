@@ -12,7 +12,7 @@
     -->
     <MSBuildWarningsAsErrors>$(MSBuildWarningsAsErrors);MSB3568</MSBuildWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <SatelliteResourceLanguages>en;de;zh-Hans;zh-Hant</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en;de;fr;es;zh-Hans;zh-Hant</SatelliteResourceLanguages>
     <Company>Rana GmbH</Company>
     <Product>FileFluss</Product>
     <Copyright>Copyright © 2026 Rana GmbH</Copyright>
