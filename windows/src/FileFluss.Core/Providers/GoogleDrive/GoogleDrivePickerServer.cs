@@ -51,7 +51,8 @@ internal sealed class GoogleDrivePickerServer
     {
         // Loopback only. The page embeds the account's live access token, so a listener on
         // every interface would hand that token to anyone on the same network.
-        var listener = new TcpListener(IPAddress.Loopback, 0);
+        // Exclusive, so no other program can bind the same port alongside it (Windows allows that).
+        var listener = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
         try
         {
             listener.Start();

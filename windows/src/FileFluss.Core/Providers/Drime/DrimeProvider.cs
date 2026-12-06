@@ -98,7 +98,19 @@ public sealed class DrimeProvider : CloudProvider
     /// one is ever presented again, so each new one is stored the moment it exists.
     /// </summary>
     private DrimeApiClient CreateClient(DrimeCredentials credentials)
-        => new(_http, credentials, updated => Credentials.Save(CredentialKey, updated));
+    {
+        // Saved only while the client is still this provider's: a renewal that lands after the
+        // account was removed must not write its sign-in back (as Dropbox and Box already do).
+        DrimeApiClient? client = null;
+        client = new DrimeApiClient(_http, credentials, updated =>
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                Credentials.Save(CredentialKey, updated);
+            }
+        });
+        return client;
+    }
 
     // MARK: - File operations
 

@@ -109,7 +109,19 @@ public sealed class IDriveProvider : CloudProvider
 
     /// <summary>IDrive renews the account token in its answers; the new one is saved at once, so a restart doesn't fall back to an old one.</summary>
     private IDriveApiClient CreateClient(IDriveCredentials credentials)
-        => new(_http, credentials, renewed => Credentials.Save(CredentialKey, renewed)) { Delay = (wait, token) => Delay(wait, token) };
+    {
+        // Saved only while the client is still this provider's: a renewal that lands after the
+        // account was removed must not write its sign-in back (as Dropbox and Box already do).
+        IDriveApiClient? client = null;
+        client = new IDriveApiClient(_http, credentials, renewed =>
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                Credentials.Save(CredentialKey, renewed);
+            }
+        }) { Delay = (wait, token) => Delay(wait, token) };
+        return client;
+    }
 
     // MARK: - File operations
 

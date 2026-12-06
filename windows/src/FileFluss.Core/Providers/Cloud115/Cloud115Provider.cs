@@ -126,7 +126,19 @@ public sealed class Cloud115Provider : CloudProvider
     private Cloud115ApiClient Require() => _client ?? throw CloudProviderException.NotAuthenticated();
 
     private Cloud115ApiClient CreateClient(Cloud115Credentials credentials)
-        => new(_http, credentials, refreshed => Credentials.Save(CredentialKey, refreshed)) { Delay = (wait, token) => Delay(wait, token) };
+    {
+        // Saved only while the client is still this provider's: a renewal that lands after the
+        // account was removed must not write its sign-in back (as Dropbox and Box already do).
+        Cloud115ApiClient? client = null;
+        client = new Cloud115ApiClient(_http, credentials, refreshed =>
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                Credentials.Save(CredentialKey, refreshed);
+            }
+        }) { Delay = (wait, token) => Delay(wait, token) };
+        return client;
+    }
 
     private static async Task Observe(Task task)
     {

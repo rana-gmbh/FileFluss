@@ -173,7 +173,7 @@ public sealed class TelegramProvider : CloudProvider
 
         var credentials = client.Credentials;
         Credentials.Save(CredentialKey, credentials);
-        client.CredentialsChanged = Persist;
+        client.CredentialsChanged = changed => Persist(client, changed);
         var old = _client;
         _client = client;
         if (old is not null && !ReferenceEquals(old, client))
@@ -203,12 +203,18 @@ public sealed class TelegramProvider : CloudProvider
     {
         var client = _client;
         _client = null;
-        if (client is not null)
+        try
         {
-            await client.LogOutAsync().ConfigureAwait(false);
+            if (client is not null)
+            {
+                await client.LogOutAsync().ConfigureAwait(false);
+            }
         }
-
-        await base.DisconnectAsync().ConfigureAwait(false);
+        finally
+        {
+            // The local session goes even if logging out on Telegram's side failed.
+            await base.DisconnectAsync().ConfigureAwait(false);
+        }
     }
 
     public override async Task<string?> RefreshAccountLabelAsync(CancellationToken cancellationToken = default)
@@ -241,16 +247,17 @@ public sealed class TelegramProvider : CloudProvider
 
         if (persist)
         {
-            client.CredentialsChanged = Persist;
+            client.CredentialsChanged = changed => Persist(client, changed);
         }
 
         return client;
     }
 
     /// <summary>New keys, data centers and channels are saved at once, so a restart doesn't lose them.</summary>
-    private void Persist(TelegramCredentials changed)
+    /// <remarks>Only while <paramref name="client"/> is still this provider's, so a change that lands after the account was removed doesn't write its session back.</remarks>
+    private void Persist(TelegramApiClient client, TelegramCredentials changed)
     {
-        if (changed.IsSignedIn)
+        if (changed.IsSignedIn && ReferenceEquals(_client, client))
         {
             Credentials.Save(CredentialKey, changed);
         }
