@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -19,7 +20,15 @@ namespace FileFluss.Core.Providers.KDrive;
 internal sealed record KDriveCredentials(
     [property: JsonPropertyName("apiToken")] string ApiToken,
     [property: JsonPropertyName("driveId")] long DriveId,
-    [property: JsonPropertyName("userEmail")] string UserEmail);
+    [property: JsonPropertyName("userEmail")] string UserEmail)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ApiToken), SecretRecordPrinter.Secret(ApiToken)),
+        (nameof(DriveId), DriveId),
+        (nameof(UserEmail), UserEmail));
+}
 
 /// <summary>
 /// Infomaniak's kDrive API (<c>api.infomaniak.com</c>, v2 for metadata, v3 for uploads) with

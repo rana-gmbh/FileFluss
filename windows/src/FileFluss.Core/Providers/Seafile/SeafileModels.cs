@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.Seafile;
 
@@ -21,9 +23,23 @@ internal sealed record SeafileCredentials(
     /// </summary>
     [JsonPropertyName("allowSelfSignedCertificate")]
     public bool AllowSelfSignedCertificate { get; init; }
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ServerUrl), ServerUrl),
+        (nameof(Username), Username),
+        (nameof(Token), SecretRecordPrinter.Secret(Token)),
+        (nameof(AllowSelfSignedCertificate), AllowSelfSignedCertificate));
 }
 
-internal sealed record SeafileTokenResponse([property: JsonPropertyName("token")] string? Token);
+internal sealed record SeafileTokenResponse([property: JsonPropertyName("token")] string? Token)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Token), SecretRecordPrinter.Secret(Token)));
+}
 
 /// <summary>An entry of <c>/api2/repos/</c>.</summary>
 internal sealed record SeafileLibrary(
@@ -65,7 +81,17 @@ internal sealed record SeafileShareLinkRequest(
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("password"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Password,
     [property: JsonPropertyName("expire_days"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ExpireDays,
-    [property: JsonPropertyName("permissions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeafileSharePermissions? Permissions);
+    [property: JsonPropertyName("permissions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeafileSharePermissions? Permissions)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(RepoId), RepoId),
+        (nameof(Path), Path),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(ExpireDays), ExpireDays),
+        (nameof(Permissions), Permissions));
+}
 
 internal sealed record SeafileSharePermissions(
     [property: JsonPropertyName("can_edit")] bool? CanEdit,
@@ -86,7 +112,19 @@ internal sealed record SeafileShareLink(
     // "unknown", not "no password".
     [property: JsonPropertyName("password")] string? Password,
     // Seafile 11+ answers the list endpoint with this flag; older ones leave it out.
-    [property: JsonPropertyName("is_password_set")] bool? IsPasswordSet);
+    [property: JsonPropertyName("is_password_set")] bool? IsPasswordSet)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Link), Link),
+        (nameof(Token), Token),
+        (nameof(ExpireDate), ExpireDate),
+        (nameof(IsExpired), IsExpired),
+        (nameof(Permissions), Permissions),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(IsPasswordSet), IsPasswordSet));
+}
 
 /// <summary>
 /// Error bodies differ across versions and API generations: v2.1 endpoints use

@@ -1,5 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
+using FileFluss.Core.Diagnostics;
+
 namespace FileFluss.Core.Models;
 
 /// <summary>
@@ -31,6 +34,13 @@ public sealed record ShareLinkOptions
 
     /// <summary>False asks for view-only. Only honoured where <see cref="ShareLinkCapabilities.SupportsDownloadToggle"/>.</summary>
     public bool AllowDownload { get; init; } = true;
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(Expiry), Expiry),
+        (nameof(AllowDownload), AllowDownload));
 }
 
 /// <summary>A public link created for a remote file.</summary>

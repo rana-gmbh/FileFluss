@@ -54,12 +54,16 @@ public static partial class LogRedactor
     [GeneratedRegex(@"\b(Authorization|Proxy-Authorization|Cookie|Set-Cookie|X-Auth-Token|X-Api-Key|X-Amz-Security-Token|X-Storage-Token|X-SYNO-TOKEN|X-SEAFILE-OTP|Dropbox-API-Select-User)\s*:\s*[^\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretHeader();
 
-    /// <summary>A JSON member whose name says it holds a secret.</summary>
-    [GeneratedRegex(@"""((?:access|refresh|id|auth|session|upload|api|bearer|csrf)?_?token|accessToken|refreshToken|idToken|authToken|sessionToken|password|passwd|client_secret|clientSecret|secret|api_?key|apiKey|private_?key|privateKey|masterKey|master_key|sid|_sid|csid|tsid|authSid|session_?id|sessionId|auth|synotoken|qtoken|vtoken|personalToken|secretAccessKey|uploadKey)""\s*:\s*""(?:[^""\\]|\\.)*""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A JSON member whose name says it holds a secret. A value whose closing quote is missing
+    /// (a body cut short before it reached the log) is masked up to the end of the text, so
+    /// a cut never leaves the first half of a token readable.
+    /// </summary>
+    [GeneratedRegex(@"""((?:access|refresh|id|auth|session|upload|api|bearer|csrf)?_?token|accessToken|refreshToken|idToken|authToken|sessionToken|password|passwd|client_secret|clientSecret|secret|api_?key|apiKey|private_?key|privateKey|masterKeys?|master_key|sid|_sid|csid|tsid|authSid|session_?id|sessionId|auth|synotoken|qtoken|vtoken|personalToken|secretAccessKey|uploadKey|mnemonic|privk|k|jsToken|bdstoken|cookie)""\s*:\s*""(?:[^""\\]|\\.)*(?:\\?$|"")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretJson();
 
     /// <summary>A query, form or "name=value" parameter whose name says it holds a secret.</summary>
-    [GeneratedRegex(@"(^|[?&;,\s""'(])((?:access_|refresh_|id_|auth_|session_)?token|authtoken|auth|password|passwd|pwd|secret|client_secret|code|code_verifier|api_?key|key|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential|sid|_sid|csid|tsid|session_?id|upload_id|synotoken|qtoken|vtoken)=([^&\s""'#,;)]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(^|[?&;,\s""'(])((?:access_|refresh_|id_|auth_|session_)?token|authtoken|auth|password|passwd|pwd|secret|client_secret|code|code_verifier|api_?key|key|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential|sid|_sid|csid|tsid|session_?id|upload_id|synotoken|qtoken|vtoken|jsToken|bdstoken|uploadKey|ndus)=([^&\s""'#,;)]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretParameter();
 
     /// <summary>"https://user:password@host" — user info with a password.</summary>

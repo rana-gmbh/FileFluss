@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using FileFluss.Core.Diagnostics;
+using FileFluss.Core.Net;
 
 namespace FileFluss.Core.Tests.Security;
 
@@ -32,6 +33,18 @@ public sealed class LogRedactorTests
     [InlineData("""[Mega] answer {"csid":"CSIDSECRET","tsid":"TSIDSECRET"}""", "TSIDSECRET")]
     [InlineData("""{"secretAccessKey":"wJalrXUtnFEMI"}""", "wJalrXUtnFEMI")]
     [InlineData("X-SEAFILE-OTP: 123456", "123456")]
+    [InlineData("""[Internxt] {"mnemonic":"abandon ability able about"}""", "abandon ability")]
+    [InlineData("""[Filen] {"masterKeys":"002FILENMASTER"}""", "002FILENMASTER")]
+    [InlineData("""[Filen] {"masterKey":"FILENMASTERONE"}""", "FILENMASTERONE")]
+    [InlineData("""[Mega] {"privk":"MEGAPRIVK123"}""", "MEGAPRIVK123")]
+    [InlineData("""[Mega] {"h":"abc","k":"MEGANODEKEY99"}""", "MEGANODEKEY99")]
+    [InlineData("""[TeraBox] {"jsToken":"JSTOKEN4567"}""", "JSTOKEN4567")]
+    [InlineData("""[TeraBox] {"bdstoken":"BDSTOKEN890"}""", "BDSTOKEN890")]
+    [InlineData("""[115] {"cookie":"UID=1; CID=2; SEID=SEIDSECRET"}""", "SEIDSECRET")]
+    [InlineData("GET /api/list?jsToken=JSTOKENQ1&dir=%2F", "JSTOKENQ1")]
+    [InlineData("GET /api/list?app_id=250528&bdstoken=BDSQ2&dir=%2F", "BDSQ2")]
+    [InlineData("POST /api/upload?uploadKey=UPLOADKEYQ3&part=1", "UPLOADKEYQ3")]
+    [InlineData("cookie jar ndus=NDUSQ4; lang=en", "NDUSQ4")]
     public void SecretsAreMasked(string message, string secret)
     {
         var redacted = LogRedactor.Redact(message);
@@ -48,6 +61,34 @@ public sealed class LogRedactorTests
     [InlineData("Listing /a=b/c failed")]
     public void OrdinaryMessagesAreUntouched(string message)
         => Assert.Equal(message, LogRedactor.Redact(message));
+
+    /// <summary>A body cut short before it reached the log: the half of the token that's left is masked too.</summary>
+    [Theory]
+    [InlineData("""[Dropbox] Token exchange failed: HTTP 400: {"error":"x","access_token":"sl.HALFATOK""", "sl.HALFATOK")]
+    [InlineData("""HTTP 500: {"password":"hunter2 and""", "hunter2")]
+    [InlineData("HTTP 500: {\"refresh_token\":\"1//0gHALF\\", "1//0gHALF")]
+    public void AValueCutBeforeItsClosingQuoteIsMasked(string message, string secret)
+    {
+        var redacted = LogRedactor.Redact(message);
+        Assert.DoesNotContain(secret, redacted, StringComparison.Ordinal);
+        Assert.Contains(LogRedactor.Mask, redacted, StringComparison.Ordinal);
+    }
+
+    /// <summary>The body snippet helper cuts before the log masks: the cut keeps a secret maskable wherever the snippet lands in the line.</summary>
+    [Theory]
+    [InlineData("""{"error":"bad","access_token":"sl.SNIPPETTOKEN0123456789"}""", 40, "sl.SNIP")]
+    [InlineData("""{"password":"ab\"cd\\efgh"}""", 20, "ab")]
+    [InlineData("""{"password":"abcdef\"gh"}""", 21, "abcdef")]
+    public void BodySnippetsCutInsideASecretStayMaskable(string body, int maxLength, string secretPart)
+    {
+        var snippet = CloudHttp.Snippet(body, maxLength);
+        var line = LogRedactor.Redact($"HTTP 400: {snippet} (after 2 attempts)");
+
+        Assert.DoesNotContain(secretPart, line, StringComparison.Ordinal);
+        Assert.EndsWith("(after 2 attempts)", line, StringComparison.Ordinal);
+        Assert.Equal(body, CloudHttp.Snippet(body, body.Length));
+        Assert.Equal("{\"error\":\"ba\"", CloudHttp.Snippet("""{"error":"bad"}""", 12));
+    }
 
     [Fact]
     public void LongMessagesAreCutAfterMasking()

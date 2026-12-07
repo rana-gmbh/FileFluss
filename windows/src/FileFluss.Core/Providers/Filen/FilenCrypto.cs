@@ -2,6 +2,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.Filen;
 
@@ -27,7 +28,14 @@ internal static class FilenCrypto
     private const int NonceSize = 12;
     private const int TagSize = 16;
 
-    public sealed record V2LoginDerivation(string MasterKeyHex, string LoginPasswordHex);
+    public sealed record V2LoginDerivation(string MasterKeyHex, string LoginPasswordHex)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(MasterKeyHex), SecretRecordPrinter.Secret(MasterKeyHex)),
+            (nameof(LoginPasswordHex), SecretRecordPrinter.Secret(LoginPasswordHex)));
+    }
 
     /// <summary>
     /// The v2 login derivation. Filen feeds the salt string's bytes to PBKDF2 — not a base64 or

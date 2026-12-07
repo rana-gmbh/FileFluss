@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
@@ -16,7 +17,16 @@ namespace FileFluss.Core.Providers.Filen;
 /// <param name="MasterKeys">64-char hex master keys, freshest first. A new one appears with every
 /// password change; all are kept because older items may still be encrypted with an older one.</param>
 /// <param name="RootFolderUuid">The "Cloud Drive" root from <c>/v3/user/baseFolder</c>; listings start here.</param>
-internal sealed record FilenCredentials(string Email, string ApiKey, string[] MasterKeys, string RootFolderUuid);
+internal sealed record FilenCredentials(string Email, string ApiKey, string[] MasterKeys, string RootFolderUuid)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Email), Email),
+        (nameof(ApiKey), SecretRecordPrinter.Secret(ApiKey)),
+        (nameof(MasterKeys), SecretRecordPrinter.Secret(MasterKeys)),
+        (nameof(RootFolderUuid), RootFolderUuid));
+}
 
 /// <summary>
 /// Filen (filen.io). End-to-end encrypted, auth version 2 accounts: the password derives the

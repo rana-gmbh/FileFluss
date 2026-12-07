@@ -1,7 +1,9 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 
 namespace FileFluss.Core.Providers.Dropbox;
@@ -15,7 +17,17 @@ internal sealed record DropboxCredentials(
     string RefreshToken,
     DateTimeOffset ExpiresAt,
     string AccountId,
-    string DisplayName);
+    string DisplayName)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(AccountId), AccountId),
+        (nameof(DisplayName), DisplayName));
+}
 
 internal sealed class DropboxTokenResponse
 {

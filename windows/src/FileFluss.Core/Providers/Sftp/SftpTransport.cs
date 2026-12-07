@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.Sftp;
 
@@ -51,6 +53,19 @@ internal sealed record SftpCredentials
     /// </summary>
     [JsonPropertyName("hostKeyFingerprint")]
     public string? HostKeyFingerprint { get; init; }
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Host), Host),
+        (nameof(Port), Port),
+        (nameof(Username), Username),
+        (nameof(AuthMethod), AuthMethod),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(PrivateKey), SecretRecordPrinter.Secret(PrivateKey)),
+        (nameof(Passphrase), SecretRecordPrinter.Secret(Passphrase)),
+        (nameof(RemotePath), RemotePath),
+        (nameof(HostKeyFingerprint), HostKeyFingerprint));
 }
 
 /// <summary>

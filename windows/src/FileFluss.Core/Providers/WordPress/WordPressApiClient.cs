@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FileFluss.Core.Diagnostics;
@@ -14,7 +15,16 @@ using FileFluss.Core.Net;
 namespace FileFluss.Core.Providers.WordPress;
 
 /// <summary>What is stored per account — the macOS <c>WordPressCredentials</c>. The site URL is kept as typed.</summary>
-internal sealed record WordPressCredentials(string SiteUrl, string Username, string Password, string DisplayName);
+internal sealed record WordPressCredentials(string SiteUrl, string Username, string Password, string DisplayName)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(SiteUrl), SiteUrl),
+        (nameof(Username), Username),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(DisplayName), DisplayName));
+}
 
 /// <summary>
 /// One attachment from <c>/wp/v2/media</c>, decoded leniently: <c>media_details.filesize</c>

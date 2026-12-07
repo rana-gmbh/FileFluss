@@ -28,6 +28,15 @@ internal sealed record NextCloudCredentials(
     [property: JsonPropertyName("userId")] string? UserId = null)
 {
     public string DavBaseUrl => $"{ServerUrl}/remote.php/dav/files/{CloudHttp.Escape(string.IsNullOrEmpty(UserId) ? Username : UserId)}";
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ServerUrl), ServerUrl),
+        (nameof(Username), Username),
+        (nameof(AppPassword), SecretRecordPrinter.Secret(AppPassword)),
+        (nameof(DisplayName), DisplayName),
+        (nameof(UserId), UserId));
 }
 
 /// <summary>
@@ -695,7 +704,19 @@ internal sealed class NextCloudApi
             : WebDavHttp.MapStatus((int)response.StatusCode, path);
     }
 
-    internal sealed record OcsShare(string Id, int ShareType, string? Url, string? Expiration, string? Password, int? Permissions, string? Attributes);
+    internal sealed record OcsShare(string Id, int ShareType, string? Url, string? Expiration, string? Password, int? Permissions, string? Attributes)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Id), Id),
+            (nameof(ShareType), ShareType),
+            (nameof(Url), Url),
+            (nameof(Expiration), Expiration),
+            (nameof(Password), SecretRecordPrinter.Secret(Password)),
+            (nameof(Permissions), Permissions),
+            (nameof(Attributes), Attributes));
+    }
 
     internal sealed record OcsEnvelope(int StatusCode, string? Message, IReadOnlyList<OcsShare> Shares)
     {
@@ -844,10 +865,25 @@ internal sealed class NextCloudApi
 
     private sealed record LoginFlowPoll(
         [property: JsonPropertyName("token")] string? Token,
-        [property: JsonPropertyName("endpoint")] string? Endpoint);
+        [property: JsonPropertyName("endpoint")] string? Endpoint)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Token), SecretRecordPrinter.Secret(Token)),
+            (nameof(Endpoint), Endpoint));
+    }
 
     private sealed record LoginFlowResult(
         [property: JsonPropertyName("server")] string? Server,
         [property: JsonPropertyName("loginName")] string? LoginName,
-        [property: JsonPropertyName("appPassword")] string? AppPassword);
+        [property: JsonPropertyName("appPassword")] string? AppPassword)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Server), Server),
+            (nameof(LoginName), LoginName),
+            (nameof(AppPassword), SecretRecordPrinter.Secret(AppPassword)));
+    }
 }

@@ -1,8 +1,10 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 
 namespace FileFluss.Core.Providers.Drime;
@@ -33,6 +35,16 @@ internal sealed record DrimeCredentials(
 
     /// <summary>The account's label: the display name, or the email when there is none.</summary>
     public string Label => DisplayName.Length == 0 ? Email : DisplayName;
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Kind), Kind),
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(Email), Email),
+        (nameof(DisplayName), DisplayName));
 }
 
 /// <summary>

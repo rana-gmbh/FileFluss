@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 using FileFluss.Core.Net;
@@ -17,7 +18,17 @@ internal sealed record GoProConnection(
     GoProConnectionMode Mode,
     string? LastKnownIp,
     string? CohnUsername = null,
-    string? CohnPassword = null);
+    string? CohnPassword = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(CameraName), CameraName),
+        (nameof(Mode), Mode),
+        (nameof(LastKnownIp), LastKnownIp),
+        (nameof(CohnUsername), CohnUsername),
+        (nameof(CohnPassword), SecretRecordPrinter.Secret(CohnPassword)));
+}
 
 /// <summary>
 /// A GoPro camera over the Open GoPro HTTP API — port of the macOS <c>GoProProvider</c>.
@@ -43,6 +54,7 @@ public sealed class GoProProvider : CloudProvider
     private readonly GoProDiscovery _discovery;
     private readonly HttpClient _http;
     private readonly Dictionary<string, HttpClient> _cohnClients = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<HttpClient> _retiredClients = [];
     private readonly SemaphoreSlim _resolveGate = new(1, 1);
     private readonly Lock _gate = new();
     private GoProConnection? _connection;
@@ -102,7 +114,7 @@ public sealed class GoProProvider : CloudProvider
     /// </summary>
     public override Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
         => values.Mode == CohnMode
-            ? ConnectCohnAsync(NormalizeHost(values.GetTrimmed(IpField)), values.GetTrimmed(UsernameField), values.Get(PasswordField), cancellationToken)
+            ? ConnectCohnAsync(NormalizeHost(values.GetTrimmed(IpField)), values.GetTrimmed(UsernameField), values.Get(PasswordField), prompt, cancellationToken)
             : ConnectScannedAsync(prompt, cancellationToken);
 
     private async Task<ConnectResult> ConnectScannedAsync(IConnectPrompt prompt, CancellationToken cancellationToken)
@@ -161,26 +173,55 @@ public sealed class GoProProvider : CloudProvider
     /// "pings" here too, but its COHN client presets the dialect so the ping never reaches the
     /// camera; this asks the status endpoint for real, so a wrong address or password fails now
     /// instead of on the first listing.
+    ///
+    /// <para>The camera's self-signed certificate is pinned with the account, not with its
+    /// address: DHCP may hand the camera another one, but its key stays. A camera provisioned
+    /// anew presents another key; connecting again then asks before trusting it, as the NAS
+    /// providers do.</para>
     /// </summary>
-    private async Task<ConnectResult> ConnectCohnAsync(string ipAddress, string username, string password, CancellationToken cancellationToken)
+    private async Task<ConnectResult> ConnectCohnAsync(string ipAddress, string username, string password, IConnectPrompt prompt, CancellationToken cancellationToken)
     {
         if (ipAddress.Length == 0)
         {
             throw CannotConnect();
         }
 
-        var client = GoProApiClient.Cohn(CohnHttp(ipAddress), ipAddress, username, password);
-        try
+        var (client, http) = await ConnectTrustingAsync(ipAddress, allowSelfSigned: true, prompt, async trust =>
         {
-            await client.VerifyAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (CloudProviderException e) when (e.Kind == CloudErrorKind.Unauthorized)
+            var http = NewCohnHttp(trust);
+            try
+            {
+                var client = GoProApiClient.Cohn(http, ipAddress, username, password);
+                await client.VerifyAsync(cancellationToken).ConfigureAwait(false);
+                return (client, http);
+            }
+            catch (CloudProviderException e) when (e.Kind == CloudErrorKind.Unauthorized)
+            {
+                http.Dispose();
+                throw CloudProviderException.InvalidCredentials();
+            }
+            catch (CloudProviderException e) when (e.Kind != CloudErrorKind.NetworkError && CloudProviderException.FindCertificateChange(e) is null)
+            {
+                http.Dispose();
+                throw CannotConnect();
+            }
+            catch
+            {
+                http.Dispose();
+                throw;
+            }
+        }, cancellationToken, pinFollowsAccount: true).ConfigureAwait(false);
+
+        lock (_gate)
         {
-            throw CloudProviderException.InvalidCredentials();
-        }
-        catch (CloudProviderException e) when (e.Kind != CloudErrorKind.NetworkError)
-        {
-            throw CannotConnect();
+            // Later reconnects to this address trust what this sign-in pinned. The client it
+            // replaces may still be finishing a request, so it is disposed with the provider.
+            if (_cohnClients.TryGetValue(ipAddress, out var previous))
+            {
+                _retiredClients.Add(previous);
+            }
+
+            _cohnClients[ipAddress] = http;
         }
 
         var connection = new GoProConnection(CohnCameraName, GoProConnectionMode.Cohn, ipAddress, username, password);
@@ -192,6 +233,12 @@ public sealed class GoProProvider : CloudProvider
     private void Adopt(GoProConnection connection, GoProApiClient client)
     {
         Credentials.Save(CredentialKey, connection);
+        if (connection.Mode != GoProConnectionMode.Cohn)
+        {
+            // USB and the camera's own Wi-Fi speak plain HTTP: a COHN pin from before has no use.
+            Credentials.Delete(CertificatePinKey);
+        }
+
         lock (_gate)
         {
             _connection = connection;
@@ -247,19 +294,27 @@ public sealed class GoProProvider : CloudProvider
         {
             if (!_cohnClients.TryGetValue(ipAddress, out var client))
             {
-                // The camera presents a self-signed certificate; trust it for this address only,
-                // so nobody else on the network can impersonate the camera and collect the Basic
-                // credentials sent with every request. The first certificate seen is the one
-                // trusted for as long as this client lives.
-                client = _handler is null
-                    ? CloudHttp.Create(selfSigned: new SelfSignedTrust(ipAddress, pin: null))
-                    : new HttpClient(_handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
+                client = NewCohnHttp(CohnTrust(ipAddress));
                 _cohnClients[ipAddress] = client;
             }
 
             return client;
         }
     }
+
+    /// <summary>
+    /// The camera presents a self-signed certificate. It is trusted at this address only, so
+    /// nobody else on the network can impersonate the camera and collect the Basic credentials
+    /// sent with every request, and only while it is the one pinned with the account (whatever
+    /// address the camera had then). An account from before pinning pins the first one seen.
+    /// </summary>
+    internal SelfSignedTrust CohnTrust(string ipAddress)
+        => SelfSignedTrustFor(ipAddress, allowSelfSigned: true, pinFollowsAccount: true)!;
+
+    private HttpClient NewCohnHttp(SelfSignedTrust? trust)
+        => _handler is null
+            ? CloudHttp.Create(selfSigned: trust)
+            : new HttpClient(_handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
 
     // MARK: - Live client
 
@@ -501,12 +556,13 @@ public sealed class GoProProvider : CloudProvider
             _http.Dispose();
             lock (_gate)
             {
-                foreach (var client in _cohnClients.Values)
+                foreach (var client in _cohnClients.Values.Concat(_retiredClients))
                 {
                     client.Dispose();
                 }
 
                 _cohnClients.Clear();
+                _retiredClients.Clear();
             }
         }
 

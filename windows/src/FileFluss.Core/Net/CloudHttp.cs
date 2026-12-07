@@ -195,18 +195,57 @@ public static class CloudHttp
     public static AuthenticationHeaderValue Basic(string user, string password)
         => new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}")));
 
-    /// <summary>Body text for logging and error messages, capped so a huge HTML error page stays readable.</summary>
+    /// <summary>Body text for logging and error messages, capped so a huge HTML error page stays readable (see <see cref="Snippet"/>).</summary>
     public static async Task<string> ReadBodySnippetAsync(this HttpResponseMessage response, CancellationToken cancellationToken, int maxLength = 500)
     {
         try
         {
             var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return text.Length <= maxLength ? text : text[..maxLength];
+            return Snippet(text, maxLength);
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> cut to <paramref name="maxLength"/> characters, for a log line or
+    /// an error message. The cut happens before the log redactor sees the text, and the redactor
+    /// knows a JSON secret by the quotes around its value; so a cut that falls inside a JSON
+    /// string closes it, and whatever part of a token was kept is still masked, wherever the
+    /// snippet ends up in the line.
+    /// </summary>
+    public static string Snippet(string text, int maxLength)
+    {
+        if (text.Length <= maxLength)
+        {
+            return text;
+        }
+
+        var cut = text[..Math.Max(maxLength, 0)];
+        var inString = false;
+        var danglingEscape = false;
+        for (var i = 0; i < cut.Length; i++)
+        {
+            if (cut[i] == '"')
+            {
+                inString = !inString;
+            }
+            else if (cut[i] == '\\' && inString)
+            {
+                danglingEscape = i == cut.Length - 1;
+                i++;
+            }
+        }
+
+        if (!inString)
+        {
+            return cut;
+        }
+
+        // A backslash left last would escape the closing quote.
+        return (danglingEscape ? cut[..^1] : cut) + "\"";
     }
 
     /// <summary>RFC 3986 percent-encoding of a single value (spaces as %20, not +).</summary>

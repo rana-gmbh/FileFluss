@@ -26,7 +26,20 @@ internal sealed record QnapCredentials(
     [property: JsonPropertyName("displayName")] string DisplayName,
     [property: JsonPropertyName("clientId")] string ClientId,
     [property: JsonPropertyName("qtoken")] string? Qtoken = null,
-    [property: JsonPropertyName("vtoken")] string? Vtoken = null);
+    [property: JsonPropertyName("vtoken")] string? Vtoken = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ServerUrl), ServerUrl),
+        (nameof(Username), Username),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(AllowSelfSignedCertificate), AllowSelfSignedCertificate),
+        (nameof(DisplayName), DisplayName),
+        (nameof(ClientId), ClientId),
+        (nameof(Qtoken), SecretRecordPrinter.Secret(Qtoken)),
+        (nameof(Vtoken), SecretRecordPrinter.Secret(Vtoken)));
+}
 
 /// <summary>
 /// QNAP's File Station HTTP API (<c>authLogin.cgi</c> + <c>filemanager/utilRequest.cgi</c>) on
@@ -901,7 +914,18 @@ internal sealed class QnapApiClient
     }
 
     /// <summary>One row of <c>get_share_list</c>.</summary>
-    internal sealed record ShareListEntry(string? Filename, string? Ssid, string? DownloadLink, long? ExpireTime, string? AccessCode, bool Multiple);
+    internal sealed record ShareListEntry(string? Filename, string? Ssid, string? DownloadLink, long? ExpireTime, string? AccessCode, bool Multiple)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Filename), Filename),
+            (nameof(Ssid), Ssid),
+            (nameof(DownloadLink), DownloadLink),
+            (nameof(ExpireTime), ExpireTime),
+            (nameof(AccessCode), SecretRecordPrinter.Secret(AccessCode)),
+            (nameof(Multiple), Multiple));
+    }
 
     /// <summary>Pages through the account's links for the one on <paramref name="path"/>. QTS has no lookup by path.</summary>
     private async Task<ShareListEntry?> FindShareLinkAsync(string path, CancellationToken cancellationToken)

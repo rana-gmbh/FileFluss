@@ -23,7 +23,18 @@ internal sealed record GoogleDrivePickerCredentials(
     DateTimeOffset ExpiresAt,
     string UserEmail,
     string DisplayName,
-    IReadOnlyList<GoogleDrivePickedRoot> Roots);
+    IReadOnlyList<GoogleDrivePickedRoot> Roots)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(UserEmail), UserEmail),
+        (nameof(DisplayName), DisplayName),
+        (nameof(Roots), Roots));
+}
 
 /// <summary>
 /// "Google Drive (Selected Folders)" — Project B, the non-sensitive <c>drive.file</c> scope

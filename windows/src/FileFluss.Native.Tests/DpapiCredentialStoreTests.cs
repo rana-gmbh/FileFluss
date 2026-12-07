@@ -69,6 +69,29 @@ public sealed class DpapiCredentialStoreTests : IDisposable
         Assert.DoesNotContain(SupportLogger.Shared.Snapshot(since), e => e.Message.Contains(missing, StringComparison.Ordinal));
     }
 
+    /// <summary>A secret that can't be deleted (antivirus holding it) stays behind; the log must say so.</summary>
+    [Fact]
+    public void AFailedDeleteIsLoggedWithoutItsContentsOrPath()
+    {
+        var store = new DpapiCredentialStore(_directory);
+        var key = "box." + Guid.NewGuid().ToString("N");
+        store.Save(key, Encoding.UTF8.GetBytes("very-secret"));
+        var since = DateTimeOffset.Now.AddSeconds(-1);
+
+        using (new FileStream(Assert.Single(Directory.GetFiles(_directory)), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            store.Delete(key);
+        }
+
+        var entry = Assert.Single(SupportLogger.Shared.Snapshot(since), e => e.Message.Contains(key, StringComparison.Ordinal));
+        Assert.Equal((LogLevel.Error, CredentialStoreExtensions.LogCategory), (entry.Level, entry.Category));
+        Assert.Contains(nameof(IOException), entry.Message, StringComparison.Ordinal);
+        Assert.Contains("0x", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_directory, entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("very-secret", entry.Message, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
     [Fact]
     public void OverwritingLeavesNoTemporaryFiles()
     {

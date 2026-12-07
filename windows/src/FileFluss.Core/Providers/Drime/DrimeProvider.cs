@@ -84,13 +84,20 @@ public sealed class DrimeProvider : CloudProvider
 
     public override async Task DisconnectAsync()
     {
-        if (_client is { } client)
-        {
-            await client.RevokeAsync().ConfigureAwait(false);
-        }
-
+        var client = _client;
         _client = null;
-        await base.DisconnectAsync().ConfigureAwait(false);
+        try
+        {
+            if (client is not null)
+            {
+                await client.RevokeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            // The stored sign-in goes even if revoking it failed (or the provider was already disposed).
+            await base.DisconnectAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>

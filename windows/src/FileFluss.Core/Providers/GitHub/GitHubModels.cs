@@ -1,7 +1,9 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.GitHub;
 
@@ -19,6 +21,14 @@ internal sealed record GitHubCredentials(string Token, string Login, string? Api
     public const string PublicWebBaseUrl = "https://github.com";
 
     public string EffectiveApiBaseUrl => string.IsNullOrEmpty(ApiBaseUrl) ? PublicApiBaseUrl : ApiBaseUrl.TrimEnd('/');
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Token), SecretRecordPrinter.Secret(Token)),
+        (nameof(Login), Login),
+        (nameof(ApiBaseUrl), ApiBaseUrl),
+        (nameof(WebBaseUrl), WebBaseUrl));
 }
 
 /// <summary>

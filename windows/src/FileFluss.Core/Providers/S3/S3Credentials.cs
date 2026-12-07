@@ -1,5 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
+using FileFluss.Core.Diagnostics;
+
 namespace FileFluss.Core.Providers.S3;
 
 /// <summary>
@@ -22,4 +25,15 @@ internal sealed record S3Credentials(
     string Region,
     string DisplayName,
     string? EndpointHost = null,
-    string? RootPath = null);
+    string? RootPath = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessKeyId), AccessKeyId),
+        (nameof(SecretAccessKey), SecretRecordPrinter.Secret(SecretAccessKey)),
+        (nameof(Region), Region),
+        (nameof(DisplayName), DisplayName),
+        (nameof(EndpointHost), EndpointHost),
+        (nameof(RootPath), RootPath));
+}

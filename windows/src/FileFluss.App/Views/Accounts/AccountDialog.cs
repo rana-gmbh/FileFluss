@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FileFluss.App.Services;
 using FileFluss.App.Views.Dialogs;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 using FileFluss.Core.Net;
 using FileFluss.Core.Providers;
@@ -589,6 +590,20 @@ public sealed class AccountDialog : Window, IConnectPrompt
             // disposed this provider and nobody is waiting for the account any more.
             if (_closed || connecting.IsCancellationRequested)
             {
+                // A new account's sign-in was already stored under its fresh id; nothing will
+                // ever refer to it, so it goes now. An edited account's is still in use.
+                if (_editingId is null)
+                {
+                    try
+                    {
+                        await provider.DisconnectAsync();
+                    }
+                    catch (Exception e)
+                    {
+                        SupportLogger.Shared.Log($"Discarding the sign-in of an account not added: {e.GetType().Name}", "Accounts", LogLevel.Notice);
+                    }
+                }
+
                 return;
             }
 

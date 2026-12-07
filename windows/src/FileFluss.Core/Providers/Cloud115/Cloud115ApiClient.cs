@@ -44,12 +44,36 @@ internal sealed record Cloud115Credentials
     public string UserId { get; init; } = string.Empty;
 
     public string UserName { get; init; } = string.Empty;
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Kind), Kind),
+        (nameof(AppId), AppId),
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(Cookie), SecretRecordPrinter.Secret(Cookie)),
+        (nameof(UserId), UserId),
+        (nameof(UserName), UserName));
 }
 
 /// <summary>A QR sign-in in progress: show <see cref="Png"/>, then wait with <see cref="Cloud115ApiClient.CompleteQrLoginAsync"/>.</summary>
 /// <param name="Content">What the QR code holds (a <c>https://115.com/scan/…</c> link).</param>
 /// <param name="AppId">The AppID for an Open Platform sign-in, null for 115's own.</param>
-internal sealed record Cloud115QrCode(string Uid, string Time, string Sign, string Content, byte[]? Png, string? AppId, string? CodeVerifier);
+internal sealed record Cloud115QrCode(string Uid, string Time, string Sign, string Content, byte[]? Png, string? AppId, string? CodeVerifier)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Uid), Uid),
+        (nameof(Time), Time),
+        (nameof(Sign), Sign),
+        (nameof(Content), Content),
+        (nameof(Png), Png),
+        (nameof(AppId), AppId),
+        (nameof(CodeVerifier), SecretRecordPrinter.Secret(CodeVerifier)));
+}
 
 /// <summary>One item of a 115 folder.</summary>
 internal sealed record Cloud115Entry(string Id, string Name, bool IsFolder, long Size, string PickCode, string Sha1, DateTimeOffset? Modified)
@@ -946,7 +970,17 @@ internal sealed class Cloud115ApiClient
         return (userId, userKey);
     }
 
-    private sealed record OssToken(string EndpointHost, string AccessKeyId, string AccessKeySecret, string SecurityToken, DateTimeOffset FetchedAt);
+    private sealed record OssToken(string EndpointHost, string AccessKeyId, string AccessKeySecret, string SecurityToken, DateTimeOffset FetchedAt)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(EndpointHost), EndpointHost),
+            (nameof(AccessKeyId), AccessKeyId),
+            (nameof(AccessKeySecret), SecretRecordPrinter.Secret(AccessKeySecret)),
+            (nameof(SecurityToken), SecretRecordPrinter.Secret(SecurityToken)),
+            (nameof(FetchedAt), FetchedAt));
+    }
 
     private async Task<OssToken> OssTokenAsync(CancellationToken cancellationToken)
     {
@@ -1462,7 +1496,14 @@ internal sealed class Cloud115ApiClient
 
     // MARK: - HTTP: shared
 
-    internal sealed record Answer(byte[] Body, IReadOnlyList<string> SetCookies);
+    internal sealed record Answer(byte[] Body, IReadOnlyList<string> SetCookies)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Body), Body),
+            (nameof(SetCookies), SecretRecordPrinter.Secret(SetCookies)));
+    }
 
     /// <summary>
     /// Spaced out, and retried after a pause when 115's firewall turns the call away (HTTP 405

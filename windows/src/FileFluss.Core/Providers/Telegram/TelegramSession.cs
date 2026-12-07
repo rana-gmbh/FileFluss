@@ -288,7 +288,15 @@ internal static class TelegramPlainMessage
 
 // MARK: - Key exchange
 
-internal sealed record TelegramAuthKeyResult(byte[] AuthKey, long ServerSalt, long TimeOffset);
+internal sealed record TelegramAuthKeyResult(byte[] AuthKey, long ServerSalt, long TimeOffset)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AuthKey), SecretRecordPrinter.Secret(AuthKey)),
+        (nameof(ServerSalt), ServerSalt),
+        (nameof(TimeOffset), TimeOffset));
+}
 
 internal static class TelegramHandshake
 {

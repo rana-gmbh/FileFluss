@@ -1,8 +1,12 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using FileFluss.Core.Models;
+using FileFluss.Core.Net;
 using FileFluss.Core.Providers;
 using FileFluss.Core.Providers.GoPro;
 using FileFluss.Core.Security;
@@ -315,6 +319,49 @@ public sealed class GoProProviderTests : IDisposable
         Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("gopro:s3cret")), probe.Headers["Authorization"]);
         var stored = _store.Load<GoProConnection>(Key)!;
         Assert.Equal((GoProConnectionMode.Cohn, "192.168.1.20", "gopro", "s3cret"), (stored.Mode, stored.LastKnownIp, stored.CohnUsername, stored.CohnPassword));
+    }
+
+    /// <summary>
+    /// The camera's self-signed COHN certificate is pinned with the account, not with its
+    /// address: after a DHCP renewal it is still the one trusted, and another one is refused.
+    /// </summary>
+    [Fact]
+    public async Task TheCohnCertificatePinFollowsTheCameraToANewAddress()
+    {
+        using var camera = SelfSignedCertificate();
+        using var impostor = SelfSignedCertificate();
+        const SslPolicyErrors untrusted = SslPolicyErrors.RemoteCertificateChainErrors;
+
+        using (var provider = Provider())
+        {
+            var first = provider.CohnTrust("192.168.1.20");
+            Assert.Null(first.Pin);
+            Assert.True(first.Validate("192.168.1.20", camera, untrusted));
+        }
+
+        Assert.NotNull(_store.Load($"{Key}.certificate"));
+
+        using (var provider = Provider())
+        {
+            var moved = provider.CohnTrust("192.168.1.35");
+            Assert.Equal(SelfSignedTrust.Fingerprint(camera), moved.Pin);
+            Assert.True(moved.Validate("192.168.1.35", camera, untrusted));
+            var changed = Assert.Throws<CertificateChangedException>(() => moved.Validate("192.168.1.35", impostor, untrusted));
+            Assert.Equal(SelfSignedTrust.Fingerprint(camera), changed.Previous);
+
+            // Only at the address the client talks to; and removing the account forgets the pin.
+            Assert.False(moved.Validate("192.168.1.20", camera, untrusted));
+            await provider.DisconnectAsync();
+        }
+
+        Assert.Null(_store.Load($"{Key}.certificate"));
+    }
+
+    private static X509Certificate2 SelfSignedCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return new CertificateRequest("CN=GoPro", key, HashAlgorithmName.SHA256)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
     }
 
     [Fact]

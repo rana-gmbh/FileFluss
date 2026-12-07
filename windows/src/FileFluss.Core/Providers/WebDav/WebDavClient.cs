@@ -22,7 +22,17 @@ internal sealed record WebDavCredentials(
     [property: JsonPropertyName("username")] string Username,
     [property: JsonPropertyName("password")] string Password,
     [property: JsonPropertyName("displayName")] string DisplayName,
-    [property: JsonPropertyName("allowSelfSignedCertificate")] bool? AllowSelfSignedCertificate = null);
+    [property: JsonPropertyName("allowSelfSignedCertificate")] bool? AllowSelfSignedCertificate = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ServerUrl), ServerUrl),
+        (nameof(Username), Username),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(DisplayName), DisplayName),
+        (nameof(AllowSelfSignedCertificate), AllowSelfSignedCertificate));
+}
 
 /// <summary>What differs between the servers that share <see cref="WebDavClient"/>.</summary>
 /// <param name="PropfindBody">Properties asked for in listings; NextCloud adds <c>oc:checksums</c> and <c>oc:size</c>.</param>

@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.SynologyDrive;
 
@@ -20,7 +22,18 @@ internal sealed record SynologyDriveCredentials(
     [property: JsonPropertyName("password")] string Password,
     [property: JsonPropertyName("allowSelfSignedCertificate")] bool AllowSelfSignedCertificate,
     [property: JsonPropertyName("displayName")] string DisplayName,
-    [property: JsonPropertyName("deviceId")] string? DeviceId = null);
+    [property: JsonPropertyName("deviceId")] string? DeviceId = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(ServerUrl), ServerUrl),
+        (nameof(Username), Username),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(AllowSelfSignedCertificate), AllowSelfSignedCertificate),
+        (nameof(DisplayName), DisplayName),
+        (nameof(DeviceId), SecretRecordPrinter.Secret(DeviceId)));
+}
 
 /// <summary>Every DSM web API answer: <c>{"success":…,"data":…,"error":{"code":…}}</c>.</summary>
 internal sealed record SynologyEnvelope<T>(
@@ -37,7 +50,15 @@ internal sealed record SynologyEmpty;
 internal sealed record SynologyAuthData(
     [property: JsonPropertyName("sid")] string? Sid,
     [property: JsonPropertyName("did")] string? Did = null,
-    [property: JsonPropertyName("device_id")] string? DeviceId = null);
+    [property: JsonPropertyName("device_id")] string? DeviceId = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Sid), SecretRecordPrinter.Secret(Sid)),
+        (nameof(Did), SecretRecordPrinter.Secret(Did)),
+        (nameof(DeviceId), SecretRecordPrinter.Secret(DeviceId)));
+}
 
 /// <summary><c>additional.time</c>: POSIX timestamps.</summary>
 internal sealed record SynologyTime([property: JsonPropertyName("mtime")] double? Mtime)
