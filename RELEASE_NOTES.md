@@ -1,9 +1,9 @@
-# FileFluss 1.7.1
+# FileFluss 1.8.0
 
 **Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **You can now pick single items from the keyboard,** the way Insert works in Total Commander. **Tools → Find Duplicates… finds the copies of your files** across your cloud services and folders. **And FileFluss now speaks French and Spanish.**
 
-- **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.7.1.dmg` below.
-- **On Windows:** Help → Check for Updates… offers 1.7.1. Or download the installer or the portable version below.
+- **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.8.0.dmg` below.
+- **On Windows:** Help → Check for Updates… offers 1.8.0. Or download the installer or the portable version below.
 
 ## Google Drive with your own Google client
 
@@ -146,9 +146,9 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 
 | | File |
 |---|---|
-| **Mac**: Apple silicon and Intel, macOS 14 or later | `FileFluss-v1.7.1.dmg` |
-| **Windows**: Intel or AMD (x64) | `FileFluss-Setup-1.7.1-x64.exe`, or portable: `FileFluss-1.7.1-x64-portable.zip` |
-| **Windows**: ARM (Snapdragon, ARM64) | `FileFluss-Setup-1.7.1-arm64.exe`, or portable: `FileFluss-1.7.1-arm64-portable.zip` |
+| **Mac**: Apple silicon and Intel, macOS 14 or later | `FileFluss-v1.8.0.dmg` |
+| **Windows**: Intel or AMD (x64) | `FileFluss-Setup-1.8.0-x64.exe`, or portable: `FileFluss-1.8.0-x64-portable.zip` |
+| **Windows**: ARM (Snapdragon, ARM64) | `FileFluss-Setup-1.8.0-arm64.exe`, or portable: `FileFluss-1.8.0-arm64-portable.zip` |
 
 - The Mac app is signed by Rana GmbH and notarized by Apple. Open the DMG and drag FileFluss into Applications, or install it with Homebrew: `brew install --cask rana-gmbh/filefluss/filefluss`.
 - The Windows installer needs no administrator rights and keeps FileFluss up to date by itself; the portable version runs from any folder and doesn't update itself. Both are signed by Rana GmbH. Windows 10 (version 2004) or Windows 11.
