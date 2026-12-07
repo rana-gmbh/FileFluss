@@ -204,7 +204,7 @@ public final class SFTPProvider: CloudProvider, @unchecked Sendable {
     private func makeClient(_ credentials: SFTPCredentials) -> SFTPAPIClient {
         let key = keychainKey
         return SFTPAPIClient(credentials: credentials, onHostKeyPinned: { updated in
-            try? KeychainService.save(key: key, value: updated)
+            try? KeychainService.update(key: key, value: updated)
         })
     }
 }

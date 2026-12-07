@@ -174,7 +174,7 @@ public final class OneDriveProvider: CloudProvider, @unchecked Sendable {
     public func refreshIfNeeded() async throws {
         guard let client = apiClient else { return }
         let newCreds = try await client.refreshTokenIfNeeded()
-        try? KeychainService.save(key: keychainKey, value: newCreds)
+        try? KeychainService.update(key: keychainKey, value: newCreds)
     }
 
     // MARK: - Private

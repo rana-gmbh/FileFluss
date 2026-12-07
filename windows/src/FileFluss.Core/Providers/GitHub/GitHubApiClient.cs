@@ -47,8 +47,6 @@ internal sealed class GitHubApiClient
 
     public GitHubCredentials Credentials { get; }
 
-    public string Login => Credentials.Login;
-
     // MARK: - Authentication
 
     /// <summary>

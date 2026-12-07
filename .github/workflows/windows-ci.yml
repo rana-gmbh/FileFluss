@@ -22,6 +22,10 @@ on:
       - ".github/workflows/windows-ci.yml"
   workflow_dispatch:
 
+# The job only reads the repository and uploads test results as an artifact.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest

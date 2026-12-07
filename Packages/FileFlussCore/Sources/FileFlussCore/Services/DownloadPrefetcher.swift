@@ -66,6 +66,8 @@ public actor DownloadPrefetcher {
     /// Lowest index not yet considered for a download.
     private var next = 0
     private var inFlight = 0
+    /// Every slot below this has been given up already.
+    private var discardedBelow = 0
     /// Files started and not yet released or given up: what is on disk, or
     /// about to be.
     private var held: Set<Int> = []
@@ -151,8 +153,12 @@ public actor DownloadPrefetcher {
     /// started.
     public func discard(below index: Int) {
         let end = min(index, slots.count)
+        // From where the last call stopped: starting at 0 every time made a
+        // transfer of many files quadratic. No slot below goes back to waiting.
         guard end > 0 else { return }
-        for i in 0..<end {
+        let start = min(discardedBelow, end)
+        discardedBelow = max(discardedBelow, end)
+        for i in start..<end {
             switch slots[i] {
             case .done, .taken:
                 continue

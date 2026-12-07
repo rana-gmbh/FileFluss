@@ -32,7 +32,7 @@ public final class JottacloudProvider: CloudProvider, @unchecked Sendable {
     /// credentials back to the same keychain entry.
     private static func makeClient(credentials: JottacloudCredentials, keychainKey: String) -> JottacloudAPIClient {
         JottacloudAPIClient(credentials: credentials) { updated in
-            try? KeychainService.save(key: keychainKey, value: updated)
+            try? KeychainService.update(key: keychainKey, value: updated)
         }
     }
 

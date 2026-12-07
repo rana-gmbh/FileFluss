@@ -334,8 +334,6 @@ public sealed class TransferProgress : INotifyPropertyChanged
         }
     }
 
-    public string PercentText => $"{(int)Math.Round(Fraction * 100)}%";
-
     public double? CurrentFileFraction
         => CurrentFileSize > 0 && CurrentFileBytes > 0 ? Math.Min(1, (double)CurrentFileBytes / CurrentFileSize) : null;
 

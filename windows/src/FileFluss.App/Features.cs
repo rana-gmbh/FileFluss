@@ -17,7 +17,7 @@ namespace FileFluss.App;
 /// </summary>
 internal static class Features
 {
-    public static void Register(AppServices services)
+    public static void Register()
     {
         WindowsRegistry.About = owner => Views.AboutWindow.Show(owner);
         WindowsRegistry.Help = owner => Views.HelpWindow.Show(owner);

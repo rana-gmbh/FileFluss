@@ -159,7 +159,7 @@ public final class GoProProvider: CloudProvider, @unchecked Sendable {
             var updated = connection
             updated.lastKnownIP = ip
             self.connection = updated
-            try? KeychainService.save(key: keychainKey, value: updated)
+            try? KeychainService.update(key: keychainKey, value: updated)
         }
         startKeepAlive()
         return fresh

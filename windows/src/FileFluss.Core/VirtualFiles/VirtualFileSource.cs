@@ -257,7 +257,7 @@ public sealed class VirtualFileSource : IDisposable
     private void CheckIdle()
     {
         Session? ended = null;
-        var dispose = false;
+        bool dispose;
         var reschedule = false;
         lock (_gate)
         {

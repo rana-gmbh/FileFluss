@@ -76,8 +76,6 @@ public sealed class FileRowViewModel : Observable
         }
     }
 
-    public bool IsEvicted => Item.DownloadStatus == CloudDownloadStatus.Evicted;
-
     // MARK: - Tags
 
     /// <summary>
@@ -331,8 +329,4 @@ public sealed class FileRowViewModel : Observable
         _kind = null;
         OnAllPropertiesChanged();
     }
-
-    public static string Extension(string name) => System.IO.Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
-
-    public bool IsImage => Item.Extension is "jpg" or "jpeg" or "png" or "gif" or "bmp" or "tif" or "tiff" or "webp" or "heic" or "ico";
 }

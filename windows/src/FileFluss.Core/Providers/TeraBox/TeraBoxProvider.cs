@@ -46,8 +46,6 @@ public sealed class TeraBoxProvider : CloudProvider
 
     public override bool IsAuthenticated => _client is not null;
 
-    internal TeraBoxApiClient? Client => _client;
-
     // MARK: - Connecting
 
     public override ConnectSpec ConnectSpec { get; } = new(
@@ -114,7 +112,19 @@ public sealed class TeraBoxProvider : CloudProvider
 
     /// <summary>TeraBox renews cookies in its answers; the new ones are saved at once, so a restart doesn't fall back to old ones.</summary>
     private TeraBoxApiClient CreateClient(TeraBoxCredentials credentials)
-        => new(_http, credentials, renewed => Credentials.Save(CredentialKey, renewed)) { Delay = (wait, token) => Delay(wait, token) };
+    {
+        // Saved only while the client is still this provider's: a renewal that lands after the
+        // account was removed must not write its sign-in back (as Dropbox and Box already do).
+        TeraBoxApiClient? client = null;
+        client = new TeraBoxApiClient(_http, credentials, renewed =>
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                Credentials.Save(CredentialKey, renewed);
+            }
+        }) { Delay = (wait, token) => Delay(wait, token) };
+        return client;
+    }
 
     // MARK: - File operations
 

@@ -234,9 +234,6 @@ public actor GoogleDrivePickerAPIClient {
         credentials.roots = Array(byId.values).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    public func removeRoot(id: String) {
-        credentials.roots.removeAll { $0.id == id }
-    }
 
     // MARK: - Quota
 

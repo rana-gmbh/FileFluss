@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import Network
-import os
 import FileFlussCore
 
 /// Hosts the Google Picker in the user's **real browser** rather than an

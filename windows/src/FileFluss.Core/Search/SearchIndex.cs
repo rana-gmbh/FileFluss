@@ -51,7 +51,7 @@ public sealed class SearchIndex : IDisposable
     private readonly Lock _writeGate = new();
     private volatile bool _isOpen;
 
-    /// <summary>An index at a path of the caller's choosing; the app passes <see cref="DefaultPath"/>, tests a temporary file.</summary>
+    /// <summary>An index at a path of the caller's choosing; the app passes <c>index.sqlite</c> in its data folder, tests a temporary file.</summary>
     public SearchIndex(string path)
     {
         DatabasePath = path;
@@ -62,9 +62,6 @@ public sealed class SearchIndex : IDisposable
             Pooling = true,
         }.ToString();
     }
-
-    /// <summary><c>%LOCALAPPDATA%\FileFluss\index.sqlite</c> (a debug build's own folder in Debug).</summary>
-    public static string DefaultPath => Path.Combine(Settings.SettingsStore.DataDirectory, "index.sqlite");
 
     public string DatabasePath { get; }
 
@@ -444,8 +441,6 @@ public sealed class SearchIndex : IDisposable
             }
         });
     }
-
-    public void RemoveAllItems(Guid accountId) => DropCloudAccount(accountId);
 
     private static void UpsertCore(SqliteConnection connection, SqliteTransaction transaction, string account, IReadOnlyCollection<CloudFileItem> items, double now)
     {

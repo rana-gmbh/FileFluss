@@ -34,6 +34,12 @@ public extension URLSessionConfiguration {
     static func fileTransfer(inactivityTimeout: TimeInterval = 300) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = inactivityTimeout
+        // No HTTP cache: provider responses are listings and file contents
+        // that are never asked for twice by the same URL, and some services
+        // (pCloud) put the access token in the URL, which the default disk
+        // cache then kept in Caches/…/Cache.db.
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return config
     }
 }

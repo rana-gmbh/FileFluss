@@ -75,6 +75,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Xcode 26 (Swift 6.3) on purpose: it is stricter about concurrency
+      # than newer local Xcodes, and the image's default may move on. The
+      # newest 26.x the image has; fails if there is none. Raise deliberately.
+      - name: Select Xcode 26
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$XCODE" ] || { echo "::error::No Xcode 26 on this runner image"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -300,8 +310,8 @@ jobs:
 
           # Sparkle's own tooling, pinned and checksummed. Must stay in step
           # with the framework version in project.yml.
-          SPARKLE_VERSION=2.9.6
-          SPARKLE_SHA256=52bf9e88cdd972fc0c81501377a880e90d47031bd8ca5462488f843e2609e192
+          SPARKLE_VERSION=2.10.1
+          SPARKLE_SHA256=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
           curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
             "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz"
           echo "${SPARKLE_SHA256}  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -

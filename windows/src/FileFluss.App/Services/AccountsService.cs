@@ -39,10 +39,6 @@ public sealed class AccountsService : Observable
 
     public ObservableCollection<CloudAccount> Accounts { get; } = [];
 
-    public ICredentialStore Credentials => _credentials;
-
-    public ProviderHub Hub => _hub;
-
     /// <summary>Raised when an account is added, removed, renamed, connected or disconnected.</summary>
     public event EventHandler<Guid>? AccountChanged;
 
@@ -518,25 +514,6 @@ public sealed class AccountsService : Observable
         BrowserReconnectAccountId = null;
         attempt.Cancel();
         ReconnectStateChanged?.Invoke(this, id);
-    }
-
-    /// <summary>Re-registers a provider after an inline re-authentication from the panel banner.</summary>
-    public void MarkConnected(Guid id, CloudProvider provider)
-    {
-        if (Find(id) is null || _removing.Contains(id))
-        {
-            // Removed while signing in again: nothing to connect, and the hub must not hold it.
-            provider.Dispose();
-            return;
-        }
-
-        _hub.Register(id, provider);
-        _needingSignIn.Remove(id);
-        if (Find(id) is { } account)
-        {
-            Replace(account with { IsConnected = true });
-            Save();
-        }
     }
 
     /// <summary>

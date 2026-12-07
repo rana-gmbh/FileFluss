@@ -1,5 +1,4 @@
 import SwiftUI
-import SwiftData
 import FileFlussCore
 
 @main

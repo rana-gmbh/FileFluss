@@ -43,13 +43,11 @@ public sealed class WebDavReadCache
         ClearOnDisk();
     }
 
-    private sealed class Entry(string key, string providerPath, string version, long size)
+    private sealed class Entry(string key, string providerPath, long size)
     {
         public string Key { get; } = key;
 
         public string ProviderPath { get; } = providerPath;
-
-        public string Version { get; } = version;
 
         public long Size { get; } = size;
 
@@ -181,7 +179,7 @@ public sealed class WebDavReadCache
                 _totalBytes -= previous.Size;
             }
 
-            _entries[key] = new Entry(key, providerPath, version, size) { LastAccess = ++_clock };
+            _entries[key] = new Entry(key, providerPath, size) { LastAccess = ++_clock };
             _totalBytes += size;
             EvictLocked(keep: key);
             return true;

@@ -631,11 +631,6 @@ final class AppState {
         }
     }
 
-    /// Removes both panel sides' VMs for an account (used when an account
-    /// is disconnected).
-    func removeCloudFileManager(for accountId: UUID) {
-        cloudFileManagers = cloudFileManagers.filter { $0.key.accountId != accountId }
-    }
 
     // Cloud drag source tracking (for cross-panel drag from cloud to local
     // or between same-account panels). The side identifies which panel

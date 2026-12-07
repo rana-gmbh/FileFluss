@@ -1100,6 +1100,11 @@ final class SyncViewModel {
     }
 
     func removeAccount(_ account: CloudAccount) async {
+        // The live provider if there is one, otherwise one made just to
+        // forget the account: either way its stored sign-in goes with it,
+        // as on Windows. Without this the tokens and passwords of every
+        // removed account stayed in the Keychain.
+        let provider = await syncEngine.provider(for: account.id) ?? makeProvider(for: account)
         accounts.removeAll { $0.id == account.id }
         await syncEngine.removeProvider(for: account.id)
         saveAccounts()
@@ -1108,6 +1113,17 @@ final class SyncViewModel {
         await SearchIndex.shared.dropIndexedCloudSource(accountId: account.id)
         // And the tags FileFluss kept for its items.
         await TagStore.shared.removeAccount(account.id)
+        // Last, as it may talk to the service (Telegram, QNAP and Drime log
+        // the session out).
+        do {
+            try await provider.disconnect()
+        } catch {
+            SupportLogger.shared.log(
+                "Forgetting the sign-in of \(account.providerType.displayName) failed: \(error.localizedDescription)",
+                category: "Accounts",
+                level: .error
+            )
+        }
     }
 
     /// Flip the user-controlled offline-mode flag. When on, the sidebar
@@ -1217,6 +1233,12 @@ final class SyncViewModel {
     /// A provider built from the sign-in saved for `account`, or nil when
     /// nothing usable is saved — no credentials, or none that could be read.
     private func storedProvider(for account: CloudAccount) async -> (any CloudProvider)? {
+        let provider = makeProvider(for: account)
+        return await provider.isAuthenticated ? provider : nil
+    }
+
+    /// A provider for a saved account, signed in or not.
+    private func makeProvider(for account: CloudAccount) -> any CloudProvider {
         let id = account.id
         let provider: any CloudProvider
         switch account.providerType {
@@ -1258,7 +1280,7 @@ final class SyncViewModel {
         // first use, and an unreachable camera surfaces as offline.
         case .gopro: provider = GoProProvider(accountId: id)
         }
-        return await provider.isAuthenticated ? provider : nil
+        return provider
     }
 
     /// Accounts saved as disconnected by an expired sign-in, in versions that

@@ -17,9 +17,6 @@ public sealed record StorageScanSource(FileProvider Provider, string RootPath, s
     public static StorageScanSource ForAccount(CloudProvider provider, string displayName, string? path = null)
         => new(provider, path ?? provider.RootPath, displayName);
 
-    /// <summary>Distinguishes sources in a picker; the same folder from both panels is one entry.</summary>
-    public string Id => Provider is CloudProvider cloud ? $"cloud:{cloud.AccountId}:{RootPath}" : $"local:{RootPath}";
-
     private bool IsAccountRoot => !Provider.IsLocal && Provider.IsRoot(RootPath);
 
     /// <summary>The picker title: "Dropbox (Robert)", "Dropbox (Robert) — /Photos", or a local path.</summary>

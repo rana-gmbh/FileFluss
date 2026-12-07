@@ -164,9 +164,6 @@
 "Adding Cloud Accounts" = "Ajouter des comptes cloud";
 "Copying and Moving Files" = "Copier et déplacer des fichiers";
 "Copy Mode and Move Mode" = "Mode copie et mode déplacement";
-"Sync" = "Synchroniser";
-"Compare Folders" = "Comparer des dossiers";
-"Search" = "Rechercher";
 "Opening Files" = "Ouvrir des fichiers";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss est un gestionnaire de fichiers à deux panneaux pour macOS qui vous permet de travailler côte à côte avec des dossiers locaux et plusieurs comptes de stockage cloud. Il s’articule autour d’un panneau gauche et d’un panneau droit : copiez, déplacez, synchronisez et comparez des fichiers entre eux en quelques clics.";
 "At a glance" = "En bref";
@@ -219,10 +216,8 @@
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "Si un fichier du même nom existe déjà à la destination, FileFluss vous demande comment résoudre le conflit (remplacer, conserver les deux, ignorer).";
 "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "Si la question *Déplacer ou copier ?* vous semble répétitive, activez **Mode copie** ou **Mode déplacement** dans la barre d’outils (voir la section suivante).";
 "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**Mode copie** et **Mode déplacement** sont deux boutons bascules de la barre d’outils qui changent la façon dont chaque glisser-déposer est interprété.";
-"Copy Mode" = "Mode copie";
 "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "Lorsqu’il est actif, chaque dépôt est automatiquement une **copie** : la question *Déplacer ou copier ?* est ignorée.";
 "Useful when you're duplicating a lot of files between folders or panels." = "Pratique lorsque vous dupliquez de nombreux fichiers entre des dossiers ou des panneaux.";
-"Move Mode" = "Mode déplacement";
 "When active, every drop is automatically a **move** — files are removed from the source." = "Lorsqu’il est actif, chaque dépôt est automatiquement un **déplacement** : les fichiers sont supprimés de la source.";
 "Useful when re‑organising a folder." = "Pratique pour réorganiser un dossier.";
 "Important" = "Important";
@@ -436,9 +431,7 @@
 "Open in Right Panel" = "Ouvrir dans le panneau droit";
 
 /* Compare folders */
-"Compare Date" = "Comparer la date";
 "Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates." = "Considère comme différents les fichiers de même taille mais avec des dates de modification différentes. Indique quel côté est le plus récent, avec les dates de modification et de création.";
-"Compare Again" = "Comparer à nouveau";
 "Re-run the comparison against the panels' current folders" = "Relancer la comparaison avec les dossiers actuels des panneaux";
 "Reading folders…" = "Lecture des dossiers…";
 "Open a folder on each side to compare" = "Ouvrez un dossier de chaque côté pour comparer";
@@ -529,16 +522,10 @@
 "Adding" = "Ajout";
 
 /* Add Cloud Account */
-"   Firefox: Storage tab → Cookies → https://my.pcloud.com" = "   Firefox : onglet Stockage → Cookies → https://my.pcloud.com";
-"   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" = "   Safari : onglet Stockage → Cookies → my.pcloud.com (activez d’abord le menu Développement)";
-"1. Sign in at my.pcloud.com in your browser" = "1. Connectez-vous à my.pcloud.com dans votre navigateur";
 "2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" = "2. Ouvrez les outils de développement (⌥⌘I dans Chrome/Safari/Firefox)";
-"3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" = "3. Chrome/Edge : onglet Application → Stockage → Cookies → https://my.pcloud.com";
-"4. Copy the Value of the cookie named \"pcauth\" and paste it below" = "4. Copiez la valeur du cookie nommé « pcauth » et collez-la ci-dessous";
 "API Token" = "Jeton d’API";
 "Access Key ID" = "ID de clé d’accès";
 "Access Key ID (e.g. AKIA…)" = "ID de clé d’accès (p. ex. AKIA…)";
-"Access Token (pcauth cookie value)" = "Jeton d’accès (valeur du cookie pcauth)";
 "Add Cloud Account" = "Ajouter un compte cloud";
 "Allow self-signed certificate" = "Autoriser un certificat auto-signé";
 "App Password" = "Mot de passe d’app";
@@ -574,7 +561,6 @@
 "GMX Email" = "E-mail GMX";
 "Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued." = "Stockage générique compatible S3 — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, etc. Collez l’URL du point de terminaison indiquée dans la console de votre fournisseur ainsi que la clé d’accès qu’il a émise.";
 "Hostname (e.g. server.example.com)" = "Nom d’hôte (p. ex. server.example.com)";
-"How to get your token:" = "Comment obtenir votre jeton :";
 "Initial path (optional)" = "Chemin initial (facultatif)";
 "Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded." = "Internxt est chiffré de bout en bout — il n’y a pas d’OAuth via le navigateur. Votre mot de passe sert localement à déverrouiller la phrase mnémonique de votre compte et à dériver une clé pour chaque fichier, puis il est effacé.";
 "Key file is not a UTF-8 text PEM." = "Le fichier de clé n’est pas un fichier PEM au format texte UTF-8.";
@@ -614,9 +600,7 @@
 "Open Jottacloud token page" = "Ouvrir la page des jetons Jottacloud";
 "Personal Login Token" = "Jeton de connexion personnel";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud n’a pas d’API publique ; FileFluss utilise donc la même interface que l’outil officiel en ligne de commande. Le jeton est échangé contre une connexion enregistrée dans votre trousseau.";
-"Open my.pcloud.com" = "Ouvrir my.pcloud.com";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "Ou saisissez manuellement votre nom d’utilisateur et un mot de passe propre à l’app. Créez-en un dans Paramètres → Sécurité → Appareils et sessions.";
-"Or paste a pCloud access token" = "Ou collez un jeton d’accès pCloud";
 "Or type a custom region code" = "Ou saisissez un code de région personnalisé";
 "Passphrase (leave empty if key has none)" = "Phrase secrète (laissez vide si la clé n’en a pas)";
 "Password" = "Mot de passe";
@@ -650,7 +634,6 @@
 "Use FTPS (TLS)" = "Utiliser FTPS (TLS)";
 "Username" = "Nom d’utilisateur";
 "Waiting for sign-in in browser…" = "En attente de la connexion dans le navigateur…";
-"pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." = "pCloud ne délivre plus de jetons d’authentification par connexion avec mot de passe aux apps tierces. Vous pouvez toujours essayer l’adresse e-mail et le mot de passe ci-dessous, mais la plupart des comptes devront coller un jeton d’accès.";
 
 /* Edit Cloud Account */
 "Choose Private Key…" = "Choisir une clé privée…";
@@ -665,7 +648,6 @@
 "Endpoint URL" = "URL du point de terminaison";
 "Hostname" = "Nom d’hôte";
 "Initial path" = "Chemin initial";
-"Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." = "Ou connectez-vous avec votre adresse e-mail et votre mot de passe (pCloud peut refuser de délivrer un nouveau jeton aux apps tierces — dans ce cas, collez un cookie pcauth ci-dessus).";
 "Password is not stored locally and is re-entered each time you edit." = "Le mot de passe n’est pas stocké localement et doit être saisi à chaque modification.";
 "Paste a new Infomaniak API token. The existing workspace selection is preserved." = "Collez un nouveau jeton d’API Infomaniak. La sélection d’espace de travail existante est conservée.";
 "Path (optional)" = "Chemin (facultatif)";
@@ -684,9 +666,6 @@
 "%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?" = "%@ de %@ vers %@ : cela dépasserait l’espace disponible (%@ libres seulement). Continuer quand même ?";
 "%@ Anyway" = "%@ quand même";
 "/path/to/folder" = "/path/to/folder";
-"Add Rule" = "Ajouter une règle";
-"Add Sync Rule" = "Ajouter une règle de synchronisation";
-"Browse..." = "Parcourir...";
 "Calculating the size of the items and the destination." = "Calcul de la taille des éléments et de la destination.";
 "Checking available space…" = "Vérification de l’espace disponible…";
 "%@ free of %@" = "%@ libres sur %@";
@@ -698,19 +677,11 @@
 "Choose" = "Choisir";
 "Choose a folder for FileFluss to stage downloads and cache previews." = "Choisissez un dossier où FileFluss prépare les téléchargements et met en cache les aperçus.";
 "Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." = "Emplacement où les téléchargements sont préparés et les aperçus mis en cache. Choisissez un dossier sur un disque externe pour copier de gros fichiers depuis un compte cloud sans remplir votre disque interne. Si le dossier n’est pas disponible, le dossier système est utilisé.";
-"Create Rule" = "Créer la règle";
-"Create a sync rule to keep your local folders in sync with the cloud." = "Créez une règle de synchronisation pour garder vos dossiers locaux synchronisés avec le cloud.";
 "FileFluss %@ is available" = "FileFluss %@ est disponible";
 "Go to Folder" = "Aller au dossier";
 "Move" = "Déplacer";
-"New Sync Rule" = "Nouvelle règle de synchronisation";
-"No Sync Rules" = "Aucune règle de synchronisation";
 "Not enough space" = "Espace insuffisant";
 "Recording support log — reproduce the issue now" = "Enregistrement du journal d’assistance — reproduisez le problème maintenant";
-"Select a folder..." = "Sélectionner un dossier...";
-"Select account..." = "Sélectionner un compte...";
-"Sync All" = "Tout synchroniser";
-"Sync Rules" = "Règles de synchronisation";
 "Upload" = "Envoyer";
 "Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it." = "Allumez la caméra, puis connectez-la en USB ou rejoignez son réseau Wi-Fi. Lancez une recherche pour la trouver.";
 "Scan for Cameras" = "Rechercher des caméras";
@@ -1134,7 +1105,6 @@
 "“%@” isn't connected — sign in first." = "« %@ » n’est pas connecté — connectez-vous d’abord.";
 "Could not mount “%@”: %@" = "Impossible de monter « %@ » : %@";
 "Could not compute plan: %@" = "Impossible de calculer le plan : %@";
-"pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field." = "pCloud exige désormais OAuth pour les apps tierces, et l’enregistrement de nouvelles apps est désactivé. Connectez-vous sur my.pcloud.com, copiez la valeur du cookie « pcauth » et collez-la dans le champ « Jeton d’accès ».";
 "iCloud Drive is already added." = "iCloud Drive est déjà ajouté.";
 "GoPro Camera" = "Caméra GoPro";
 "Cancel this transfer?" = "Annuler ce transfert ?";
@@ -1266,7 +1236,6 @@
 "Request denied — too many connections." = "Requête refusée — trop de connexions.";
 "Synology rejected the file path." = "Synology a refusé le chemin du fichier.";
 "A file with that name already exists." = "Un fichier portant ce nom existe déjà.";
-"Item not found." = "Élément introuvable.";
 "Invalid file name." = "Nom de fichier non valide.";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "API REST WordPress introuvable. Assurez-vous que l’API REST est activée sur le site à l’adresse /wp-json/wp/v2/media";
 "no HTTP response" = "aucune réponse HTTP";

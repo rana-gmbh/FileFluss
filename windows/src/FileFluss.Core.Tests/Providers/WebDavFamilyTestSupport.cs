@@ -14,7 +14,6 @@ internal static class WebDavFamilyTestSupport
     public static readonly HttpMethod Mkcol = new("MKCOL");
     public static readonly HttpMethod Move = new("MOVE");
     public static readonly HttpMethod Copy = new("COPY");
-    public static readonly HttpMethod Search = new("SEARCH");
 
     public static HttpResponseMessage Multistatus(string xml)
         => new((HttpStatusCode)207) { Content = new StringContent(xml, Encoding.UTF8, "application/xml") };

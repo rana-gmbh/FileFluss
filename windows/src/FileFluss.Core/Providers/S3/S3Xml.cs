@@ -98,9 +98,6 @@ internal static class S3Xml
         return code is not null && message is not null ? $"{code}: {message}" : message ?? code;
     }
 
-    /// <summary>The S3 error code (e.g. "AccessDenied") of an error body.</summary>
-    public static string? ParseErrorCode(string? xml) => Load(xml) is { } document ? First(document, "Code") : null;
-
     /// <summary>
     /// True when a 200 response actually carries an <c>&lt;Error&gt;</c> — CopyObject reports
     /// failures that happen mid-copy this way.

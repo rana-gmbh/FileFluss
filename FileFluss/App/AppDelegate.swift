@@ -25,6 +25,13 @@ final class FileFlussAppDelegate: NSObject, NSApplicationDelegate {
     var appState: AppState?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Nothing FileFluss fetches is worth keeping in an HTTP disk cache,
+        // and what older versions kept there included responses to URLs
+        // that carry an access token. Empty it, and keep the cache for
+        // `URLSession.shared` in memory only.
+        URLCache.shared.removeAllCachedResponses()
+        URLCache.shared = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 0, directory: nil)
+
         // Earliest possible chance to stamp the right icon — runs before
         // the first SwiftUI scene materialises. Belt-and-suspenders for
         // issue #11 where the dark icon stayed stuck on light for some

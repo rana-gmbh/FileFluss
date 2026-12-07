@@ -104,17 +104,6 @@ public sealed class VirtualFileDataObject : ComTypes.IDataObject, IDataObjectAsy
     /// <summary>The receiver finished its asynchronous extraction: HRESULT and the performed drop effect.</summary>
     public event Action<int, int>? OperationEnded;
 
-    public bool InAsyncOperation
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _inOperation;
-            }
-        }
-    }
-
     /// <summary>The tree's failure, once the listing has ended in one.</summary>
     public Exception? TreeFailure
     {

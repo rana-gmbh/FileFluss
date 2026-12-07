@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import os
 import Security
 
@@ -119,13 +118,6 @@ public actor GoogleDriveAPIClient {
     /// the cheap root-folder marker reuses this; the explicit "Shared drives"
     /// listing force-refreshes to stay current.
     private var sharedDrivesCache: [SharedDrive]?
-
-    private static let googleWorkspaceMimeTypes: Set<String> = [
-        "application/vnd.google-apps.document",
-        "application/vnd.google-apps.spreadsheet",
-        "application/vnd.google-apps.presentation",
-        "application/vnd.google-apps.drawing",
-    ]
 
     private static let exportMimeTypes: [String: String] = [
         "application/vnd.google-apps.document": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1799,38 +1791,6 @@ extension GoogleDriveAPIClient {
 // Use CommonCrypto for SHA256
 import CommonCrypto
 
-// MARK: - Thread-safe continuation wrapper
-
-private final class ContinuationGuard<T: Sendable>: Sendable {
-    private let state = OSAllocatedUnfairLock(initialState: State())
-
-    private struct State {
-        var continuation: CheckedContinuation<T, Error>?
-        var resumed = false
-    }
-
-    public func setContinuation(_ continuation: CheckedContinuation<T, Error>) {
-        state.withLock { $0.continuation = continuation }
-    }
-
-    public func resume(returning value: T) {
-        state.withLock { state in
-            guard !state.resumed, let cont = state.continuation else { return }
-            state.resumed = true
-            state.continuation = nil
-            cont.resume(returning: value)
-        }
-    }
-
-    public func resume(throwing error: Error) {
-        state.withLock { state in
-            guard !state.resumed, let cont = state.continuation else { return }
-            state.resumed = true
-            state.continuation = nil
-            cont.resume(throwing: error)
-        }
-    }
-}
 
 // MARK: - Google API Response Types
 

@@ -12,13 +12,11 @@ public static class Glyphs
 
     public const string Back = "";
     public const string Forward = "";
-    public const string Up = "";
     public const string Refresh = "";
     public const string Search = "";
     public const string Sync = "";
     public const string Compare = "";
     public const string Settings = "";
-    public const string Add = "";
     public const string Delete = "";
     public const string Copy = "";
     public const string Cut = "";
@@ -30,7 +28,6 @@ public static class Glyphs
     public const string Home = "";
     public const string Document = "";
     public const string Download = "";
-    public const string Upload = "";
     public const string Pictures = "";
     public const string Music = "";
     public const string Video = "";
@@ -40,25 +37,18 @@ public static class Glyphs
     public const string NetworkDrive = "";
     public const string Cloud = "";
     public const string Eye = "";
-    public const string Hide = "";
     public const string Link = "";
     public const string Share = "";
     public const string Info = "";
     public const string Terminal = "";
     public const string Filter = "";
-    public const string More = "";
     public const string Cancel = "";
-    public const string CheckMark = "";
     public const string Warning = "";
     public const string Error = "";
-    public const string Lock = "";
     public const string TwoPanes = "";
     public const string List = "";
     public const string Gallery = "";
-    public const string SinglePane = "";
-    public const string Pin = "";
     public const string MoveTo = "";
-    public const string Transfers = "";
     public const string Pie = "";
     public const string Offline = "";
     public const string Star = "";
@@ -66,10 +56,8 @@ public static class Glyphs
     public const string OpenInNew = "";
     public const string Calculator = "";
     public const string Mount = "";
-    public const string Camera = "";
     public const string ChevronDown = "";
     public const string ChevronRight = "";
-    public const string SidebarCollapse = "";
 
     public const string TextDocument = "";
     public const string Heart = "";

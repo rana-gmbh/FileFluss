@@ -139,8 +139,33 @@ enum ListObjectsV2Parser {
 /// Pulls Code/Message out of the standard `<Error>...</Error>` body that
 /// every S3 4xx/5xx response carries.
 enum S3ErrorParser {
+    /// Whether the document's root element is `<Error>`, the shape of a
+    /// failed request — also of a CopyObject that failed after answering 200.
+    static func isErrorDocument(_ data: Data) -> Bool {
+        let parser = XMLParser(data: withoutLeadingWhitespace(data))
+        let delegate = RootDelegate()
+        parser.delegate = delegate
+        parser.parse()
+        return delegate.root == "Error"
+    }
+
+    private final class RootDelegate: NSObject, XMLParserDelegate {
+        var root: String?
+        func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+            if root == nil { root = elementName }
+            parser.abortParsing()
+        }
+    }
+
+    /// A long copy keeps the connection open by sending whitespace before
+    /// the document, which an XML parser refuses ahead of the declaration.
+    private static func withoutLeadingWhitespace(_ data: Data) -> Data {
+        let start = data.firstIndex { !(" \t\r\n".utf8.contains($0)) } ?? data.endIndex
+        return Data(data[start...])
+    }
+
     static func parse(data: Data) -> String? {
-        let parser = XMLParser(data: data)
+        let parser = XMLParser(data: withoutLeadingWhitespace(data))
         let delegate = Delegate()
         parser.delegate = delegate
         parser.parse()
@@ -175,8 +200,15 @@ enum S3ErrorParser {
 /// `PermanentRedirect` error body. AWS sets this on 301 responses for
 /// requests that hit the wrong regional endpoint.
 enum S3RegionParser {
+    /// A long copy keeps the connection open by sending whitespace before
+    /// the document, which an XML parser refuses ahead of the declaration.
+    private static func withoutLeadingWhitespace(_ data: Data) -> Data {
+        let start = data.firstIndex { !(" \t\r\n".utf8.contains($0)) } ?? data.endIndex
+        return Data(data[start...])
+    }
+
     static func parse(data: Data) -> String? {
-        let parser = XMLParser(data: data)
+        let parser = XMLParser(data: withoutLeadingWhitespace(data))
         let delegate = Delegate()
         parser.delegate = delegate
         parser.parse()

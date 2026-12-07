@@ -315,29 +315,7 @@ public actor SearchIndex {
         }
     }
 
-    public func removeItems(accountId: UUID, paths: [String]) {
-        guard let db = handle() else { return }
-        let accountStr = accountId.uuidString
-        for path in paths {
-            let sql = "DELETE FROM cloud_files WHERE account_id = ? AND path = ?"
-            var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { continue }
-            sqlite3_bind_text(stmt, 1, (accountStr as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 2, (path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
-        }
-    }
 
-    public func removeAllItems(accountId: UUID) {
-        guard let db = handle() else { return }
-        let sql = "DELETE FROM cloud_files WHERE account_id = ?"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
-        sqlite3_bind_text(stmt, 1, (accountId.uuidString as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_step(stmt)
-        sqlite3_finalize(stmt)
-    }
 
     public func search(query: String, accountId: UUID?, limit: Int = 500) -> [IndexedCloudFile] {
         guard let db = handle() else { return [] }

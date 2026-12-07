@@ -45,17 +45,6 @@ public sealed record FolderCompareEntry(
     /// <summary>How far apart the two dates may be and still mean the same moment (a minute for SFTP and FTP listings).</summary>
     public TimeSpan DateTolerance { get; init; } = SyncPlanner.ModificationDateTolerance;
 
-    public string Id => RelativePath;
-
-    public string Name
-    {
-        get
-        {
-            var slash = RelativePath.LastIndexOf('/');
-            return slash < 0 ? RelativePath : RelativePath[(slash + 1)..];
-        }
-    }
-
     /// <summary>Which side has the later modification date; null when either is unknown or they are within the tolerance.</summary>
     public CompareSide? NewerSide
     {

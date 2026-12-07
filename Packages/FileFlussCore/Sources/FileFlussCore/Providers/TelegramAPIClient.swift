@@ -2,8 +2,6 @@ import Foundation
 import UniformTypeIdentifiers
 import os
 
-private let telegramLog = Logger(subsystem: "com.rana.FileFluss", category: "telegram")
-
 /// What a Telegram account keeps between launches. The authorization keys
 /// are the sign-in itself: whoever holds them is signed in as the user.
 public struct TelegramCredentials: Codable, Sendable {
@@ -335,14 +333,6 @@ actor TelegramAPIClient {
         }
     }
 
-    /// Refreshes name and Premium status (which sets the upload limit).
-    func refreshAccount() async throws {
-        let users = try await call(TLObject("users.getUsers", ["id": .vector([.object(TLObject("inputUserSelf"))])]))
-        if let user = users.objects.first, user.name == "user" {
-            apply(user: user)
-            credentialsChanged()
-        }
-    }
 
     func logOut() async {
         _ = try? await call(TLObject("auth.logOut"), timeout: 10)
@@ -564,15 +554,7 @@ actor TelegramAPIClient {
         return nil
     }
 
-    /// Forget a chat's cached listing (after changes FileFluss can't apply locally).
-    func invalidate(_ chat: TelegramChat) {
-        messageCache[chat.key] = nil
-    }
 
-    func invalidateAll() {
-        messageCache.removeAll()
-        chatList = nil
-    }
 
     private func updateCache(_ chat: TelegramChat, _ change: (inout [TelegramMediaFile]) -> Void) {
         guard var cached = messageCache[chat.key] else { return }

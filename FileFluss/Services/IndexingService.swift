@@ -107,12 +107,6 @@ final class IndexingService {
         }
     }
 
-    func remove(jobId: UUID) {
-        if let idx = jobs.firstIndex(where: { $0.id == jobId }) {
-            jobs[idx].task?.cancel()
-            jobs.remove(at: idx)
-        }
-    }
 
     func activeJob(sourceId: String) -> Job? {
         jobs.first { $0.sourceId == sourceId && !$0.isComplete }

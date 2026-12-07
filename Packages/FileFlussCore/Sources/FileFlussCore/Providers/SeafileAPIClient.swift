@@ -187,17 +187,6 @@ public actor SeafileAPIClient {
         )
     }
 
-    /// Verify the stored token still works by hitting `/api2/server-info/`
-    /// (a lightweight read-only endpoint that requires auth). The cloud
-    /// panel's "Sign In Again" flow runs this before listing.
-    public func verifyToken() async throws {
-        var request = try authenticatedRequest(path: "/api2/server-info/")
-        request.httpMethod = "GET"
-        let (_, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw CloudProviderError.notAuthenticated
-        }
-    }
 
     public func userDisplayName() async -> String {
         credentials.username

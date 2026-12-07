@@ -19,16 +19,6 @@ public enum SearchScope
     AllSources,
 }
 
-public static class SearchScopes
-{
-    public static string Label(this SearchScope scope) => scope switch
-    {
-        SearchScope.CurrentFolder => Localization.L("Current Folder"),
-        SearchScope.CurrentSource => Localization.L("This Source"),
-        _ => Localization.L("All Sources"),
-    };
-}
-
 public enum SearchResultKind
 {
     /// <summary>Found on disk: the active folder's tree or a mounted drive. Native Windows path.</summary>

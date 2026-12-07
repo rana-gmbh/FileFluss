@@ -1472,23 +1472,8 @@
   <data name="Adding" xml:space="preserve">
     <value>Ajout</value>
   </data>
-  <data name="   Firefox: Storage tab → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>   Firefox : onglet Stockage → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" xml:space="preserve">
-    <value>   Safari : onglet Stockage → Cookies → my.pcloud.com (activez d’abord le menu Développement)</value>
-  </data>
-  <data name="1. Sign in at my.pcloud.com in your browser" xml:space="preserve">
-    <value>1. Connectez-vous à my.pcloud.com dans votre navigateur</value>
-  </data>
   <data name="2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" xml:space="preserve">
     <value>2. Ouvrez les outils de développement (F12 dans Chrome/Edge/Firefox)</value>
-  </data>
-  <data name="3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>3. Chrome/Edge : onglet Application → Stockage → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="4. Copy the Value of the cookie named &quot;pcauth&quot; and paste it below" xml:space="preserve">
-    <value>4. Copiez la valeur du cookie nommé « pcauth » et collez-la ci-dessous</value>
   </data>
   <data name="API Token" xml:space="preserve">
     <value>Jeton d’API</value>
@@ -1498,9 +1483,6 @@
   </data>
   <data name="Access Key ID (e.g. AKIA…)" xml:space="preserve">
     <value>ID de clé d’accès (p. ex. AKIA…)</value>
-  </data>
-  <data name="Access Token (pcauth cookie value)" xml:space="preserve">
-    <value>Jeton d’accès (valeur du cookie pcauth)</value>
   </data>
   <data name="Add Cloud Account" xml:space="preserve">
     <value>Ajouter un compte cloud</value>
@@ -1606,9 +1588,6 @@
   </data>
   <data name="Hostname (e.g. server.example.com)" xml:space="preserve">
     <value>Nom d’hôte (p. ex. server.example.com)</value>
-  </data>
-  <data name="How to get your token:" xml:space="preserve">
-    <value>Comment obtenir votre jeton :</value>
   </data>
   <data name="Initial path (optional)" xml:space="preserve">
     <value>Chemin initial (facultatif)</value>
@@ -1727,14 +1706,8 @@
   <data name="Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that&apos;s stored in your keychain." xml:space="preserve">
     <value>Jottacloud n’a pas d’API publique ; FileFluss utilise donc la même interface que l’outil officiel en ligne de commande. Le jeton est échangé contre un identifiant de connexion stocké de manière chiffrée dans le gestionnaire d’identification Windows.</value>
   </data>
-  <data name="Open my.pcloud.com" xml:space="preserve">
-    <value>Ouvrir my.pcloud.com</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>Ou saisissez manuellement votre nom d’utilisateur et un mot de passe propre à l’app. Créez-en un dans Paramètres → Sécurité → Appareils et sessions.</value>
-  </data>
-  <data name="Or paste a pCloud access token" xml:space="preserve">
-    <value>Ou collez un jeton d’accès pCloud</value>
   </data>
   <data name="Or type a custom region code" xml:space="preserve">
     <value>Ou saisissez un code de région personnalisé</value>
@@ -1835,9 +1808,6 @@
   <data name="Waiting for sign-in in browser…" xml:space="preserve">
     <value>En attente de la connexion dans le navigateur…</value>
   </data>
-  <data name="pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." xml:space="preserve">
-    <value>pCloud ne délivre plus de jetons d’authentification par connexion avec mot de passe aux apps tierces. Vous pouvez toujours essayer l’adresse e-mail et le mot de passe ci-dessous, mais la plupart des comptes devront coller un jeton d’accès.</value>
-  </data>
   <data name="Choose Private Key…" xml:space="preserve">
     <value>Choisir une clé privée…</value>
   </data>
@@ -1873,9 +1843,6 @@
   </data>
   <data name="Initial path" xml:space="preserve">
     <value>Chemin initial</value>
-  </data>
-  <data name="Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." xml:space="preserve">
-    <value>Ou connectez-vous avec votre adresse e-mail et votre mot de passe (pCloud peut refuser de délivrer un nouveau jeton aux apps tierces — dans ce cas, collez un cookie pcauth ci-dessus).</value>
   </data>
   <data name="Password is not stored locally and is re-entered each time you edit." xml:space="preserve">
     <value>Le mot de passe n’est pas stocké localement et doit être saisi à chaque modification.</value>
@@ -1925,15 +1892,6 @@
   <data name="/path/to/folder" xml:space="preserve">
     <value>/path/to/folder</value>
   </data>
-  <data name="Add Rule" xml:space="preserve">
-    <value>Ajouter une règle</value>
-  </data>
-  <data name="Add Sync Rule" xml:space="preserve">
-    <value>Ajouter une règle de synchronisation</value>
-  </data>
-  <data name="Browse..." xml:space="preserve">
-    <value>Parcourir...</value>
-  </data>
   <data name="Calculating the size of the items and the destination." xml:space="preserve">
     <value>Calcul de la taille des éléments et de la destination.</value>
   </data>
@@ -1967,12 +1925,6 @@
   <data name="Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." xml:space="preserve">
     <value>Emplacement où les téléchargements sont préparés et les aperçus mis en cache. Choisissez un dossier sur un disque externe pour copier de gros fichiers depuis un compte cloud sans remplir votre disque interne. Si le dossier n’est pas disponible, le dossier système est utilisé.</value>
   </data>
-  <data name="Create Rule" xml:space="preserve">
-    <value>Créer la règle</value>
-  </data>
-  <data name="Create a sync rule to keep your local folders in sync with the cloud." xml:space="preserve">
-    <value>Créez une règle de synchronisation pour garder vos dossiers locaux synchronisés avec le cloud.</value>
-  </data>
   <data name="FileFluss {0} is available" xml:space="preserve">
     <value>FileFluss {0} est disponible</value>
   </data>
@@ -1982,29 +1934,11 @@
   <data name="Move" xml:space="preserve">
     <value>Déplacer</value>
   </data>
-  <data name="New Sync Rule" xml:space="preserve">
-    <value>Nouvelle règle de synchronisation</value>
-  </data>
-  <data name="No Sync Rules" xml:space="preserve">
-    <value>Aucune règle de synchronisation</value>
-  </data>
   <data name="Not enough space" xml:space="preserve">
     <value>Espace insuffisant</value>
   </data>
   <data name="Recording support log — reproduce the issue now" xml:space="preserve">
     <value>Enregistrement du journal d’assistance — reproduisez le problème maintenant</value>
-  </data>
-  <data name="Select a folder..." xml:space="preserve">
-    <value>Sélectionner un dossier...</value>
-  </data>
-  <data name="Select account..." xml:space="preserve">
-    <value>Sélectionner un compte...</value>
-  </data>
-  <data name="Sync All" xml:space="preserve">
-    <value>Tout synchroniser</value>
-  </data>
-  <data name="Sync Rules" xml:space="preserve">
-    <value>Règles de synchronisation</value>
   </data>
   <data name="Upload" xml:space="preserve">
     <value>Envoyer</value>
@@ -3175,9 +3109,6 @@ RAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 
   <data name="Could not compute plan: {0}" xml:space="preserve">
     <value>Impossible de calculer le plan : {0}</value>
   </data>
-  <data name="pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the &apos;pcauth&apos; cookie value, and paste it into the Access Token field." xml:space="preserve">
-    <value>pCloud exige désormais OAuth pour les apps tierces, et l’enregistrement de nouvelles apps est désactivé. Connectez-vous sur my.pcloud.com, copiez la valeur du cookie « pcauth » et collez-la dans le champ « Jeton d’accès ».</value>
-  </data>
   <data name="iCloud Drive is already added." xml:space="preserve">
     <value>iCloud Drive est déjà ajouté.</value>
   </data>
@@ -3570,9 +3501,6 @@ RAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 
   </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>Un fichier portant ce nom existe déjà.</value>
-  </data>
-  <data name="Item not found." xml:space="preserve">
-    <value>Élément introuvable.</value>
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>Nom de fichier non valide.</value>
@@ -4060,9 +3988,6 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="Exit" xml:space="preserve">
     <value>Quitter</value>
   </data>
-  <data name="Open With…" xml:space="preserve">
-    <value>Ouvrir avec…</value>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>Fermer</value>
   </data>
@@ -4098,9 +4023,6 @@ Faire confiance à cette clé et se connecter ?</value>
   </data>
   <data name="Retry" xml:space="preserve">
     <value>Réessayer</value>
-  </data>
-  <data name="Show only the active panel" xml:space="preserve">
-    <value>Afficher uniquement le panneau actif</value>
   </data>
   <data name="Where" xml:space="preserve">
     <value>Emplacement</value>
@@ -4164,9 +4086,6 @@ Faire confiance à cette clé et se connecter ?</value>
   </data>
   <data name="Are you sure you want to move {0} items to the Recycle Bin?" xml:space="preserve">
     <value>Voulez-vous vraiment déplacer {0} éléments vers la Corbeille ?</value>
-  </data>
-  <data name="&quot;{0}&quot; couldn&apos;t be moved to the Recycle Bin." xml:space="preserve">
-    <value>« {0} » n’a pas pu être déplacé vers la Corbeille.</value>
   </data>
   <data name="{0} can&apos;t be moved to the Recycle Bin because its drive doesn&apos;t have one. Delete permanently? This can&apos;t be undone." xml:space="preserve">
     <value>{0} ne peut pas être déplacé vers la Corbeille, car son lecteur n’en possède pas. Supprimer définitivement ? Cette action est irréversible.</value>

@@ -49,4 +49,38 @@ enum CachedCopyDecision: Equatable {
         let sameDate = abs(localModified.timeIntervalSince(remoteModified)) <= dateTolerance
         return sameSize && sameDate ? .reuse : .refresh
     }
+
+    /// The name an edited copy is kept under, beside where it was:
+    /// "Report (edited 2026-11-09 14.30.05).docx", with the time it was last
+    /// written, so several kept versions sort in order and none overwrites
+    /// another. The same as on Windows.
+    static func preservedName(_ fileName: String, edited: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let ext = (fileName as NSString).pathExtension
+        let stem = ext.isEmpty ? fileName : String(fileName.dropLast(ext.count + 1))
+        let stamp = formatter.string(from: edited)
+        return ext.isEmpty ? "\(stem) (edited \(stamp))" : "\(stem) (edited \(stamp)).\(ext)"
+    }
+
+    /// Moves an edited copy aside, beside where it was, under
+    /// `preservedName` (with a counter if that is taken too), keeping its
+    /// dates. Returns where it went.
+    static func preserve(_ url: URL) throws -> URL {
+        let fm = FileManager.default
+        let edited = (try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? Date()
+        let folder = url.deletingLastPathComponent()
+        let name = preservedName(url.lastPathComponent, edited: edited)
+        var target = folder.appendingPathComponent(name)
+        var counter = 2
+        while fm.fileExists(atPath: target.path) {
+            let ext = (name as NSString).pathExtension
+            let stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
+            target = folder.appendingPathComponent(ext.isEmpty ? "\(stem) \(counter)" : "\(stem) \(counter).\(ext)")
+            counter += 1
+        }
+        try fm.moveItem(at: url, to: target)
+        return target
+    }
 }

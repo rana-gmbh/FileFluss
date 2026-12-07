@@ -1472,23 +1472,8 @@
   <data name="Adding" xml:space="preserve">
     <value>Añadiendo</value>
   </data>
-  <data name="   Firefox: Storage tab → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>   Firefox: pestaña Almacenamiento → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" xml:space="preserve">
-    <value>   Safari: pestaña Almacenamiento → Cookies → my.pcloud.com (activa primero el menú Desarrollo)</value>
-  </data>
-  <data name="1. Sign in at my.pcloud.com in your browser" xml:space="preserve">
-    <value>1. Inicia sesión en my.pcloud.com en tu navegador</value>
-  </data>
   <data name="2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" xml:space="preserve">
     <value>2. Abre las herramientas de desarrollo (F12 en Chrome/Edge/Firefox)</value>
-  </data>
-  <data name="3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" xml:space="preserve">
-    <value>3. Chrome/Edge: pestaña Application → Storage → Cookies → https://my.pcloud.com</value>
-  </data>
-  <data name="4. Copy the Value of the cookie named &quot;pcauth&quot; and paste it below" xml:space="preserve">
-    <value>4. Copia el valor (Value) de la cookie llamada “pcauth” y pégalo abajo</value>
   </data>
   <data name="API Token" xml:space="preserve">
     <value>Token de API</value>
@@ -1498,9 +1483,6 @@
   </data>
   <data name="Access Key ID (e.g. AKIA…)" xml:space="preserve">
     <value>ID de clave de acceso (p. ej., AKIA…)</value>
-  </data>
-  <data name="Access Token (pcauth cookie value)" xml:space="preserve">
-    <value>Token de acceso (valor de la cookie pcauth)</value>
   </data>
   <data name="Add Cloud Account" xml:space="preserve">
     <value>Añadir cuenta en la nube</value>
@@ -1606,9 +1588,6 @@
   </data>
   <data name="Hostname (e.g. server.example.com)" xml:space="preserve">
     <value>Nombre de host (p. ej., server.example.com)</value>
-  </data>
-  <data name="How to get your token:" xml:space="preserve">
-    <value>Cómo obtener tu token:</value>
   </data>
   <data name="Initial path (optional)" xml:space="preserve">
     <value>Ruta inicial (opcional)</value>
@@ -1727,14 +1706,8 @@
   <data name="Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that&apos;s stored in your keychain." xml:space="preserve">
     <value>Jottacloud no tiene una API pública, por lo que FileFluss usa la misma interfaz que la herramienta de línea de comandos oficial. El token se intercambia por un inicio de sesión que se guarda cifrado en el almacén de credenciales de Windows.</value>
   </data>
-  <data name="Open my.pcloud.com" xml:space="preserve">
-    <value>Abrir my.pcloud.com</value>
-  </data>
   <data name="Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices &amp; sessions." xml:space="preserve">
     <value>O introduce manualmente tu nombre de usuario y una contraseña específica de la app. Crea una en Ajustes → Seguridad → Dispositivos y sesiones.</value>
-  </data>
-  <data name="Or paste a pCloud access token" xml:space="preserve">
-    <value>O pega un token de acceso de pCloud</value>
   </data>
   <data name="Or type a custom region code" xml:space="preserve">
     <value>O escribe un código de región personalizado</value>
@@ -1835,9 +1808,6 @@
   <data name="Waiting for sign-in in browser…" xml:space="preserve">
     <value>Esperando el inicio de sesión en el navegador…</value>
   </data>
-  <data name="pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." xml:space="preserve">
-    <value>pCloud ya no emite tokens de autenticación a apps de terceros mediante el inicio de sesión con contraseña. Puedes probar con el correo electrónico y la contraseña abajo, pero en la mayoría de las cuentas tendrás que pegar un token de acceso.</value>
-  </data>
   <data name="Choose Private Key…" xml:space="preserve">
     <value>Elegir clave privada…</value>
   </data>
@@ -1873,9 +1843,6 @@
   </data>
   <data name="Initial path" xml:space="preserve">
     <value>Ruta inicial</value>
-  </data>
-  <data name="Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." xml:space="preserve">
-    <value>O inicia sesión con el correo electrónico y la contraseña (es posible que pCloud se niegue a emitir un nuevo token para apps de terceros; si ocurre, pega arriba una cookie pcauth).</value>
   </data>
   <data name="Password is not stored locally and is re-entered each time you edit." xml:space="preserve">
     <value>La contraseña no se guarda localmente y se vuelve a introducir cada vez que editas.</value>
@@ -1925,15 +1892,6 @@
   <data name="/path/to/folder" xml:space="preserve">
     <value>/ruta/a/la/carpeta</value>
   </data>
-  <data name="Add Rule" xml:space="preserve">
-    <value>Añadir regla</value>
-  </data>
-  <data name="Add Sync Rule" xml:space="preserve">
-    <value>Añadir regla de sincronización</value>
-  </data>
-  <data name="Browse..." xml:space="preserve">
-    <value>Examinar...</value>
-  </data>
   <data name="Calculating the size of the items and the destination." xml:space="preserve">
     <value>Calculando el tamaño de los elementos y del destino.</value>
   </data>
@@ -1967,12 +1925,6 @@
   <data name="Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." xml:space="preserve">
     <value>Dónde se preparan las descargas y se guardan en caché las previsualizaciones. Elige una carpeta en una unidad externa para copiar archivos grandes desde una cuenta en la nube sin llenar tu disco interno. Si la carpeta no está disponible, se usa la carpeta del sistema.</value>
   </data>
-  <data name="Create Rule" xml:space="preserve">
-    <value>Crear regla</value>
-  </data>
-  <data name="Create a sync rule to keep your local folders in sync with the cloud." xml:space="preserve">
-    <value>Crea una regla de sincronización para mantener tus carpetas locales sincronizadas con la nube.</value>
-  </data>
   <data name="FileFluss {0} is available" xml:space="preserve">
     <value>FileFluss {0} está disponible</value>
   </data>
@@ -1982,29 +1934,11 @@
   <data name="Move" xml:space="preserve">
     <value>Mover</value>
   </data>
-  <data name="New Sync Rule" xml:space="preserve">
-    <value>Nueva regla de sincronización</value>
-  </data>
-  <data name="No Sync Rules" xml:space="preserve">
-    <value>No hay reglas de sincronización</value>
-  </data>
   <data name="Not enough space" xml:space="preserve">
     <value>No hay suficiente espacio</value>
   </data>
   <data name="Recording support log — reproduce the issue now" xml:space="preserve">
     <value>Grabando el registro de soporte: reproduce el problema ahora</value>
-  </data>
-  <data name="Select a folder..." xml:space="preserve">
-    <value>Selecciona una carpeta...</value>
-  </data>
-  <data name="Select account..." xml:space="preserve">
-    <value>Selecciona una cuenta...</value>
-  </data>
-  <data name="Sync All" xml:space="preserve">
-    <value>Sincronizar todo</value>
-  </data>
-  <data name="Sync Rules" xml:space="preserve">
-    <value>Reglas de sincronización</value>
   </data>
   <data name="Upload" xml:space="preserve">
     <value>Subir</value>
@@ -3175,9 +3109,6 @@ RAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 día
   <data name="Could not compute plan: {0}" xml:space="preserve">
     <value>No se pudo calcular el plan: {0}</value>
   </data>
-  <data name="pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the &apos;pcauth&apos; cookie value, and paste it into the Access Token field." xml:space="preserve">
-    <value>Ahora pCloud exige OAuth para las apps de terceros y el registro de nuevas apps está desactivado. Inicia sesión en my.pcloud.com, copia el valor de la cookie 'pcauth' y pégalo en el campo Token de acceso.</value>
-  </data>
   <data name="iCloud Drive is already added." xml:space="preserve">
     <value>iCloud Drive ya está añadido.</value>
   </data>
@@ -3570,9 +3501,6 @@ RAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 día
   </data>
   <data name="A file with that name already exists." xml:space="preserve">
     <value>Ya existe un archivo con ese nombre.</value>
-  </data>
-  <data name="Item not found." xml:space="preserve">
-    <value>Ítem no encontrado.</value>
   </data>
   <data name="Invalid file name." xml:space="preserve">
     <value>Nombre de archivo no válido.</value>
@@ -4060,9 +3988,6 @@ Ahora: {2}
   <data name="Exit" xml:space="preserve">
     <value>Salir</value>
   </data>
-  <data name="Open With…" xml:space="preserve">
-    <value>Abrir con…</value>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>Cerrar</value>
   </data>
@@ -4098,9 +4023,6 @@ Ahora: {2}
   </data>
   <data name="Retry" xml:space="preserve">
     <value>Reintentar</value>
-  </data>
-  <data name="Show only the active panel" xml:space="preserve">
-    <value>Mostrar solo el panel activo</value>
   </data>
   <data name="Where" xml:space="preserve">
     <value>Ubicación</value>
@@ -4164,9 +4086,6 @@ Ahora: {2}
   </data>
   <data name="Are you sure you want to move {0} items to the Recycle Bin?" xml:space="preserve">
     <value>¿Seguro que quieres mover {0} elementos a la Papelera de reciclaje?</value>
-  </data>
-  <data name="&quot;{0}&quot; couldn&apos;t be moved to the Recycle Bin." xml:space="preserve">
-    <value>No se pudo mover “{0}” a la Papelera de reciclaje.</value>
   </data>
   <data name="{0} can&apos;t be moved to the Recycle Bin because its drive doesn&apos;t have one. Delete permanently? This can&apos;t be undone." xml:space="preserve">
     <value>{0} no se puede mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Eliminar permanentemente? Esta acción no se puede deshacer.</value>

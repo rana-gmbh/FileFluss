@@ -1,6 +1,5 @@
 import SwiftUI
 import FileFlussCore
-import QuickLookUI
 
 
 /// Counts and total size of a listing, computed in one pass and cached.
@@ -1143,16 +1142,6 @@ final class FileManagerViewModel {
         )
     }
 
-    /// `url` itself when nothing is there, otherwise the next free
-    /// " 2", " 3" … variant.
-    ///
-    /// Distinct from `uniqueDestination`, which always skips straight to a
-    /// variant because its callers have already found a conflict. A new
-    /// archive or a freshly extracted folder has no conflict to start with,
-    /// and naming the first one "Sample 2" is just wrong.
-    static func availableDestination(for url: URL) -> URL {
-        FileManager.default.fileExists(atPath: url.path) ? uniqueDestination(for: url) : url
-    }
 
     static func uniqueDestination(for url: URL) -> URL {
         let fm = FileManager.default

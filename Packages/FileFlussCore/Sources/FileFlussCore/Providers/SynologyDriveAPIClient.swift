@@ -69,34 +69,6 @@ public actor SynologyDriveAPIClient {
 
     // MARK: - Authentication
 
-    /// Validates credentials by logging in and hands back the credentials.
-    ///
-    /// Prefer `authenticatedClient`, which hands back the logged-in client
-    /// as well: a caller that builds a new client from these credentials
-    /// starts without a session, and its first request logs in again
-    /// without an OTP — which DSM rejects on a 2FA account. That was the
-    /// bug in issue #66.
-    @available(*, deprecated, message: "Use authenticatedClient, which keeps the session the OTP login established.")
-    public static func authenticate(
-        serverURL: String,
-        username: String,
-        password: String,
-        otp: String? = nil,
-        allowSelfSignedCertificate: Bool
-    ) async throws -> SynologyDriveCredentials {
-        let normalized = normalizeServerURL(serverURL)
-        let displayName = "\(username)@\(host(from: normalized))"
-        let creds = SynologyDriveCredentials(
-            serverURL: normalized,
-            username: username,
-            password: password,
-            allowSelfSignedCertificate: allowSelfSignedCertificate,
-            displayName: displayName
-        )
-        let client = SynologyDriveAPIClient(credentials: creds)
-        try await client.login(otp: otp)
-        return await client.credentials
-    }
 
     /// Same login as `authenticate`, but hands back the client that performed
     /// it, so the caller keeps the logged-in session. A fresh client would

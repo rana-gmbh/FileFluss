@@ -651,7 +651,7 @@ public partial class MainWindow : Window, IShell
 
     public void ShowGoToFolder() => View(_vm.ActiveSide).BeginEditPath();
 
-    public void ShowSettings(string? page = null) => Views.Settings.SettingsWindow.ShowPage(this, _services, _vm, page);
+    public void ShowSettings(string? page = null) => Views.Settings.SettingsWindow.ShowPage(this, _services, page);
 
     public void ShowAddAccount() => AccountDialog.Add(this, _services);
 
@@ -677,7 +677,7 @@ public partial class MainWindow : Window, IShell
 
     public void ShowQuickLook(PanelViewModel panel) => QuickLookWindow.Toggle(this, _vm, panel);
 
-    public void ShowShareLink(PanelViewModel panel, CloudFileItem item) => ShareLinkDialog.Show(this, _services, panel, item);
+    public void ShowShareLink(PanelViewModel panel, CloudFileItem item) => ShareLinkDialog.Show(this, panel, item);
 
     public void ShowProperties(PanelViewModel panel, CloudFileItem item)
     {

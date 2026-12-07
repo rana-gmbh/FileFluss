@@ -73,15 +73,6 @@ public sealed record SyncEntry(
     DateTimeOffset ModificationDate,
     DateTimeOffset? CreationDate = null)
 {
-    public string Name
-    {
-        get
-        {
-            var slash = RelativePath.LastIndexOf('/');
-            return slash < 0 ? RelativePath : RelativePath[(slash + 1)..];
-        }
-    }
-
     /// <summary>Whether this entry or a folder above it is a dotfile (macOS <c>SyncEntry.isHidden</c>).</summary>
     public bool IsDotHidden
     {

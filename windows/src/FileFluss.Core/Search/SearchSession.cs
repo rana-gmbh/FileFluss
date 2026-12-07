@@ -23,8 +23,6 @@ public sealed class SearchSourceProgress : INotifyPropertyChanged
 
     public string Key => Source.Key;
 
-    public string Name => Source.Name;
-
     public SearchSourceKind Kind => Source.Kind;
 
     public SearchSourceState State { get => _state; internal set => Set(ref _state, value); }
@@ -274,26 +272,6 @@ public sealed class SearchSession : INotifyPropertyChanged, IDisposable
 
     /// <summary>Runs the current query again now (Enter in the search field).</summary>
     public void Refresh() => Restart(debounce: false);
-
-    /// <summary>Stops the running search; results so far stay.</summary>
-    public void Cancel()
-    {
-        lock (_gate)
-        {
-            _cancellation?.Cancel();
-            _cancellation = null;
-            foreach (var source in Sources.Where(s => s.State == SearchSourceState.Searching))
-            {
-                source.State = SearchSourceState.Done;
-            }
-        }
-
-        if (Status == SearchStatus.Searching)
-        {
-            Status = SearchStatus.Complete;
-            NotifyResultsChanged();
-        }
-    }
 
     /// <summary>Clears the query, the results and the filter.</summary>
     public void Clear()

@@ -164,9 +164,6 @@
 "Adding Cloud Accounts" = "添加云账户";
 "Copying and Moving Files" = "复制和移动文件";
 "Copy Mode and Move Mode" = "复制模式和移动模式";
-"Sync" = "同步";
-"Compare Folders" = "比较文件夹";
-"Search" = "搜索";
 "Opening Files" = "打开文件";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss 是一款适用于 macOS 的双面板文件管理器，可让你并排处理本地文件夹和多个云存储账户。它围绕左右两个面板构建——只需点按几下，即可在二者之间复制、移动、同步和比较文件。";
 "At a glance" = "概要";
@@ -219,10 +216,8 @@
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "如果目标位置已存在同名文件，FileFluss 会询问如何解决冲突（替换、两者都保留、跳过）。";
 "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "如果你觉得 *移动还是复制？* 提示太频繁，可在工具栏中启用 **复制模式** 或 **移动模式**——见下一节。";
 "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**复制模式** 和 **移动模式** 是工具栏中的两个开关，用于改变每次拖放的解释方式。";
-"Copy Mode" = "复制模式";
 "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "启用后，每次放下都会自动执行**复制**——会跳过 *移动还是复制？* 提示。";
 "Useful when you're duplicating a lot of files between folders or panels." = "在文件夹或面板之间复制大量文件时很有用。";
-"Move Mode" = "移动模式";
 "When active, every drop is automatically a **move** — files are removed from the source." = "启用后，每次放下都会自动执行**移动**——文件会从来源中移除。";
 "Useful when re‑organising a folder." = "重新整理文件夹时很有用。";
 "Important" = "重要";
@@ -436,9 +431,7 @@
 "Open in Right Panel" = "在右面板中打开";
 
 /* Compare folders */
-"Compare Date" = "比较日期";
 "Treat files with matching size but different modification dates as different. Shows which side is newer along with both modify and create dates." = "将大小相同但修改日期不同的文件视为不同。显示哪一侧更新，并列出修改和创建日期。";
-"Compare Again" = "再次比较";
 "Re-run the comparison against the panels' current folders" = "针对面板当前的文件夹重新运行比较";
 "Reading folders…" = "正在读取文件夹…";
 "Open a folder on each side to compare" = "在两侧各打开一个文件夹以进行比较";
@@ -529,16 +522,10 @@
 "Adding" = "正在添加";
 
 /* Add Cloud Account */
-"   Firefox: Storage tab → Cookies → https://my.pcloud.com" = "   Firefox：存储标签 → Cookies → https://my.pcloud.com";
-"   Safari: Storage tab → Cookies → my.pcloud.com (enable Develop menu first)" = "   Safari：存储标签 → Cookies → my.pcloud.com（需先启用“开发”菜单）";
-"1. Sign in at my.pcloud.com in your browser" = "1. 在浏览器中登录 my.pcloud.com";
 "2. Open DevTools (⌥⌘I in Chrome/Safari/Firefox)" = "2. 打开开发者工具（Chrome/Safari/Firefox 中按 ⌥⌘I）";
-"3. Chrome/Edge: Application tab → Storage → Cookies → https://my.pcloud.com" = "3. Chrome/Edge：Application 标签 → Storage → Cookies → https://my.pcloud.com";
-"4. Copy the Value of the cookie named \"pcauth\" and paste it below" = "4. 复制名为“pcauth”的 Cookie 的值并粘贴到下方";
 "API Token" = "API 令牌";
 "Access Key ID" = "Access Key ID";
 "Access Key ID (e.g. AKIA…)" = "Access Key ID（例如 AKIA…）";
-"Access Token (pcauth cookie value)" = "访问令牌（pcauth Cookie 值）";
 "Add Cloud Account" = "添加云账户";
 "Allow self-signed certificate" = "允许自签名证书";
 "App Password" = "应用专用密码";
@@ -574,7 +561,6 @@
 "GMX Email" = "GMX 电子邮件";
 "Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued." = "通用 S3 兼容存储——Hetzner Object Storage、MinIO、Wasabi、Backblaze B2、Cloudflare R2、DigitalOcean Spaces、Linode 等。粘贴你服务商控制台中的端点 URL 以及它签发的访问密钥。";
 "Hostname (e.g. server.example.com)" = "主机名（例如 server.example.com）";
-"How to get your token:" = "如何获取你的令牌：";
 "Initial path (optional)" = "初始路径（可选）";
 "Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded." = "Internxt 是端到端加密的——没有浏览器 OAuth。你的密码在本地用于解锁你的账户助记词并派生每个文件的密钥，然后被丢弃。";
 "Key file is not a UTF-8 text PEM." = "密钥文件不是 UTF-8 文本 PEM。";
@@ -614,9 +600,7 @@
 "Open Jottacloud token page" = "打开 Jottacloud 令牌页面";
 "Personal Login Token" = "个人登录令牌";
 "Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain." = "Jottacloud 没有公开 API，因此 FileFluss 使用与官方命令行工具相同的接口。令牌将被兑换为登录凭据并存储在您的钥匙串中。";
-"Open my.pcloud.com" = "打开 my.pcloud.com";
 "Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions." = "或手动输入你的用户名和应用专用密码。在 设置 → 安全 → 设备与会话 中创建一个。";
-"Or paste a pCloud access token" = "或粘贴 pCloud 访问令牌";
 "Or type a custom region code" = "或输入自定义区域代码";
 "Passphrase (leave empty if key has none)" = "口令（如果密钥没有则留空）";
 "Password" = "密码";
@@ -650,7 +634,6 @@
 "Use FTPS (TLS)" = "使用 FTPS (TLS)";
 "Username" = "用户名";
 "Waiting for sign-in in browser…" = "正在等待浏览器中的登录…";
-"pCloud no longer issues auth tokens via password login for third-party apps. You can still try email + password below, but most accounts will need to paste an access token." = "pCloud 不再通过密码登录为第三方应用签发认证令牌。你仍可在下方尝试电子邮件 + 密码，但大多数账户需要粘贴访问令牌。";
 
 /* Edit Cloud Account */
 "Choose Private Key…" = "选择私钥…";
@@ -665,7 +648,6 @@
 "Endpoint URL" = "端点 URL";
 "Hostname" = "主机名";
 "Initial path" = "初始路径";
-"Or sign in with email and password (pCloud may refuse to issue a new token to third-party apps — paste a pcauth cookie above if that happens)." = "或使用电子邮件和密码登录（pCloud 可能拒绝向第三方应用签发新令牌——如果发生这种情况，请在上方粘贴 pcauth Cookie）。";
 "Password is not stored locally and is re-entered each time you edit." = "密码不会保存在本地，每次编辑时都需重新输入。";
 "Paste a new Infomaniak API token. The existing workspace selection is preserved." = "粘贴一个新的 Infomaniak API 令牌。现有的工作区选择将保留。";
 "Path (optional)" = "路径（可选）";
@@ -684,9 +666,6 @@
 "%@ %@ into %@ would exceed the available space (only %@ free). Continue anyway?" = "%1$@ %2$@ 到 %3$@ 将超出可用空间（仅剩 %4$@）。仍要继续吗？";
 "%@ Anyway" = "仍然%@";
 "/path/to/folder" = "/路径/到/文件夹";
-"Add Rule" = "添加规则";
-"Add Sync Rule" = "添加同步规则";
-"Browse..." = "浏览…";
 "Calculating the size of the items and the destination." = "正在计算项目和目标的大小。";
 "Checking available space…" = "正在检查可用空间…";
 "%@ free of %@" = "%@ 可用，共 %@";
@@ -698,19 +677,11 @@
 "Choose" = "选择";
 "Choose a folder for FileFluss to stage downloads and cache previews." = "选择一个文件夹，供 FileFluss 暂存下载和缓存预览。";
 "Where downloads are staged and previews are cached. Choose a folder on an external drive to copy large files from a cloud account without filling your internal disk. If the folder is unavailable, the system folder is used." = "用于暂存下载和缓存预览的位置。选择外部驱动器上的文件夹，即可从云账户复制大文件而不会占满内置磁盘。如果该文件夹不可用，将使用系统文件夹。";
-"Create Rule" = "创建规则";
-"Create a sync rule to keep your local folders in sync with the cloud." = "创建一个同步规则，让你的本地文件夹与云端保持同步。";
 "FileFluss %@ is available" = "FileFluss %@ 已发布";
 "Go to Folder" = "前往文件夹";
 "Move" = "移动";
-"New Sync Rule" = "新建同步规则";
-"No Sync Rules" = "没有同步规则";
 "Not enough space" = "空间不足";
 "Recording support log — reproduce the issue now" = "正在录制支持日志——请立即重现问题";
-"Select a folder..." = "选择文件夹…";
-"Select account..." = "选择账户…";
-"Sync All" = "全部同步";
-"Sync Rules" = "同步规则";
 "Upload" = "上传";
 
 /* Transfers toolbar popover and sidebar section toggles */
@@ -1134,7 +1105,6 @@
 "“%@” isn't connected — sign in first." = "“%@”未连接——请先登录。";
 "Could not mount “%@”: %@" = "无法装载“%1$@”：%2$@";
 "Could not compute plan: %@" = "无法计算计划：%@";
-"pCloud now requires OAuth for third-party apps, and new app registrations are disabled. Sign in at my.pcloud.com, copy the 'pcauth' cookie value, and paste it into the Access Token field." = "pCloud 现在要求第三方应用使用 OAuth，且已停止新应用注册。请登录 my.pcloud.com，拷贝“pcauth” Cookie 的值，并粘贴到“Access Token”栏中。";
 "iCloud Drive is already added." = "已添加 iCloud 云盘。";
 "GoPro Camera" = "GoPro 相机";
 "Cancel this transfer?" = "要取消此传输吗？";
@@ -1266,7 +1236,6 @@
 "Request denied — too many connections." = "请求被拒绝——连接过多。";
 "Synology rejected the file path." = "Synology 拒绝了该文件路径。";
 "A file with that name already exists." = "已存在同名文件。";
-"Item not found." = "找不到项目。";
 "Invalid file name." = "文件名无效。";
 "WordPress REST API not found. Make sure the site has the REST API enabled at /wp-json/wp/v2/media" = "未找到 WordPress REST API。请确认网站已在 /wp-json/wp/v2/media 启用 REST API。";
 "no HTTP response" = "没有 HTTP 响应";

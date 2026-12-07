@@ -96,8 +96,6 @@ public sealed class MountService
     /// </summary>
     public event EventHandler<Guid>? NeedsReauthentication;
 
-    public IReadOnlyList<MountInfo> Mounts => Snapshot().Select(m => m.Info).ToList();
-
     public MountInfo? MountFor(Guid accountId)
     {
         lock (_mountsLock)
@@ -105,11 +103,6 @@ public sealed class MountService
             return _mounts.GetValueOrDefault(accountId)?.Info;
         }
     }
-
-    public bool IsMounted(Guid accountId) => MountFor(accountId) is not null;
-
-    /// <summary>WebClient's state, for enabling the menu item or explaining why it's off.</summary>
-    public static WebClientState WebClientState => DriveMapper.QueryWebClient();
 
     /// <summary>The read cache's root for an account (Settings → Storage can show its size).</summary>
     public static string ReadCacheBase => Path.Combine(StagingLocation.Base(), "WebDAV-Cache");

@@ -222,7 +222,7 @@ public static class ArchiveJobs
             }
 
             var result = await ArchiveExtractor.UnpackAsync(localArchive, archive.Name, format, unpackInto, isTaken,
-                progress.AddDownloadBytes, ct, (_, _) => progress.FileFinished()).ConfigureAwait(false);
+                progress.AddDownloadBytes, ct, (_, _) => progress.FileFinished(), listed: tree).ConfigureAwait(false);
             var landedName = Path.GetFileName(result.Destination);
 
             // Phase 3: upload, unless it already landed where it belongs.

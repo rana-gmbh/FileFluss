@@ -105,8 +105,6 @@ internal sealed class DrimeApiClient
     /// <summary>Waits between retries. Tests make it instant.</summary>
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
 
-    internal IDictionary<string, long> PathIdCache => _pathIdCache;
-
     public DrimeCredentials Credentials
     {
         get

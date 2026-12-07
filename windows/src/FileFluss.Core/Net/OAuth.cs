@@ -183,15 +183,22 @@ public static class OAuthLoopback
     /// </summary>
     internal static string RedirectOrigin(int port) => port == 80 ? "http://localhost" : $"http://localhost:{port}";
 
+    /// <summary>
+    /// A listener that claims its port exclusively. Windows otherwise lets a second socket bind
+    /// the same port with SO_REUSEADDR, and that program would receive the authorization code.
+    /// </summary>
+    private static TcpListener ExclusiveListener(IPAddress address, int port)
+        => new(address, port) { ExclusiveAddressUse = true };
+
     /// <summary>A port the system picks, on 127.0.0.1 and — where the machine has IPv6 — ::1.</summary>
     private static (TcpListener V4, TcpListener? V6) ListenOnRandomPort()
     {
-        var v4 = new TcpListener(IPAddress.Loopback, 0);
+        var v4 = ExclusiveListener(IPAddress.Loopback, 0);
         v4.Start();
         var port = ((IPEndPoint)v4.LocalEndpoint).Port;
         try
         {
-            var v6 = new TcpListener(IPAddress.IPv6Loopback, port);
+            var v6 = ExclusiveListener(IPAddress.IPv6Loopback, port);
             v6.Start();
             return (v4, v6);
         }
@@ -214,7 +221,7 @@ public static class OAuthLoopback
     {
         foreach (var port in ports)
         {
-            var v4 = new TcpListener(IPAddress.Loopback, port);
+            var v4 = ExclusiveListener(IPAddress.Loopback, port);
             try
             {
                 v4.Start();
@@ -225,7 +232,7 @@ public static class OAuthLoopback
                 continue;
             }
 
-            var v6 = new TcpListener(IPAddress.IPv6Loopback, port);
+            var v6 = ExclusiveListener(IPAddress.IPv6Loopback, port);
             try
             {
                 v6.Start();

@@ -72,6 +72,9 @@ public sealed class DownloadPrefetcher : IAsyncDisposable
     private long _heldBytes;
     private int _next;
     private int _inFlight;
+
+    /// <summary>Every slot below this has been given up already: no slot ever goes back to waiting.</summary>
+    private int _discardedBelow;
     private bool _disposed;
 
     public DownloadPrefetcher(
@@ -334,7 +337,16 @@ public sealed class DownloadPrefetcher : IAsyncDisposable
 
     private void DiscardBelowLocked(int index)
     {
-        for (var i = 0; i < Math.Min(index, _slots.Length); i++)
+        // From where the last call stopped: starting at 0 every time made a transfer of many
+        // files quadratic, under the lock every download completion also takes.
+        var end = Math.Min(index, _slots.Length);
+        var start = _discardedBelow;
+        if (end > _discardedBelow)
+        {
+            _discardedBelow = end;
+        }
+
+        for (var i = start; i < end; i++)
         {
             var slot = _slots[i];
             switch (slot.State)

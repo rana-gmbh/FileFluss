@@ -55,7 +55,6 @@
 "Help" = "Ayuda";
 "Exit" = "Salir";
 "Open" = "Abrir";
-"Open With…" = "Abrir con…";
 "Close" = "Cerrar";
 "Properties" = "Propiedades";
 "Move to Recycle Bin" = "Mover a la Papelera de reciclaje";
@@ -76,7 +75,6 @@
 "Music" = "Música";
 "Videos" = "Vídeos";
 "Retry" = "Reintentar";
-"Show only the active panel" = "Mostrar solo el panel activo";
 "Storage Analysis" = "Análisis de almacenamiento";
 "Storage Analysis…" = "Análisis de almacenamiento…";
 "Share Link…" = "Enlace para compartir…";
@@ -112,7 +110,6 @@
 
 "Are you sure you want to move \"%@\" to the Recycle Bin?" = "¿Seguro que quieres mover “%@” a la Papelera de reciclaje?";
 "Are you sure you want to move %@ items to the Recycle Bin?" = "¿Seguro que quieres mover %@ elementos a la Papelera de reciclaje?";
-"\"%@\" couldn't be moved to the Recycle Bin." = "No se pudo mover “%@” a la Papelera de reciclaje.";
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ no se puede mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Eliminar permanentemente? Esta acción no se puede deshacer.";
 "\"%@\" can't be moved." = "“%@” no se puede mover.";
 "An item named “%@” already exists at the destination." = "Ya existe un elemento llamado “%@” en el destino.";

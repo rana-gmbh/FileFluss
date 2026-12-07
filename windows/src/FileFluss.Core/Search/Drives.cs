@@ -49,14 +49,6 @@ public static class DriveKinds
         DriveKind.InternalVolume => Localization.L("Internal Volume"),
         _ => Localization.L("External Drive"),
     };
-
-    /// <summary>Glyph name, matching <c>LocalFileProvider</c>'s drive icons.</summary>
-    public static string Icon(this DriveKind kind) => kind switch
-    {
-        DriveKind.Network => "drive.network",
-        DriveKind.InternalVolume => "drive",
-        _ => "drive.removable",
-    };
 }
 
 /// <summary>
@@ -121,8 +113,6 @@ public sealed record KnownDrive
 
     /// <summary>The label, or "External Drive" and the like for an unlabelled volume.</summary>
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? Kind.DisplayName() : Label;
-
-    public string Icon => Kind.Icon();
 
     public static string SourceIdFor(string volumeId) => "vol:" + volumeId;
 }

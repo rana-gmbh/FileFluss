@@ -466,9 +466,6 @@ public static class SyncPlanner
         };
 
     /// <summary>Same size and a modification date within the tolerance: treated as the same file.</summary>
-    public static bool FilesLookIdentical(SyncEntry a, SyncEntry b)
-        => FilesLookIdentical(a, b, ModificationDateTolerance);
-
     public static bool FilesLookIdentical(SyncEntry a, SyncEntry b, TimeSpan tolerance)
         => a.Size == b.Size && (a.ModificationDate - b.ModificationDate).Duration() <= tolerance;
 

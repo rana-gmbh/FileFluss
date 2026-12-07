@@ -205,12 +205,18 @@ public sealed class QnapProvider : CloudProvider
 
     public override async Task DisconnectAsync()
     {
-        if (Interlocked.Exchange(ref _client, null) is { } client)
+        try
         {
-            await client.LogoutAsync().ConfigureAwait(false);
+            if (Interlocked.Exchange(ref _client, null) is { } client)
+            {
+                await client.LogoutAsync().ConfigureAwait(false);
+            }
         }
-
-        await base.DisconnectAsync().ConfigureAwait(false);
+        finally
+        {
+            // The stored sign-in goes even if logging out on the NAS failed.
+            await base.DisconnectAsync().ConfigureAwait(false);
+        }
     }
 
     // MARK: - File operations

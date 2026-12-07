@@ -31,7 +31,7 @@ struct LocalizationTests {
     @Test("Resolves a Simplified Chinese package string")
     func simplifiedChinesePackageString() {
         withLanguage("zh-Hans") {
-            #expect(L10n.text("Invalid response from server.") == "服务器返回了无效响应。")
+            #expect(L10n.text("Invalid response from server.") == "服务器返回的响应无效。")
         }
     }
 
