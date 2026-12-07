@@ -434,33 +434,26 @@ public actor SeafileAPIClient {
         //                         already decided to do so by the time we
         //                         land here)
         //   - file               the file bytes
+        //
+        // Streamed from a staging file, so a large upload doesn't sit in memory.
         let boundary = "Boundary-\(UUID().uuidString)"
-        var body = Data()
-        let lineBreak = "\r\n"
-
-        func appendField(name: String, value: String) {
-            body.append("--\(boundary)\(lineBreak)".data(using: .utf8)!)
-            body.append("Content-Disposition: form-data; name=\"\(name)\"\(lineBreak)\(lineBreak)".data(using: .utf8)!)
-            body.append("\(value)\(lineBreak)".data(using: .utf8)!)
-        }
-
-        appendField(name: "parent_dir", value: parentInner.isEmpty ? "/" : parentInner)
-        appendField(name: "replace", value: "1")
-
-        body.append("--\(boundary)\(lineBreak)".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\(lineBreak)".data(using: .utf8)!)
-        body.append("Content-Type: application/octet-stream\(lineBreak)\(lineBreak)".data(using: .utf8)!)
-        let fileData = try Data(contentsOf: localURL)
-        body.append(fileData)
-        body.append(lineBreak.data(using: .utf8)!)
-        body.append("--\(boundary)--\(lineBreak)".data(using: .utf8)!)
+        let body = try MultipartFileBody.write(
+            boundary: boundary,
+            fields: [
+                .init(name: "parent_dir", value: parentInner.isEmpty ? "/" : parentInner),
+                .init(name: "replace", value: "1"),
+            ],
+            fileName: fileName,
+            from: localURL
+        )
+        defer { try? FileManager.default.removeItem(at: body) }
 
         var uploadRequest = URLRequest(url: uploadURL)
         uploadRequest.httpMethod = "POST"
         uploadRequest.setValue("Token \(credentials.token)", forHTTPHeaderField: "Authorization")
         uploadRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-        let (respData, response) = try await checked { try await session.uploadReportingProgress(for: uploadRequest, body: body, onBytes: onBytes) }
+        let (respData, response) = try await checked { try await session.uploadReportingProgress(for: uploadRequest, fromFile: body, onBytes: onBytes) }
         guard let http2 = response as? HTTPURLResponse, (200...299).contains(http2.statusCode) else {
             let http2 = response as? HTTPURLResponse
             seafileLog.error("[Seafile] Upload failed: HTTP \(http2?.statusCode ?? 0): \(String(data: respData, encoding: .utf8)?.prefix(500) ?? "")")

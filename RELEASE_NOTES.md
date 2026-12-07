@@ -117,6 +117,7 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **Changes you saved to a cloud file opened from FileFluss are no longer deleted** (Mac). When you opened such a file again, FileFluss replaced its local copy with the version from the account, even if you had edited the copy in another app in the meantime. The edited copy is now kept beside it as "Name (edited date).ext", and FileFluss tells you where it is. The Windows app already did this.
 - **Removing a cloud account now also removes its sign-in** (Mac). Its tokens, passwords and keys used to stay in the Keychain after the account was gone. The Windows app already removed them, and now also makes sure a sign-in being renewed at that moment isn't saved again.
 - **Renaming or moving a file on Amazon S3 no longer loses it when the copy fails** (Mac). S3 can report a failed copy as a success, and FileFluss then deleted the original. The Windows app already checked for this.
+- **Large uploads no longer load the whole file into memory** (Mac and Windows). On the Mac, uploads to kDrive, Koofr, pCloud, Seafile, WordPress and Dropbox read the entire file into memory first, so a file of several gigabytes could slow the Mac down or fail. They now stream from disk. On Windows, IDrive and TeraBox no longer copy every piece of a large upload several times, and a large JSON file downloaded from IDrive goes straight to disk on both.
 
 ## Download
 

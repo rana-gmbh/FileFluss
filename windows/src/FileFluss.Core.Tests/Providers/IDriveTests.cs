@@ -293,13 +293,19 @@ public sealed class IDriveTests
         var file = Path.GetTempFileName();
         try
         {
-            await File.WriteAllBytesAsync(file, new byte[(2 * 1024 * 1024) + 10]);
+            // A different letter per chunk: every chunk is sent from the same reused buffer, so
+            // each request must carry its own chunk, not whatever the buffer held later.
+            const int Mb = 1024 * 1024;
+            await File.WriteAllBytesAsync(file, [.. Enumerable.Repeat((byte)'a', Mb), .. Enumerable.Repeat((byte)'b', Mb), .. Enumerable.Repeat((byte)'c', 10)]);
             long reported = 0;
             await provider.UploadFileAsync(file, "/big.bin", bytes => reported += bytes);
 
             Assert.Equal((2 * 1024 * 1024) + 10, reported);
             var uploads = http.Requests.Where(r => r.Uri.AbsolutePath == "/evs/v2/upload").ToList();
             Assert.Equal(4, uploads.Count);
+            Assert.Contains("\r\n\r\n" + new string('a', Mb) + "\r\n--", uploads[0].Body, StringComparison.Ordinal);
+            Assert.Contains("\r\n\r\n" + new string('b', Mb) + "\r\n--", uploads[1].Body, StringComparison.Ordinal);
+            Assert.Contains("\r\n\r\n" + new string('c', 10) + "\r\n--", uploads[2].Body, StringComparison.Ordinal);
             Assert.All(uploads, u => Assert.Contains("name=\"upload_session_id\"\r\n\r\nS1\r\n", u.Body, StringComparison.Ordinal));
             Assert.Contains("name=\"chunk\"\r\n\r\n3\r\n", uploads[3].Body, StringComparison.Ordinal);
             Assert.Contains("name=\"close_session\"\r\n\r\ntrue\r\n", uploads[3].Body, StringComparison.Ordinal);
@@ -308,6 +314,56 @@ public sealed class IDriveTests
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task AJsonFileStreamsToDiskInsteadOfBeingHeldInMemory()
+    {
+        var (provider, http, _, _) = Connected();
+        var json = "[" + string.Join(",", Enumerable.Range(0, 5000).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]";
+        DriveToken(http).On(HttpMethod.Get, "downloadFile", (_, _) => FakeHttpHandler.Json(json));
+        var folder = Directory.CreateTempSubdirectory("ff-idrive-");
+        try
+        {
+            var target = Path.Combine(folder.FullName, "data.json");
+            long reported = 0;
+            await provider.DownloadFileAsync("/data.json", target, bytes => reported += bytes);
+
+            Assert.Equal(json, await File.ReadAllTextAsync(target));
+            Assert.Equal(Encoding.UTF8.GetByteCount(json), reported);
+            Assert.Single(Directory.GetFiles(folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ASmallJsonFileIsSavedAndAnErrorAnswerIsNot()
+    {
+        var (provider, http, _, _) = Connected();
+        var answers = new Queue<HttpResponseMessage>([
+            FakeHttpHandler.Json("""{"a":1}"""),
+            FakeHttpHandler.Json("""{"message":"ERROR","desc":"No such file or directory"}"""),
+        ]);
+        DriveToken(http).On(HttpMethod.Get, "downloadFile", (_, _) => answers.Dequeue());
+        var folder = Directory.CreateTempSubdirectory("ff-idrive-");
+        try
+        {
+            var target = Path.Combine(folder.FullName, "small.json");
+            await provider.DownloadFileAsync("/small.json", target);
+            Assert.Equal("""{"a":1}""", await File.ReadAllTextAsync(target));
+
+            var missing = Path.Combine(folder.FullName, "missing.json");
+            await Assert.ThrowsAsync<CloudProviderException>(() => provider.DownloadFileAsync("/missing.json", missing));
+            Assert.False(File.Exists(missing));
+            Assert.Single(Directory.GetFiles(folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
         }
     }
 

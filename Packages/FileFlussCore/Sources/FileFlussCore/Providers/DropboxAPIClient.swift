@@ -492,15 +492,16 @@ public actor DropboxAPIClient {
         let fileSize = try FileChunkReader.size(of: localURL)
         let modDate = (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.modificationDate]) as? Date
 
+        // Up to `/files/upload`'s 150 MB limit the file goes in one request,
+        // streamed from disk; above it, through an upload session.
         if fileSize <= 150_000_000 {
-            let fileData = try Data(contentsOf: localURL)
-            try await simpleUpload(data: fileData, path: dbPath, clientModified: modDate, onBytes: onBytes)
+            try await simpleUpload(from: localURL, path: dbPath, clientModified: modDate, onBytes: onBytes)
         } else {
             try await sessionUpload(from: localURL, fileSize: fileSize, path: dbPath, clientModified: modDate, onBytes: onBytes)
         }
     }
 
-    private func simpleUpload(data: Data, path: String, clientModified: Date?, onBytes: ByteProgressHandler? = nil) async throws {
+    private func simpleUpload(from localURL: URL, path: String, clientModified: Date?, onBytes: ByteProgressHandler? = nil) async throws {
         struct UploadArg: Encodable {
             let path: String
             let mode: String
@@ -521,7 +522,7 @@ public actor DropboxAPIClient {
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         request.setValue(argString, forHTTPHeaderField: "Dropbox-API-Arg")
 
-        var (responseData, response) = try await session.uploadReportingProgress(for: request, body: data, onBytes: onBytes)
+        var (responseData, response) = try await session.uploadReportingProgress(for: request, fromFile: localURL, onBytes: onBytes)
         if let http = response as? HTTPURLResponse, http.statusCode == 401 {
             dropboxLog.info("[Dropbox] Got 401 on upload, refreshing token and retrying")
             let newCreds = try await forceRefreshToken()
@@ -530,7 +531,7 @@ public actor DropboxAPIClient {
             retryRequest.setValue("Bearer \(newCreds.accessToken)", forHTTPHeaderField: "Authorization")
             retryRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
             retryRequest.setValue(argString, forHTTPHeaderField: "Dropbox-API-Arg")
-            (responseData, response) = try await session.uploadReportingProgress(for: retryRequest, body: data, onBytes: onBytes)
+            (responseData, response) = try await session.uploadReportingProgress(for: retryRequest, fromFile: localURL, onBytes: onBytes)
         }
 
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
@@ -550,7 +551,11 @@ public actor DropboxAPIClient {
     }
 
     private func sessionUpload(from localURL: URL, fileSize: Int, path: String, clientModified: Date?, onBytes: ByteProgressHandler? = nil) async throws {
-        let chunkSize = 150_000_000 // 150MB
+        // Each chunk is read into memory to send it, so keep it small: 32 MiB
+        // (a multiple of the 4 MiB Dropbox asks for) instead of 150 MB, which
+        // held up to 150 MB per upload, several at once in a cloud-to-cloud
+        // transfer.
+        let chunkSize = 32 * 1024 * 1024
         let reader = try FileChunkReader(url: localURL)
 
         // Step 1: Start session
@@ -622,7 +627,7 @@ public actor DropboxAPIClient {
                 finishRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 finishRequest.setValue(finishArgString, forHTTPHeaderField: "Dropbox-API-Arg")
 
-                let (finishData, finishResponse) = try await session.uploadReportingProgress(for: finishRequest, body: Data(chunk), onBytes: onBytes)
+                let (finishData, finishResponse) = try await session.uploadReportingProgress(for: finishRequest, body: chunk, onBytes: onBytes)
                 guard let finishHttp = finishResponse as? HTTPURLResponse, (200...299).contains(finishHttp.statusCode) else {
                     let finishHttp = finishResponse as? HTTPURLResponse
                     throw Self.mapHTTPError(statusCode: finishHttp?.statusCode ?? 0, responseBody: finishData)
@@ -653,7 +658,7 @@ public actor DropboxAPIClient {
                 appendRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 appendRequest.setValue(appendArgString, forHTTPHeaderField: "Dropbox-API-Arg")
 
-                let (appendData, appendResponse) = try await session.uploadReportingProgress(for: appendRequest, body: Data(chunk), onBytes: onBytes)
+                let (appendData, appendResponse) = try await session.uploadReportingProgress(for: appendRequest, body: chunk, onBytes: onBytes)
                 guard let appendHttp = appendResponse as? HTTPURLResponse, (200...299).contains(appendHttp.statusCode) else {
                     let appendHttp = appendResponse as? HTTPURLResponse
                     throw Self.mapHTTPError(statusCode: appendHttp?.statusCode ?? 0, responseBody: appendData)

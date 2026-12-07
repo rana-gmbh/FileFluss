@@ -173,21 +173,17 @@ public actor KoofrAPIClient {
             throw CloudProviderError.invalidResponse
         }
 
-        let fileData = try Data(contentsOf: localURL)
         let boundary = UUID().uuidString
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(authHeader, forHTTPHeaderField: "Authorization")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-        var body = Data()
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
-        body.append(fileData)
-        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        // Streamed from a staging file, so a large upload doesn't sit in memory.
+        let body = try MultipartFileBody.write(boundary: boundary, fileName: fileName, from: localURL)
+        defer { try? FileManager.default.removeItem(at: body) }
 
-        let (responseData, response) = try await session.uploadReportingProgress(for: request, body: body, onBytes: onBytes)
+        let (responseData, response) = try await session.uploadReportingProgress(for: request, fromFile: body, onBytes: onBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             let bodyStr = String(data: responseData, encoding: .utf8) ?? ""
