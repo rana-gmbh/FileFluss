@@ -5,6 +5,41 @@ import os
 
 private let cloudFileVMLog = Logger(subsystem: "com.rana.FileFluss", category: "cloudFileVM")
 
+/// What the tasks of one download or upload batch share: the slots that
+/// bound how many requests are in flight, and the counts the progress bar
+/// shows. Every task of a batch runs on the main actor, so the counts need
+/// no lock; only the waits for a slot and the network calls leave it.
+@MainActor
+final class TransferRun {
+    let slots: TransferSlots
+    nonisolated var limit: Int { slots.limit }
+    /// Files that arrived.
+    private(set) var filesDone = 0
+    /// Selected items that are finished with, however they ended.
+    private(set) var itemsSettled = 0
+
+    init(limit: Int = TransferConcurrency.filesAtOnce) {
+        slots = TransferSlots(limit: limit)
+    }
+
+    func fileDone(_ progress: TransferProgress?) {
+        filesDone += 1
+        progress?.totalFiles = filesDone
+        report(progress)
+    }
+
+    func itemSettled(_ progress: TransferProgress?) {
+        itemsSettled += 1
+        report(progress)
+    }
+
+    /// Items done, as the bar counts them before it knows any sizes: the
+    /// files that arrived, or the selected items settled when more of those.
+    private func report(_ progress: TransferProgress?) {
+        progress?.completedItems = max(filesDone, itemsSettled)
+    }
+}
+
 @Observable @MainActor
 final class CloudFileManagerViewModel {
     let accountId: UUID
@@ -747,135 +782,94 @@ final class CloudFileManagerViewModel {
         var applyToAllChoice: ConflictChoice?
         // Listed at the first conflict, for the "remaining" count.
         var takenNames: Set<String>?
-        var downloadedCount = 0
         var landed: [String: LandedDownload] = [:]
         // Asked once: every name below lands on the same volume.
         let caseSensitive = LocalNameClaims.isCaseSensitive(localDirectory)
         // Siblings the disk would store under one name get distinct ones.
         let localNames = LocalNameClaims.localNames(for: items.map(\.name), caseSensitive: caseSensitive)
         let providerType = provider.providerType
+        // A few files at once (see `TransferConcurrency`) — one at a time
+        // when an item's export could land on another item's name.
+        let run = TransferRun(limit: Self.exportsCouldCollide(items, providerType: providerType) ? 1 : TransferConcurrency.filesAtOnce)
 
-        for (index, item) in items.enumerated() {
-            if progress?.isCancelled == true || Task.isCancelled {
-                if !(progress?.isCloudToCloud ?? false) {
-                    progress?.endTime = Date(); progress?.isComplete = true
+        // Conflicts are settled here, one question at a time and in order;
+        // each item then downloads in a task of its own while the next is
+        // looked at. At most `run.limit` items are under way at once.
+        await withTaskGroup(of: (id: String, landed: LandedDownload?).self) { group in
+            var running = 0
+            for (index, item) in items.enumerated() {
+                if Self.wasCancelled(progress) { break }
+                if running >= run.limit, let finished = await group.next() {
+                    running -= 1
+                    if let arrived = finished.landed { landed[finished.id] = arrived }
                 }
-                return landed
-            }
-            let localName = localNames[index]
-            let renamedForClash = localName != SafeLocalPath.fileName(from: item.name)
-            let exportExtensions = Self.exportExtensions(for: item, providerType: providerType)
-            // Server-supplied name: sanitise and confine before writing. A
-            // name that escapes the target directory is refused rather than
-            // downloaded; the rest of the batch continues.
-            guard let base = try? SafeLocalPath.destination(for: localName, in: localDirectory) else {
-                let msg = L10n.text("Unsafe file name from the server — download refused.")
-                self.actionError = msg
-                progress?.recordFailure(item.name, error: msg)
-                continue
-            }
-            // Stats off the main thread, where a slow volume would freeze
-            // the app.
-            let existingURL = await Task.detached(priority: .userInitiated) {
-                Self.findExistingFile(base: base, convertedExtensions: exportExtensions)
-            }.value
-            let exists = existingURL != nil
-            var keepBoth = false
-
-            if exists && !skipConflictCheck {
-                let choice: ConflictChoice
-                if let saved = applyToAllChoice {
-                    choice = saved
-                } else {
-                    // One listing for the count, not a stat per remaining
-                    // item at every prompt.
-                    if takenNames == nil { takenNames = await FileManagerViewModel.takenNames(in: localDirectory) }
-                    let taken = takenNames ?? []
-                    let remaining = items[(index + 1)...].filter { nextItem in
-                        let names = [nextItem.name] + Self.exportExtensions(for: nextItem, providerType: providerType)
-                            .map { (nextItem.name as NSString).appendingPathExtension($0) ?? nextItem.name }
-                        return FileManagerViewModel.conflictCount(of: names, in: taken) > 0
-                    }.count
-                    let destInfo = await FileManagerViewModel.localFileInfoOffMain(at: existingURL!)
-                    let resolution = await ConflictPrompter.shared.ask(PendingConflict(
-                        source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: (item.name as NSString).pathExtension, localURL: nil),
-                        destination: destInfo,
-                        remainingConflicts: remaining,
-                        direction: self.conflictDirection
-                    ))
-                    choice = resolution.choice
-                    if resolution.applyToAll { applyToAllChoice = choice }
-                }
-                switch choice {
-                case .skip:
-                    progress?.recordSkip(item.name)
-                    progress?.completedItems = index + 1
+                if Self.wasCancelled(progress) { break }
+                let localName = localNames[index]
+                let renamedForClash = localName != SafeLocalPath.fileName(from: item.name)
+                let exportExtensions = Self.exportExtensions(for: item, providerType: providerType)
+                // Server-supplied name: sanitise and confine before writing. A
+                // name that escapes the target directory is refused rather than
+                // downloaded; the rest of the batch continues.
+                guard let base = try? SafeLocalPath.destination(for: localName, in: localDirectory) else {
+                    let msg = L10n.text("Unsafe file name from the server — download refused.")
+                    self.actionError = msg
+                    progress?.recordFailure(item.name, error: msg)
+                    run.itemSettled(progress)
                     continue
-                case .stop:
-                    if !(progress?.isCloudToCloud ?? false) { progress?.endTime = Date(); progress?.isComplete = true }
-                    return landed
-                case .keepBoth:
-                    keepBoth = true
-                case .replace: break
                 }
-            }
+                // Stats off the main thread, where a slow volume would freeze
+                // the app.
+                let existingURL = await Task.detached(priority: .userInitiated) {
+                    Self.findExistingFile(base: base, convertedExtensions: exportExtensions)
+                }.value
+                var keepBoth = false
 
-            do {
-                let arrived: URL
-                if exists, let existingURL, !skipConflictCheck {
-                    arrived = try await downloadOverExisting(
-                        item: item,
-                        localName: localName,
-                        existing: existingURL,
-                        exportExtensions: exportExtensions,
-                        keepBoth: keepBoth,
-                        in: localDirectory,
-                        provider: provider,
-                        progress: progress,
-                        caseSensitive: caseSensitive,
-                        downloadedCount: &downloadedCount
-                    )
-                } else {
-                    if exists {
-                        // A caller that settled conflicts already asked for
-                        // this item to be replaced. Its earlier export
-                        // (`Doc.pdf` beside the `Doc.docx` about to land)
-                        // goes to the Trash — and only for a Workspace
-                        // document: for anything else these extensions name
-                        // unrelated files.
-                        for ext in exportExtensions {
-                            let converted = base.appendingPathExtension(ext)
-                            if await FileSystemService.shared.itemExists(at: converted) {
-                                try? await FileSystemService.shared.trashItem(at: converted)
-                            }
-                        }
+                if let existingURL, !skipConflictCheck {
+                    let choice: ConflictChoice
+                    if let saved = applyToAllChoice {
+                        choice = saved
+                    } else {
+                        // One listing for the count, not a stat per remaining
+                        // item at every prompt.
+                        if takenNames == nil { takenNames = await FileManagerViewModel.takenNames(in: localDirectory) }
+                        let taken = takenNames ?? []
+                        let remaining = items[(index + 1)...].filter { nextItem in
+                            let names = [nextItem.name] + Self.exportExtensions(for: nextItem, providerType: providerType)
+                                .map { (nextItem.name as NSString).appendingPathExtension($0) ?? nextItem.name }
+                            return FileManagerViewModel.conflictCount(of: names, in: taken) > 0
+                        }.count
+                        let destInfo = await FileManagerViewModel.localFileInfoOffMain(at: existingURL)
+                        let resolution = await ConflictPrompter.shared.ask(PendingConflict(
+                            source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: (item.name as NSString).pathExtension, localURL: nil),
+                            destination: destInfo,
+                            remainingConflicts: remaining,
+                            direction: self.conflictDirection
+                        ))
+                        choice = resolution.choice
+                        if resolution.applyToAll { applyToAllChoice = choice }
                     }
-                    arrived = try await downloadRecursively(item: item, localName: localName, to: localDirectory, provider: provider, progress: progress, caseSensitive: caseSensitive, downloadedCount: &downloadedCount)
+                    // Stop: nothing more starts; what is under way finishes.
+                    if choice == .stop { break }
+                    if choice == .skip {
+                        progress?.recordSkip(item.name)
+                        run.itemSettled(progress)
+                        continue
+                    }
+                    keepBoth = choice == .keepBoth
                 }
-                landed[item.id] = LandedDownload(url: arrived, renamedForClash: renamedForClash)
-                progress?.completedItems = index + 1
-                // In a cloud-to-cloud transfer the upload phase is the
-                // canonical place to record per-item success — recording
-                // here too would double-write to `itemResults` (the
-                // "Items (2)" duplicate-row artefact users saw on
-                // drag-and-drop between two cloud accounts).
-                if progress?.isCloudToCloud != true {
-                    progress?.recordSuccess(item.name)
+
+                running += 1
+                let download = TopLevelDownload(
+                    item: item, localName: localName, base: base, existing: existingURL,
+                    exportExtensions: exportExtensions, keepBoth: keepBoth,
+                    skipConflictCheck: skipConflictCheck, renamedForClash: renamedForClash
+                )
+                group.addTask {
+                    (item.id, await self.downloadTopLevel(download, to: localDirectory, provider: provider, progress: progress, caseSensitive: caseSensitive, run: run))
                 }
-            } catch {
-                // Cancelling isn't a failure to report. The loop stops at
-                // its next pass.
-                if Self.wasCancelled(progress) {
-                    progress?.recordSkip(item.name)
-                    continue
-                }
-                self.actionError = L10n.format("Failed to download %@: %@", item.name, error.localizedDescription)
-                // Failures must always be recorded so cloud-to-cloud
-                // download errors aren't silently dropped — the upload
-                // phase won't see those items.
-                progress?.recordFailure(item.name, error: error.localizedDescription)
-                // Continue with remaining items so one failure doesn't
-                // abort the whole batch.
+            }
+            for await finished in group {
+                if let arrived = finished.landed { landed[finished.id] = arrived }
             }
         }
 
@@ -884,6 +878,100 @@ final class CloudFileManagerViewModel {
             progress?.isComplete = true
         }
         return landed
+    }
+
+    /// One selected item on its way down, as the conflict check left it.
+    private struct TopLevelDownload: Sendable {
+        let item: CloudFileItem
+        let localName: String
+        let base: URL
+        /// What is already here under its name, if anything.
+        let existing: URL?
+        let exportExtensions: [String]
+        let keepBoth: Bool
+        let skipConflictCheck: Bool
+        let renamedForClash: Bool
+    }
+
+    /// Downloads one selected item and records how it went. Nil when it
+    /// didn't arrive in full.
+    private func downloadTopLevel(
+        _ download: TopLevelDownload,
+        to localDirectory: URL,
+        provider: any CloudProvider,
+        progress: TransferProgress?,
+        caseSensitive: Bool,
+        run: TransferRun
+    ) async -> LandedDownload? {
+        let item = download.item
+        defer { run.itemSettled(progress) }
+        do {
+            let arrived: URL
+            if let existing = download.existing, !download.skipConflictCheck {
+                arrived = try await downloadOverExisting(
+                    item: item,
+                    localName: download.localName,
+                    existing: existing,
+                    exportExtensions: download.exportExtensions,
+                    keepBoth: download.keepBoth,
+                    in: localDirectory,
+                    provider: provider,
+                    progress: progress,
+                    caseSensitive: caseSensitive,
+                    run: run
+                )
+            } else {
+                if download.existing != nil {
+                    // A caller that settled conflicts already asked for
+                    // this item to be replaced. Its earlier export
+                    // (`Doc.pdf` beside the `Doc.docx` about to land)
+                    // goes to the Trash — and only for a Workspace
+                    // document: for anything else these extensions name
+                    // unrelated files.
+                    for ext in download.exportExtensions {
+                        let converted = download.base.appendingPathExtension(ext)
+                        if await FileSystemService.shared.itemExists(at: converted) {
+                            try? await FileSystemService.shared.trashItem(at: converted)
+                        }
+                    }
+                }
+                arrived = try await downloadRecursively(item: item, localName: download.localName, to: localDirectory, provider: provider, progress: progress, caseSensitive: caseSensitive, run: run)
+            }
+            // In a cloud-to-cloud transfer the upload phase is the
+            // canonical place to record per-item success — recording
+            // here too would double-write to `itemResults` (the
+            // "Items (2)" duplicate-row artefact users saw on
+            // drag-and-drop between two cloud accounts).
+            if progress?.isCloudToCloud != true {
+                progress?.recordSuccess(item.name)
+            }
+            return LandedDownload(url: arrived, renamedForClash: download.renamedForClash)
+        } catch {
+            // Cancelling isn't a failure to report.
+            if Self.wasCancelled(progress) {
+                progress?.recordSkip(item.name)
+                return nil
+            }
+            self.actionError = L10n.format("Failed to download %@: %@", item.name, error.localizedDescription)
+            // Failures must always be recorded so cloud-to-cloud
+            // download errors aren't silently dropped — the upload
+            // phase won't see those items. The other items go on.
+            progress?.recordFailure(item.name, error: error.localizedDescription)
+            return nil
+        }
+    }
+
+    /// Whether one item's Google export could land under another item's
+    /// name — `Doc` exported as `Doc.pdf` beside a file called `Doc.pdf`.
+    /// One after the other, the second finds the first and asks; side by
+    /// side they would write the same file. Such a batch runs one at a time.
+    nonisolated static func exportsCouldCollide(_ items: [CloudFileItem], providerType: CloudProviderType?) -> Bool {
+        let names = Set(items.map { $0.name.lowercased() })
+        return items.contains { item in
+            exportExtensions(for: item, providerType: providerType).contains { ext in
+                names.contains("\(item.name).\(ext)".lowercased())
+            }
+        }
     }
 
     /// Downloads an item whose name is already taken here. It goes to a
@@ -899,14 +987,14 @@ final class CloudFileManagerViewModel {
         provider: any CloudProvider,
         progress: TransferProgress?,
         caseSensitive: Bool,
-        downloadedCount: inout Int
+        run: TransferRun
     ) async throws -> URL {
         let staging = localDirectory.appendingPathComponent(".filefluss-download-\(UUID().uuidString)", isDirectory: true)
         try await Self.createDirectoryOffMain(staging)
 
         let arrived: URL
         do {
-            try await downloadRecursively(item: item, localName: localName, to: staging, provider: provider, progress: progress, caseSensitive: caseSensitive, downloadedCount: &downloadedCount)
+            try await downloadRecursively(item: item, localName: localName, to: staging, provider: provider, progress: progress, caseSensitive: caseSensitive, run: run)
 
             // The name can differ from `item.name`: Google Docs gain an extension.
             let listed = try await Task.detached(priority: .userInitiated) {
@@ -976,15 +1064,26 @@ final class CloudFileManagerViewModel {
     /// `LocalNameClaims`). Returns where the item landed — for a Google
     /// Workspace document, under its exported name.
     @discardableResult
-    private func downloadRecursively(item: CloudFileItem, localName: String? = nil, to localDirectory: URL, provider: any CloudProvider, progress: TransferProgress?, caseSensitive: Bool, downloadedCount: inout Int, knownTags: [FileTag]? = nil) async throws -> URL {
+    private func downloadRecursively(item: CloudFileItem, localName: String? = nil, to localDirectory: URL, provider: any CloudProvider, progress: TransferProgress?, caseSensitive: Bool, run: TransferRun, knownTags: [FileTag]? = nil) async throws -> URL {
         // Some providers make no call that notices a cancel, so a folder
         // would otherwise go on fetching its remaining files.
         if Self.wasCancelled(progress) { throw CancellationError() }
         if item.isDirectory {
+            // The folder exists before anything is put in it.
             let folderURL = try SafeLocalPath.destination(for: localName ?? item.name, in: localDirectory)
             try await Self.createDirectoryOffMain(folderURL)
             await TagTransfer.downloaded(fromAccount: accountId, providerType: providerType, remotePath: item.path, to: folderURL, known: knownTags)
-            let contents = try await provider.listDirectory(at: item.path)
+            // A listing is a request like a download, and takes a slot.
+            let support = provider.nativeTagSupport
+            let path = item.path
+            let (contents, native) = try await run.slots.run {
+                let contents = try await provider.listDirectory(at: path)
+                // A folder never opened in a panel has no record yet. Where
+                // the service has labels of its own, they are asked for here
+                // so the files inside come down tagged all the same.
+                let native = support == .none ? nil : try? await provider.nativeTags(inFolder: path)
+                return (contents, native)
+            }
             // A case-sensitive server can hold README.md and Readme.md side
             // by side, a Drive folder two files of one name, and any server
             // the NFC and NFD spellings of Café. Written here under their
@@ -992,35 +1091,52 @@ final class CloudFileManagerViewModel {
             // still counted as downloaded, and a cut then deleted the
             // original. Each child gets a name of its own instead.
             let childNames = LocalNameClaims.localNames(for: contents.map(\.name), caseSensitive: caseSensitive)
-            // A folder never opened in a panel has no record yet. Where the
-            // service has labels of its own, they are asked for here so the
-            // files inside come down tagged all the same.
-            let support = provider.nativeTagSupport
-            let native = support == .none ? nil : try? await provider.nativeTags(inFolder: item.path)
             let standard = SystemTagNames.standard
-            for (child, childName) in zip(contents, childNames) {
-                var childTags: [FileTag]?
-                if let native {
-                    childTags = NativeTagSync.reconcile(
-                        stored: await TagStore.shared.tags(account: accountId, path: child.path),
-                        native: native[child.path] ?? [],
-                        support: support,
-                        pending: false,
-                        standard: standard
-                    ).tags
+            // The children go side by side, a few at a time. The first that
+            // fails ends the folder: the rest are cancelled, and the folder
+            // counts as failed, as it did one file at a time.
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                var running = 0
+                for (child, childName) in zip(contents, childNames) {
+                    if running >= run.limit {
+                        _ = try await group.next()
+                        running -= 1
+                    }
+                    if Self.wasCancelled(progress) { throw CancellationError() }
+                    var childTags: [FileTag]?
+                    if let native {
+                        childTags = NativeTagSync.reconcile(
+                            stored: await TagStore.shared.tags(account: accountId, path: child.path),
+                            native: native[child.path] ?? [],
+                            support: support,
+                            pending: false,
+                            standard: standard
+                        ).tags
+                    }
+                    let tags = childTags
+                    running += 1
+                    group.addTask {
+                        try await self.downloadRecursively(item: child, localName: childName, to: folderURL, provider: provider, progress: progress, caseSensitive: caseSensitive, run: run, knownTags: tags)
+                    }
                 }
-                try await downloadRecursively(item: child, localName: childName, to: folderURL, provider: provider, progress: progress, caseSensitive: caseSensitive, downloadedCount: &downloadedCount, knownTags: childTags)
+                while try await group.next() != nil {}
             }
             return folderURL
         } else {
             let localURL = try SafeLocalPath.destination(for: localName ?? item.name, in: localDirectory)
-            progress?.beginFile(item.name, size: item.size)
+            // Its own byte count: other files are moving alongside it.
+            let ticket = progress?.beginParallelFile(item.name, size: item.size)
+            defer { if let ticket { progress?.endParallelFile(ticket) } }
             // Straight into the inbox: this fires per network chunk, and a
             // main-actor hop each time costs more than the figure is worth.
             let inbox = progress?.byteInbox
-            try await provider.downloadFile(remotePath: item.path, to: localURL, onBytes: { bytes in
-                inbox?.addDownload(bytes)
-            })
+            let path = item.path
+            try await run.slots.run(weight: TransferConcurrency.weight(forSize: item.size, limit: run.limit)) {
+                try await provider.downloadFile(remotePath: path, to: localURL, onBytes: { bytes in
+                    inbox?.addDownload(bytes)
+                    ticket?.add(bytes)
+                })
+            }
             // Preserve original cloud modification date on the local file
             // so conflict dialogs and file listings show the correct date.
             // A Google Workspace document lands under its exported name;
@@ -1044,9 +1160,7 @@ final class CloudFileManagerViewModel {
             // The item's tags come down with it, as Finder tags on the file.
             await TagTransfer.downloaded(fromAccount: accountId, providerType: providerType, remotePath: item.path, to: finalURL, known: knownTags)
             progress?.totalBytes += item.size
-            downloadedCount += 1
-            progress?.totalFiles = downloadedCount
-            progress?.completedItems = downloadedCount
+            run.fileDone(progress)
             return finalURL
         }
     }
@@ -1569,89 +1683,65 @@ final class CloudFileManagerViewModel {
         }
 
         var applyToAllChoice: ConflictChoice?
-        var uploadedCount = 0
+        let run = TransferRun()
 
-        for (index, url) in urls.enumerated() {
-            if progress?.isCancelled == true || Task.isCancelled {
-                if !(progress?.isCloudToCloud ?? false) {
-                    progress?.endTime = Date(); progress?.isComplete = true
-                }
-                return
-            }
-            let name = url.lastPathComponent
-            // The name the item gets on the account; "Keep Both" changes it.
-            var uploadName = name
-            var itemToReplace = replacing[name]
-            if let existing = existingByName[name], !skipConflictCheck {
-                let choice: ConflictChoice
-                if let saved = applyToAllChoice {
-                    choice = saved
-                } else {
-                    let remaining = urls[(index + 1)...].filter { existingByName[$0.lastPathComponent] != nil }.count
-                    let sourceInfo = FileManagerViewModel.localFileInfo(at: url)
-                    let resolution = await ConflictPrompter.shared.ask(PendingConflict(
-                        source: sourceInfo,
-                        destination: ConflictFileInfo(name: existing.name, date: existing.modificationDate, size: existing.size, fileExtension: (existing.name as NSString).pathExtension, localURL: nil),
-                        remainingConflicts: remaining,
-                        direction: self.conflictDirection
-                    ))
-                    choice = resolution.choice
-                    if resolution.applyToAll { applyToAllChoice = choice }
-                }
-                switch choice {
-                case .skip:
-                    progress?.recordSkip(name)
-                    continue
-                case .stop:
-                    if !(progress?.isCloudToCloud ?? false) { progress?.endTime = Date(); progress?.isComplete = true }
-                    await loadDirectory(); return
-                case .keepBoth:
-                    // Uploaded straight from the original under the new
-                    // name. A renamed copy in staging used to be made first,
-                    // on the main actor, which froze the app for the whole
-                    // copy of a large file and left the copy behind whenever
-                    // the upload failed.
-                    uploadName = Self.uniqueCloudName(for: name, existing: Set(existingByName.keys))
-                case .replace:
-                    itemToReplace = existing
-                }
-            }
-
-            let uploadPath = remoteBase == "/" ? "/\(uploadName)" : "\(remoteBase)/\(uploadName)"
-            do {
-                if let itemToReplace {
-                    try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
-                        try await uploadRecursively(urls: [url], toRemotePath: remoteBase, remoteItemPath: temporaryPath, shownName: uploadName, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+        // Conflicts are settled here, one question at a time and in order;
+        // each item then uploads in a task of its own while the next is
+        // looked at. At most `run.limit` items are under way at once.
+        await withTaskGroup(of: Void.self) { group in
+            var running = 0
+            for (index, url) in urls.enumerated() {
+                if Self.wasCancelled(progress) { break }
+                if running >= run.limit, await group.next() != nil { running -= 1 }
+                if Self.wasCancelled(progress) { break }
+                let name = url.lastPathComponent
+                // The name the item gets on the account; "Keep Both" changes it.
+                var uploadName = name
+                var itemToReplace = replacing[name]
+                if let existing = existingByName[name], !skipConflictCheck {
+                    let choice: ConflictChoice
+                    if let saved = applyToAllChoice {
+                        choice = saved
+                    } else {
+                        let remaining = urls[(index + 1)...].filter { existingByName[$0.lastPathComponent] != nil }.count
+                        let sourceInfo = FileManagerViewModel.localFileInfo(at: url)
+                        let resolution = await ConflictPrompter.shared.ask(PendingConflict(
+                            source: sourceInfo,
+                            destination: ConflictFileInfo(name: existing.name, date: existing.modificationDate, size: existing.size, fileExtension: (existing.name as NSString).pathExtension, localURL: nil),
+                            remainingConflicts: remaining,
+                            direction: self.conflictDirection
+                        ))
+                        choice = resolution.choice
+                        if resolution.applyToAll { applyToAllChoice = choice }
                     }
-                } else {
-                    try await uploadRecursively(
-                        urls: [url], toRemotePath: remoteBase,
-                        remoteItemPath: uploadName == name ? nil : uploadPath,
-                        shownName: uploadName,
-                        provider: provider, progress: progress, uploadedCount: &uploadedCount
-                    )
+                    // Stop: nothing more starts; what is under way finishes.
+                    if choice == .stop { break }
+                    switch choice {
+                    case .skip:
+                        progress?.recordSkip(name)
+                        run.itemSettled(progress)
+                        continue
+                    case .keepBoth:
+                        // Uploaded straight from the original under the new
+                        // name. A renamed copy in staging used to be made first,
+                        // on the main actor, which froze the app for the whole
+                        // copy of a large file and left the copy behind whenever
+                        // the upload failed.
+                        uploadName = Self.uniqueCloudName(for: name, existing: Set(existingByName.keys))
+                    case .replace:
+                        itemToReplace = existing
+                    case .stop:
+                        break
+                    }
                 }
-                // The Finder tags of what was uploaded become the tags of
-                // the items on the account. Read from the original, under
-                // the name the upload ended up with.
-                await TagTransfer.uploaded(
-                    from: url,
-                    toAccount: accountId,
-                    providerType: providerType,
-                    remotePath: uploadPath
-                )
-                progress?.recordSuccess(name)
-            } catch {
-                if Self.wasCancelled(progress) {
-                    progress?.recordSkip(name)
-                    continue
+
+                running += 1
+                let upload = TopLevelUpload(url: url, uploadName: uploadName, replacing: itemToReplace)
+                group.addTask {
+                    await self.uploadTopLevel(upload, to: remoteBase, provider: provider, progress: progress, run: run)
                 }
-                self.actionError = error.localizedDescription
-                progress?.recordFailure(name, error: error.localizedDescription)
-                // Continue with the remaining items so a single bad file
-                // (e.g. a >4 GiB upload that the provider rejects) doesn't
-                // cancel the rest of the batch.
             }
+            await group.waitForAll()
         }
 
         if !(progress?.isCloudToCloud ?? false) {
@@ -1661,24 +1751,69 @@ final class CloudFileManagerViewModel {
         await loadDirectory()
     }
 
-    /// `remoteItemPath` puts a single item somewhere other than under its own
-    /// name, for a replacement that's first written beside the original.
-    /// `shownName` is the name a file at the top shows in the progress row
-    /// when it differs from its own: the new name "Keep Both" gave it.
-    private func uploadRecursively(urls: [URL], toRemotePath remotePath: String, remoteItemPath: String? = nil, shownName: String? = nil, provider: CloudProvider, progress: TransferProgress?, uploadedCount: inout Int) async throws {
-        for url in urls {
-            if Self.wasCancelled(progress) { throw CancellationError() }
-            // Stat and list off the main actor; see `inspectLocalUploadItem`.
-            guard let local = try await Self.inspectLocalUploadItem(url) else {
-                cloudFileVMLog.debug("Upload: file not found, skipping \(url.path, privacy: .public)")
-                continue
+    /// One selected item on its way up, as the conflict check left it.
+    private struct TopLevelUpload: Sendable {
+        let url: URL
+        /// The name it gets on the account; "Keep Both" changes it.
+        let uploadName: String
+        /// What it replaces there, if anything.
+        let replacing: CloudFileItem?
+    }
+
+    /// Uploads one selected item and records how it went.
+    private func uploadTopLevel(_ upload: TopLevelUpload, to remoteBase: String, provider: any CloudProvider, progress: TransferProgress?, run: TransferRun) async {
+        let url = upload.url
+        let name = url.lastPathComponent
+        let uploadName = upload.uploadName
+        let uploadPath = remoteBase == "/" ? "/\(uploadName)" : "\(remoteBase)/\(uploadName)"
+        defer { run.itemSettled(progress) }
+        do {
+            if let itemToReplace = upload.replacing {
+                try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
+                    try await uploadItem(url, to: temporaryPath, shownName: uploadName, provider: provider, progress: progress, run: run)
+                }
+            } else {
+                try await uploadItem(url, to: uploadPath, shownName: uploadName, provider: provider, progress: progress, run: run)
             }
+            // The Finder tags of what was uploaded become the tags of
+            // the items on the account. Read from the original, under
+            // the name the upload ended up with.
+            await TagTransfer.uploaded(
+                from: url,
+                toAccount: accountId,
+                providerType: providerType,
+                remotePath: uploadPath
+            )
+            progress?.recordSuccess(name)
+        } catch {
+            if Self.wasCancelled(progress) {
+                progress?.recordSkip(name)
+                return
+            }
+            self.actionError = error.localizedDescription
+            progress?.recordFailure(name, error: error.localizedDescription)
+            // The other items go on, so a single bad file (e.g. a >4 GiB
+            // upload that the provider rejects) doesn't cancel the batch.
+        }
+    }
 
-            let itemRemotePath = remoteItemPath
-                ?? (remotePath == "/" ? "/\(url.lastPathComponent)" : "\(remotePath)/\(url.lastPathComponent)")
+    /// Uploads one local item to `itemRemotePath`, a folder with all that
+    /// is in it. `shownName` is the name a file shows in the progress row
+    /// when it differs from its own: the new name "Keep Both" gave it.
+    ///
+    /// A folder is created before anything goes into it; its contents then
+    /// go up a few at a time, and the first that fails ends the folder.
+    private func uploadItem(_ url: URL, to itemRemotePath: String, shownName: String? = nil, provider: any CloudProvider, progress: TransferProgress?, run: TransferRun) async throws {
+        if Self.wasCancelled(progress) { throw CancellationError() }
+        // Stat and list off the main actor; see `inspectLocalUploadItem`.
+        guard let local = try await Self.inspectLocalUploadItem(url) else {
+            cloudFileVMLog.debug("Upload: file not found, skipping \(url.path, privacy: .public)")
+            return
+        }
 
-            if local.isDirectory {
-                cloudFileVMLog.debug("Upload: creating directory \(itemRemotePath, privacy: .public)")
+        if local.isDirectory {
+            cloudFileVMLog.debug("Upload: creating directory \(itemRemotePath, privacy: .public)")
+            try await run.slots.run {
                 do {
                     try await provider.createDirectory(at: itemRemotePath)
                 } catch let error as CloudProviderError {
@@ -1690,38 +1825,57 @@ final class CloudFileManagerViewModel {
                         cloudFileVMLog.debug("Upload: create directory failed (may already exist) \(itemRemotePath, privacy: .public): \(error.localizedDescription, privacy: .public)")
                     }
                 }
-                let contents = local.children
-                cloudFileVMLog.debug("Upload: directory \(url.lastPathComponent, privacy: .public) has \(contents.count) items")
-                try await uploadRecursively(urls: contents, toRemotePath: itemRemotePath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
-            } else {
-                let fileBytes = local.size
-                progress?.beginFile(shownName ?? url.lastPathComponent, size: fileBytes)
+            }
+            let contents = local.children
+            cloudFileVMLog.debug("Upload: directory \(url.lastPathComponent, privacy: .public) has \(contents.count) items")
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                var running = 0
+                for child in contents {
+                    if running >= run.limit {
+                        _ = try await group.next()
+                        running -= 1
+                    }
+                    if Self.wasCancelled(progress) { throw CancellationError() }
+                    let childPath = itemRemotePath == "/" ? "/\(child.lastPathComponent)" : "\(itemRemotePath)/\(child.lastPathComponent)"
+                    running += 1
+                    group.addTask {
+                        try await self.uploadItem(child, to: childPath, provider: provider, progress: progress, run: run)
+                    }
+                }
+                while try await group.next() != nil {}
+            }
+        } else {
+            let fileBytes = local.size
+            // Its own byte count: other files are moving alongside it.
+            let ticket = progress?.beginParallelFile(shownName ?? url.lastPathComponent, size: fileBytes)
+            defer { if let ticket { progress?.endParallelFile(ticket) } }
 
-                // Pre-flight: reject oversized files locally before sending
-                // any bytes. Saves the user from a multi-gigabyte upload that
-                // the server would refuse anyway.
-                try await CloudProviderError.enforceUploadSizeLimit(url, provider: provider)
+            // Pre-flight: reject oversized files locally before sending
+            // any bytes. Saves the user from a multi-gigabyte upload that
+            // the server would refuse anyway.
+            try await CloudProviderError.enforceUploadSizeLimit(url, provider: provider)
 
-                cloudFileVMLog.debug("Upload: \(url.lastPathComponent, privacy: .public) (\(fileBytes) bytes) → \(itemRemotePath, privacy: .public)")
-                let inbox = progress?.byteInbox
+            cloudFileVMLog.debug("Upload: \(url.lastPathComponent, privacy: .public) (\(fileBytes) bytes) → \(itemRemotePath, privacy: .public)")
+            let inbox = progress?.byteInbox
+            let modificationDate = local.modificationDate
+            try await run.slots.run(weight: TransferConcurrency.weight(forSize: fileBytes, limit: run.limit)) {
                 try await provider.uploadFile(from: url, to: itemRemotePath, onBytes: { bytes in
                     inbox?.addUpload(bytes)
+                    ticket?.add(bytes)
                 })
-                cloudFileVMLog.debug("Upload: success \(url.lastPathComponent, privacy: .public)")
                 // Preserve the source file's modification date on the
                 // newly-uploaded remote so cross-source transfers behave
                 // like Finder — only content changes update "Date Modified".
                 // For cloud→local→cloud transfers the local mtime was set
                 // to the original source mtime during download (see
                 // downloadRecursively), so this carries it through.
-                if let mtime = local.modificationDate {
-                    try? await provider.setModificationDate(at: itemRemotePath, to: mtime)
+                if let modificationDate {
+                    try? await provider.setModificationDate(at: itemRemotePath, to: modificationDate)
                 }
-                progress?.totalBytes += fileBytes
-                uploadedCount += 1
-                progress?.totalFiles = uploadedCount
-                progress?.completedItems = uploadedCount
             }
+            cloudFileVMLog.debug("Upload: success \(url.lastPathComponent, privacy: .public)")
+            progress?.totalBytes += fileBytes
+            run.fileDone(progress)
         }
     }
 
@@ -1843,7 +1997,8 @@ final class CloudFileManagerViewModel {
             progress.uploadStartTime = Date()
         }
 
-        var uploadedCount = 0
+        // A folder's contents go up a few at a time, as in `uploadFiles`.
+        let run = TransferRun()
         var landed: Set<String> = []
         for (item, url) in stagedItems {
             if progress?.isCancelled == true || Task.isCancelled { break }
@@ -1851,10 +2006,11 @@ final class CloudFileManagerViewModel {
                 if resolutionByName[item.name] == .replace, !clashRenamed.contains(item.id),
                    let existing = targetSiblings.first(where: { $0.name == item.name }) {
                     try await provider.replacingItem(at: existing.path, finalName: url.lastPathComponent) { temporaryPath in
-                        try await uploadRecursively(urls: [url], toRemotePath: targetPath, remoteItemPath: temporaryPath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+                        try await uploadItem(url, to: temporaryPath, provider: provider, progress: progress, run: run)
                     }
                 } else {
-                    try await uploadRecursively(urls: [url], toRemotePath: targetPath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+                    let remotePath = targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"
+                    try await uploadItem(url, to: remotePath, provider: provider, progress: progress, run: run)
                 }
                 landed.insert(item.name)
                 progress?.recordSuccess(item.name)
@@ -2087,7 +2243,7 @@ final class CloudFileManagerViewModel {
         let children: [URL]
     }
 
-    /// Reads what `uploadRecursively` needs to know about `url` — whether it
+    /// Reads what `uploadItem` needs to know about `url` — whether it
     /// exists, is a folder, its size and date, a folder's contents — in one
     /// go off the main actor. Asked once per item, these stats and listings
     /// on the main actor added up to seconds of frozen UI for a big folder.
