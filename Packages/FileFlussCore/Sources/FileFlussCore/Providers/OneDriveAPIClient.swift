@@ -22,7 +22,7 @@ public actor OneDriveAPIClient {
 
     private(set) var credentials: OneDriveCredentials
     private let session: URLSession
-    private let graphURL = "https://graph.microsoft.com/v1.0"
+    private let graphURL: String
     private let authURL = "https://login.microsoftonline.com/common/oauth2/v2.0"
 
     /// When a token refresh is in flight, concurrent callers must await
@@ -31,9 +31,15 @@ public actor OneDriveAPIClient {
     private var inflightRefresh: Task<OneDriveCredentials, Error>?
 
     public init(credentials: OneDriveCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// The session and Graph host are injectable so tests can answer
+    /// requests from a script.
+    init(credentials: OneDriveCredentials, session: URLSession, graphHost: String = "graph.microsoft.com") {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
+        self.graphURL = "https://\(graphHost)/v1.0"
     }
 
     // MARK: - OAuth2 (Loopback Redirect with PKCE)
@@ -392,30 +398,19 @@ public actor OneDriveAPIClient {
             throw CloudProviderError.invalidResponse
         }
 
-        // Upload in 10MB chunks
-        let chunkSize = 10 * 1024 * 1024
+        // Upload in 10MB chunks, read from disk one at a time. Each goes on
+        // from the session's nextExpectedRanges; a chunk that fails
+        // (dropped connection, 5xx, 429) is resumed from what the session
+        // says it still needs.
         let reader = try FileChunkReader(url: localURL)
-        var offset = 0
-
-        while offset < fileSize {
-            let end = min(offset + chunkSize, fileSize)
-            let chunk = try reader.read(offset: offset, length: end - offset)
-
-            var chunkRequest = URLRequest(url: uploadURL)
-            chunkRequest.httpMethod = "PUT"
-            chunkRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            chunkRequest.setValue("bytes \(offset)-\(end - 1)/\(fileSize)", forHTTPHeaderField: "Content-Range")
-            chunkRequest.setValue("\(chunk.count)", forHTTPHeaderField: "Content-Length")
-
-            let (_, chunkResponse) = try await session.uploadReportingProgress(for: chunkRequest, body: chunk, onBytes: onBytes)
-            guard let chunkHttp = chunkResponse as? HTTPURLResponse,
-                  (200...299).contains(chunkHttp.statusCode) || chunkHttp.statusCode == 308 else {
-                let chunkHttp = chunkResponse as? HTTPURLResponse
-                throw Self.mapHTTPError(statusCode: chunkHttp?.statusCode ?? 0)
-            }
-
-            offset = end
-        }
+        try await OneDriveResumableUpload.send(
+            session: session,
+            to: uploadURL,
+            fileSize: fileSize,
+            readChunk: { try reader.read(offset: $0, length: $1) },
+            onBytes: onBytes,
+            mapError: { Self.mapHTTPError(statusCode: $0) }
+        )
     }
 
     public func deleteItem(at path: String) async throws {

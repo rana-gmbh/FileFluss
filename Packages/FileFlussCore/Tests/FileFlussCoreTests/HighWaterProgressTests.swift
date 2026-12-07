@@ -29,6 +29,29 @@ struct HighWaterProgressTests {
         #expect(reported.total == 100)
     }
 
+    @Test("A chunked upload that resumes from an earlier offset counts each byte once")
+    func resumedFromEarlierOffset() throws {
+        let reported = ByteTally()
+        let progress = HighWaterProgress { reported.add($0) }
+
+        // Chunk 0–999 goes out whole.
+        let first = try #require(progress.nextAttempt(from: 0))
+        first(1000)
+        #expect(reported.total == 1000)
+        // The server kept only 600: 600–1599 is sent, of which 400 are old.
+        let resent = try #require(progress.nextAttempt(from: 600))
+        resent(300)
+        #expect(reported.total == 1000)
+        resent(700)
+        #expect(reported.total == 1600)
+        // A chunk retried from its own start adds only what's new.
+        let next = try #require(progress.nextAttempt(from: 1600))
+        next(500)
+        let again = try #require(progress.nextAttempt(from: 1600))
+        again(900)
+        #expect(reported.total == 2500)
+    }
+
     @Test("Without a listener there is no handler to call")
     func noListener() {
         #expect(HighWaterProgress(nil).nextAttempt() == nil)
