@@ -17,14 +17,15 @@ public struct WebDAVCredentials: Codable, Sendable {
 /// URLSession delegate that preserves the Authorization header on same-host redirects.
 /// WebDAV servers often redirect (e.g. /path → /path/) and URLSession strips auth headers by default.
 ///
-/// With a `trustedHost` it also accepts that one host's certificate when it
+/// With a `trust` it also accepts that one host's certificate when it
 /// doesn't chain to a system CA, for servers the user said use a
-/// self-signed certificate. Every other host is evaluated normally.
+/// self-signed certificate — the certificate pinned for it, or the first one
+/// seen. Every other host is evaluated normally.
 private final class WebDAVSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private let trustedHost: String?
+    private let trust: SelfSignedTrust?
 
-    init(trustedHost: String? = nil) {
-        self.trustedHost = trustedHost
+    init(trust: SelfSignedTrust? = nil) {
+        self.trust = trust
     }
 
     func urlSession(
@@ -32,15 +33,12 @@ private final class WebDAVSessionDelegate: NSObject, URLSessionTaskDelegate, @un
         didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        guard let trustedHost,
-              challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              challenge.protectionSpace.host == trustedHost,
-              let trust = challenge.protectionSpace.serverTrust
-        else {
+        guard let trust else {
             completionHandler(.performDefaultHandling, nil)
             return
         }
-        completionHandler(.useCredential, URLCredential(trust: trust))
+        let (disposition, credential) = trust.disposition(for: challenge)
+        completionHandler(disposition, credential)
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -60,19 +58,32 @@ public actor WebDAVAPIClient {
     let credentials: WebDAVCredentials
     private let session: URLSession
     private let sessionDelegate: WebDAVSessionDelegate
+    /// The certificate pin for "Allow self-signed certificate"; nil without it.
+    private let trust: SelfSignedTrust?
     let davBaseURL: String
 
-    public init(credentials: WebDAVCredentials) {
+    /// `trust` pins the server's certificate when the account allows a
+    /// self-signed one. Without it such an account trusts the first
+    /// certificate this client sees, and remembers it for no longer.
+    public init(credentials: WebDAVCredentials, trust: SelfSignedTrust? = nil) {
         self.credentials = credentials
-        self.sessionDelegate = WebDAVSessionDelegate(
-            trustedHost: credentials.allowSelfSignedCertificate == true ? URL(string: credentials.serverURL)?.host : nil
-        )
+        var trust = trust
+        if trust == nil, credentials.allowSelfSignedCertificate == true, let host = URL(string: credentials.serverURL)?.host {
+            trust = SelfSignedTrust(host: host, pin: nil)
+        }
+        self.trust = trust
+        self.sessionDelegate = WebDAVSessionDelegate(trust: trust)
         let config = URLSessionConfiguration.fileTransfer()
         self.session = URLSession(configuration: config, delegate: sessionDelegate, delegateQueue: nil)
 
         var base = credentials.serverURL
         if base.hasSuffix("/") { base = String(base.dropLast()) }
         self.davBaseURL = base
+    }
+
+    /// Names a refused certificate change in a request's failure.
+    private func checked<T>(_ body: () async throws -> T) async throws -> T {
+        try await withCertificateCheck(trust, body)
     }
 
     private var authHeader: String {
@@ -87,16 +98,19 @@ public actor WebDAVAPIClient {
         serverURL: String,
         username: String,
         password: String,
-        allowSelfSignedCertificate: Bool = false
+        allowSelfSignedCertificate: Bool = false,
+        trust: SelfSignedTrust? = nil
     ) async throws -> WebDAVCredentials {
         var base = serverURL
         if base.hasSuffix("/") { base = String(base.dropLast()) }
 
         let cred = "\(username):\(password)"
         let encoded = Data(cred.utf8).base64EncodedString()
-        let authDelegate = WebDAVSessionDelegate(
-            trustedHost: allowSelfSignedCertificate ? URL(string: base)?.host : nil
-        )
+        var trust = trust
+        if trust == nil, allowSelfSignedCertificate, let host = URL(string: base)?.host {
+            trust = SelfSignedTrust(host: host, pin: nil)
+        }
+        let authDelegate = WebDAVSessionDelegate(trust: trust)
         let authSession = URLSession(configuration: .default, delegate: authDelegate, delegateQueue: nil)
 
         // Try the user-provided URL first, then common WebDAV sub-paths
@@ -185,7 +199,7 @@ public actor WebDAVAPIClient {
         request.setValue("application/xml", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.quotaPropfindBodyXML.data(using: .utf8)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, http.statusCode == 207 else {
             return nil
         }
@@ -237,7 +251,7 @@ public actor WebDAVAPIClient {
         request.setValue("application/xml", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.propfindBodyXML.data(using: .utf8)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -266,7 +280,7 @@ public actor WebDAVAPIClient {
         request.httpMethod = "GET"
         request.setValue(authHeader, forHTTPHeaderField: "Authorization")
 
-        let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
+        let (tempURL, response) = try await checked { try await session.downloadReportingProgress(for: request, onBytes: onBytes) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0)
@@ -297,7 +311,7 @@ public actor WebDAVAPIClient {
         }
 
         // Streamed from disk; see the Nextcloud client for why.
-        let (data, response) = try await session.uploadReportingProgress(for: request, fromFile: localURL, onBytes: onBytes)
+        let (data, response) = try await checked { try await session.uploadReportingProgress(for: request, fromFile: localURL, onBytes: onBytes) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             let status = http?.statusCode ?? 0
@@ -335,7 +349,7 @@ public actor WebDAVAPIClient {
         </d:propertyupdate>
         """
         request.httpBody = body.data(using: .utf8)
-        let (_, _) = try await session.data(for: request)
+        let (_, _) = try await checked { try await session.data(for: request) }
         // Best-effort: don't surface HTTP errors. Callers use `try?`.
     }
 
@@ -357,7 +371,7 @@ public actor WebDAVAPIClient {
         request.httpMethod = "DELETE"
         request.setValue(authHeader, forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) || http.statusCode == 204 else {
             let http = response as? HTTPURLResponse
             let bodyStr = String(data: data, encoding: .utf8) ?? ""
@@ -378,7 +392,7 @@ public actor WebDAVAPIClient {
             request.setValue(authHeader, forHTTPHeaderField: "Authorization")
             request.setValue("0", forHTTPHeaderField: "Content-Length")
 
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await checked { try await session.data(for: request) }
             guard let http = response as? HTTPURLResponse else {
                 throw CloudProviderError.invalidResponse
             }
@@ -423,7 +437,7 @@ public actor WebDAVAPIClient {
         request.setValue(destDavPath, forHTTPHeaderField: "Destination")
         request.setValue("F", forHTTPHeaderField: "Overwrite")
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) || http.statusCode == 201 else {
             let http = response as? HTTPURLResponse
             let bodyStr = String(data: data, encoding: .utf8) ?? ""
@@ -445,7 +459,7 @@ public actor WebDAVAPIClient {
         request.setValue("application/xml", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.propfindBodyXML.data(using: .utf8)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, http.statusCode == 207 else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0)

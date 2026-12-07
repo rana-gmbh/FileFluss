@@ -33,16 +33,26 @@ public final class SeafileProvider: CloudProvider, @unchecked Sendable {
         username: String,
         password: String,
         otp: String?,
-        allowSelfSignedCertificate: Bool
+        allowSelfSignedCertificate: Bool,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
     ) async throws -> SeafileCredentials {
-        let credentials = try await SeafileAPIClient.obtainToken(
-            serverURL: serverURL,
-            username: username,
-            password: password,
-            otp: otp,
-            allowSelfSignedCertificate: allowSelfSignedCertificate
-        )
-        self.apiClient = SeafileAPIClient(credentials: credentials)
+        let (credentials, client) = try await CertificatePins.connect(
+            credentialKey: keychainKey,
+            host: URL(string: SeafileAPIClient.normalizeServerURL(serverURL))?.host,
+            allowSelfSigned: allowSelfSignedCertificate,
+            confirmChange: confirmCertificateChange
+        ) { trust in
+            let credentials = try await SeafileAPIClient.obtainToken(
+                serverURL: serverURL,
+                username: username,
+                password: password,
+                otp: otp,
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                trust: trust
+            )
+            return (credentials, SeafileAPIClient(credentials: credentials, trust: trust))
+        }
+        self.apiClient = client
         try KeychainService.save(key: keychainKey, value: credentials)
         seafileProviderLog.info("[Seafile] Authenticated as \(credentials.username, privacy: .public)")
         return credentials
@@ -54,6 +64,7 @@ public final class SeafileProvider: CloudProvider, @unchecked Sendable {
 
     public func disconnect() async throws {
         apiClient = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -169,7 +180,11 @@ public final class SeafileProvider: CloudProvider, @unchecked Sendable {
 
     private func restoreCredentials() {
         if let creds = KeychainService.load(key: keychainKey, as: SeafileCredentials.self) {
-            apiClient = SeafileAPIClient(credentials: creds)
+            apiClient = SeafileAPIClient(credentials: creds, trust: CertificatePins.trust(
+                credentialKey: keychainKey,
+                host: URL(string: creds.serverURL)?.host,
+                allowSelfSigned: creds.allowSelfSignedCertificate
+            ))
         }
     }
 }

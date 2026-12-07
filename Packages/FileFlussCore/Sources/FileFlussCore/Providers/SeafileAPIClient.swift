@@ -63,6 +63,8 @@ private struct SeafileDirEntry: Decodable, Sendable {
 public actor SeafileAPIClient {
     private(set) var credentials: SeafileCredentials
     private let session: URLSession
+    /// The certificate pin for "Allow self-signed certificate"; nil without it.
+    private let trust: SelfSignedTrust?
 
     /// Cache mapping library display name → repo id. Built lazily from
     /// `listLibraries()` so a path like `/<library-name>/sub/path` can be
@@ -70,19 +72,22 @@ public actor SeafileAPIClient {
     private var libraryIdByName: [String: String] = [:]
     private var lastLibraryListAt: Date = .distantPast
 
-    public init(credentials: SeafileCredentials) {
+    /// `trust` pins the server's certificate when the account allows a
+    /// self-signed one. Without it such an account trusts the first
+    /// certificate this client sees, and remembers it for no longer.
+    public init(credentials: SeafileCredentials, trust: SelfSignedTrust? = nil) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        if credentials.allowSelfSignedCertificate,
-           let host = Self.host(from: credentials.serverURL) {
-            self.session = URLSession(
-                configuration: config,
-                delegate: SeafileTrustingDelegate(host: host),
-                delegateQueue: nil
-            )
-        } else {
-            self.session = URLSession(configuration: config)
+        var trust = trust
+        if trust == nil, credentials.allowSelfSignedCertificate, let host = Self.host(from: credentials.serverURL) {
+            trust = SelfSignedTrust(host: host, pin: nil)
         }
+        self.trust = trust
+        self.session = URLSession.trusting(trust, configuration: URLSessionConfiguration.fileTransfer())
+    }
+
+    /// Names a refused certificate change in a request's failure.
+    private func checked<T>(_ body: () async throws -> T) async throws -> T {
+        try await withCertificateCheck(trust, body)
     }
 
     private static func host(from urlString: String) -> String? {
@@ -126,7 +131,8 @@ public actor SeafileAPIClient {
         username: String,
         password: String,
         otp: String?,
-        allowSelfSignedCertificate: Bool
+        allowSelfSignedCertificate: Bool,
+        trust: SelfSignedTrust? = nil
     ) async throws -> SeafileCredentials {
         let normalizedServer = normalizeServerURL(serverURL)
         guard let url = URL(string: "\(normalizedServer)/api2/auth-token/") else {
@@ -145,18 +151,14 @@ public actor SeafileAPIClient {
         // Match the live session's trust behaviour for the auth call too,
         // otherwise a self-hosted server with a self-signed certificate would
         // fail the very first request before the user ever sees the file
-        // listing. Restricted to the entered host so we don't grant trust
-        // beyond what the user explicitly authorised.
-        let authSession: URLSession
-        if allowSelfSignedCertificate, let host = URL(string: normalizedServer)?.host {
-            authSession = URLSession(
-                configuration: .default,
-                delegate: SeafileTrustingDelegate(host: host),
-                delegateQueue: nil
-            )
-        } else {
-            authSession = URLSession.shared
+        // listing. Restricted to the entered host and its pinned certificate.
+        var trust = trust
+        if trust == nil, allowSelfSignedCertificate, let host = URL(string: normalizedServer)?.host {
+            trust = SelfSignedTrust(host: host, pin: nil)
         }
+        let authSession: URLSession = trust.map {
+            URLSession(configuration: .default, delegate: SelfSignedTrustDelegate(trust: $0), delegateQueue: nil)
+        } ?? URLSession.shared
 
         let (data, response) = try await authSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {
@@ -201,7 +203,7 @@ public actor SeafileAPIClient {
             let total: Int64?
         }
         let request = try authenticatedRequest(path: "/api2/account/info/")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             return nil
         }
@@ -215,7 +217,7 @@ public actor SeafileAPIClient {
     /// Drop trailing slash + protocol-default any missing scheme so the
     /// rest of the file can concatenate paths without worrying about edge
     /// cases. `example.com` becomes `https://example.com`.
-    private static func normalizeServerURL(_ raw: String) -> String {
+    static func normalizeServerURL(_ raw: String) -> String {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasSuffix("/") { s.removeLast() }
         if !s.lowercased().hasPrefix("http://") && !s.lowercased().hasPrefix("https://") {
@@ -261,7 +263,7 @@ public actor SeafileAPIClient {
     private func fetchLibraries(forceCacheUpdate: Bool) async throws -> [SeafileLibrary] {
         var request = try authenticatedRequest(path: "/api2/repos/")
         request.httpMethod = "GET"
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0)
@@ -349,7 +351,7 @@ public actor SeafileAPIClient {
         let encodedPath = Self.queryEncoded(innerPath)
         var request = try authenticatedRequest(path: "/api2/repos/\(repoId)/dir/?p=\(encodedPath)")
         request.httpMethod = "GET"
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: data)
@@ -382,7 +384,7 @@ public actor SeafileAPIClient {
         // Step 1: ask Seafile for a short-lived signed download URL.
         var linkRequest = try authenticatedRequest(path: "/api2/repos/\(resolved.repoId)/file/?p=\(encodedInner)")
         linkRequest.httpMethod = "GET"
-        let (linkData, linkResponse) = try await session.data(for: linkRequest)
+        let (linkData, linkResponse) = try await checked { try await session.data(for: linkRequest) }
         guard let http = linkResponse as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = linkResponse as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: linkData)
@@ -396,7 +398,7 @@ public actor SeafileAPIClient {
         // Step 2: stream the bytes to disk via the shared progress-reporting
         // delegate so the transfer footer updates as the file arrives.
         let getRequest = URLRequest(url: downloadURL)
-        let (tempURL, response) = try await session.downloadReportingProgress(for: getRequest, onBytes: onBytes)
+        let (tempURL, response) = try await checked { try await session.downloadReportingProgress(for: getRequest, onBytes: onBytes) }
         guard let http2 = response as? HTTPURLResponse, (200...299).contains(http2.statusCode) else {
             let http2 = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http2?.statusCode ?? 0)
@@ -415,7 +417,7 @@ public actor SeafileAPIClient {
         // Step 1: get a one-shot upload URL.
         var linkRequest = try authenticatedRequest(path: "/api2/repos/\(resolved.repoId)/upload-link/?p=\(parentEncoded)")
         linkRequest.httpMethod = "GET"
-        let (linkData, linkResponse) = try await session.data(for: linkRequest)
+        let (linkData, linkResponse) = try await checked { try await session.data(for: linkRequest) }
         guard let http = linkResponse as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = linkResponse as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: linkData)
@@ -458,7 +460,7 @@ public actor SeafileAPIClient {
         uploadRequest.setValue("Token \(credentials.token)", forHTTPHeaderField: "Authorization")
         uploadRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-        let (respData, response) = try await session.uploadReportingProgress(for: uploadRequest, body: body, onBytes: onBytes)
+        let (respData, response) = try await checked { try await session.uploadReportingProgress(for: uploadRequest, body: body, onBytes: onBytes) }
         guard let http2 = response as? HTTPURLResponse, (200...299).contains(http2.statusCode) else {
             let http2 = response as? HTTPURLResponse
             seafileLog.error("[Seafile] Upload failed: HTTP \(http2?.statusCode ?? 0): \(String(data: respData, encoding: .utf8)?.prefix(500) ?? "")")
@@ -480,7 +482,7 @@ public actor SeafileAPIClient {
             : "/api2/repos/\(resolved.repoId)/file/?p=\(encodedInner)"
         var request = try authenticatedRequest(path: endpoint)
         request.httpMethod = "DELETE"
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: data)
@@ -496,7 +498,7 @@ public actor SeafileAPIClient {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = "operation=mkdir".data(using: .utf8)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: data)
@@ -516,7 +518,7 @@ public actor SeafileAPIClient {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(Self.renameBody(newName: newName).utf8)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: data)
@@ -535,7 +537,7 @@ public actor SeafileAPIClient {
         // file endpoint first since uploads/downloads are file-only paths.
         var request = try authenticatedRequest(path: "/api2/repos/\(resolved.repoId)/file/detail/?p=\(encodedInner)")
         request.httpMethod = "GET"
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
             struct FileDetail: Decodable {
                 let id: String
@@ -612,7 +614,7 @@ public actor SeafileAPIClient {
         // like a fault.
         request.setValue("image/*, application/json;q=0.5", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -740,7 +742,7 @@ public actor SeafileAPIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(payload)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -851,7 +853,7 @@ public actor SeafileAPIClient {
         var request = try authenticatedRequest(path: "/api/v2.1/share-links/?\(query)")
         request.httpMethod = "GET"
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -874,7 +876,7 @@ public actor SeafileAPIClient {
         var request = try authenticatedRequest(path: "/api/v2.1/share-links/\(Self.queryEncoded(token))/")
         request.httpMethod = "DELETE"
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await checked { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -948,35 +950,6 @@ public actor SeafileAPIClient {
         fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
         return fmt.date(from: raw)
-    }
-
-    // MARK: - Self-signed cert support
-
-    /// Trusts the certificate presented by the configured Seafile host even
-    /// when it doesn't chain to a system-trusted CA. Used only when the user
-    /// opts in via the "Allow self-signed certificate" checkbox. Scope is
-    /// restricted to the exact host so other connections still go through
-    /// the system trust store.
-    final class SeafileTrustingDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionDownloadDelegate, @unchecked Sendable {
-        let host: String
-        init(host: String) { self.host = host }
-
-        func urlSession(
-            _ session: URLSession,
-            didReceive challenge: URLAuthenticationChallenge,
-            completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-        ) {
-            guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-                  challenge.protectionSpace.host == host,
-                  let trust = challenge.protectionSpace.serverTrust
-            else {
-                completionHandler(.performDefaultHandling, nil)
-                return
-            }
-            completionHandler(.useCredential, URLCredential(trust: trust))
-        }
-
-        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
     }
 
     // MARK: - Errors

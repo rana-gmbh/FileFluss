@@ -138,6 +138,9 @@ public partial class App : Application
             return Task.CompletedTask;
         });
 
+        // A web sign-in's browser folder that a crash or a quick exit left behind.
+        _ = Task.Run(Views.Accounts.WebSignInWindow.RemoveLeftoverProfiles);
+
         if (services.Settings.CacheAutoManage)
         {
             _ = Step("cache maintenance", () => CacheManager.RunAutoMaintenanceAsync(services.Settings.CacheAutoDeleteDays, services.Settings.CacheMaxSizeMB));
@@ -194,6 +197,9 @@ public partial class App : Application
 
         // Tags are written shortly after they change too.
         ExitStep("tags", () => Services?.Tags.Flush());
+
+        // Web sign-in browser folders; one still in use goes at the next start.
+        ExitStep("web sign-in folders", Views.Accounts.WebSignInWindow.RemoveLeftoverProfiles);
 
         // A launch from now on waits for this process to finish instead of handing over to it.
         ExitStep("stop listening", SingleInstance.StopListening);

@@ -34,7 +34,8 @@ public final class QNAPProvider: CloudProvider, @unchecked Sendable {
         username: String,
         password: String,
         securityCode: String? = nil,
-        allowSelfSignedCertificate: Bool
+        allowSelfSignedCertificate: Bool,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
     ) async throws {
         // Tokens this account already has carry over to an edit of the same
         // NAS and user, so changing a setting doesn't demand a fresh code.
@@ -47,14 +48,22 @@ public final class QNAPProvider: CloudProvider, @unchecked Sendable {
             return existing
         }
 
-        let client = try await QNAPAPIClient.authenticatedClient(
-            serverURL: serverURL,
-            username: username,
-            password: password,
-            securityCode: securityCode,
-            allowSelfSignedCertificate: allowSelfSignedCertificate,
-            previous: previous
-        )
+        let client = try await CertificatePins.connect(
+            credentialKey: keychainKey,
+            host: QNAPAPIClient.host(from: QNAPAPIClient.normalizeServerURL(serverURL)),
+            allowSelfSigned: allowSelfSignedCertificate,
+            confirmChange: confirmCertificateChange
+        ) { trust in
+            try await QNAPAPIClient.authenticatedClient(
+                serverURL: serverURL,
+                username: username,
+                password: password,
+                securityCode: securityCode,
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                trust: trust,
+                previous: previous
+            )
+        }
         let credentials = await client.credentials
         // Keep the client that logged in: it holds the session, and the next
         // login can't repeat a 2-step code.
@@ -70,6 +79,7 @@ public final class QNAPProvider: CloudProvider, @unchecked Sendable {
     public func disconnect() async throws {
         if let apiClient { await apiClient.logout() }
         apiClient = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -227,7 +237,11 @@ public final class QNAPProvider: CloudProvider, @unchecked Sendable {
 
     private func restoreCredentials() {
         if let creds = KeychainService.load(key: keychainKey, as: QNAPCredentials.self) {
-            apiClient = QNAPAPIClient(credentials: creds)
+            apiClient = QNAPAPIClient(credentials: creds, trust: CertificatePins.trust(
+                credentialKey: keychainKey,
+                host: QNAPAPIClient.host(from: creds.serverURL),
+                allowSelfSigned: creds.allowSelfSignedCertificate
+            ))
         }
     }
 }

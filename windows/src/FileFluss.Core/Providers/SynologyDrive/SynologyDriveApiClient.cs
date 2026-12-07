@@ -60,12 +60,15 @@ internal sealed class SynologyDriveApiClient
     /// <see cref="Credentials"/>; a login without an OTP presents a stored one instead. Without
     /// it every later login — the first listing after Connect, a restart, an expired SID —
     /// went out without a code, and DSM refused 2-factor accounts with 403 (macOS #66).</para>
+    ///
+    /// <para>The fields go in a form POST, as QNAP's do: in the URL the password would end up in
+    /// DSM's and any reverse proxy's access logs.</para>
     /// </summary>
     public async Task<int?> TryLoginAsync(string? otp, CancellationToken cancellationToken)
     {
         var credentials = Credentials;
         var code = NormalizeOtp(otp);
-        var query = new List<(string, string)>
+        var fields = new List<(string, string)>
         {
             ("api", "SYNO.API.Auth"),
             ("version", "6"),
@@ -77,19 +80,21 @@ internal sealed class SynologyDriveApiClient
         };
         if (code.Length > 0)
         {
-            query.Add(("otp_code", code));
+            fields.Add(("otp_code", code));
             // Ask DSM for a device token so later logins can skip the OTP.
-            query.Add(("enable_device_token", "yes"));
-            query.Add(("device_name", DeviceName));
+            fields.Add(("enable_device_token", "yes"));
+            fields.Add(("device_name", DeviceName));
         }
         else if (!string.IsNullOrEmpty(credentials.DeviceId))
         {
             // Re-login without an OTP (a restart, an expired SID): present the stored token.
-            query.Add(("device_name", DeviceName));
-            query.Add(("device_id", credentials.DeviceId));
+            fields.Add(("device_name", DeviceName));
+            fields.Add(("device_id", credentials.DeviceId));
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUri("/webapi/auth.cgi", query));
+        var content = new StringContent(EncodeQuery(fields), Encoding.UTF8);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+        using var request = new HttpRequestMessage(HttpMethod.Post, BuildUri("/webapi/auth.cgi", [])) { Content = content };
         using var response = await _http.SendApiAsync(request, cancellationToken).ConfigureAwait(false);
         EnsureHttpSuccess(response);
         var envelope = await response.ReadJsonAsync<SynologyEnvelope<SynologyAuthData>>(cancellationToken).ConfigureAwait(false);
@@ -774,7 +779,8 @@ internal sealed class SynologyDriveApiClient
             throw CloudProviderException.InvalidResponse();
         }
 
-        return new Uri(server.GetLeftPart(UriPartial.Authority) + path + "?" + EncodeQuery(query));
+        var encoded = EncodeQuery(query);
+        return new Uri(server.GetLeftPart(UriPartial.Authority) + path + (encoded.Length > 0 ? "?" + encoded : string.Empty));
     }
 
     /// <summary>

@@ -459,7 +459,8 @@ final class SyncViewModel {
                 password: password,
                 remotePath: resolvedRemotePath,
                 useTLS: useTLS,
-                allowInvalidCertificate: allowInvalidCertificate
+                allowInvalidCertificate: allowInvalidCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             var connectedAccount = account
             let userName = try? await provider.userDisplayName()
@@ -539,7 +540,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 otp: otp,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
 
             var connectedAccount = account
@@ -865,7 +867,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 securityCode: securityCode,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finishAddingNASAccount(account, provider: provider)
         } catch {
@@ -891,7 +894,8 @@ final class SyncViewModel {
                 serverURL: serverURL,
                 username: username,
                 password: password,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finishAddingNASAccount(account, provider: provider)
         } catch {
@@ -937,7 +941,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 otp: otp,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             var connectedAccount = account
             let userName = try? await provider.userDisplayName()
@@ -1520,7 +1525,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 otp: otp,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
@@ -1548,7 +1554,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 otp: otp,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
@@ -1565,7 +1572,8 @@ final class SyncViewModel {
                 username: username,
                 password: password,
                 securityCode: securityCode,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
@@ -1581,7 +1589,8 @@ final class SyncViewModel {
                 serverURL: serverURL,
                 username: username,
                 password: password,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
+                allowSelfSignedCertificate: allowSelfSignedCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await finalizeUpdate(accountId: accountId, provider: provider)
         } catch {
@@ -1819,6 +1828,22 @@ final class SyncViewModel {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
+    /// Asks before FileFluss trusts a server certificate other than the one
+    /// pinned for a self-hosted account ("Allow self-signed certificate").
+    /// The Windows app asks the same.
+    static func confirmCertificateChange(_ change: CertificateChange) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = L10n.text("Certificate changed")
+        alert.informativeText = L10n.format(
+            "The certificate of %@ has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new certificate?",
+            change.host, change.previous, change.presented
+        )
+        alert.alertStyle = .critical
+        alert.addButton(withTitle: L10n.text("Connect"))
+        alert.addButton(withTitle: L10n.text("Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     func updateSFTPAccount(
         accountId: UUID,
         host: String,
@@ -1885,7 +1910,8 @@ final class SyncViewModel {
                 password: password,
                 remotePath: resolvedRemote,
                 useTLS: useTLS,
-                allowInvalidCertificate: allowInvalidCertificate
+                allowInvalidCertificate: allowInvalidCertificate,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
             )
             await syncEngine.registerProvider(for: accountId, provider: provider)
             if let idx = accounts.firstIndex(where: { $0.id == accountId }) {

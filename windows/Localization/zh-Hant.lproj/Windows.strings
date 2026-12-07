@@ -113,9 +113,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@無法移到資源回收筒，因為其所在的磁碟機沒有資源回收筒。要永久刪除嗎？此操作無法復原。";
 "\"%@\" can't be moved." = "無法移動「%@」。";
 "An item named “%@” already exists at the destination." = "目的地已有名為「%@」的項目。";
-"The items need %@, but only %@ is available at the destination." = "這些項目需要 %@，但目的地只有 %@ 可用空間。";
-"Copy Anyway" = "仍要複製";
-"Move Anyway" = "仍要移動";
 "Replace or Skip" = "取代或略過";
 "Source" = "來源";
 "Destination" = "目的地";
@@ -386,11 +383,6 @@
 "Wrong passphrase for the private key." = "私密金鑰的複雜密碼錯誤。";
 "Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`)." = "私密金鑰的格式不受支援。請將其轉換為 OpenSSH 格式（例如使用 `puttygen key.ppk -O private-openssh -o id_rsa`）。";
 "This SFTP operation is not supported by the bundled SSH library." = "內建的 SSH 程式庫不支援此 SFTP 操作。";
-
-/* Self-signed certificates (trust on first use) */
-"Certificate changed" = "憑證已變更";
-"Certificate verification failed — the server's certificate changed. If you expected this, edit the account and connect again to accept the new certificate." = "憑證驗證失敗——伺服器的憑證已變更。如果這在你的預期之中，請編輯帳戶並重新連線以接受新憑證。";
-"The certificate of %@ has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new certificate?" = "自上次連線以來，%@ 的憑證已變更。伺服器換了新憑證時會發生這種情況——也可能是有人在攔截連線。\n\n先前：%@\n現在：%@\n\n要信任新憑證嗎？";
 
 /* Seafile */
 "Cannot delete a Seafile library from FileFluss. Use the Seafile web UI." = "無法在 FileFluss 中刪除 Seafile 資料庫。請使用 Seafile 網頁介面。";
