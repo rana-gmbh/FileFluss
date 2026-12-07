@@ -465,19 +465,13 @@ public partial class SidebarView : UserControl
 
         if (drive.IsIndexed)
         {
-            menu.Items.Add(Danger(ContextMenus.Item(L("Remove Offline Index"), Glyphs.Delete, null, () =>
-            {
-                search.Safe(() => search.Drives.RemoveOfflineIndex(driveId));
-                LeaveOfflineDrive(driveId);
-            })));
+            menu.Items.Add(Danger(ContextMenus.Item(L("Remove Offline Index"), Glyphs.Delete, null,
+                () => ChangeDriveIndexAsync(driveId, () => search.Drives.RemoveOfflineIndex(driveId)).Forget("Remove Offline Index"))));
         }
         else if (!isOnline)
         {
-            menu.Items.Add(Danger(ContextMenus.Item(L("Forget Drive"), Glyphs.Delete, null, () =>
-            {
-                search.Safe(() => search.Drives.Forget(driveId));
-                LeaveOfflineDrive(driveId);
-            })));
+            menu.Items.Add(Danger(ContextMenus.Item(L("Forget Drive"), Glyphs.Delete, null,
+                () => ChangeDriveIndexAsync(driveId, () => search.Drives.Forget(driveId)).Forget("Forget Drive"))));
         }
     }
 
@@ -518,22 +512,38 @@ public partial class SidebarView : UserControl
             : ContextMenus.Item(L("Cancel Indexing"), Glyphs.Cancel, null, () => search.Indexing.Cancel(sourceId)));
         if (indexed)
         {
-            menu.Items.Add(Danger(ContextMenus.Item(L("Remove Offline Index"), Glyphs.Delete, null, () =>
-            {
-                search.Safe(() =>
-                {
-                    search.Index.DropCloudAccount(account.Id);
-                    search.Index.DropSource(sourceId);
-                });
-                if (account.IsOfflineMode)
-                {
-                    Main.Services.Accounts.SetOfflineMode(account.Id, false);
-                }
-
-                Main.LeftSidebar.Rebuild();
-                Main.RightSidebar.Rebuild();
-            })));
+            menu.Items.Add(Danger(ContextMenus.Item(L("Remove Offline Index"), Glyphs.Delete, null,
+                () => RemoveAccountIndexAsync(account, sourceId).Forget("Remove Offline Index"))));
         }
+    }
+
+    /// <summary>
+    /// Drops or forgets a drive's index off the UI thread — deleting its rows can take seconds,
+    /// and waits behind any index write already running — then leaves it in the panels.
+    /// </summary>
+    private async Task ChangeDriveIndexAsync(string driveId, Action write)
+    {
+        var search = Main.Services.Search;
+        await Task.Run(() => search.Safe(write));
+        LeaveOfflineDrive(driveId);
+    }
+
+    /// <summary>"Remove Offline Index" for an account: the rows go off the UI thread, then the account goes back online.</summary>
+    private async Task RemoveAccountIndexAsync(CloudAccount account, string sourceId)
+    {
+        var search = Main.Services.Search;
+        await Task.Run(() => search.Safe(() =>
+        {
+            search.Index.DropCloudAccount(account.Id);
+            search.Index.DropSource(sourceId);
+        }));
+        if (account.IsOfflineMode)
+        {
+            Main.Services.Accounts.SetOfflineMode(account.Id, false);
+        }
+
+        Main.LeftSidebar.Rebuild();
+        Main.RightSidebar.Rebuild();
     }
 
     /// <summary>A panel showing a drive whose offline index just went has nothing left to show.</summary>

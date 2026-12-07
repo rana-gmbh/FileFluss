@@ -502,7 +502,10 @@ internal sealed class DrimeApiClient
 
     private async Task<DrimeEntry> SimpleUploadAsync(string localPath, string name, long parentId, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
-        HttpContent Body()
+        // The body goes out again after a 401; its bytes count once.
+        var progress = new WebDav.HighWaterProgress(onBytes);
+
+        HttpContent Body(ByteProgress? report)
         {
             // Plain multipart rather than MultipartFormDataContent, which would rewrite the
             // file name as RFC 2047/5987 for anything non-ASCII — Drime (PHP) reads only the
@@ -528,7 +531,7 @@ internal sealed class DrimeApiClient
 
             // Just the leaf: a longer relativePath makes Drime build folders from it.
             Field("relativePath", name);
-            var file = ProgressStreamContent.FromFile(localPath, onBytes, MimeType(name));
+            var file = ProgressStreamContent.FromFile(localPath, report, MimeType(name));
             file.Headers.TryAddWithoutValidation("Content-Disposition", $"form-data; name=\"file\"; filename=\"{name.Replace("\"", "%22", StringComparison.Ordinal)}\"");
             form.Add(file);
             return form;
@@ -539,7 +542,7 @@ internal sealed class DrimeApiClient
             var credentials = forceRefresh
                 ? await ForceRefreshAsync(cancellationToken).ConfigureAwait(false)
                 : await RefreshIfNeededAsync(cancellationToken).ConfigureAwait(false);
-            using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl + "/uploads") { Content = Body() };
+            using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl + "/uploads") { Content = Body(progress.NextAttempt()) };
             request.Headers.Authorization = CloudHttp.Bearer(credentials.AccessToken);
             request.Headers.Accept.ParseAdd("application/json");
             using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);

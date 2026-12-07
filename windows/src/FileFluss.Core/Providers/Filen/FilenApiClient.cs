@@ -738,8 +738,12 @@ internal sealed class FilenChunkStream : Stream
         set => throw new NotSupportedException();
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
-        => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+    /// <summary>
+    /// Asynchronous only: every chunk is a network fetch, and blocking a thread on it (a
+    /// thread-pool thread, or worse the UI thread) is what a synchronous caller would do. A
+    /// future one fails loudly here instead of quietly stalling.
+    /// </summary>
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {

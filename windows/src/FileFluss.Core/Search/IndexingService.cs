@@ -429,17 +429,18 @@ public sealed class IndexingService
             SupportLogger.Shared.Log($"Indexing {job.DisplayName} failed to write: {failure}", LogCategory, LogLevel.Error);
         }
 
-        var bytes = stored is not null ? _index.GetSource(sourceId)?.TotalBytes ?? 0 : 0;
-        Finish(job, processed, cancelled, failure is null ? null : Localization.L("Could not save the index: {0}", failure), stored, () =>
+        // Nothing was stored, so nothing is claimed: the drive keeps whatever it said
+        // before. "Indexed N files" after a failed write is what sent a user looking for a
+        // database that had never been written. The count is what the index holds.
+        // Recorded here, on the walk's thread, before the job is posted as finished: saving
+        // the drive list is an index write, and the UI thread mustn't wait on it.
+        if (stored is { } count && _drives is not null)
         {
-            // Nothing was stored, so nothing is claimed: the drive keeps whatever it said
-            // before. "Indexed N files" after a failed write is what sent a user looking for a
-            // database that had never been written. The count is what the index holds.
-            if (stored is { } count && _drives is not null)
-            {
-                _drives.RecordIndexed(sourceId, DateTimeOffset.Now, count, bytes);
-            }
-        });
+            var bytes = _index.GetSource(sourceId)?.TotalBytes ?? 0;
+            _drives.RecordIndexed(sourceId, DateTimeOffset.Now, count, bytes);
+        }
+
+        Finish(job, processed, cancelled, failure is null ? null : Localization.L("Could not save the index: {0}", failure), stored);
     }
 
     // MARK: - Cloud walk
@@ -534,7 +535,7 @@ public sealed class IndexingService
         Finish(job, processed, cancelled, null, stored);
     }
 
-    private void Finish(IndexingJob job, int processed, bool cancelled, string? error, int? stored, Action? beforeEvent = null)
+    private void Finish(IndexingJob job, int processed, bool cancelled, string? error, int? stored)
         => _ui.Post(() =>
         {
             if (job.IsComplete)
@@ -544,7 +545,6 @@ public sealed class IndexingService
 
             try
             {
-                beforeEvent?.Invoke();
                 job.Finish(processed, cancelled, error, stored);
                 IndexingFinished?.Invoke(this, new IndexingFinishedEventArgs(job));
             }

@@ -55,4 +55,53 @@ public sealed class WebDavMetadataCacheTests
         cache.Store("/f", [File("a.txt")], beforeClear);
         Assert.Null(cache.Children("/f"));
     }
+
+    [Fact]
+    public void ExpiredListingsAreDroppedEvenIfNobodyLooksThemUpAgain()
+    {
+        var clock = new ManualClock();
+        var cache = new WebDavMetadataCache(StringComparer.Ordinal, TimeSpan.FromSeconds(10), clock);
+
+        // Browsing a tree once: a thousand folders, never asked about again.
+        for (var i = 0; i < 1_000; i++)
+        {
+            cache.Store($"/tree/{i}", [File("a.txt")], cache.Generation);
+        }
+
+        Assert.Equal(1_000, cache.Count);
+
+        // Once they have all expired, the next listing stored sweeps them out.
+        clock.Advance(TimeSpan.FromSeconds(11));
+        cache.Store("/other", [File("b.txt")], cache.Generation);
+
+        Assert.Equal(1, cache.Count);
+        Assert.NotNull(cache.Children("/other"));
+    }
+
+    [Fact]
+    public void FreshListingsSurviveTheSweep()
+    {
+        var clock = new ManualClock();
+        var cache = new WebDavMetadataCache(StringComparer.Ordinal, TimeSpan.FromSeconds(10), clock);
+
+        cache.Store("/old", [File("a.txt")], cache.Generation);
+        clock.Advance(TimeSpan.FromSeconds(8));
+        cache.Store("/recent", [File("a.txt")], cache.Generation);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        cache.Store("/new", [File("a.txt")], cache.Generation);
+
+        Assert.Equal(2, cache.Count);
+        Assert.Null(cache.Children("/old"));
+        Assert.NotNull(cache.Children("/recent"));
+        Assert.NotNull(cache.Children("/new"));
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
 }

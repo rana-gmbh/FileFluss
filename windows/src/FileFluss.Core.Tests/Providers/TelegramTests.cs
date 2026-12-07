@@ -270,6 +270,33 @@ public sealed class TelegramIndexTests
     }
 
     [Fact]
+    public void ListingEveryFolderOfABigChatStaysLinear()
+    {
+        // 1,000 folders of 20 files each, listed folder by folder as a walk does.
+        var messages = new List<TelegramMediaFile>();
+        for (var folder = 0; folder < 1_000; folder++)
+        {
+            messages.AddRange(Enumerable.Range(0, 20).Select(file => File(folder * 20 + file, caption: $"/d{folder:D4}/f{19 - file:D2}.txt")));
+        }
+
+        var index = new TelegramChatIndex(messages);
+
+        var (top, rootFiles) = index.Children("/");
+        Assert.Equal(1_000, top.Count);
+        Assert.Equal("d0000", top[0]);
+        Assert.Empty(rootFiles);
+        for (var folder = 0; folder < 1_000; folder++)
+        {
+            var (subfolders, files) = index.Children($"/d{folder:D4}");
+            Assert.Empty(subfolders);
+            Assert.Equal(20, files.Count);
+            Assert.Equal("f00.txt", files[0].Name);
+        }
+
+        Assert.Empty(index.Children("/missing").Files);
+    }
+
+    [Fact]
     public void SameNamesGetTheMessageIdAppended()
     {
         var index = new TelegramChatIndex([File(5, name: "IMG.jpg"), File(9, name: "IMG.jpg")]);

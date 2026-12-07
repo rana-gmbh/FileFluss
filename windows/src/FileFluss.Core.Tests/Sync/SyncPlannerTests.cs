@@ -322,6 +322,30 @@ public class SyncPlannerTests
     }
 
     [Fact]
+    public void ManyCollisionsEachGetTheirOwnNumber()
+    {
+        // The names a collision picks (and those under a renamed folder) stay taken for every
+        // later collision of the run.
+        SyncEntry[] source =
+        [
+            File("README.md", 1), File("Readme.md", 2), File("readme.md", 3), File("rEADME.md", 4),
+            Folder("Docs"), File("Docs/a.txt", 5), Folder("docs"), File("docs/a.txt", 6), File("docs/A.txt", 7),
+        ];
+
+        var plan = Plan(source, [], SyncMode.Mirror, sourceIsCloud: true, destinationIsCloud: false, ignoreCase: true);
+
+        Assert.Equal(
+            new[] { "Docs", "Docs/a.txt", "docs (2)", "docs (2)/A.txt", "docs (2)/a (2).txt", "README.md", "Readme (2).md", "rEADME (3).md", "readme (4).md" }
+                .Order(StringComparer.Ordinal),
+            plan.Operations.Select(o => o.DestinationRelativePath).Order(StringComparer.Ordinal));
+
+        var many = Enumerable.Range(0, 2_000).Select(i => File(i % 2 == 0 ? $"F{i / 2}.txt" : $"f{i / 2}.txt", i)).ToArray();
+        var big = Plan(many, [], SyncMode.Mirror, sourceIsCloud: true, destinationIsCloud: false, ignoreCase: true);
+        Assert.Equal(1_000, big.Operations.Count(o => o.IsCollisionRename));
+        Assert.Equal(2_000, big.Operations.Select(o => o.DestinationRelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
     public void CaseVariantsOntoACaseSensitiveCloudKeepTheirNames()
     {
         var plan = Plan([File("README.md", 5), File("Readme.md", 6)], [], SyncMode.Mirror, sourceIsCloud: true, destinationIsCloud: true, ignoreCase: false);

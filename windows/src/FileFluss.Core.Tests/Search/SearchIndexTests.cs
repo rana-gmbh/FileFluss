@@ -252,23 +252,6 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Empty(Index.SearchIndexed("photo", ["vol:2"]));
     }
 
-    [Fact]
-    public void BulkReadsEscapeWildcardsInTheRoot()
-    {
-        Index.ReplaceFiles("vol:1", "drive-external", "Disk",
-        [
-            new IndexedFile("vol:1", "/a_b", "/", "a_b", true, 0, Stamp),
-            new IndexedFile("vol:1", "/a_b/x.txt", "/a_b", "x.txt", false, 1, Stamp),
-            new IndexedFile("vol:1", "/aXb", "/", "aXb", true, 0, Stamp),
-            new IndexedFile("vol:1", "/aXb/y.txt", "/aXb", "y.txt", false, 1, Stamp),
-        ]);
-        Index.UpsertItems([CloudItem("/100%", isDirectory: true), CloudItem("/100%/z.txt"), CloudItem("/1000/w.txt")], _account);
-
-        Assert.Equal(["/a_b", "/a_b/x.txt"], Index.IndexedFilesUnder("vol:1", "/a_b").Select(f => f.Path));
-        Assert.Equal(4, Index.IndexedFilesUnder("vol:1", "/").Count);
-        Assert.Equal(["/100%", "/100%/z.txt"], Index.CloudFilesUnder(_account, "/100%").Select(f => f.Path));
-    }
-
     // MARK: - Maintenance
 
     [Fact]

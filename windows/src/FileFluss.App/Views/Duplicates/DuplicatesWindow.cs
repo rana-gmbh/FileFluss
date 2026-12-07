@@ -623,7 +623,11 @@ public sealed class DuplicatesWindow : Window
         return DuplicateDetector.Visible(_groups, minimum, _showLikely.IsChecked == true, order);
     }
 
-    private void UpdateList()
+    /// <param name="keepScroll">
+    /// The same list with a row more or less (a copy being deleted, then gone): stay where the
+    /// user was instead of jumping back to the first group.
+    /// </param>
+    private void UpdateList(bool keepScroll = false)
     {
         if (_result is null || _scan is not null)
         {
@@ -648,8 +652,10 @@ public sealed class DuplicatesWindow : Window
             }
         }
 
+        var scroll = keepScroll && ReferenceEquals(_content.Content, _results) ? ScrollPosition.Of(_list) : default;
         _list.ItemsSource = rows;
         _content.Content = _results;
+        scroll.Restore();
     }
 
     // MARK: - Rows
@@ -818,7 +824,7 @@ public sealed class DuplicatesWindow : Window
         }
 
         _deleting.Add(entry.Id);
-        UpdateList();
+        UpdateList(keepScroll: true);
         try
         {
             await Task.Run(() => DuplicateScanner.DeleteAsync(entry, provider));
@@ -840,7 +846,7 @@ public sealed class DuplicatesWindow : Window
         finally
         {
             _deleting.Remove(entry.Id);
-            UpdateList();
+            UpdateList(keepScroll: true);
         }
     }
 

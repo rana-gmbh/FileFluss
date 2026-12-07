@@ -389,8 +389,11 @@ public sealed class WordPressProviderTests : IDisposable
              });
         var provider = SignedIn("http://example.com");
 
-        await provider.UploadFileAsync(local, "/pic.png");
+        long reported = 0;
+        await provider.UploadFileAsync(local, "/pic.png", d => reported += d);
 
+        // Sent twice, counted once.
+        Assert.Equal(9, reported);
         var requests = _http.Requests.ToList();
         Assert.Equal(2, requests.Count);
         Assert.Equal(HttpMethod.Post, requests[1].Method);

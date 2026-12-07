@@ -514,10 +514,13 @@ internal sealed partial class WordPressApiClient
 
         var mimeType = MimeTypeForExtension(Path.GetExtension(fileName));
         var uri = ApiUri("/media");
+
+        // Each redirect hop sends the body again; its bytes count once.
+        var progress = new WebDav.HighWaterProgress(onBytes);
         using var response = await SendAsync(
             HttpMethod.Post,
             uri,
-            () => new MultipartFileContent(localPath, "file", fileName, mimeType, onBytes),
+            () => new MultipartFileContent(localPath, "file", fileName, mimeType, progress.NextAttempt()),
             cancellationToken,
             transfer: true).ConfigureAwait(false);
         var status = (int)response.StatusCode;

@@ -474,10 +474,14 @@ public sealed class SynologyDriveProviderTests : IDisposable
         await File.WriteAllBytesAsync(local, [1, 2, 3]);
         using var provider = Connected();
 
-        await provider.UploadFileAsync(local, "/home/a.bin");
+        long reported = 0;
+        await provider.UploadFileAsync(local, "/home/a.bin", d => reported += d);
 
         Assert.Equal(2, Calls("SYNO.FileStation.Upload", "upload").Count());
         Assert.Equal(2, _logins);
+
+        // The body went out twice; its three bytes count once.
+        Assert.Equal(3, reported);
     }
 
     [Fact]

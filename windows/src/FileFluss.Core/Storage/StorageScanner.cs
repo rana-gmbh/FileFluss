@@ -40,6 +40,13 @@ public static class StorageScanner
     /// <summary>Rebuilding the tree is O(n log n) over everything seen; throttled so the whole scan doesn't turn quadratic.</summary>
     private static readonly TimeSpan PartialInterval = TimeSpan.FromSeconds(0.75);
 
+    /// <summary>
+    /// The scan walks at least this many times as long as the last rebuild took before the next
+    /// one: once a build outgrows <see cref="PartialInterval"/>, rebuilding stays a fifth of the
+    /// time instead of following almost every folder.
+    /// </summary>
+    private const double BuildTimeFactor = 4;
+
     private const int PartialMinimumFiles = 100;
 
     /// <summary>How often the counters alone are reported.</summary>
@@ -56,7 +63,17 @@ public static class StorageScanner
         StorageScanSource source,
         Action<StorageScanUpdate>? onUpdate = null,
         CancellationToken cancellationToken = default)
-        => ScanAsync(source, onUpdate, PartialInterval, PartialMinimumFiles, cancellationToken);
+        => ScanAsync(source, onUpdate, PartialInterval, PartialMinimumFiles, BuildTimeFactor, cancellationToken);
+
+    /// <summary>
+    /// When the next partial rebuild may start: <paramref name="interval"/> after the last one
+    /// finished, or <paramref name="buildTimeFactor"/> times its duration if that is longer.
+    /// </summary>
+    internal static TimeSpan NextPartialDue(TimeSpan builtAt, TimeSpan buildDuration, TimeSpan interval, double buildTimeFactor)
+    {
+        var scaled = buildDuration * buildTimeFactor;
+        return builtAt + (scaled > interval ? scaled : interval);
+    }
 
     /// <summary>Test seam: the partial-report throttle.</summary>
     internal static async Task<StorageReport> ScanAsync(
@@ -64,6 +81,7 @@ public static class StorageScanner
         Action<StorageScanUpdate>? onUpdate,
         TimeSpan partialInterval,
         int partialMinimumFiles,
+        double buildTimeFactor,
         CancellationToken cancellationToken)
     {
         var provider = source.Provider;
@@ -77,7 +95,7 @@ public static class StorageScanner
         long bytes = 0;
         var filesAtLastPartial = 0;
         var clock = Stopwatch.StartNew();
-        var lastPartial = -partialInterval;
+        var nextPartial = TimeSpan.Zero;
         var lastCounters = TimeSpan.Zero;
         var cancelled = false;
 
@@ -142,12 +160,15 @@ public static class StorageScanner
             }
 
             var now = clock.Elapsed;
-            if (files - filesAtLastPartial >= partialMinimumFiles && now - lastPartial >= partialInterval)
+            if (files - filesAtLastPartial >= partialMinimumFiles && now >= nextPartial)
             {
                 filesAtLastPartial = files;
-                lastPartial = now;
-                lastCounters = now;
                 var partial = StorageTreeBuilder.Build(entries, source.RootPath, source.RootName, provider);
+
+                // Measured from the end of the build, scaled by how long it took.
+                var built = clock.Elapsed;
+                nextPartial = NextPartialDue(built, built - now, partialInterval, buildTimeFactor);
+                lastCounters = built;
                 onUpdate(new StorageScanUpdate(files, bytes, path, partial));
             }
             else if (now - lastCounters >= CounterInterval)

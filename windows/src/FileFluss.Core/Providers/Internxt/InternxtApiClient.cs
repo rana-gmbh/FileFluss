@@ -952,8 +952,12 @@ internal sealed class InternxtShardStream : Stream
         set => throw new NotSupportedException();
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
-        => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+    /// <summary>
+    /// Asynchronous only: every shard is a network download, and blocking a thread on it is
+    /// what a synchronous caller would do. A future one fails loudly here instead of quietly
+    /// stalling.
+    /// </summary>
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {

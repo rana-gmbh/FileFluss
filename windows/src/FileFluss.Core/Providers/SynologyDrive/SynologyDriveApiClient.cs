@@ -240,6 +240,9 @@ internal sealed class SynologyDriveApiClient
     {
         var parentPath = ParentPath(remotePath);
         var fileName = NameOf(remotePath);
+
+        // The body goes out again after a stale session (119); its bytes count once.
+        var progress = new WebDav.HighWaterProgress(onBytes);
         for (var attempt = 0; ; attempt++)
         {
             var sid = await EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
@@ -255,7 +258,7 @@ internal sealed class SynologyDriveApiClient
                     [("path", parentPath.Length == 0 ? "/" : parentPath), ("create_parents", "true"), ("overwrite", "true")],
                     fileName,
                     localPath,
-                    onBytes),
+                    progress.NextAttempt()),
             };
             using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode && CloudProviderException.SizeLimitError((int)response.StatusCode, localPath) is { } tooLarge)

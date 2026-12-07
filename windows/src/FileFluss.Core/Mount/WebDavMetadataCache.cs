@@ -19,13 +19,34 @@ namespace FileFluss.Core.Mount;
 /// answers, so the mount never shows its own changes late. Changes made elsewhere (in the
 /// cloud's web UI) appear after <see cref="Lifetime"/>.</para>
 /// </summary>
-internal sealed class WebDavMetadataCache(StringComparer nameComparer, TimeSpan lifetime)
+/// <param name="clock">The time source; a test seam, the system clock otherwise.</param>
+internal sealed class WebDavMetadataCache(StringComparer nameComparer, TimeSpan lifetime, TimeProvider? clock = null)
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Listing> _listings = new(StringComparer.Ordinal);
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>Counts invalidations; a listing fetched across one is stale before it lands.</summary>
     private long _generation;
+
+    /// <summary>
+    /// When <see cref="Store"/> next drops every expired listing. An expired one only went
+    /// when it was looked up again, so browsing a big tree once kept every folder's listing
+    /// for the life of the mount; sweeping once per lifetime keeps that to the last few seconds.
+    /// </summary>
+    private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
+
+    /// <summary>How many listings are held, expired or not; for tests.</summary>
+    internal int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _listings.Count;
+            }
+        }
+    }
 
     private sealed record Listing(Dictionary<string, CloudFileItem> Children, DateTimeOffset Fetched);
 
@@ -64,7 +85,17 @@ internal sealed class WebDavMetadataCache(StringComparer nameComparer, TimeSpan 
                 return;
             }
 
-            _listings[folder] = new Listing(map, DateTimeOffset.UtcNow);
+            var now = _clock.GetUtcNow();
+            if (now >= _nextSweep)
+            {
+                _nextSweep = now + Lifetime;
+                foreach (var key in _listings.Where(pair => IsExpired(pair.Value, now)).Select(pair => pair.Key).ToList())
+                {
+                    _listings.Remove(key);
+                }
+            }
+
+            _listings[folder] = new Listing(map, now);
         }
     }
 
@@ -141,7 +172,7 @@ internal sealed class WebDavMetadataCache(StringComparer nameComparer, TimeSpan 
             return null;
         }
 
-        if (DateTimeOffset.UtcNow - listing.Fetched > Lifetime)
+        if (IsExpired(listing, _clock.GetUtcNow()))
         {
             _listings.Remove(folder);
             return null;
@@ -149,4 +180,6 @@ internal sealed class WebDavMetadataCache(StringComparer nameComparer, TimeSpan 
 
         return listing;
     }
+
+    private bool IsExpired(Listing listing, DateTimeOffset now) => now - listing.Fetched > Lifetime;
 }

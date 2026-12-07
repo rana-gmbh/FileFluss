@@ -658,24 +658,6 @@ public sealed class SearchIndex : IDisposable
     public long CloudSizeUnder(Guid accountId, string path)
         => SizeUnder("cloud_files", "account_id", SourceIdFor(accountId), path);
 
-    /// <summary>Bulk read for Compare: every cached row at or beneath <paramref name="rootPath"/>.</summary>
-    public IReadOnlyList<CloudIndexedFile> CloudFilesUnder(Guid accountId, string rootPath)
-    {
-        var account = SourceIdFor(accountId);
-        return Read<IReadOnlyList<CloudIndexedFile>>([], connection =>
-        {
-            using var command = UnderCommand(connection, "SELECT path, name, is_directory, size, modification_date FROM cloud_files", "account_id", account, rootPath);
-            var rows = new List<CloudIndexedFile>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                rows.Add(new CloudIndexedFile(accountId, reader.GetString(0), reader.GetString(1), reader.GetInt64(2) == 1, reader.GetInt64(3), IndexDates.FromStored(reader.GetDouble(4))));
-            }
-
-            return rows;
-        });
-    }
-
     /// <summary>
     /// Per-account aggregate over the cloud cache, using the freshest <c>last_indexed</c> as
     /// its date; null when the account has no rows.
@@ -951,14 +933,6 @@ public sealed class SearchIndex : IDisposable
         });
     }
 
-    /// <summary>Bulk read for Compare: every indexed row at or beneath <paramref name="rootPath"/>.</summary>
-    public IReadOnlyList<IndexedFile> IndexedFilesUnder(string sourceId, string rootPath)
-        => Read<IReadOnlyList<IndexedFile>>([], connection =>
-        {
-            using var command = UnderCommand(connection, "SELECT path, parent_path, name, is_directory, size, modification_date FROM indexed_files", "source_id", sourceId, rootPath);
-            return ReadIndexedFiles(command, sourceId, 0);
-        });
-
     private static List<IndexedFile> ReadIndexedFiles(SqliteCommand command, string? sourceId, int sourceColumn)
     {
         var rows = new List<IndexedFile>();
@@ -976,29 +950,6 @@ public sealed class SearchIndex : IDisposable
         }
 
         return rows;
-    }
-
-    /// <summary>
-    /// A "rows at or beneath a root" query, ported as macOS writes it: the root itself plus a
-    /// <c>LIKE 'root/%'</c> with the root's own <c>%</c>, <c>_</c> and <c>\</c> escaped.
-    /// </summary>
-    private static SqliteCommand UnderCommand(SqliteConnection connection, string select, string keyColumn, string key, string rootPath)
-    {
-        SqliteCommand command;
-        if (rootPath == "/")
-        {
-            command = Command(connection, null, $"{select} WHERE {keyColumn} = $key ORDER BY path");
-        }
-        else
-        {
-            var prefix = rootPath.EndsWith('/') ? rootPath : rootPath + "/";
-            command = Command(connection, null, $"{select} WHERE {keyColumn} = $key AND (path = $root OR path LIKE $like ESCAPE '\\') ORDER BY path");
-            command.Parameters.AddWithValue("$root", rootPath);
-            command.Parameters.AddWithValue("$like", EscapeLike(prefix) + "%");
-        }
-
-        command.Parameters.AddWithValue("$key", key);
-        return command;
     }
 
     private long SizeUnder(string table, string keyColumn, string key, string path)
@@ -1021,23 +972,6 @@ public sealed class SearchIndex : IDisposable
             var value = command.ExecuteScalar();
             return value is long total ? total : 0L;
         });
-    }
-
-    /// <summary>Escapes <c>%</c>, <c>_</c> and <c>\</c> for <c>LIKE … ESCAPE '\'</c>, so path segments containing them aren't wildcards.</summary>
-    private static string EscapeLike(string value)
-    {
-        var builder = new StringBuilder(value.Length);
-        foreach (var ch in value)
-        {
-            if (ch is '\\' or '%' or '_')
-            {
-                builder.Append('\\');
-            }
-
-            builder.Append(ch);
-        }
-
-        return builder.ToString();
     }
 
     // MARK: - Sources (Settings → Index Status, the sidebar's "Indexed …" line)

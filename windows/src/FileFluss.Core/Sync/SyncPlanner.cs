@@ -204,7 +204,10 @@ public static class SyncPlanner
         var targetOf = new Dictionary<string, string>(sorted.Count, StringComparer.Ordinal);
         var targets = new HashSet<string>(sorted.Count, comparer);
         var collisions = new HashSet<string>(StringComparer.Ordinal);
-        HashSet<string>? naturalKeys = null;
+        // Every source's natural key plus every target picked so far: what a "(2)" must avoid.
+        // Built at the first collision and kept up to date after it — one set for the whole
+        // run, not a copy of both per collision.
+        HashSet<string>? taken = null;
         foreach (var entry in sorted)
         {
             var slash = entry.RelativePath.LastIndexOf('/');
@@ -214,13 +217,21 @@ public static class SyncPlanner
                 : targetOf.TryGetValue(entry.RelativePath[..slash], out var parent) ? parent : KeyOf(entry.RelativePath[..slash]);
             var leaf = sanitizeSource ? SafeLocalPath.FileName(name) : name;
             var target = parentTarget.Length == 0 ? leaf : parentTarget + "/" + leaf;
-            if (!targets.Add(target))
+            if (targets.Add(target))
             {
-                naturalKeys ??= new HashSet<string>(sorted.Select(SourceKey), comparer);
-                var taken = new HashSet<string>(naturalKeys, comparer);
-                taken.UnionWith(targets);
+                taken?.Add(target);
+            }
+            else
+            {
+                if (taken is null)
+                {
+                    taken = new HashSet<string>(sorted.Select(SourceKey), comparer);
+                    taken.UnionWith(targets);
+                }
+
                 target = UniqueName(target, taken);
                 targets.Add(target);
+                taken.Add(target);
                 collisions.Add(entry.RelativePath);
             }
 

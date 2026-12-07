@@ -13,6 +13,9 @@ namespace FileFluss.Core.Search;
 /// searchable from its index.</item>
 /// </list>
 /// Thread-safe; <see cref="Changed"/> is raised on the thread that made the change.
+/// Persisting happens outside <see cref="_gate"/>: a save waits behind any running index
+/// write, and the UI thread's reads (<see cref="Drives"/>, <see cref="IsOnline"/>) must not
+/// wait with it.
 /// </summary>
 public sealed class DriveRegistry
 {
@@ -20,6 +23,15 @@ public sealed class DriveRegistry
     private readonly string? _systemRoot;
     private readonly Lock _gate = new();
     private List<KnownDrive>? _loaded;
+
+    /// <summary>Serializes saves, so a stale snapshot never overwrites a newer one.</summary>
+    private readonly Lock _saveGate = new();
+
+    /// <summary>Bumped (under <see cref="_gate"/>) for every snapshot taken for saving.</summary>
+    private long _snapshotVersion;
+
+    /// <summary>The newest snapshot written (under <see cref="_saveGate"/>).</summary>
+    private long _savedVersion;
 
     /// <summary>Drive id → its current root, for mounted drives. Absent ⇒ offline.</summary>
     private Dictionary<string, string> _liveRoots = new(StringComparer.Ordinal);
@@ -49,7 +61,8 @@ public sealed class DriveRegistry
                 // was never indexed, so yesterday's one-off stick doesn't linger in today's sidebar.
                 if (PruneUnindexedOffline())
                 {
-                    Save();
+                    // First use only, so it is saved under the gate; every later change saves outside it.
+                    Persist(Snapshot());
                 }
             }
 
@@ -109,6 +122,7 @@ public sealed class DriveRegistry
     /// </summary>
     public void UpdateMounted(IEnumerable<DriveIdentity> mounted)
     {
+        PendingSave snapshot;
         lock (_gate)
         {
             var live = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -136,15 +150,17 @@ public sealed class DriveRegistry
 
             // Every transition can leave behind a never-indexed entry whose volume just went.
             PruneUnindexedOffline();
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Inserts or replaces a drive's persisted record.</summary>
     public void Upsert(KnownDrive drive)
     {
+        PendingSave snapshot;
         lock (_gate)
         {
             var stored = drive with { IsOnline = false, RootPath = null };
@@ -158,15 +174,17 @@ public sealed class DriveRegistry
                 Known.Add(stored);
             }
 
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Records a completed index run, with the count the index actually holds.</summary>
     public void RecordIndexed(string driveId, DateTimeOffset when, int totalFiles, long totalBytes)
     {
+        PendingSave snapshot;
         lock (_gate)
         {
             var index = Known.FindIndex(d => d.Id == driveId);
@@ -176,15 +194,17 @@ public sealed class DriveRegistry
             }
 
             Known[index] = Known[index] with { LastIndexed = when, TotalFiles = totalFiles, TotalBytes = totalBytes };
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Stops tracking a drive entirely ("Forget Drive"). The caller clears its index if it had one.</summary>
     public void Forget(string driveId)
     {
+        PendingSave snapshot;
         lock (_gate)
         {
             if (Known.RemoveAll(d => d.Id == driveId) == 0)
@@ -192,9 +212,10 @@ public sealed class DriveRegistry
                 return;
             }
 
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -205,6 +226,7 @@ public sealed class DriveRegistry
     public void RemoveOfflineIndex(string driveId)
     {
         _index.DropSource(driveId);
+        PendingSave snapshot;
         lock (_gate)
         {
             var index = Known.FindIndex(d => d.Id == driveId);
@@ -222,9 +244,10 @@ public sealed class DriveRegistry
                 Known.RemoveAt(index);
             }
 
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -234,6 +257,7 @@ public sealed class DriveRegistry
     /// </summary>
     public void ClearIndexedState()
     {
+        PendingSave snapshot;
         lock (_gate)
         {
             for (var i = 0; i < Known.Count; i++)
@@ -242,9 +266,10 @@ public sealed class DriveRegistry
             }
 
             PruneUnindexedOffline();
-            Save();
+            snapshot = Snapshot();
         }
 
+        Persist(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -257,5 +282,26 @@ public sealed class DriveRegistry
             ? drive with { IsOnline = true, RootPath = root }
             : drive with { IsOnline = false, RootPath = null };
 
-    private void Save() => _index.SaveKnownDrives(Known);
+    /// <summary>The list as it stands, numbered for <see cref="Persist"/>. Callers hold <see cref="_gate"/>.</summary>
+    private PendingSave Snapshot() => new(Known.ToList(), ++_snapshotVersion);
+
+    /// <summary>
+    /// Writes a snapshot unless a newer one is already on disk. Called after <see cref="_gate"/>
+    /// is released: two changes racing to save land in the order they were made.
+    /// </summary>
+    private void Persist(PendingSave snapshot)
+    {
+        lock (_saveGate)
+        {
+            if (snapshot.Version <= _savedVersion)
+            {
+                return;
+            }
+
+            _index.SaveKnownDrives(snapshot.Drives);
+            _savedVersion = snapshot.Version;
+        }
+    }
+
+    private readonly record struct PendingSave(List<KnownDrive> Drives, long Version);
 }

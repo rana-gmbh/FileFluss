@@ -237,6 +237,47 @@ public sealed class Cloud115Tests
     }
 
     [Fact]
+    public void ARangePastTheEndHashesWhatTheFileHasWithoutAllocatingTheRange()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"115-range-{Guid.NewGuid()}");
+        File.WriteAllText(path, "0123456789");
+        try
+        {
+            // "89": the file ends there, however far the server's range goes — even past
+            // anything an array could hold, which used to be allocated up front.
+            var tail = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData("89"u8));
+            Assert.Equal(tail, Cloud115ApiClient.Sha1OfRange(path, "8-20"));
+            Assert.Equal(tail, Cloud115ApiClient.Sha1OfRange(path, $"8-{long.MaxValue}"));
+
+            // Starting past the end: nothing to hash.
+            Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData([])), Cloud115ApiClient.Sha1OfRange(path, "50-60"));
+            Assert.Equal(CloudErrorKind.InvalidResponse, Assert.Throws<CloudProviderException>(() => Cloud115ApiClient.Sha1OfRange(path, "5-2")).Kind);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void HashingStopsWhenTheUploadIsCancelled()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"115-cancel-{Guid.NewGuid()}");
+        File.WriteAllBytes(path, new byte[64 * 1024]);
+        try
+        {
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            Assert.ThrowsAny<OperationCanceledException>(() => Cloud115ApiClient.DigestOf(path, cancelled.Token));
+            Assert.ThrowsAny<OperationCanceledException>(() => Cloud115ApiClient.Sha1OfRange(path, "0-1000", cancelled.Token));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void FormsAreEncodedAsOnMacOs()
         => Assert.Equal("a%20b=x%2By&fid%5B0%5D=%C3%B6", Cloud115ApiClient.FormEncode([("a b", "x+y"), ("fid[0]", "ö")]));
 
