@@ -150,23 +150,34 @@ internal sealed class HighWaterProgress(ByteProgress? target)
     private long _furthest;
     private long _attempt;
 
-    /// <summary>The callback for the next attempt (null when nobody listens).</summary>
-    public ByteProgress? NextAttempt()
+    /// <summary>
+    /// The callback for the next attempt (null when nobody listens). A chunked upload passes
+    /// the chunk's offset in the file as <paramref name="startingAt"/>, so a chunk sent again —
+    /// or a resume from an earlier offset the server reported — counts only what is new.
+    /// </summary>
+    public ByteProgress? NextAttempt(long startingAt = 0)
     {
         if (target is null)
         {
             return null;
         }
 
-        Interlocked.Exchange(ref _attempt, 0);
+        Interlocked.Exchange(ref _attempt, startingAt);
         return delta =>
         {
             var reached = Interlocked.Add(ref _attempt, delta);
-            var furthest = Interlocked.Read(ref _furthest);
-            if (reached > furthest && Interlocked.CompareExchange(ref _furthest, reached, furthest) == furthest)
+            long furthest;
+            do
             {
-                target(reached - furthest);
+                furthest = Interlocked.Read(ref _furthest);
+                if (reached <= furthest)
+                {
+                    return;
+                }
             }
+            while (Interlocked.CompareExchange(ref _furthest, reached, furthest) != furthest);
+
+            target(reached - furthest);
         };
     }
 }

@@ -105,6 +105,9 @@ public sealed class GoogleDrivePickerProvider : CloudProvider
     internal Func<string, CancellationToken, Task<IReadOnlyList<GoogleDrivePickedRoot>>> PickFolders { get; set; }
         = (accessToken, ct) => new GoogleDrivePickerServer().PickFoldersAsync(accessToken, ct);
 
+    /// <summary>Test seam: the wait before a resumable-upload chunk is sent again.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     /// <summary>The picked folders, in the order they were stored.</summary>
     internal IReadOnlyList<GoogleDrivePickedRoot> Roots
     {
@@ -575,7 +578,7 @@ public sealed class GoogleDrivePickerProvider : CloudProvider
 
         var modified = new DateTimeOffset(File.GetLastWriteTimeUtc(localPath));
         var created = new DateTimeOffset(File.GetCreationTimeUtc(localPath));
-        var uploader = new GoogleDriveUploader(_http, session.AccessTokenAsync, (status, _) => MapError(status, fileName), LogCategory);
+        var uploader = new GoogleDriveUploader(_http, session.AccessTokenAsync, (status, _) => MapError(status, fileName), LogCategory) { Delay = Delay };
         var uploaded = await uploader.UploadAsync(localPath, fileName, parentId, existingId, modified, created, onBytes, cancellationToken).ConfigureAwait(false);
 
         // Always stamp the source's dates so the file lists with its real date, not the upload

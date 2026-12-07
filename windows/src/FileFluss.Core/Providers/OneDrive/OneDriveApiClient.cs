@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
@@ -54,6 +55,9 @@ internal sealed class OneDriveApiClient
         _credentials = credentials;
         _persist = persist;
     }
+
+    /// <summary>The wait before an upload-session chunk is sent again; tests pass one that doesn't sleep.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
     public OneDriveCredentials Credentials
     {
@@ -484,7 +488,7 @@ internal sealed class OneDriveApiClient
     private async Task SimpleUploadAsync(string localPath, string remotePath, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
         var uri = GraphUri($"{ItemEndpoint(remotePath)}/content");
-        var progress = new RetryingProgress(onBytes);
+        var progress = new WebDav.HighWaterProgress(onBytes);
         using var response = await SendAsync(
             () => new HttpRequestMessage(HttpMethod.Put, uri)
             {
@@ -513,25 +517,121 @@ internal sealed class OneDriveApiClient
 
         // The upload URL is pre-authenticated: Graph documents that it must not get an
         // Authorization header. Each chunk is sent without the API timeout — 10 MiB on a slow
-        // line easily takes longer than a minute.
+        // line easily takes longer than a minute. A chunk that fails (a dropped connection, 429,
+        // 5xx, or a 416 for a range the session already has) is sent again from the session's
+        // own nextExpectedRanges rather than from where this loop thought it was.
+        var progress = new WebDav.HighWaterProgress(onBytes);
         long offset = 0;
         while (offset < size)
         {
-            var length = Math.Min(UploadChunkSize, size - offset);
-            using var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl)
+            var from = offset;
+            offset = await ChunkRetry.RunAsync(
+                async attempt =>
+                {
+                    if (attempt > 1)
+                    {
+                        from = await NextExpectedOffsetAsync(uploadUrl, size, remotePath, cancellationToken).ConfigureAwait(false);
+                        if (from >= size)
+                        {
+                            return size;
+                        }
+                    }
+
+                    return await SendSessionChunkAsync(uploadUrl, localPath, from, size, remotePath, progress, cancellationToken).ConfigureAwait(false);
+                },
+                Delay,
+                $"[OneDrive] Upload session chunk @{offset}",
+                Category,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>PUTs the chunk starting at <paramref name="from"/>; returns the offset to go on from (the size once complete).</summary>
+    private async Task<long> SendSessionChunkAsync(
+        Uri uploadUrl, string localPath, long from, long size, string remotePath, WebDav.HighWaterProgress progress, CancellationToken cancellationToken)
+    {
+        var length = Math.Min(UploadChunkSize, size - from);
+        using var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl)
+        {
+            Content = new ProgressStreamContent(new FileSliceStream(localPath, from, length), progress.NextAttempt(from), length),
+        };
+        request.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, from + length - 1, size);
+        using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
+        var status = (int)response.StatusCode;
+        if (status is 200 or 201)
+        {
+            // The last chunk: the answer is the new item.
+            return size;
+        }
+
+        if (response.IsSuccessStatusCode || status == 308)
+        {
+            // 202: the session says which bytes it wants next; without that, the whole chunk landed.
+            var next = await NextExpectedOffsetAsync(response, cancellationToken).ConfigureAwait(false) ?? from + length;
+            if (next <= from || next > size)
             {
-                Content = new ProgressStreamContent(new FileSliceStream(localPath, offset, length), onBytes, length),
-            };
-            request.Content.Headers.ContentRange = new ContentRangeHeaderValue(offset, offset + length - 1, size);
-            using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode && (int)response.StatusCode != 308)
-            {
-                throw CloudProviderException.SizeLimitError((int)response.StatusCode, localPath)
-                    ?? await GraphErrorAsync(response, "PUT upload session chunk", remotePath, cancellationToken).ConfigureAwait(false);
+                SupportLogger.Shared.Log($"[OneDrive] Upload session chunk @{from} accepted, but the session wants {next} next", Category, LogLevel.Error);
+                throw ChunkRetry.Transient(CloudProviderException.InvalidResponse());
             }
 
-            offset += length;
+            return next;
         }
+
+        if (status == 416)
+        {
+            // The session already has (some of) this range: ask it where to go on.
+            SupportLogger.Shared.Log($"[OneDrive] Upload session chunk @{from} → HTTP 416, asking the session where to resume", Category, LogLevel.Notice);
+            throw ChunkRetry.Transient(CloudProviderException.ServerError(status), TimeSpan.Zero);
+        }
+
+        var error = CloudProviderException.SizeLimitError(status, localPath)
+            ?? await GraphErrorAsync(response, "PUT upload session chunk", remotePath, cancellationToken).ConfigureAwait(false);
+        throw ChunkRetry.FromResponse(error, response);
+    }
+
+    /// <summary>
+    /// GETs the upload session (pre-authenticated, so no Authorization header) for the first
+    /// byte it still expects. A session that expects nothing more has everything.
+    /// </summary>
+    private async Task<long> NextExpectedOffsetAsync(Uri uploadUrl, long size, string remotePath, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uploadUrl);
+        using var response = await _http.SendApiAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await GraphErrorAsync(response, "GET upload session", remotePath, cancellationToken).ConfigureAwait(false);
+            throw ChunkRetry.FromResponse(error, response);
+        }
+
+        var next = await NextExpectedOffsetAsync(response, cancellationToken).ConfigureAwait(false) ?? size;
+        SupportLogger.Shared.Log($"[OneDrive] Upload session holds {Math.Min(next, size)} of {size} bytes", Category);
+        return next <= size ? next : throw CloudProviderException.InvalidResponse();
+    }
+
+    /// <summary>The start of the first range in <c>nextExpectedRanges</c> ("12345-" or "12345-67890"), or null when there is none.</summary>
+    private static async Task<long?> NextExpectedOffsetAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        GraphUploadStatus? status;
+        try
+        {
+            status = body.Length == 0 ? null : JsonSerializer.Deserialize<GraphUploadStatus>(body, CloudHttp.Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        var first = status?.NextExpectedRanges?.FirstOrDefault();
+        if (string.IsNullOrEmpty(first))
+        {
+            return null;
+        }
+
+        var dash = first.IndexOf('-', StringComparison.Ordinal);
+        return long.TryParse(dash < 0 ? first : first[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+            ? start
+            : throw CloudProviderException.InvalidResponse();
     }
 
     private async Task PatchFileSystemInfoAsync(string remotePath, DateTimeOffset? modified, DateTimeOffset? created, CancellationToken cancellationToken)
@@ -1024,34 +1124,4 @@ internal sealed class OneDriveApiClient
     private static string? NonEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     private static string Truncate(string text, int length) => CloudHttp.Snippet(text, length);
-
-    /// <summary>
-    /// Progress across a retried upload: the retry re-sends bytes the first attempt already
-    /// reported, so only bytes beyond the furthest point reached are passed on.
-    /// </summary>
-    private sealed class RetryingProgress(ByteProgress? onBytes)
-    {
-        private long _reported;
-        private long _attempt;
-
-        public ByteProgress? NextAttempt()
-        {
-            if (onBytes is null)
-            {
-                return null;
-            }
-
-            Interlocked.Exchange(ref _attempt, 0);
-            return delta =>
-            {
-                var sent = Interlocked.Add(ref _attempt, delta);
-                var reported = Interlocked.Read(ref _reported);
-                if (sent > reported)
-                {
-                    Interlocked.Exchange(ref _reported, sent);
-                    onBytes(sent - reported);
-                }
-            };
-        }
-    }
 }
