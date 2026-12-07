@@ -113,9 +113,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ no se puede mover a la Papelera de reciclaje porque su unidad no tiene una. ¿Eliminar permanentemente? Esta acción no se puede deshacer.";
 "\"%@\" can't be moved." = "“%@” no se puede mover.";
 "An item named “%@” already exists at the destination." = "Ya existe un elemento llamado “%@” en el destino.";
-"The items need %@, but only %@ is available at the destination." = "Los elementos necesitan %@, pero solo hay %@ disponibles en el destino.";
-"Copy Anyway" = "Copiar de todos modos";
-"Move Anyway" = "Mover de todos modos";
 "Replace or Skip" = "Reemplazar u omitir";
 "Source" = "Origen";
 "Destination" = "Destino";
@@ -373,11 +370,6 @@
 "Wrong passphrase for the private key." = "Frase de contraseña incorrecta para la clave privada.";
 "Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`)." = "La clave privada tiene un formato no compatible. Conviértela al formato OpenSSH (p. ej., con `puttygen key.ppk -O private-openssh -o id_rsa`).";
 "This SFTP operation is not supported by the bundled SSH library." = "La biblioteca SSH incluida no admite esta operación SFTP.";
-
-/* Self-signed certificates (trust on first use) */
-"Certificate changed" = "El certificado cambió";
-"Certificate verification failed — the server's certificate changed. If you expected this, edit the account and connect again to accept the new certificate." = "Error al verificar el certificado: el certificado del servidor cambió. Si lo esperabas, edita la cuenta y vuelve a conectarte para aceptar el nuevo certificado.";
-"The certificate of %@ has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new certificate?" = "El certificado de %@ cambió desde la última vez que te conectaste. Esto ocurre cuando el servidor obtiene un certificado nuevo o cuando alguien intercepta la conexión.\n\nAntes: %@\nAhora: %@\n\n¿Confiar en el nuevo certificado?";
 
 /* Seafile */
 "Cannot delete a Seafile library from FileFluss. Use the Seafile web UI." = "No se puede eliminar una biblioteca de Seafile desde FileFluss. Usa la interfaz web de Seafile.";

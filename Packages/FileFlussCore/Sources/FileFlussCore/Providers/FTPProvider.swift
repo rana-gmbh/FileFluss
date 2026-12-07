@@ -31,18 +31,28 @@ public final class FTPProvider: CloudProvider, @unchecked Sendable {
         password: String,
         remotePath: String = "/",
         useTLS: Bool = false,
-        allowInvalidCertificate: Bool = false
+        allowInvalidCertificate: Bool = false,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
     ) async throws {
-        let credentials = try await FTPAPIClient.authenticate(
+        let (credentials, trust) = try await CertificatePins.connect(
+            credentialKey: keychainKey,
             host: host,
-            port: port,
-            username: username,
-            password: password,
-            remotePath: remotePath,
-            useTLS: useTLS,
-            allowInvalidCertificate: allowInvalidCertificate
-        )
-        self.apiClient = FTPAPIClient(credentials: credentials)
+            allowSelfSigned: useTLS && allowInvalidCertificate,
+            confirmChange: confirmCertificateChange
+        ) { trust in
+            let credentials = try await FTPAPIClient.authenticate(
+                host: host,
+                port: port,
+                username: username,
+                password: password,
+                remotePath: remotePath,
+                useTLS: useTLS,
+                allowInvalidCertificate: allowInvalidCertificate,
+                trust: trust
+            )
+            return (credentials, trust)
+        }
+        self.apiClient = FTPAPIClient(credentials: credentials, trust: trust)
         try KeychainService.save(key: keychainKey, value: credentials)
         ftpProviderLog.info("[FTP] Authenticated as \(credentials.username)@\(credentials.host)")
     }
@@ -57,6 +67,7 @@ public final class FTPProvider: CloudProvider, @unchecked Sendable {
 
     public func disconnect() async throws {
         apiClient = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -125,7 +136,11 @@ public final class FTPProvider: CloudProvider, @unchecked Sendable {
 
     private func restoreCredentials() {
         if let creds = KeychainService.load(key: keychainKey, as: FTPCredentials.self) {
-            apiClient = FTPAPIClient(credentials: creds)
+            apiClient = FTPAPIClient(credentials: creds, trust: CertificatePins.trust(
+                credentialKey: keychainKey,
+                host: creds.host,
+                allowSelfSigned: creds.useTLS && creds.allowInvalidCertificate
+            ))
         }
     }
 }

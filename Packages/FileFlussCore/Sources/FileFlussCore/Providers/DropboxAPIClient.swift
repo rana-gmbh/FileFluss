@@ -14,9 +14,11 @@ public struct DropboxCredentials: Codable, Sendable {
 }
 
 public actor DropboxAPIClient {
-    // Dropbox App Key (PKCE flow — no client secret needed)
+    /// Dropbox App Key. The app signs in with PKCE, which needs no client
+    /// secret: the code verifier proves the token request comes from the
+    /// app that started the sign-in, and refresh tokens it yields refresh
+    /// with the app key alone. None is sent, so none ships in the app.
     static let appKey = "b5v4zgbnycbuimj"
-    static let appSecret = "xcvb8frfc2jyzvj"
 
     private(set) var credentials: DropboxCredentials
     private let session: URLSession
@@ -118,18 +120,7 @@ public actor DropboxAPIClient {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
-        let encode = { (s: String) -> String in
-            s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? s
-        }
-        let bodyParams = [
-            "code=\(encode(code))",
-            "grant_type=authorization_code",
-            "client_id=\(encode(appKey))",
-            "client_secret=\(encode(appSecret))",
-            "redirect_uri=\(encode(redirectURI))",
-            "code_verifier=\(encode(codeVerifier))",
-        ].joined(separator: "&")
-        request.httpBody = bodyParams.data(using: .utf8)
+        request.httpBody = Data(tokenExchangeBody(code: code, codeVerifier: codeVerifier, redirectURI: redirectURI).utf8)
 
         let (data, response) = try await URLSession.shared.data(for: request)
         let bodyStr = String(data: data, encoding: .utf8) ?? ""
@@ -1139,19 +1130,33 @@ public actor DropboxAPIClient {
         }
     }
 
+    /// The PKCE code exchange: the verifier instead of a client secret.
+    static func tokenExchangeBody(code: String, codeVerifier: String, redirectURI: String) -> String {
+        StrictQueryEncoding.query([
+            ("code", code),
+            ("grant_type", "authorization_code"),
+            ("client_id", appKey),
+            ("redirect_uri", redirectURI),
+            ("code_verifier", codeVerifier),
+        ])
+    }
+
+    /// A PKCE refresh token refreshes with the app key alone.
+    static func refreshBody(refreshToken: String) -> String {
+        StrictQueryEncoding.query([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refreshToken),
+            ("client_id", appKey),
+        ])
+    }
+
     private func performTokenRefresh() async throws -> DropboxCredentials {
         let url = URL(string: "https://api.dropboxapi.com/oauth2/token")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
-        let body = [
-            "grant_type=refresh_token",
-            "refresh_token=\(credentials.refreshToken)",
-            "client_id=\(Self.appKey)",
-            "client_secret=\(Self.appSecret)",
-        ].joined(separator: "&")
-        request.httpBody = body.data(using: .utf8)
+        request.httpBody = Data(Self.refreshBody(refreshToken: credentials.refreshToken).utf8)
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {

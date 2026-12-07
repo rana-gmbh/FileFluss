@@ -76,17 +76,28 @@ public final class NASWebDAVProvider: CloudProvider, @unchecked Sendable {
         serverURL: String,
         username: String,
         password: String,
-        allowSelfSignedCertificate: Bool
+        allowSelfSignedCertificate: Bool,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
     ) async throws {
         let normalized = Self.normalizeServerURL(serverURL, brand: brand)
         let resolved: WebDAVCredentials
+        let trust: SelfSignedTrust?
         do {
-            resolved = try await WebDAVAPIClient.authenticate(
-                serverURL: normalized,
-                username: username,
-                password: password,
-                allowSelfSignedCertificate: allowSelfSignedCertificate
-            )
+            (resolved, trust) = try await CertificatePins.connect(
+                credentialKey: keychainKey,
+                host: URLComponents(string: normalized)?.host,
+                allowSelfSigned: allowSelfSignedCertificate,
+                confirmChange: confirmCertificateChange
+            ) { trust in
+                let resolved = try await WebDAVAPIClient.authenticate(
+                    serverURL: normalized,
+                    username: username,
+                    password: password,
+                    allowSelfSignedCertificate: allowSelfSignedCertificate,
+                    trust: trust
+                )
+                return (resolved, trust)
+            }
         } catch CloudProviderError.serverError(let code) where code == 0 {
             // Nothing answered at all: the WebDAV service is off, the port is
             // wrong, or the certificate was refused. Say which knobs to check
@@ -103,7 +114,7 @@ public final class NASWebDAVProvider: CloudProvider, @unchecked Sendable {
             displayName: "\(username)@\(host)",
             allowSelfSignedCertificate: resolved.allowSelfSignedCertificate
         )
-        apiClient = WebDAVAPIClient(credentials: credentials)
+        apiClient = WebDAVAPIClient(credentials: credentials, trust: trust)
         try KeychainService.save(key: keychainKey, value: credentials)
         nasWebDAVLog.info("[\(self.brand.keychainPrefix)] Authenticated as \(credentials.displayName)")
     }
@@ -114,6 +125,7 @@ public final class NASWebDAVProvider: CloudProvider, @unchecked Sendable {
 
     public func disconnect() async throws {
         apiClient = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -209,7 +221,11 @@ public final class NASWebDAVProvider: CloudProvider, @unchecked Sendable {
 
     private func restoreCredentials() {
         if let creds = KeychainService.load(key: keychainKey, as: WebDAVCredentials.self) {
-            apiClient = WebDAVAPIClient(credentials: creds)
+            apiClient = WebDAVAPIClient(credentials: creds, trust: CertificatePins.trust(
+                credentialKey: keychainKey,
+                host: URLComponents(string: creds.serverURL)?.host,
+                allowSelfSigned: creds.allowSelfSignedCertificate == true
+            ))
         }
     }
 }

@@ -16,6 +16,11 @@
 /* MEGA download that fails its integrity check */
 "The downloaded file is corrupted: its MEGA integrity check (MAC) does not match." = "Le fichier téléchargé est corrompu : son contrôle d’intégrité MEGA (MAC) ne correspond pas.";
 
+/* Self-signed certificates (trust on first use) */
+"Certificate changed" = "Certificat modifié";
+"Certificate verification failed — the server's certificate changed. If you expected this, edit the account and connect again to accept the new certificate." = "Échec de la vérification du certificat — le certificat du serveur a changé. Si vous vous y attendiez, modifiez le compte et reconnectez-vous pour accepter le nouveau certificat.";
+"The certificate of %@ has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new certificate?" = "Le certificat de %@ a changé depuis votre dernière connexion. Cela se produit lorsque le serveur a reçu un nouveau certificat — ou lorsque quelqu’un intercepte la connexion.\n\nAuparavant : %@\nMaintenant : %@\n\nFaire confiance au nouveau certificat ?";
+
 /* SFTP host keys */
 "Host key changed" = "Clé d’hôte modifiée";
 "Host key verification failed — the server's host key changed. If you expected this, edit the account and connect again to accept the new key." = "Échec de la vérification de la clé d’hôte — la clé d’hôte du serveur a changé. Si vous vous y attendiez, modifiez le compte et reconnectez-vous pour accepter la nouvelle clé.";

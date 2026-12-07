@@ -53,9 +53,20 @@ public struct FTPCredentials: Codable, Sendable {
 /// which we parse with the same parser the SFTP client uses.
 public actor FTPAPIClient {
     let credentials: FTPCredentials
+    /// The certificate pin for FTPS with "Allow self-signed certificate";
+    /// nil without it.
+    private let trust: SelfSignedTrust?
 
-    public init(credentials: FTPCredentials) {
+    /// `trust` pins the server's certificate when the account allows an
+    /// untrusted one. Without it such an account trusts the first
+    /// certificate this client sees, and remembers it for no longer.
+    public init(credentials: FTPCredentials, trust: SelfSignedTrust? = nil) {
         self.credentials = credentials
+        if credentials.useTLS && credentials.allowInvalidCertificate {
+            self.trust = trust ?? SelfSignedTrust(host: credentials.host, pin: nil)
+        } else {
+            self.trust = nil
+        }
     }
 
     // MARK: - Authentication
@@ -67,13 +78,14 @@ public actor FTPAPIClient {
         password: String,
         remotePath: String = "/",
         useTLS: Bool = false,
-        allowInvalidCertificate: Bool = false
+        allowInvalidCertificate: Bool = false,
+        trust: SelfSignedTrust? = nil
     ) async throws -> FTPCredentials {
         let creds = FTPCredentials(
             host: host, port: port, username: username, password: password,
             remotePath: remotePath, useTLS: useTLS, allowInvalidCertificate: allowInvalidCertificate
         )
-        let client = FTPAPIClient(credentials: creds)
+        let client = FTPAPIClient(credentials: creds, trust: trust)
         // Verify by listing the landing directory.
         _ = try await client.listFolder(path: remotePath.isEmpty ? "/" : remotePath)
         ftpLog.info("[FTP] Authenticated as \(username)@\(host):\(port) (TLS: \(useTLS))")
@@ -238,7 +250,81 @@ public actor FTPAPIClient {
 
     // MARK: - curl execution
 
+    /// Runs curl against the server. With "Allow self-signed certificate"
+    /// the server's public key is pinned the way the URLSession providers
+    /// pin theirs: the first one seen is trusted and remembered, a different
+    /// one is refused unless the certificate validates normally.
     private func runCurl(_ extraArgs: [String]) async throws -> String {
+        guard let trust else {
+            return try await execCurl(extraArgs, tls: credentials.useTLS ? .verified : .none)
+        }
+        if trust.pin == nil {
+            _ = trust.accepts(targetHost: credentials.host, presented: try await presentedCertificate())
+        }
+        guard let pin = trust.pin.flatMap(SelfSignedTrust.curlPin) else {
+            throw CloudProviderError.commandFailed(L10n.format("TLS/SSL error: %@", L10n.text("the server's certificate could not be verified.")))
+        }
+        do {
+            return try await execCurl(extraArgs, tls: .pinned(pin))
+        } catch let failure as CurlFailure where failure.exit == Self.pinMismatchExit {
+            // Failed in the TLS handshake, before anything was sent or done,
+            // so running the command once more is safe. A certificate that
+            // validates normally is always accepted.
+            do {
+                return try await execCurl(extraArgs, tls: .verified)
+            } catch let strict as CurlFailure where Self.certificateExits.contains(strict.exit) {
+                let presented = try await presentedCertificate()
+                if !trust.accepts(targetHost: credentials.host, presented: presented), let change = trust.lastRefusal {
+                    throw CertificateChangedError(change)
+                }
+                throw Self.mapCurlError(exit: failure.exit, stderr: failure.stderr)
+            }
+        }
+    }
+
+    /// curl's exit code for a public key that isn't the pinned one.
+    private static let pinMismatchExit = 90
+    private static let certificateExits: Set<Int> = [60, 35, 58, 59, 64, 77, 90]
+    /// SHA-256 of 32 zero bytes: a pin no server matches, so curl stops
+    /// right after the TLS handshake and says which key it was shown.
+    private static let probePin = "sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+    /// The fingerprint of the server's certificate, learned without signing
+    /// in: curl is given no user name or password and stops at the pin
+    /// check, which comes before FTP's USER and PASS.
+    private func presentedCertificate() async throws -> String {
+        let args = [
+            "--silent", "--show-error", "--verbose",
+            "--connect-timeout", "15", "--max-time", "30",
+            "--ssl-reqd", "--insecure", "--pinnedpubkey", Self.probePin,
+            rootURL(),
+        ]
+        do {
+            _ = try await Self.runProcess(args)
+        } catch let failure as CurlFailure {
+            if let fingerprint = SelfSignedTrust.fingerprint(fromCurlOutput: failure.stderr) {
+                return fingerprint
+            }
+            let message = failure.stderr.split(separator: "\n").last { $0.hasPrefix("curl:") }.map(String.init) ?? ""
+            throw Self.mapCurlError(exit: failure.exit, stderr: message)
+        }
+        throw CloudProviderError.commandFailed(L10n.format("TLS/SSL error: %@", L10n.text("the server's certificate could not be verified.")))
+    }
+
+    private enum TLSMode {
+        case none
+        case verified
+        /// Any certificate whose public key is this one (`sha256//…`).
+        case pinned(String)
+    }
+
+    /// A curl run that failed, before its exit code is turned into an error.
+    private struct CurlFailure: Error {
+        let exit: Int
+        let stderr: String
+    }
+
+    private func execCurl(_ extraArgs: [String], tls: TLSMode) async throws -> String {
         // Credentials go in a 0600 config file so the password never appears
         // in the process argument list (visible via `ps`).
         let cfgPath = NSTemporaryDirectory() + "filefluss-ftp-\(UUID().uuidString.prefix(8)).cfg"
@@ -257,12 +343,31 @@ public actor FTPAPIClient {
             "--speed-limit", "1",
             "--speed-time", "120",
         ]
-        if credentials.useTLS {
+        switch tls {
+        case .none:
+            break
+        case .verified:
             args.append("--ssl-reqd")
-            if credentials.allowInvalidCertificate { args.append("--insecure") }
+        case .pinned(let pin):
+            args += ["--ssl-reqd", "--insecure", "--pinnedpubkey", pin]
         }
         args.append(contentsOf: extraArgs)
 
+        do {
+            return try await Self.runProcess(args)
+        } catch let failure as CurlFailure {
+            if failure.exit == Self.pinMismatchExit, case .pinned = tls {
+                throw failure
+            }
+            if Self.certificateExits.contains(failure.exit), case .verified = tls, trust != nil {
+                throw failure
+            }
+            throw Self.mapCurlError(exit: failure.exit, stderr: failure.stderr)
+        }
+    }
+
+    /// Runs `/usr/bin/curl`, answering its output or throwing `CurlFailure`.
+    private static func runProcess(_ args: [String]) async throws -> String {
         let cancellation = ProcessCancellation()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -283,7 +388,7 @@ public actor FTPAPIClient {
                     let stdout = String(data: stdoutDrain.collected(), encoding: .utf8) ?? ""
                     let stderr = String(data: stderrDrain.collected(), encoding: .utf8) ?? ""
                     if proc.terminationStatus != 0 {
-                        continuation.resume(throwing: Self.mapCurlError(exit: Int(proc.terminationStatus), stderr: stderr))
+                        continuation.resume(throwing: CurlFailure(exit: Int(proc.terminationStatus), stderr: stderr))
                         return
                     }
                     continuation.resume(returning: stdout)

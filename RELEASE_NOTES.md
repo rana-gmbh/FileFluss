@@ -101,7 +101,15 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **System Default picks it by itself** when French or Spanish is your system language.
 - **The Windows installer speaks both languages too.**
 
+## Safer connections
+
+- **A self-signed certificate is trusted only while it stays the same** (Mac). With **Allow self-signed certificate** on, FileFluss accepted whatever certificate the server showed, every time, so someone on the network between you and your NAS could have presented their own and read your password. FileFluss now remembers the certificate it sees first. If the server later shows a different one, FileFluss doesn't connect; when you edit the account and connect again, it shows both fingerprints and asks whether to trust the new one. A certificate from a recognised authority is always accepted. This covers Seafile, Synology, QNAP, UGREEN, ASUSTOR and FTPS. Accounts you already have remember the certificate on their next connection. The Windows app already worked this way.
+- **Your Synology password no longer appears in the server's logs** (Mac and Windows). FileFluss sent the user name and password to the NAS in the web address of the sign-in request, which DSM and any reverse proxy in front of it write to their access logs. They now go in the body of the request, as they already did for QNAP.
+- **Web sign-ins leave nothing behind on the disk** (Windows). The windows for TeraBox, IDrive and the other services you sign in to on their own website now keep the session in memory only, as on the Mac. What an interrupted sign-in left behind is removed when FileFluss starts and quits.
+
 ## Fixed
+
+- **The space check before copying works as on the Mac** (Windows). With **Check available space before copy or move** on, files that the copy replaces now count as freeing their space, moving within one drive or one account is no longer checked, and the warning names the account the files are going to.
 
 - **The index of a network drive is no longer lost when FileFluss restarts** (Mac). After a restart, an SMB or other network share indexed with **Tools → Index Current Source** was wrongly treated as a removed cloud account and its index was deleted. **Settings → Index Status** then said "No Indexed Sources". Disks without a volume UUID were affected the same way. An index that was already lost can't be brought back: index the drive once more after updating, and from then on it stays. Thanks to the user who tracked this down to the exact line. The Windows app wasn't affected.
 - **The Kind column shows "Folder" in your language** (Mac). Folders and files without an extension were labelled "Folder" and "Document" in English, whatever language FileFluss was set to. The Windows app wasn't affected.

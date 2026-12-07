@@ -1056,40 +1056,31 @@ public sealed partial class MainViewModel : Observable
     }
 
     /// <summary>
-    /// The pre-flight space check (macOS <c>SpaceCheck</c>): sums what is about to be copied
-    /// and compares it with the destination's free space or quota.
+    /// The pre-flight space check (macOS <c>SpaceCheck</c>, through Core's
+    /// <see cref="Core.Storage.SpaceCheck"/>): sums what is about to be copied — netting out the
+    /// files it overwrites — and compares it with the destination's free space or quota. A move
+    /// within one account or one drive consumes nothing and isn't checked.
     /// </summary>
     private async Task<bool> SpaceCheckPassesAsync(FileProvider source, IReadOnlyList<CloudFileItem> items, FileProvider target, PanelLocation destination, bool isMove)
     {
-        if (isMove && ReferenceEquals(source, target))
-        {
-            return true;
-        }
-
         // Summing a big tree can take a while: the window shows the "Checking available
         // space…" HUD meanwhile, whose Cancel abandons the transfer before it starts.
-        long needed = 0;
-        long? free;
+        Core.Storage.SpaceImpact? impact;
         using var cancellation = new CancellationTokenSource();
         _spaceChecks.Add(cancellation);
         OnPropertyChanged(nameof(IsCheckingSpace));
         try
         {
+            // A cloud destination is named as the account is, the way macOS names it.
+            var destinationName = destination.AccountId is { } accountId ? _services.Accounts.Find(accountId)?.DisplayName : null;
+
             // On the thread pool, as a panel's listing is: a provider's first steps run
             // synchronously (credentials, a token refresh, an SSH handshake) and must not hold
             // the window while the HUD is meant to be showing.
             var token = cancellation.Token;
-            needed = await Task.Run(async () =>
-            {
-                long sum = 0;
-                foreach (var item in items)
-                {
-                    sum += item.IsDirectory ? await source.FolderSizeAsync(item.Path, token).ConfigureAwait(false) : item.Size;
-                }
-
-                return sum;
-            }, token);
-            free = await Task.Run(() => target.AvailableSpaceAsync(destination.Path, token), token);
+            impact = await Task.Run(
+                () => Core.Storage.SpaceCheck.ImpactAsync(source, items, target, destination.Path, isMove, destinationName, token),
+                token);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -1114,16 +1105,17 @@ public sealed partial class MainViewModel : Observable
             return false;
         }
 
-        if (free is not { } available || needed <= available)
+        if (impact is not { WouldExceed: true })
         {
             return true;
         }
 
+        var verb = Core.Storage.SpaceCheck.VerbFor(source, target, isMove);
         return MessageDialog.Confirm(
             Shell.Window,
-            L("Not enough space"),
-            L("The items need {0}, but only {1} is available at the destination.", Core.Formatting.ByteFormatter.Format(needed), Core.Formatting.ByteFormatter.Format(available)),
-            isMove ? L("Move Anyway") : L("Copy Anyway"));
+            Core.Storage.SpaceImpactFormatter.Title,
+            Core.Storage.SpaceImpactFormatter.Warning(impact, verb),
+            Core.Storage.SpaceImpactFormatter.ProceedButton(verb));
     }
 
     private void RefreshAfterTransfer(FileProvider source, PanelLocation destination)

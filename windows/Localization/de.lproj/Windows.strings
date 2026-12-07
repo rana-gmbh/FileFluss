@@ -108,9 +108,6 @@
 "%@ can't be moved to the Recycle Bin because its drive doesn't have one. Delete permanently? This can't be undone." = "%@ kann nicht in den Papierkorb verschoben werden, weil das Laufwerk keinen Papierkorb hat. Endgültig löschen? Dies kann nicht rückgängig gemacht werden.";
 "\"%@\" can't be moved." = "„%@“ kann nicht verschoben werden.";
 "An item named “%@” already exists at the destination." = "Am Ziel ist bereits ein Objekt namens „%@“ vorhanden.";
-"The items need %@, but only %@ is available at the destination." = "Die Objekte benötigen %@, am Ziel sind aber nur %@ verfügbar.";
-"Copy Anyway" = "Trotzdem kopieren";
-"Move Anyway" = "Trotzdem verschieben";
 "Replace or Skip" = "Ersetzen oder überspringen";
 "Source" = "Quelle";
 "Destination" = "Ziel";
@@ -368,11 +365,6 @@
 "Wrong passphrase for the private key." = "Falsche Passphrase für den privaten Schlüssel.";
 "Private key is in an unsupported format. Convert it to OpenSSH format (e.g. with `puttygen key.ppk -O private-openssh -o id_rsa`)." = "Der private Schlüssel liegt in einem nicht unterstützten Format vor. Konvertiere ihn ins OpenSSH-Format (z. B. mit `puttygen key.ppk -O private-openssh -o id_rsa`).";
 "This SFTP operation is not supported by the bundled SSH library." = "Dieser SFTP-Vorgang wird von der mitgelieferten SSH-Bibliothek nicht unterstützt.";
-
-/* Self-signed certificates (trust on first use) */
-"Certificate changed" = "Zertifikat geändert";
-"Certificate verification failed — the server's certificate changed. If you expected this, edit the account and connect again to accept the new certificate." = "Überprüfung des Zertifikats fehlgeschlagen – das Zertifikat des Servers hat sich geändert. Wenn du das erwartet hast, bearbeite das Konto und verbinde dich erneut, um das neue Zertifikat zu akzeptieren.";
-"The certificate of %@ has changed since you last connected. This happens when the server got a new certificate — or when someone intercepts the connection.\n\nPreviously: %@\nNow: %@\n\nTrust the new certificate?" = "Das Zertifikat von %@ hat sich seit deiner letzten Verbindung geändert. Das passiert, wenn der Server ein neues Zertifikat bekommen hat – oder wenn jemand die Verbindung abfängt.\n\nBisher: %@\nJetzt: %@\n\nDem neuen Zertifikat vertrauen?";
 
 /* Seafile */
 "Cannot delete a Seafile library from FileFluss. Use the Seafile web UI." = "Eine Seafile-Bibliothek kann nicht in FileFluss gelöscht werden. Verwende die Seafile-Weboberfläche.";
