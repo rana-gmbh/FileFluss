@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "%1$@ konnte nicht bewegt werden: %2$@";
 "Failed to copy %@: %@" = "%1$@ konnte nicht kopiert werden: %2$@";
 "\"%@\" is already in this folder." = "„%@“ ist bereits in diesem Ordner.";
-"Couldn't stage a copy for \"Keep Both\": %@" = "Für „Beide behalten“ konnte keine Kopie angelegt werden: %@";
 "The server wouldn't move this item — try copying it and deleting the original." = "Der Server hat das Bewegen abgelehnt. Kopiere das Objekt und lösche danach das Original.";
 "The server wouldn't copy this item." = "Der Server hat das Kopieren abgelehnt.";
 "%@: %@ used" = "%1$@: %2$@ belegt";

@@ -27,12 +27,20 @@ internal sealed class IndexStatusPage : ContentControl
     /// <summary>The running jobs' rows listen to them; every reload (and leaving the page) lets go.</summary>
     private readonly List<Action> _jobSubscriptions = [];
 
+    /// <summary>A status query is running; a <see cref="Load"/> meanwhile only asks for one more.</summary>
+    private bool _loading;
+    private bool _loadPending;
+
     public IndexStatusPage(AppServices services)
     {
         _services = services;
         _refreshAll = SettingsKit.Button(L("Refresh All"), RefreshAll);
         _eraseAll = SettingsKit.Button(L("Erase All Indexes"), EraseAll);
         _eraseAll.SetResourceReference(ForegroundProperty, "DangerBrush");
+
+        // Enabled once the first status arrives, as the rows decide.
+        _refreshAll.IsEnabled = false;
+        _eraseAll.IsEnabled = false;
 
         var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
         DockPanel.SetDock(_eraseAll, Dock.Right);
@@ -68,11 +76,56 @@ internal sealed class IndexStatusPage : ContentControl
         _jobSubscriptions.Clear();
     }
 
-    private void Load()
+    /// <summary>
+    /// Re-reads the status and rebuilds the rows. The query sums every source's rows, which
+    /// takes seconds on a big index and waits behind any index write, so it runs off the UI
+    /// thread; a burst of job changes meanwhile costs one more query, not one each.
+    /// </summary>
+    private void Load() => LoadAsync().Forget("Index Status");
+
+    private async Task LoadAsync()
+    {
+        if (_loading)
+        {
+            _loadPending = true;
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            do
+            {
+                _loadPending = false;
+                var entries = await ReadStatusAsync();
+                if (!IsLoaded)
+                {
+                    // Left the page; coming back loads afresh.
+                    return;
+                }
+
+                if (!_loadPending)
+                {
+                    Show(entries);
+                }
+            }
+            while (_loadPending);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task<IReadOnlyList<IndexStatusEntry>> ReadStatusAsync()
     {
         var search = _services.Search;
+        return Task.Run<IReadOnlyList<IndexStatusEntry>>(() => search.Safe(search.Index.GetIndexStatus) ?? []);
+    }
+
+    private void Show(IReadOnlyList<IndexStatusEntry> entries)
+    {
         ReleaseJobs();
-        var entries = search.Safe(search.Index.GetIndexStatus) ?? [];
         _rows.Children.Clear();
         if (entries.Count == 0)
         {
@@ -193,15 +246,19 @@ internal sealed class IndexStatusPage : ContentControl
         }
     }
 
-    private void RefreshAll()
+    private void RefreshAll() => RefreshAllAsync().Forget("Refresh All");
+
+    private async Task RefreshAllAsync()
     {
-        foreach (var entry in (_services.Search.Safe(_services.Search.Index.GetIndexStatus) ?? []).Where(CanRefresh))
+        foreach (var entry in (await ReadStatusAsync()).Where(CanRefresh))
         {
             Refresh(entry);
         }
     }
 
-    private void EraseAll()
+    private void EraseAll() => EraseAllAsync().Forget("Erase All Indexes");
+
+    private async Task EraseAllAsync()
     {
         if (!MessageDialog.Confirm(Window.GetWindow(this), L("Erase all offline indexes?"),
                 L("This removes the offline search index for every drive and cloud account. Indexing can be redone later."),
@@ -216,11 +273,15 @@ internal sealed class IndexStatusPage : ContentControl
             job.Cancel();
         }
 
-        search.Safe(() =>
+        // Deleting every row takes a while, and waits for the cancelled walks to let go of the
+        // index; the window stays responsive meanwhile.
+        _refreshAll.IsEnabled = false;
+        _eraseAll.IsEnabled = false;
+        await Task.Run(() => search.Safe(() =>
         {
             search.Index.WipeAll();
             search.Drives.ClearIndexedState();
-        });
+        }));
 
         // Accounts browsed offline have nothing left to show.
         foreach (var account in _services.Accounts.Accounts.Where(a => a.IsOfflineMode).ToList())

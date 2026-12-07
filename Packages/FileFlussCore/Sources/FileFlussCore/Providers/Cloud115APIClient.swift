@@ -588,7 +588,7 @@ public actor Cloud115APIClient {
             throw CloudProviderError.commandFailed(L10n.format("A folder named “%@” is already there.", name))
         }
 
-        let digest = try await Task.detached { try Self.digest(of: localURL) }.value
+        let digest = try await Self.offActor { try Self.digest(of: localURL) }
         let target = "U_1_\(parent.id)"
         var signKey = ""
         var signValue = ""
@@ -600,7 +600,7 @@ public actor Cloud115APIClient {
                   let key = Self.string(initResult["sign_key"]),
                   let range = Self.string(initResult["sign_check"]) else { break }
             signKey = key
-            signValue = try Self.sha1(of: localURL, range: range)
+            signValue = try await Self.offActor { try Self.sha1(of: localURL, range: range) }
         }
 
         let status = Self.int64(initResult["status"]) ?? 0
@@ -649,6 +649,17 @@ public actor Cloud115APIClient {
         var preID: String
     }
 
+    /// Hashing a file runs detached, off the actor; cancelling the upload
+    /// cancels it, so a multi-GB file isn't read to the end for nothing.
+    private static func offActor<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let task = Task.detached { try work() }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
     static func digest(of url: URL) throws -> Digest {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
@@ -657,6 +668,7 @@ public actor Cloud115APIClient {
         var size: Int64 = 0
         let headLength = 128 * 1024
         while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+            try Task.checkCancellation()
             whole.update(data: chunk)
             if size < Int64(headLength) {
                 head.update(data: chunk.prefix(headLength - Int(size)))
@@ -667,15 +679,30 @@ public actor Cloud115APIClient {
         return Digest(size: size, sha1: hex(whole.finalize()), preID: hex(head.finalize()))
     }
 
-    /// SHA-1 of the bytes `a` to `b`, both included, for 115's second check.
+    /// SHA-1 of the bytes `a` to `b`, both included, for 115's second check
+    /// — of the part of that range the file has. Hashed through a buffer of
+    /// at most 1 MB: the range comes from the server, and reading whatever it
+    /// names in one piece could ask for gigabytes.
     static func sha1(of url: URL, range: String) throws -> String {
-        let bounds = range.split(separator: "-").compactMap { Int64($0) }
-        guard bounds.count == 2, bounds[1] >= bounds[0] else { throw CloudProviderError.invalidResponse }
+        let bounds = range.split(separator: "-", omittingEmptySubsequences: false).map { Int64($0) }
+        guard bounds.count == 2, let start = bounds[0], let end = bounds[1], start >= 0, end >= start else {
+            throw CloudProviderError.invalidResponse
+        }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        try handle.seek(toOffset: UInt64(bounds[0]))
-        let data = try handle.read(upToCount: Int(bounds[1] - bounds[0] + 1)) ?? Data()
-        return Insecure.SHA1.hash(data: data).map { String(format: "%02X", $0) }.joined()
+        let fileSize = Int64(clamping: try handle.seekToEnd())
+        var hash = Insecure.SHA1()
+        var remaining = max(0, min(end, fileSize - 1) - start + 1)
+        if remaining > 0 {
+            try handle.seek(toOffset: UInt64(start))
+            while remaining > 0 {
+                try Task.checkCancellation()
+                guard let chunk = try handle.read(upToCount: Int(min(remaining, 1024 * 1024))), !chunk.isEmpty else { break }
+                hash.update(data: chunk)
+                remaining -= Int64(chunk.count)
+            }
+        }
+        return hash.finalize().map { String(format: "%02X", $0) }.joined()
     }
 
     private func initUpload(name: String, digest: Digest, target: String, signKey: String, signValue: String) async throws -> [String: Any] {

@@ -66,7 +66,9 @@ actor TelegramAPIClient {
     private var phoneCodeHash: String?
 
     private var chatList: (date: Date, chats: [(name: String, chat: TelegramChat)])?
-    private var messageCache: [String: (date: Date, files: [TelegramMediaFile])] = [:]
+    /// A chat's file messages, and the index built from exactly those
+    /// (nil until first asked for, and again after any change to them).
+    private var messageCache: [String: (date: Date, files: [TelegramMediaFile], index: TelegramChatIndex?)] = [:]
     /// Newest message per chat (or a channel's creation date), shown as the chat's date.
     private var chatDates: [String: Date] = [:]
     private static let listingLifetime: TimeInterval = 20
@@ -477,8 +479,18 @@ actor TelegramAPIClient {
 
     // MARK: - Listing
 
+    /// The chat's index, built once per snapshot of its messages: a walk
+    /// lists the chat folder by folder, and building the index again for
+    /// every folder made that quadratic.
     func index(of chat: TelegramChat) async throws -> TelegramChatIndex {
-        TelegramChatIndex(messages: try await files(in: chat))
+        let files = try await files(in: chat)
+        guard var cached = messageCache[chat.key] else { return TelegramChatIndex(messages: files) }
+        if let index = cached.index { return index }
+        // From what the cache holds now, so the index always matches it.
+        let index = TelegramChatIndex(messages: cached.files)
+        cached.index = index
+        messageCache[chat.key] = cached
+        return index
     }
 
     private func files(in chat: TelegramChat) async throws -> [TelegramMediaFile] {
@@ -491,7 +503,7 @@ actor TelegramAPIClient {
         var byID: [Int32: TelegramMediaFile] = [:]
         for file in try await documents + media + music { byID[file.messageID] = file }
         let files = byID.values.sorted { $0.messageID < $1.messageID }
-        messageCache[chat.key] = (Date(), files)
+        messageCache[chat.key] = (Date(), files, nil)
         return files
     }
 
@@ -559,6 +571,7 @@ actor TelegramAPIClient {
     private func updateCache(_ chat: TelegramChat, _ change: (inout [TelegramMediaFile]) -> Void) {
         guard var cached = messageCache[chat.key] else { return }
         change(&cached.files)
+        cached.index = nil
         messageCache[chat.key] = cached
     }
 
@@ -743,6 +756,10 @@ actor TelegramAPIClient {
 
         var next = 0
         var refreshed = false
+        // A batch fetched again after a refreshed file reference re-reads
+        // chunks already written; each chunk counts towards progress once,
+        // so the bar never passes 100%.
+        var counted = Set<Int>()
         while next < chunks {
             let batchStart = next
             let batchEnd = min(chunks, next + Self.parallelParts * 2)
@@ -773,7 +790,9 @@ actor TelegramAPIClient {
                         inFlight -= 1
                         try handle.seek(toOffset: UInt64(index) * UInt64(Self.downloadChunk))
                         try handle.write(contentsOf: bytes)
-                        onBytes?(Int64(bytes.count))
+                        if counted.insert(index).inserted {
+                            onBytes?(Int64(bytes.count))
+                        }
                     }
                 }
                 next = batchEnd

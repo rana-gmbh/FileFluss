@@ -925,16 +925,10 @@ public static class TransferEngine
         {
             var store = request.Tags ?? Services.TagStore.Shared;
 
-            // The item and what is inside it, by position in the tree…
-            store.CopySubtree(from, plan.Item.Path, to, targetPath);
-
-            // …and each file again by where it actually landed: a name that isn't legal at the
-            // destination was changed on the way, and a downloaded document may have gained an
-            // extension.
-            foreach (var arrival in arrivals)
-            {
-                store.CopySubtree(from, arrival.SourcePath, to, arrival.DestinationPath);
-            }
+            // The item and what is inside it, by position in the tree, and each file again by
+            // where it actually landed: a name that isn't legal at the destination was changed
+            // on the way, and a downloaded document may have gained an extension.
+            store.CopyArrivals(from, plan.Item.Path, to, targetPath, arrivals.Select(a => (a.SourcePath, a.DestinationPath)));
         }
         catch (Exception e)
         {
@@ -956,11 +950,7 @@ public static class TransferEngine
             if (request.Source.IsLocal && plan.Item.IsDirectory && Directory.Exists(plan.Item.Path))
             {
                 // Something stayed behind in the folder (saved into it while it travelled).
-                foreach (var arrival in arrivals)
-                {
-                    store.RemoveSubtree(scope, arrival.SourcePath);
-                }
-
+                store.RemoveSubtrees(scope, arrivals.Select(a => a.SourcePath));
                 return;
             }
 
@@ -1674,42 +1664,49 @@ public static class TransferEngine
     /// <para>Only transfers walk like this. Sync enumerates on its own and still refuses to
     /// plan when a folder can't be read (a Mirror must never take "unreadable" for "empty").</para>
     /// </summary>
+    /// <summary>Folder listings a plan's walk keeps in flight; as many as a virtual-files tree uses.</summary>
+    private const int ParallelWalkListings = 4;
+
+    /// <summary>
+    /// Every entry beneath <paramref name="root"/>, breadth first. Up to
+    /// <see cref="ParallelWalkListings"/> folders are listed at once ("Preparing…" for a cloud
+    /// tree with thousands of folders took folders × round trips), but their results are taken
+    /// in queue order, so the entries — and every parent before its children — come out as
+    /// they did one listing at a time.
+    /// </summary>
     private static async Task<List<TreeEntry>> WalkAsync(FileProvider provider, CloudFileItem root, List<(string Key, string Reason)> unreadable, CancellationToken ct)
     {
         var entries = new List<TreeEntry>();
         HashSet<TreeEntry>? leftOut = null;
-        var pending = new Queue<(string Path, string Key, TreeEntry? Entry)>();
-        pending.Enqueue((root.Path, string.Empty, null));
-        while (pending.Count > 0)
+        var folders = new List<WalkFolder> { new(root.Path, string.Empty, null) };
+        var started = 0;
+        for (var next = 0; next < folders.Count; next++)
         {
             ct.ThrowIfCancellationRequested();
-            var (path, key, folderEntry) = pending.Dequeue();
-            IReadOnlyList<CloudFileItem> children;
-            if (folderEntry is null)
+            while (started < folders.Count && started - next < ParallelWalkListings)
             {
-                children = await provider.ListDirectoryAsync(path, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                try
-                {
-                    children = await provider.ListDirectoryAsync(path, ct).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    // Not created empty at the destination, and not counted.
-                    unreadable.Add((key, Describe(e)));
-                    (leftOut ??= []).Add(folderEntry);
-                    SupportLogger.Shared.Log($"Transfer: {path} can't be read and is left out: {e.Message}", "Transfer", LogLevel.Notice);
-                    continue;
-                }
+                var folder = folders[started++];
+                folder.Listing = ListForWalkAsync(provider, folder.Path, ct);
             }
 
-            foreach (var child in children)
+            var (path, key, folderEntry) = (folders[next].Path, folders[next].Key, folders[next].Entry);
+            var (children, error) = await folders[next].Listing!.ConfigureAwait(false);
+            folders[next].Listing = null;
+            if (error is not null)
+            {
+                if (folderEntry is null || (error is OperationCanceledException && ct.IsCancellationRequested))
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+                }
+
+                // Not created empty at the destination, and not counted.
+                unreadable.Add((key, Describe(error)));
+                (leftOut ??= []).Add(folderEntry!);
+                SupportLogger.Shared.Log($"Transfer: {path} can't be read and is left out: {error.Message}", "Transfer", LogLevel.Notice);
+                continue;
+            }
+
+            foreach (var child in children!)
             {
                 // Junctions and symlinked folders are copied as what they point to only one
                 // level deep — following them recursively can loop forever.
@@ -1718,12 +1715,37 @@ public static class TransferEngine
                 entries.Add(entry);
                 if (child.IsDirectory && !(provider.IsLocal && child.IsSymlink))
                 {
-                    pending.Enqueue((child.Path, childKey, entry));
+                    folders.Add(new WalkFolder(child.Path, childKey, entry));
                 }
             }
         }
 
         return leftOut is null ? entries : entries.Where(e => !leftOut.Contains(e)).ToList();
+    }
+
+    /// <summary>One folder of a walk, and its listing once asked for.</summary>
+    private sealed class WalkFolder(string path, string key, TreeEntry? entry)
+    {
+        public string Path { get; } = path;
+
+        public string Key { get; } = key;
+
+        public TreeEntry? Entry { get; } = entry;
+
+        public Task<(IReadOnlyList<CloudFileItem>? Children, Exception? Error)>? Listing { get; set; }
+    }
+
+    /// <summary>A listing that never throws: its failure comes back to be handled in walk order, and is never left unobserved.</summary>
+    private static async Task<(IReadOnlyList<CloudFileItem>? Children, Exception? Error)> ListForWalkAsync(FileProvider provider, string path, CancellationToken ct)
+    {
+        try
+        {
+            return (await provider.ListDirectoryAsync(path, ct).ConfigureAwait(false), null);
+        }
+        catch (Exception e)
+        {
+            return (null, e);
+        }
     }
 
     /// <summary>Each unreadable part of a folder as its own failed item ("Folder\Sub\Locked"), with its reason.</summary>

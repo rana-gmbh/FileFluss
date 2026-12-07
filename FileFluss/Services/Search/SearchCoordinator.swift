@@ -155,7 +155,9 @@ actor SearchCoordinator {
                         if !offlineCloud.isEmpty || !offlineDrives.isEmpty {
                             group.addTask {
                                 let driveIds = offlineDrives.map(\.id)
-                                let driveResults = await SearchIndex.shared.searchIndexed(
+                                // No offline drives, no drive query: an empty
+                                // list must not turn into "every drive".
+                                let driveResults = driveIds.isEmpty ? [] : await SearchIndex.shared.searchIndexed(
                                     query: query, sourceIds: driveIds, limit: 300
                                 )
                                 let driveNames = Dictionary(uniqueKeysWithValues: offlineDrives.map { ($0.id, $0.name) })

@@ -377,7 +377,12 @@ public actor S3APIClient {
             try sign(&request, host: host, payloadHash: emptyPayloadHash, service: "s3", region: region)
 
             let (tmp, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
-            try validate(response, body: nil)
+            do {
+                try validate(response, body: nil)
+            } catch {
+                try? FileManager.default.removeItem(at: tmp)
+                throw error
+            }
 
             try FileSystemService.placeDownload(from: tmp, at: localURL)
         }

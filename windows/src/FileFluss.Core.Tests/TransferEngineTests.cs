@@ -139,6 +139,68 @@ public sealed class TransferEngineTests : IDisposable
         Assert.False(a.Exists("/Folder"));
     }
 
+    /// <summary>
+    /// Preparing a cloud folder lists a few of its folders at once instead of one round trip
+    /// after another; the tree still comes out parent before child, and an unreadable folder
+    /// is still left out with a failure of its own.
+    /// </summary>
+    [Fact]
+    public async Task APlanListsSeveralFoldersAtOnceAndKeepsParentsFirst()
+    {
+        var a = new MemoryCloudProvider();
+        var b = new MemoryCloudProvider();
+        for (var i = 0; i < 6; i++)
+        {
+            a.AddFile($"/Tree/d{i}/f.txt", "x");
+            a.AddFile($"/Tree/d{i}/deeper/g.txt", "yy");
+        }
+
+        a.AddFolder("/Tree/locked");
+        a.UnlistableFolders.Add("/Tree/locked");
+        var running = 0;
+        var most = 0;
+        a.BeforeList = async (_, ct) =>
+        {
+            var now = Interlocked.Increment(ref running);
+            InterlockedMax(ref most, now);
+            await Task.Delay(40, ct);
+            Interlocked.Decrement(ref running);
+        };
+        var made = new List<string>();
+        b.Log = entry =>
+        {
+            if (entry.StartsWith("mkdir:", StringComparison.Ordinal))
+            {
+                lock (made)
+                {
+                    made.Add(entry["mkdir:".Length..]);
+                }
+            }
+        };
+
+        var progress = await Run(new TransferRequest(a, [await a.GetFileMetadataAsync("/Tree")], b, "/", IsMove: false));
+
+        Assert.InRange(most, 2, 4);
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.Equal("x", b.Read($"/Tree/d{i}/f.txt"));
+            Assert.Equal("yy", b.Read($"/Tree/d{i}/deeper/g.txt"));
+        }
+
+        Assert.False(b.Exists("/Tree/locked"));
+        Assert.Contains(progress.Results, r => r.Name.EndsWith("locked", StringComparison.Ordinal) && r.Status == TransferItemStatus.Failed);
+        Assert.All(made, folder => Assert.True(FileFluss.Core.IO.CloudPath.IsRoot(FileFluss.Core.IO.CloudPath.Parent(folder)) || made.IndexOf(FileFluss.Core.IO.CloudPath.Parent(folder)) < made.IndexOf(folder)));
+        Assert.True(made.IndexOf("/Tree/d0") < made.IndexOf("/Tree/d0/deeper"));
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        int current;
+        while ((current = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, current) != current)
+        {
+        }
+    }
+
     [Fact]
     public async Task SameAccountMovesServerSide()
     {

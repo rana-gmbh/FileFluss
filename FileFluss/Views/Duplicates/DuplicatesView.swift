@@ -20,6 +20,8 @@ struct DuplicatesView: View {
 
     @State private var pendingDelete: PendingDelete?
     @State private var deletingIDs: Set<String> = []
+    /// Not observed: filling it mustn't cause a redraw of its own.
+    @State private var visibleMemo = DuplicateDetector.VisibleGroupsMemo()
     @State private var deleteError: String?
 
     private struct PendingDelete: Identifiable {
@@ -287,7 +289,13 @@ struct DuplicatesView: View {
     }
 
     private var visibleGroups: [DuplicateGroup] {
-        DuplicateDetector.visible(scanner.groups, minimumSize: minimumSize, includeLikely: showLikely, order: sortOrder)
+        visibleMemo.groups(
+            scanner.groups,
+            version: scanner.groupsVersion,
+            minimumSize: minimumSize,
+            includeLikely: showLikely,
+            order: sortOrder
+        )
     }
 
     private func centered(icon: String, text: String) -> some View {

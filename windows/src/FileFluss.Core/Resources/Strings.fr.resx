@@ -2959,9 +2959,6 @@ RAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 
   <data name="&quot;{0}&quot; is already in this folder." xml:space="preserve">
     <value>« {0} » se trouve déjà dans ce dossier.</value>
   </data>
-  <data name="Couldn&apos;t stage a copy for &quot;Keep Both&quot;: {0}" xml:space="preserve">
-    <value>Impossible de préparer une copie pour « Conserver les deux » : {0}</value>
-  </data>
   <data name="The server wouldn&apos;t move this item — try copying it and deleting the original." xml:space="preserve">
     <value>Le serveur a refusé de déplacer cet élément — essayez de le copier, puis de supprimer l’original.</value>
   </data>

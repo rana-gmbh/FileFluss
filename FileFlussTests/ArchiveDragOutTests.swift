@@ -33,9 +33,9 @@ struct ArchiveDragOutTests {
         let tree = try await ArchiveService.list(archive, format: .zip)
 
         let delegate = ArchiveFilePromiseDelegate()
-        delegate.plan = ArchiveDragPlan(archiveURL: archive, format: .zip, tree: tree, innerPath: "Sample")
+        let plan = ArchiveDragPlan(archiveURL: archive, format: .zip, tree: tree, innerPath: "Sample")
         nonisolated(unsafe) let provider = NSFilePromiseProvider(fileType: "public.plain-text", delegate: delegate)
-        provider.userInfo = ArchiveEntryPromise(entryPath: "Sample/readme.txt", name: "readme.txt")
+        provider.userInfo = ArchiveEntryPromise(entryPath: "Sample/readme.txt", name: "readme.txt", plan: plan)
 
         let drop = root.appendingPathComponent("Drop", isDirectory: true)
         try FileManager.default.createDirectory(at: drop, withIntermediateDirectories: true)
@@ -85,11 +85,11 @@ struct ArchiveDragOutTests {
         let tree = try await ArchiveService.list(archive, format: .zip)
 
         let delegate = ArchiveFilePromiseDelegate()
-        delegate.plan = ArchiveDragPlan(
+        let plan = ArchiveDragPlan(
             archiveURL: archive, format: .zip, tree: tree, innerPath: "Sample", markQuarantined: true
         )
         nonisolated(unsafe) let provider = NSFilePromiseProvider(fileType: "public.plain-text", delegate: delegate)
-        provider.userInfo = ArchiveEntryPromise(entryPath: "Sample/run.command", name: "run.command")
+        provider.userInfo = ArchiveEntryPromise(entryPath: "Sample/run.command", name: "run.command", plan: plan)
 
         let drop = root.appendingPathComponent("Drop", isDirectory: true)
         try FileManager.default.createDirectory(at: drop, withIntermediateDirectories: true)

@@ -2,6 +2,11 @@ import Foundation
 import FileFlussCore
 
 actor LocalSearcher {
+    /// A walk's matches leave in batches of at most this many…
+    static let batchSize = 200
+    /// …and no more often than this, so a match found after a quiet spell
+    /// still goes out at once.
+    static let batchInterval: Duration = .milliseconds(100)
 
     func search(query: String, rootURL: URL, recursive: Bool) -> AsyncStream<[SearchResultItem]> {
         if recursive {
@@ -99,6 +104,20 @@ actor LocalSearcher {
                 let lowerQuery = query.lowercased()
                 var visited = 0
                 var matched = 0
+                // Matches go out in small batches rather than one by one:
+                // each batch costs the popup a redraw over every result so
+                // far, so a match per yield made a broad search quadratic on
+                // the main thread. A batch leaves at least every 100 ms
+                // while matches come in, so a slow drive still shows its
+                // results as they are found.
+                var pending: [SearchResultItem] = []
+                var lastFlush = ContinuousClock.now
+                func flush() {
+                    guard !pending.isEmpty else { return }
+                    continuation.yield(pending)
+                    pending.removeAll(keepingCapacity: true)
+                    lastFlush = ContinuousClock.now
+                }
                 while let url = enumerator.nextObject() as? URL {
                     if Task.isCancelled {
                         NSLog("[FileFluss] recursiveEnumerate cancelled at visited=\(visited)")
@@ -115,13 +134,15 @@ actor LocalSearcher {
                             .isSymbolicLinkKey, .contentTypeKey
                         ]
                         let values = (try? url.resourceValues(forKeys: keys)) ?? URLResourceValues()
-                        let item: SearchResultItem = .local(FileItem(url: url, resourceValues: values))
-                        // Stream each match immediately so the UI shows
-                        // progress on slow drives.
-                        continuation.yield([item])
+                        pending.append(.local(FileItem(url: url, resourceValues: values)))
                         matched += 1
                     }
+                    if pending.count >= Self.batchSize
+                        || (!pending.isEmpty && ContinuousClock.now - lastFlush >= Self.batchInterval) {
+                        flush()
+                    }
                 }
+                flush()
                 NSLog("[FileFluss] recursiveEnumerate finished root=\(rootPath) visited=\(visited) matched=\(matched)")
                 continuation.finish()
             }
@@ -146,6 +167,11 @@ private final class SpotlightSearchHelper {
     private let continuation: AsyncStream<[SearchResultItem]>.Continuation
     private var gatheringObserver: Any?
     private var finishedObserver: Any?
+    /// Paths already passed on.
+    private var sentPaths = Set<String>()
+    /// The latest batch on its way out.
+    private var delivery: Task<Void, Never>?
+    private var stopped = false
 
     static var current: SpotlightSearchHelper?
 
@@ -160,6 +186,14 @@ private final class SpotlightSearchHelper {
     func start() {
         SpotlightSearchHelper.current?.stop()
         SpotlightSearchHelper.current = self
+
+        // A search the user has moved on from stops its query. Without this
+        // it ran on, and kept feeding a stream no one read. Held strongly:
+        // the helper is main-actor and so safe to send, and the stream
+        // drops this closure once it has run.
+        continuation.onTermination = { _ in
+            Task { @MainActor in self.stop() }
+        }
 
         gatheringObserver = NotificationCenter.default.addObserver(
             forName: .NSMetadataQueryGatheringProgress,
@@ -184,29 +218,46 @@ private final class SpotlightSearchHelper {
     }
 
     private func processResults() {
+        guard !stopped else { return }
         mdQuery.disableUpdates()
         defer { mdQuery.enableUpdates() }
 
-        var batch: [SearchResultItem] = []
+        // Every progress notification lists all results so far. Only the
+        // new ones are passed on, and their stats happen off the main
+        // thread: building every item again, with a stat each, on main at
+        // every notification was quadratic for a broad query.
+        var urls: [URL] = []
         for i in 0..<mdQuery.resultCount {
             guard let result = mdQuery.result(at: i) as? NSMetadataItem,
-                  let path = result.value(forAttribute: kMDItemPath as String) as? String else { continue }
-            let url = URL(filePath: path)
-            let item = FileItem(url: url)
-            batch.append(.local(item))
+                  let path = result.value(forAttribute: kMDItemPath as String) as? String,
+                  sentPaths.insert(path).inserted else { continue }
+            urls.append(URL(filePath: path))
         }
-        if !batch.isEmpty {
-            continuation.yield(batch)
+        guard !urls.isEmpty else { return }
+        // Chained, so batches arrive in order and the stream is finished
+        // only after the last one.
+        let previous = delivery
+        let continuation = continuation
+        delivery = Task.detached(priority: .userInitiated) {
+            await previous?.value
+            continuation.yield(urls.map { .local(FileItem(url: $0)) })
         }
     }
 
     private func stop() {
+        guard !stopped else { return }
+        stopped = true
         mdQuery.stop()
         if let obs = gatheringObserver { NotificationCenter.default.removeObserver(obs) }
         if let obs = finishedObserver { NotificationCenter.default.removeObserver(obs) }
         gatheringObserver = nil
         finishedObserver = nil
-        continuation.finish()
+        let last = delivery
+        let continuation = continuation
+        Task.detached {
+            await last?.value
+            continuation.finish()
+        }
         if SpotlightSearchHelper.current === self {
             SpotlightSearchHelper.current = nil
         }

@@ -341,7 +341,11 @@ actor SyncPlanner {
         var targetByPath: [Data: String] = [:]
         var targets: Set<String> = []
         var collisions: Set<Int> = []
-        var naturalKeys: Set<String>?
+        // Every source's natural key plus every target picked so far: what a
+        // "(2)" must avoid. Built at the first collision and kept up to date
+        // after it — one set for the whole run, not a copy of both per
+        // collision.
+        var taken: Set<String>?
         for (index, entry) in sourceSorted.enumerated() {
             let path = entry.relativePath
             let target: String
@@ -353,11 +357,15 @@ actor SyncPlanner {
                 target = path
             }
             var landed = target
-            if !targets.insert(key(target)).inserted {
-                if naturalKeys == nil { naturalKeys = Set(sourceSorted.map { key($0.relativePath) }) }
-                let taken = naturalKeys!.union(targets)
-                landed = uniqueName(for: target) { taken.contains(key($0)) }
+            if targets.insert(key(target)).inserted {
+                taken?.insert(key(target))
+            } else {
+                if taken == nil { taken = Set(sourceSorted.map { key($0.relativePath) }).union(targets) }
+                landed = uniqueName(for: target) { taken!.contains(key($0)) }
                 targets.insert(key(landed))
+                // In place: a copy of the set per collision is what made
+                // many collisions quadratic.
+                taken!.insert(key(landed))
                 collisions.insert(index)
             }
             targetOf.append(landed)

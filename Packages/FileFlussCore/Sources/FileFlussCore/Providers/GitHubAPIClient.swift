@@ -89,21 +89,50 @@ public struct GitHubTree: Sendable {
     public let entries: [GitHubTreeEntry]
     public let isTruncated: Bool
 
+    /// Children by parent directory and the set of directories, built once
+    /// with the tree: it is cached per repository and listed folder by
+    /// folder, and a scan of every entry per folder made a walk of a big
+    /// repository quadratic.
+    private let childrenByDirectory: [String: [GitHubTreeEntry]]
+    private let directories: Set<String>
+
+    public init(entries: [GitHubTreeEntry], isTruncated: Bool) {
+        self.entries = entries
+        self.isTruncated = isTruncated
+        var children: [String: [GitHubTreeEntry]] = [:]
+        var directories: Set<String> = []
+        for entry in entries {
+            if entry.isDirectory { directories.insert(entry.path) }
+            // An entry named "" (a path ending in "/") is nobody's child,
+            // and neither is one whose parent would be "" only by a leading
+            // "/".
+            let parent: Substring
+            let name: Substring
+            if let slash = entry.path.lastIndex(of: "/") {
+                parent = entry.path[..<slash]
+                name = entry.path[entry.path.index(after: slash)...]
+                guard !parent.isEmpty else { continue }
+            } else {
+                parent = ""
+                name = entry.path[...]
+            }
+            guard !name.isEmpty else { continue }
+            children[String(parent), default: []].append(entry)
+        }
+        self.childrenByDirectory = children
+        self.directories = directories
+    }
+
     /// Entries directly inside `directory` ("" for the repository root).
     public func children(of directory: String) -> [GitHubTreeEntry] {
-        let prefix = directory.isEmpty ? "" : directory + "/"
-        return entries.filter { entry in
-            guard entry.path.hasPrefix(prefix) else { return false }
-            let remainder = entry.path.dropFirst(prefix.count)
-            return !remainder.isEmpty && !remainder.contains("/")
-        }
+        childrenByDirectory[directory] ?? []
     }
 
     /// Entries directly inside `directory`, or `.notFound` when the tree has
     /// no such directory. A folder renamed or removed upstream must not list
     /// as empty: a sync reading from it would then delete the local copy.
     public func listing(of directory: String) throws -> [GitHubTreeEntry] {
-        if !directory.isEmpty, !entries.contains(where: { $0.isDirectory && $0.path == directory }) {
+        if !directory.isEmpty, !directories.contains(directory) {
             throw CloudProviderError.notFound(directory)
         }
         return children(of: directory)

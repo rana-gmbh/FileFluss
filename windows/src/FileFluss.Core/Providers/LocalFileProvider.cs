@@ -221,13 +221,8 @@ public sealed class LocalFileProvider : FileProvider
     // MARK: - Listing
 
     public override Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
-        => Task.Run<IReadOnlyList<CloudFileItem>>(() =>
+        => path.Length == 0 ? ListDrivesAsync(cancellationToken) : Task.Run<IReadOnlyList<CloudFileItem>>(() =>
         {
-            if (path.Length == 0)
-            {
-                return ListDrives();
-            }
-
             var directory = new DirectoryInfo(path);
             if (!directory.Exists)
             {
@@ -282,50 +277,109 @@ public sealed class LocalFileProvider : FileProvider
         }
     }
 
-    private static List<CloudFileItem> ListDrives()
+    /// <summary>
+    /// How long "This PC" waits for a drive to answer before listing it without its size. A
+    /// mapped drive whose server is gone, or a sleeping disk, used to hold the whole listing
+    /// for 20–60 s; the drives were also asked one after another.
+    /// </summary>
+    internal static TimeSpan DriveProbeTimeout { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>"This PC": every drive asked at once, none waited for longer than <see cref="DriveProbeTimeout"/>.</summary>
+    private static async Task<IReadOnlyList<CloudFileItem>> ListDrivesAsync(CancellationToken cancellationToken)
     {
-        var items = new List<CloudFileItem>();
-        foreach (var drive in DriveInfo.GetDrives())
+        var drives = await Task.Run(DriveInfo.GetDrives, cancellationToken).ConfigureAwait(false);
+        return await ProbeDrivesAsync(drives, ProbeDrive, SlowDrive, DriveProbeTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="probe"/> for every drive at once, in their order: null leaves a
+    /// drive out (not ready), and one still unanswered after <paramref name="timeout"/> is
+    /// listed by <paramref name="slow"/> instead, its probe left to finish on its own.
+    /// </summary>
+    internal static async Task<IReadOnlyList<CloudFileItem>> ProbeDrivesAsync<T>(
+        IReadOnlyList<T> drives,
+        Func<T, CloudFileItem?> probe,
+        Func<T, CloudFileItem?> slow,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var probes = drives.Select(drive => Task.Run(() => probe(drive), CancellationToken.None)).ToList();
+        var all = Task.WhenAll(probes);
+        _ = all.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        await Task.WhenAny(all, Task.Delay(timeout, cancellationToken)).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var items = new List<CloudFileItem>(drives.Count);
+        for (var i = 0; i < drives.Count; i++)
         {
-            bool ready;
-            try
+            var item = probes[i].IsCompletedSuccessfully ? probes[i].Result : probes[i].IsCompleted ? null : slow(drives[i]);
+            if (item is not null)
             {
-                ready = drive.IsReady;
+                items.Add(item);
             }
-            catch (IOException)
-            {
-                ready = false;
-            }
-
-            if (!ready)
-            {
-                continue;
-            }
-
-            long used = 0;
-            try
-            {
-                used = drive.TotalSize - drive.TotalFreeSpace;
-            }
-            catch (IOException)
-            {
-            }
-
-            items.Add(new CloudFileItem(drive.RootDirectory.FullName, DriveLabel(drive.RootDirectory.FullName), drive.RootDirectory.FullName, true, used, CloudFileItem.UnknownDate)
-            {
-                IconOverride = drive.DriveType switch
-                {
-                    DriveType.Removable => "drive.removable",
-                    DriveType.Network => "drive.network",
-                    DriveType.CDRom => "drive.optical",
-                    _ => "drive",
-                },
-                Role = CloudItemRole.DriveRoot,
-            });
         }
 
         return items;
     }
+
+    /// <summary>A ready drive with its used space and name; null when it isn't ready.</summary>
+    private static CloudFileItem? ProbeDrive(DriveInfo drive)
+    {
+        bool ready;
+        try
+        {
+            ready = drive.IsReady;
+        }
+        catch (IOException)
+        {
+            ready = false;
+        }
+
+        if (!ready)
+        {
+            return null;
+        }
+
+        long used = 0;
+        try
+        {
+            used = drive.TotalSize - drive.TotalFreeSpace;
+        }
+        catch (IOException)
+        {
+        }
+
+        return DriveItem(drive, DriveLabel(drive.RootDirectory.FullName), used);
+    }
+
+    /// <summary>
+    /// A drive that hasn't answered in time: listed by its remembered name (or letter) and
+    /// without its size, rather than holding up every other drive.
+    /// </summary>
+    private static CloudFileItem? SlowDrive(DriveInfo drive)
+    {
+        try
+        {
+            return DriveItem(drive, CachedDriveLabel(drive.RootDirectory.FullName), 0);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static CloudFileItem DriveItem(DriveInfo drive, string label, long used)
+        => new(drive.RootDirectory.FullName, label, drive.RootDirectory.FullName, true, used, CloudFileItem.UnknownDate)
+        {
+            IconOverride = drive.DriveType switch
+            {
+                DriveType.Removable => "drive.removable",
+                DriveType.Network => "drive.network",
+                DriveType.CDRom => "drive.optical",
+                _ => "drive",
+            },
+            Role = CloudItemRole.DriveRoot,
+        };
 
     public static CloudFileItem ToItem(FileSystemInfo info)
     {

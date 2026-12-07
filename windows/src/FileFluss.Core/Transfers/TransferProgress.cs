@@ -57,6 +57,11 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
     private readonly Lock _gate = new();
     private readonly List<TransferItemResult> _results = [];
+
+    // Counted as results are recorded, so reading the outcome doesn't copy the list each time.
+    private int _succeeded;
+    private int _failed;
+    private int _skipped;
     private readonly Queue<(DateTimeOffset Time, long Bytes)> _samples = new();
     private readonly CancellationTokenSource _cancellation = new();
     private long _downloadBytes;
@@ -237,6 +242,19 @@ public sealed class TransferProgress : INotifyPropertyChanged
         lock (_gate)
         {
             _results.Add(new TransferItemResult(name, status, error));
+            switch (status)
+            {
+                case TransferItemStatus.Succeeded:
+                    _succeeded++;
+                    break;
+                case TransferItemStatus.Failed:
+                    _failed++;
+                    break;
+                case TransferItemStatus.Skipped:
+                    _skipped++;
+                    break;
+            }
+
             CompletedItems = Math.Min(TotalItems, CompletedItems + 1);
         }
     }
@@ -278,11 +296,38 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
     // MARK: - Outcome
 
-    public int SuccessCount => Results.Count(r => r.Status == TransferItemStatus.Succeeded);
+    public int SuccessCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _succeeded;
+            }
+        }
+    }
 
-    public int FailureCount => Results.Count(r => r.Status == TransferItemStatus.Failed);
+    public int FailureCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _failed;
+            }
+        }
+    }
 
-    public int SkippedCount => Results.Count(r => r.Status == TransferItemStatus.Skipped);
+    public int SkippedCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _skipped;
+            }
+        }
+    }
 
     public bool HasErrors => ErrorMessage is not null || FailureCount > 0;
 
@@ -296,11 +341,24 @@ public sealed class TransferProgress : INotifyPropertyChanged
         {
             // A folder that arrived without a part that couldn't be read ("Folder\Locked"
             // failed) didn't arrive whole.
+            // Every folder a failure sits in, by the part of its name before each separator:
+            // a lookup per success rather than a scan of every failure.
             var results = Results;
-            var failed = results.Where(r => r.Status == TransferItemStatus.Failed).Select(r => r.Name).ToList();
+            var holdsFailure = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var failure in results.Where(r => r.Status == TransferItemStatus.Failed))
+            {
+                var name = failure.Name;
+                for (var i = 0; i < name.Length; i++)
+                {
+                    if (name[i] is '/' or '\\')
+                    {
+                        holdsFailure.Add(name[..i]);
+                    }
+                }
+            }
+
             return results
-                .Where(r => r.Status == TransferItemStatus.Succeeded &&
-                            !failed.Any(f => f.StartsWith(r.Name + "/", StringComparison.Ordinal) || f.StartsWith(r.Name + "\\", StringComparison.Ordinal)))
+                .Where(r => r.Status == TransferItemStatus.Succeeded && !holdsFailure.Contains(r.Name))
                 .Select(r => r.Name)
                 .ToHashSet();
         }

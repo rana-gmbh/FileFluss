@@ -350,6 +350,7 @@ public actor DropboxAPIClient {
         var (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
         if let http = response as? HTTPURLResponse, http.statusCode == 401 {
             dropboxLog.info("[Dropbox] Got 401 on download, refreshing token and retrying")
+            try? FileManager.default.removeItem(at: tempURL)
             let newCreds = try await forceRefreshToken()
             var retryRequest = URLRequest(url: url)
             retryRequest.httpMethod = "POST"
@@ -361,6 +362,7 @@ public actor DropboxAPIClient {
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
+            try? FileManager.default.removeItem(at: tempURL)
             let bodyStr = String(data: errorData, encoding: .utf8) ?? ""
             dropboxLog.error("[Dropbox] Download failed: HTTP \(http?.statusCode ?? 0): \(bodyStr.prefix(500))")
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: errorData)

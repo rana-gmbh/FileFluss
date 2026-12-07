@@ -85,6 +85,39 @@ public sealed class SearchSessionTests : IDisposable
         Assert.Equal(SearchStatus.Complete, _session.Status);
     }
 
+    /// <summary>
+    /// Closing the window stops a running search rather than walking every source for nobody;
+    /// reopening it runs the search again, so the results are complete when they're seen.
+    /// </summary>
+    [Fact]
+    public async Task ASuspendedSearchStopsAndRunsAgainOnResume()
+    {
+        _local.File("alpha.txt");
+
+        _session.SearchText = "alpha";
+        var first = _session.Completion;
+        _session.Suspend();
+        await first;
+        Assert.Empty(_session.Results);
+
+        // A change while suspended waits too.
+        _session.IncludeOffline = true;
+        Assert.True(_session.Completion.IsCompleted);
+        Assert.Empty(_session.Results);
+
+        _session.Resume();
+        await _session.Completion;
+        Assert.Equal("alpha.txt", Assert.Single(_session.Results).Name);
+        Assert.Equal(SearchStatus.Complete, _session.Status);
+
+        // A finished search isn't run again: its results stay as they were.
+        _session.Suspend();
+        var finished = _session.Completion;
+        _session.Resume();
+        Assert.Same(finished, _session.Completion);
+        Assert.Single(_session.Results);
+    }
+
     [Fact]
     public async Task ClearingResetsEverything()
     {

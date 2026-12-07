@@ -384,25 +384,18 @@ public actor QNAPAPIClient {
         let (parent, name) = Self.split(remotePath)
         let boundary = "----FileFlussQNAP\(UUID().uuidString)"
 
-        // The multipart body goes to a temp file and is streamed from there,
-        // so a large upload doesn't sit in memory.
-        let bodyFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("filefluss-qnap-\(UUID().uuidString).bin")
-        FileManager.default.createFile(atPath: bodyFile.path, contents: nil)
+        // The multipart body is built once in the user's staging folder
+        // (Settings → Storage, not the system temp folder) and streamed from
+        // there, so a large upload doesn't sit in memory, and a retry after a
+        // stale session sends the same file again.
+        let safeName = name.replacingOccurrences(of: "\"", with: "%22")
+        let bodyFile = try MultipartFileBody.write(
+            boundary: boundary,
+            fields: [.init(name: "fileName", value: name)],
+            fileName: safeName,
+            from: localURL
+        )
         defer { try? FileManager.default.removeItem(at: bodyFile) }
-        do {
-            let handle = try FileHandle(forWritingTo: bodyFile)
-            defer { try? handle.close() }
-            let safeName = name.replacingOccurrences(of: "\"", with: "%22")
-            try handle.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"fileName\"\r\n\r\n\(name)\r\n".utf8))
-            try handle.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8))
-            let input = try FileHandle(forReadingFrom: localURL)
-            defer { try? input.close() }
-            while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty {
-                try handle.write(contentsOf: chunk)
-            }
-            try handle.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
-        }
 
         var attempt = 0
         while true {

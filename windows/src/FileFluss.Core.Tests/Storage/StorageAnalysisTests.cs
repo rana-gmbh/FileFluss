@@ -144,6 +144,7 @@ public sealed class StorageScannerTests : IDisposable
             updates.Add,
             TimeSpan.Zero,
             partialMinimumFiles: 1,
+            buildTimeFactor: 0,
             CancellationToken.None);
 
         var partials = updates.Where(u => u.Partial is not null).ToList();
@@ -151,6 +152,41 @@ public sealed class StorageScannerTests : IDisposable
         Assert.True(partials[0].Partial!.TotalBytes < report.TotalBytes);
         Assert.Same(report, updates[^1].Partial);
         Assert.Equal(string.Empty, updates[^1].CurrentPath);
+    }
+
+    [Fact]
+    public void ASlowRebuildPushesTheNextOneBackByFourTimesItsDuration()
+    {
+        var interval = TimeSpan.FromSeconds(0.75);
+
+        // A quick build keeps the fixed interval, counted from when it finished.
+        Assert.Equal(TimeSpan.FromSeconds(10.75), StorageScanner.NextPartialDue(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(0.1), interval, 4));
+
+        // A 2 s build (a big source) waits 8 s, not 0.75 s: the walk keeps four fifths of the time.
+        Assert.Equal(TimeSpan.FromSeconds(18), StorageScanner.NextPartialDue(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2), interval, 4));
+    }
+
+    [Fact]
+    public async Task ASlowRebuildIsNotRepeatedAfterEveryFolder()
+    {
+        // Twenty folders of one file each. With every build "taking" far longer than the walk,
+        // only the first folder gets a partial (the final report always comes).
+        var cloud = new MemoryCloudProvider();
+        for (var i = 0; i < 20; i++)
+        {
+            cloud.AddFile($"/f{i:D2}/a.bin", "x");
+        }
+
+        var updates = new List<StorageScanUpdate>();
+        await StorageScanner.ScanAsync(
+            new StorageScanSource(cloud, "/", "Box"),
+            updates.Add,
+            TimeSpan.Zero,
+            partialMinimumFiles: 1,
+            buildTimeFactor: 1_000_000,
+            CancellationToken.None);
+
+        Assert.Equal(2, updates.Count(u => u.Partial is not null));
     }
 
     [Fact]

@@ -273,4 +273,34 @@ public sealed class IndexingServiceTests : IDisposable
         _service.Remove(first.Id);
         Assert.Equal(new[] { second }, _service.Jobs);
     }
+
+    /// <summary>Progress goes to the UI thread only once enough files AND enough time have gone by.</summary>
+    [Fact]
+    public void ProgressIsPostedByCountAndByTheClock()
+    {
+        var clock = new ManualClock();
+        var throttle = new ProgressThrottle(250, clock);
+
+        Assert.False(throttle.ShouldReport(250)); // enough files, too soon
+        clock.Advance(TimeSpan.FromMilliseconds(149));
+        Assert.False(throttle.ShouldReport(10_000));
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(throttle.ShouldReport(10_000));
+
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.False(throttle.ShouldReport(10_249)); // late enough, too few files
+        Assert.True(throttle.ShouldReport(10_250));
+        Assert.False(throttle.ShouldReport(20_000)); // the clock starts again
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance(TimeSpan by) => _ticks += by.Ticks;
+    }
 }

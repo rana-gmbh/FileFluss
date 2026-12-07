@@ -186,8 +186,17 @@ internal sealed class TelegramChatIndex
     private readonly Dictionary<string, List<int>> _markers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _folderDates = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Each folder's direct children, sorted, built on the first listing: the index is cached
+    /// per chat and listed folder by folder, and scanning every file and folder for each
+    /// listing made a walk of a big chat quadratic. The index doesn't change once built.
+    /// </summary>
+    private readonly Lazy<Dictionary<string, (List<string> Folders, List<TelegramIndexEntry> Files)>> _children;
+
     public TelegramChatIndex(IEnumerable<TelegramMediaFile> messages)
     {
+        _children = new Lazy<Dictionary<string, (List<string> Folders, List<TelegramIndexEntry> Files)>>(BuildChildren);
+
         var byPath = new Dictionary<string, List<TelegramMediaFile>>(StringComparer.Ordinal);
         void Add(string path, TelegramMediaFile file)
         {
@@ -284,10 +293,38 @@ internal sealed class TelegramChatIndex
 
     /// <summary>The direct children of a folder: subfolder names and files.</summary>
     public (IReadOnlyList<string> Folders, IReadOnlyList<TelegramIndexEntry> Files) Children(string folder)
+        => _children.Value.TryGetValue(folder, out var children) ? ([.. children.Folders], [.. children.Files]) : ([], []);
+
+    private Dictionary<string, (List<string> Folders, List<TelegramIndexEntry> Files)> BuildChildren()
     {
-        var subfolders = _folders.Where(f => f != "/" && TelegramPaths.Parent(f) == folder).Select(TelegramPaths.LastComponent).Order(StringComparer.Ordinal).ToList();
-        var direct = _files.Values.Where(e => TelegramPaths.Parent(e.RelativePath) == folder).OrderBy(e => e.RelativePath, StringComparer.Ordinal).ToList();
-        return (subfolders, direct);
+        var children = new Dictionary<string, (List<string> Folders, List<TelegramIndexEntry> Files)>(StringComparer.Ordinal);
+        (List<string> Folders, List<TelegramIndexEntry> Files) Of(string parent)
+        {
+            if (!children.TryGetValue(parent, out var lists))
+            {
+                children[parent] = lists = ([], []);
+            }
+
+            return lists;
+        }
+
+        foreach (var folder in _folders.Where(f => f != "/"))
+        {
+            Of(TelegramPaths.Parent(folder)).Folders.Add(TelegramPaths.LastComponent(folder));
+        }
+
+        foreach (var entry in _files.Values)
+        {
+            Of(TelegramPaths.Parent(entry.RelativePath)).Files.Add(entry);
+        }
+
+        foreach (var (folders, files) in children.Values)
+        {
+            folders.Sort(StringComparer.Ordinal);
+            files.Sort((a, b) => string.CompareOrdinal(a.RelativePath, b.RelativePath));
+        }
+
+        return children;
     }
 
     /// <summary>Everything inside a folder, at any depth.</summary>

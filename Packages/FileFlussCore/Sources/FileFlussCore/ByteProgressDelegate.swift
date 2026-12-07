@@ -52,6 +52,35 @@ public final class ByteProgressDelegate: NSObject, URLSessionTaskDelegate, URLSe
 /// `@Sendable` because URLSession delegates are invoked off the main actor.
 public typealias ByteProgressHandler = @Sendable (Int64) -> Void
 
+/// Forwards byte progress for a body that may be sent more than once (after a
+/// refreshed token or session, or a retried part) without counting the resent
+/// bytes twice: each attempt counts from zero, and only what goes past the
+/// furthest any attempt got is passed on.
+final class HighWaterProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private let onBytes: ByteProgressHandler?
+    private var high: Int64 = 0
+    private var current: Int64 = 0
+
+    init(_ onBytes: ByteProgressHandler?) { self.onBytes = onBytes }
+
+    /// Starts an attempt; returns the handler to give its request, or nil
+    /// when nobody is listening.
+    func nextAttempt() -> ByteProgressHandler? {
+        lock.withLock { current = 0 }
+        guard let onBytes else { return nil }
+        return { [self] delta in
+            let forward: Int64 = lock.withLock {
+                current += delta
+                let forward = max(0, current - high)
+                high = max(high, current)
+                return forward
+            }
+            if forward > 0 { onBytes(forward) }
+        }
+    }
+}
+
 /// URLSessionDataDelegate that streams a download straight to a staging file in
 /// `StagingLocation`, reporting bytes and resuming a continuation on completion.
 ///

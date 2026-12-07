@@ -246,6 +246,30 @@ struct TelegramIndexTests {
         #expect(index.files["/Leer/.filefluss-folder"] == nil)
     }
 
+    @Test func listingEveryFolderOfABigChatStaysLinear() {
+        // 1,000 folders of 20 files each, listed folder by folder as a walk does.
+        var messages: [TelegramMediaFile] = []
+        for folder in 0..<1_000 {
+            for file in 0..<20 {
+                let name = String(format: "/d%04d/f%02d.txt", folder, 19 - file)
+                messages.append(self.file(Int32(folder * 20 + file + 1), caption: name))
+            }
+        }
+        let index = TelegramChatIndex(messages: messages)
+
+        let top = index.children(of: "/")
+        #expect(top.folders.count == 1_000)
+        #expect(top.folders.first == "d0000")
+        #expect(top.files.isEmpty)
+        for folder in 0..<1_000 {
+            let children = index.children(of: String(format: "/d%04d", folder))
+            #expect(children.folders.isEmpty)
+            #expect(children.files.count == 20)
+            #expect(children.files.first?.name == "f00.txt")
+        }
+        #expect(index.children(of: "/missing").files.isEmpty)
+    }
+
     @Test func sameNamesGetTheMessageIDAppended() {
         let index = TelegramChatIndex(messages: [file(5, name: "IMG.jpg"), file(9, name: "IMG.jpg")])
         #expect(index.files["/IMG.jpg"]?.file.messageID == 9)

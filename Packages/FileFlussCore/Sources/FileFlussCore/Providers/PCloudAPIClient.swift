@@ -287,6 +287,7 @@ public actor PCloudAPIClient {
         let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
         guard let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             throw CloudProviderError.invalidResponse
         }
         try FileSystemService.placeDownload(from: tempURL, at: localURL)

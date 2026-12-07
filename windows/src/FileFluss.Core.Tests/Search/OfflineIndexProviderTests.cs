@@ -82,6 +82,22 @@ public sealed class OfflineIndexProviderTests : IDisposable
         Assert.Empty((await provider.SearchFilesAsync("index", "/Scans"))!);
     }
 
+    /// <summary>
+    /// Searching inside a folder finds its matches even when the source has more matches
+    /// elsewhere than the hit limit: the folder is part of the query, not a filter applied to
+    /// the first 500 hits of the whole source.
+    /// </summary>
+    [Fact]
+    public async Task SearchingAFolderIsNotCrowdedOutByMatchesElsewhere()
+    {
+        var elsewhere = Enumerable.Range(0, SearchIndex.DefaultSearchLimit + 20).Select(i => CloudItem($"/Archive/invoice {i}.pdf")).ToList();
+        _temp.Index.UpsertItems([.. elsewhere, CloudItem("/Tax", isDirectory: true), CloudItem("/Tax/invoice.pdf")], _account);
+        var provider = OfflineIndexProvider.ForCloudAccount(_temp.Index, Account(_account, "Dropbox (Robert)", connected: false));
+
+        Assert.Equal("/Tax/invoice.pdf", Assert.Single((await provider.SearchFilesAsync("invoice", "/Tax"))!).Path);
+        Assert.Equal(SearchIndex.DefaultSearchLimit, (await provider.SearchFilesAsync("invoice", "/"))!.Count);
+    }
+
     [Fact]
     public async Task ANeverIndexedSourceIsAnEmptyRootNotAnError()
     {

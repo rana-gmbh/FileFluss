@@ -255,7 +255,9 @@ public sealed class BoxProviderTests : IDisposable
         var list = Query(gets[2]);
         Assert.Equal(BoxApiClient.ItemFields, list["fields"]);
         Assert.Equal("1000", list["limit"]);
-        Assert.Equal("0", list["offset"]);
+        Assert.Equal("true", list["usemarker"]);
+        Assert.Null(list["marker"]);
+        Assert.Null(list["offset"]);
         Assert.Equal("name", list["sort"]);
         Assert.Equal("ASC", list["direction"]);
         Assert.Equal("application/json", gets[2].Headers["Accept"]);
@@ -277,7 +279,28 @@ public sealed class BoxProviderTests : IDisposable
         var items = await provider.ListDirectoryAsync("/");
 
         Assert.Equal(1500, items.Count);
-        Assert.Equal(["0", "1000"], _http.Requests.Select(r => Query(r)["offset"]));
+        Assert.Equal(1500, items.Select(i => i.Name).Distinct().Count());
+
+        // Marker paging: Box doesn't promise offset paging works past a few thousand items.
+        Assert.Equal([null, "m1000"], _http.Requests.Select(r => Query(r)["marker"]));
+        Assert.All(_http.Requests, r => Assert.Null(Query(r)["offset"]));
+
+        // Box can't sort a marker-paged listing of the root folder, so the root isn't asked to.
+        Assert.All(_http.Requests, r => Assert.Null(Query(r)["sort"]));
+    }
+
+    [Fact]
+    public async Task FindingANameBeyondTheFirstPageFollowsTheMarker()
+    {
+        _tree["0"] = Enumerable.Range(0, 2500).Select(i => Folder($"d{i}", $"dir{i:D4}")).ToList();
+        _tree["d2400"] = [new Node("x", "file", "inside.txt", 1)];
+        ServeTree();
+        using var provider = Provider();
+
+        var items = await provider.ListDirectoryAsync("/dir2400");
+
+        Assert.Equal("/dir2400/inside.txt", Assert.Single(items).Path);
+        Assert.Contains(_http.Requests, r => Query(r)["marker"] == "m2000");
     }
 
     [Fact]
@@ -472,6 +495,71 @@ public sealed class BoxProviderTests : IDisposable
         Assert.Equal(payload.Length, reported);
         Assert.Equal("Bearer access-1", _http.Single(HttpMethod.Get, "/files/11/content").Headers["Authorization"]);
     }
+
+    [Fact]
+    public async Task ANotReadyAnswerIsWaitedOutAndNeverSavedAsTheFile()
+    {
+        var payload = Encoding.UTF8.GetBytes("the real file");
+        _tree["0"] = [new Node("11", "file", "a.txt", payload.Length)];
+        var calls = 0;
+        _http.On(HttpMethod.Get, "/2.0/files/11/content", (_, _) =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                var pending = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent("placeholder") };
+                pending.Headers.TryAddWithoutValidation("Retry-After", "2.5");
+                return pending;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) };
+        });
+        ServeTree();
+        using var provider = Provider();
+        var delays = RecordDelays(provider.ApiClient!);
+        var target = Path.Combine(_temp, "a.txt");
+        await File.WriteAllTextAsync(target, "old");
+
+        await provider.DownloadFileAsync("/a.txt", target);
+
+        Assert.Equal(payload, await File.ReadAllBytesAsync(target));
+        Assert.Equal(2, calls);
+        Assert.Equal([TimeSpan.FromSeconds(2.5)], delays);
+    }
+
+    [Fact]
+    public async Task ADownloadThatNeverGetsReadyFailsAndLeavesTheOldFile()
+    {
+        _tree["0"] = [new Node("11", "file", "a.txt", 3)];
+        _http.On(HttpMethod.Get, "/2.0/files/11/content", (_, _) =>
+            new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent("placeholder") });
+        ServeTree();
+        using var provider = Provider();
+        var delays = RecordDelays(provider.ApiClient!);
+        var target = Path.Combine(_temp, "a.txt");
+        await File.WriteAllTextAsync(target, "old");
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.DownloadFileAsync("/a.txt", target));
+
+        Assert.Equal(CloudErrorKind.ServerError, error.Kind);
+        Assert.Equal(202, error.StatusCode);
+        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Empty(Directory.GetFiles(_temp, "*.fileflusspart"));
+        Assert.Equal(BoxApiClient.DownloadAttempts, _http.Requests.Count(r => r.Uri.AbsolutePath.EndsWith("/files/11/content", StringComparison.Ordinal)));
+        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(1), BoxApiClient.DownloadAttempts - 1), delays);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("", 1)]
+    [InlineData("soon", 1)]
+    [InlineData("Wed, 21 Oct 2026 07:28:00 GMT", 1)]
+    [InlineData("3", 3)]
+    [InlineData(" 0.5 ", 0.5)]
+    [InlineData("-4", 0)]
+    [InlineData("120", 10)]
+    [InlineData("NaN", 1)]
+    public void TheDownloadRetryWaitFollowsRetryAfterWithinTenSeconds(string? header, double seconds)
+        => Assert.Equal(TimeSpan.FromSeconds(seconds), BoxApiClient.DownloadRetryDelay(header));
 
     [Fact]
     public async Task SmallUploadIsMultipartWithAttributesFirst()
@@ -885,8 +973,25 @@ public sealed class BoxProviderTests : IDisposable
             }
 
             var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
-            var offset = int.Parse(query["offset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
             var limit = int.Parse(query["limit"] ?? "100", System.Globalization.CultureInfo.InvariantCulture);
+            if (query["usemarker"] == "true")
+            {
+                // Marker paging, as Box answers it: no total_count, a next_marker until the last page.
+                var start = query["marker"] is { } marker ? int.Parse(marker[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
+                var page = new JsonObject
+                {
+                    ["entries"] = new JsonArray(children.Skip(start).Take(limit).Select(NodeJson).ToArray<JsonNode?>()),
+                    ["limit"] = limit,
+                };
+                if (start + limit < children.Count)
+                {
+                    page["next_marker"] = "m" + (start + limit).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                return FakeHttpHandler.Json(page.ToJsonString());
+            }
+
+            var offset = int.Parse(query["offset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
             var entries = new JsonArray(children.Skip(offset).Take(limit).Select(NodeJson).ToArray<JsonNode?>());
             return FakeHttpHandler.Json(new JsonObject
             {

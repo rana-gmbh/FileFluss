@@ -373,42 +373,24 @@ public actor SynologyDriveAPIClient {
 
         let boundary = "----FileFlussSynology\(UUID().uuidString)"
 
-        // Build the multipart body in a temp file so big uploads don't sit
-        // in RAM. URLSession.upload(fromFile:) streams it.
-        let bodyFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("filefluss-syno-\(UUID().uuidString).bin")
-        FileManager.default.createFile(atPath: bodyFile.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: bodyFile)
-        defer {
-            try? handle.close()
-            try? FileManager.default.removeItem(at: bodyFile)
-        }
+        // Build the multipart body in the user's staging folder (Settings →
+        // Storage, not the system temp folder) so big uploads don't sit in
+        // RAM. URLSession.upload(fromFile:) streams it.
+        let bodyFile = try MultipartFileBody.write(
+            boundary: boundary,
+            fields: [
+                .init(name: "path", value: parentPath.isEmpty ? "/" : parentPath),
+                .init(name: "create_parents", value: "true"),
+                .init(name: "overwrite", value: "true"),
+            ],
+            fileName: fileName,
+            from: localURL
+        )
+        defer { try? FileManager.default.removeItem(at: bodyFile) }
 
-        func writePart(_ name: String, value: String) throws {
-            try handle.write(contentsOf: Data("--\(boundary)\r\n".utf8))
-            try handle.write(contentsOf: Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
-            try handle.write(contentsOf: Data("\(value)\r\n".utf8))
-        }
-
-        try writePart("path", value: parentPath.isEmpty ? "/" : parentPath)
-        try writePart("create_parents", value: "true")
-        try writePart("overwrite", value: "true")
-
-        // File field
-        try handle.write(contentsOf: Data("--\(boundary)\r\n".utf8))
-        try handle.write(contentsOf: Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".utf8))
-        try handle.write(contentsOf: Data("Content-Type: application/octet-stream\r\n\r\n".utf8))
-
-        // Stream the source file into the body without loading it all.
-        let inHandle = try FileHandle(forReadingFrom: localURL)
-        defer { try? inHandle.close() }
-        while let chunk = try inHandle.read(upToCount: 1 << 20), !chunk.isEmpty {
-            try handle.write(contentsOf: chunk)
-        }
-
-        try handle.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
-        try handle.close()
-
+        // The body goes out again after a stale session (119); its bytes
+        // count once.
+        let progress = HighWaterProgress(onBytes)
         var attempt = 0
         while true {
             let sid = try await ensureSession()
@@ -425,7 +407,7 @@ public actor SynologyDriveAPIClient {
             request.httpMethod = "POST"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-            let progressDelegate = onBytes.map { ByteProgressDelegate(onBytes: $0) }
+            let progressDelegate = progress.nextAttempt().map { ByteProgressDelegate(onBytes: $0) }
             let (data, response) = try await checked { try await session.upload(for: request, fromFile: bodyFile, delegate: progressDelegate) }
             try validateHTTP(response)
             let envelope = try JSONDecoder().decode(SynologyEnvelope<SynologyEmptyData>.self, from: data)

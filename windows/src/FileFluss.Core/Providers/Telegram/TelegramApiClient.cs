@@ -1062,28 +1062,42 @@ internal sealed class TelegramApiClient : IDisposable
         var big = size > 10 * 1024 * 1024;
         await using (var stream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true))
         {
+            using var partsCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var inFlight = new List<Task<int>>();
-            for (var part = 0; part < parts; part++)
+            try
             {
-                if (inFlight.Count >= ParallelParts)
+                for (var part = 0; part < parts; part++)
+                {
+                    if (inFlight.Count >= ParallelParts)
+                    {
+                        var done = await Task.WhenAny(inFlight).ConfigureAwait(false);
+                        inFlight.Remove(done);
+                        onBytes?.Invoke(await done.ConfigureAwait(false));
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var data = new byte[(int)Math.Min(PartSize, size - (long)part * PartSize)];
+                    await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
+                    var request = big
+                        ? new TLObject("upload.saveBigFilePart") { ["file_id"] = fileId, ["file_part"] = part, ["file_total_parts"] = parts, ["bytes"] = data }
+                        : new TLObject("upload.saveFilePart") { ["file_id"] = fileId, ["file_part"] = part, ["bytes"] = data };
+                    inFlight.Add(SavePartAsync(request, data.Length, partsCancellation.Token));
+                }
+
+                while (inFlight.Count > 0)
                 {
                     var done = await Task.WhenAny(inFlight).ConfigureAwait(false);
                     inFlight.Remove(done);
                     onBytes?.Invoke(await done.ConfigureAwait(false));
                 }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                var data = new byte[(int)Math.Min(PartSize, size - (long)part * PartSize)];
-                await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
-                var request = big
-                    ? new TLObject("upload.saveBigFilePart") { ["file_id"] = fileId, ["file_part"] = part, ["file_total_parts"] = parts, ["bytes"] = data }
-                    : new TLObject("upload.saveFilePart") { ["file_id"] = fileId, ["file_part"] = part, ["bytes"] = data };
-                inFlight.Add(SavePartAsync(request, data.Length, cancellationToken));
             }
-
-            foreach (var task in inFlight)
+            catch
             {
-                onBytes?.Invoke(await task.ConfigureAwait(false));
+                // One part failed (or the upload was cancelled): the upload is lost, so the
+                // other parts stop instead of going on sending, and what they end with is observed.
+                await partsCancellation.CancelAsync().ConfigureAwait(false);
+                await DrainAsync(inFlight).ConfigureAwait(false);
+                throw;
             }
         }
 
@@ -1188,12 +1202,17 @@ internal sealed class TelegramApiClient : IDisposable
         var chunks = (int)((file.Size + DownloadChunk - 1) / DownloadChunk);
         var next = 0;
         var refreshed = false;
+
+        // A batch fetched again after a refreshed file reference re-reads chunks already
+        // written; each chunk counts towards progress once, so the bar never passes 100%.
+        var counted = new HashSet<int>();
         while (next < chunks)
         {
             var batchEnd = Math.Min(chunks, next + ParallelParts * 2);
             var location = InputLocation(file);
             var dc = file.Location.DcId;
             var inFlight = new List<Task<(int Index, byte[] Bytes)>>();
+            using var batchCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             try
             {
                 var chunk = next;
@@ -1201,7 +1220,7 @@ internal sealed class TelegramApiClient : IDisposable
                 {
                     while (inFlight.Count < ParallelParts && chunk < batchEnd)
                     {
-                        inFlight.Add(GetChunkAsync(location, chunk, dc, cancellationToken));
+                        inFlight.Add(GetChunkAsync(location, chunk, dc, batchCancellation.Token));
                         chunk++;
                     }
 
@@ -1210,32 +1229,45 @@ internal sealed class TelegramApiClient : IDisposable
                     var (index, bytes) = await done.ConfigureAwait(false);
                     stream.Position = (long)index * DownloadChunk;
                     await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-                    onBytes?.Invoke(bytes.Length);
+                    if (counted.Add(index))
+                    {
+                        onBytes?.Invoke(bytes.Length);
+                    }
                 }
 
                 next = batchEnd;
             }
-            catch (TelegramException e) when (e.RpcMessage?.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal) == true && !refreshed)
+            catch (Exception e)
             {
-                // File references expire; fetch the message again and go on from the first chunk of this batch.
+                // The batch is lost either way: the chunks still in flight stop instead of
+                // downloading on in the background, and what they end with is observed.
+                await batchCancellation.CancelAsync().ConfigureAwait(false);
                 await DrainAsync(inFlight).ConfigureAwait(false);
-                refreshed = true;
-                file = await RefreshedFileAsync(file.MessageId, chat, cancellationToken).ConfigureAwait(false);
+                if (e is TelegramException telegram && telegram.RpcMessage?.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal) == true && !refreshed)
+                {
+                    // File references expire; fetch the message again and go on from the first chunk of this batch.
+                    refreshed = true;
+                    file = await RefreshedFileAsync(file.MessageId, chat, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                throw;
             }
         }
 
         stream.SetLength(file.Size);
     }
 
+    /// <summary>Waits out tasks that are being abandoned, observing whatever they fail with.</summary>
     private static async Task DrainAsync(IEnumerable<Task> tasks)
     {
         try
         {
             await Task.WhenAll(tasks).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is TelegramException or CloudProviderException or OperationCanceledException)
+        catch (Exception)
         {
-            // Already failing over; their results are fetched again.
+            // Already failing over or out; their results are fetched again or not needed.
         }
     }
 

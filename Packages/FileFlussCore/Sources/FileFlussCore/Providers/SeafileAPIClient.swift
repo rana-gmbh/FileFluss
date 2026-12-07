@@ -400,6 +400,7 @@ public actor SeafileAPIClient {
         let getRequest = URLRequest(url: downloadURL)
         let (tempURL, response) = try await checked { try await session.downloadReportingProgress(for: getRequest, onBytes: onBytes) }
         guard let http2 = response as? HTTPURLResponse, (200...299).contains(http2.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             let http2 = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http2?.statusCode ?? 0)
         }

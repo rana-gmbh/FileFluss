@@ -93,6 +93,38 @@ struct SyncNameMatchingTests {
         ])
     }
 
+    @Test("Many collisions each get their own number, and the names they pick stay taken")
+    func manyCollisions() async {
+        func landed(_ operation: SyncOperation) -> String? {
+            switch operation {
+            case .add(let path, _, _, let destination): return destination ?? path
+            case .replace(let path, _, let destination): return destination ?? path
+            case .addRenamed(_, let destination, _): return destination
+            case .delete: return nil
+            }
+        }
+
+        // The names a collision picks (and those under a renamed folder)
+        // stay taken for every later collision of the run.
+        let made = await plan([
+            file("README.md"), file("Readme.md"), file("readme.md"), file("rEADME.md"),
+            folder("Docs"), file("Docs/a.txt"), folder("docs"), file("docs/a.txt"), file("docs/A.txt"),
+        ], over: [])
+        #expect(made.operations.compactMap(landed).sorted() == [
+            "Docs", "Docs/a.txt", "README.md", "Readme (2).md",
+            "docs (2)", "docs (2)/A.txt", "docs (2)/a (2).txt", "rEADME (3).md", "readme (4).md",
+        ])
+
+        // A thousand collisions in one run.
+        let many = (0..<2_000).map { file($0.isMultiple(of: 2) ? "F\($0 / 2).txt" : "f\($0 / 2).txt") }
+        let big = await plan(many, over: [])
+        let renamed = big.operations.filter {
+            if case .addRenamed = $0 { return true } else { return false }
+        }
+        #expect(renamed.count == 1_000)
+        #expect(Set(big.operations.compactMap(landed).map { $0.lowercased() }).count == 2_000)
+    }
+
     // MARK: - A folder where the destination has a file
 
     @Test("Mirror replaces a file that stands where the source has a folder")

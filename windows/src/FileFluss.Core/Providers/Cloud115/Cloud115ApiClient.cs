@@ -765,7 +765,7 @@ internal sealed class Cloud115ApiClient
             throw CloudProviderException.CommandFailed(Localization.L("A folder named “{0}” is already there.", name));
         }
 
-        var digest = await Task.Run(() => DigestOf(localPath), cancellationToken).ConfigureAwait(false);
+        var digest = await Task.Run(() => DigestOf(localPath, cancellationToken), cancellationToken).ConfigureAwait(false);
         var target = $"U_1_{parent.Id}";
         var signKey = string.Empty;
         var signValue = string.Empty;
@@ -780,7 +780,7 @@ internal sealed class Cloud115ApiClient
             }
 
             signKey = key;
-            signValue = Sha1OfRange(localPath, range);
+            signValue = await Task.Run(() => Sha1OfRange(localPath, range, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
 
         var status = I64(init, "status") ?? 0;
@@ -840,7 +840,7 @@ internal sealed class Cloud115ApiClient
     /// <param name="PreId">Upper-case SHA-1 of the first 128 KiB.</param>
     internal sealed record Digest(long Size, string Sha1, string PreId);
 
-    internal static Digest DigestOf(string localPath)
+    internal static Digest DigestOf(string localPath, CancellationToken cancellationToken = default)
     {
         const int headLength = 128 * 1024;
         using var whole = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
@@ -851,6 +851,8 @@ internal sealed class Cloud115ApiClient
         int read;
         while ((read = file.Read(buffer, 0, buffer.Length)) > 0)
         {
+            // A multi-GB file takes a while; cancelling the upload stops it here.
+            cancellationToken.ThrowIfCancellationRequested();
             whole.AppendData(buffer, 0, read);
             if (size < headLength)
             {
@@ -863,29 +865,41 @@ internal sealed class Cloud115ApiClient
         return new Digest(size, Convert.ToHexString(whole.GetHashAndReset()), Convert.ToHexString(head.GetHashAndReset()));
     }
 
-    /// <summary>SHA-1 of the bytes <c>a</c> to <c>b</c>, both included, for 115's second check.</summary>
-    internal static string Sha1OfRange(string localPath, string range)
+    /// <summary>
+    /// SHA-1 of the bytes <c>a</c> to <c>b</c>, both included, for 115's second check — of the
+    /// part of that range the file has. Hashed through a fixed buffer: the range comes from
+    /// the server, and allocating whatever it names could ask for gigabytes (or more than an
+    /// array can hold).
+    /// </summary>
+    internal static string Sha1OfRange(string localPath, string range, CancellationToken cancellationToken = default)
     {
         var bounds = range.Split('-');
         if (bounds.Length != 2 ||
             !long.TryParse(bounds[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var start) ||
             !long.TryParse(bounds[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var end) ||
+            start < 0 ||
             end < start)
         {
             throw CloudProviderException.InvalidResponse();
         }
 
         using var file = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        file.Seek(start, SeekOrigin.Begin);
-        var bytes = new byte[end - start + 1];
-        var filled = 0;
-        int read;
-        while (filled < bytes.Length && (read = file.Read(bytes, filled, bytes.Length - filled)) > 0)
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        var remaining = Math.Max(0, Math.Min(end, file.Length - 1) - start + 1);
+        if (remaining > 0)
         {
-            filled += read;
+            file.Seek(start, SeekOrigin.Begin);
+            var buffer = new byte[(int)Math.Min(remaining, 1024 * 1024)];
+            int read;
+            while (remaining > 0 && (read = file.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining))) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
         }
 
-        return Convert.ToHexString(SHA1.HashData(bytes.AsSpan(0, filled)));
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private async Task<JsonElement> InitUploadAsync(string name, Digest digest, string target, string signKey, string signValue, CancellationToken cancellationToken)

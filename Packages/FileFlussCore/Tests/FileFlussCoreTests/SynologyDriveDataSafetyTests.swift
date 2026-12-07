@@ -157,6 +157,33 @@ struct SynologyDriveDataSafetyTests {
 
         let uploads = StubHTTP.requests(host: host).filter { $0.query("api") == "SYNO.FileStation.Upload" }
         #expect(uploads.map { $0.query("_sid") } == ["sid1", "sid2"])
+        // The same body both times, built once.
+        #expect(uploads.count == 2 && uploads[0].body == uploads[1].body)
+    }
+
+    @Test("An upload's body is built in the staging folder, with its fields in order")
+    func uploadBodyInStaging() async throws {
+        let host = StubHTTP.uniqueHost("syno-up-body")
+        let client = Self.client(host: host) { _ in
+            // While the body is on its way, it sits where Settings → Storage says.
+            let staged = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path))?
+                .contains { $0.hasPrefix("ul-") && $0.hasSuffix(".multipart") } ?? false
+            return staged ? Self.ok : Self.failure(500)
+        }
+        let source = Self.temporaryURL()
+        try Data("payload".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+
+        try await client.uploadFile(from: source, to: "/home/docs/a.txt", onBytes: nil)
+
+        let upload = try #require(StubHTTP.requests(host: host).first { $0.query("api") == "SYNO.FileStation.Upload" })
+        let body = upload.bodyText
+        let path = try #require(body.range(of: "name=\"path\"\r\n\r\n/home/docs\r\n"))
+        let parents = try #require(body.range(of: "name=\"create_parents\"\r\n\r\ntrue\r\n"))
+        let overwrite = try #require(body.range(of: "name=\"overwrite\"\r\n\r\ntrue\r\n"))
+        let file = try #require(body.range(of: "name=\"file\"; filename=\"a.txt\"\r\nContent-Type: application/octet-stream\r\n\r\npayload\r\n--"))
+        #expect(path.lowerBound < parents.lowerBound && parents.lowerBound < overwrite.lowerBound && overwrite.lowerBound < file.lowerBound)
+        #expect(body.hasSuffix("--\r\n"))
     }
 
     // MARK: - CopyMove

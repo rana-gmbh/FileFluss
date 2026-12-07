@@ -20,6 +20,9 @@ public partial class App : Application
     /// <summary>How long exit waits for provider connections to close.</summary>
     private static readonly TimeSpan ProviderDisposalWait = TimeSpan.FromSeconds(3);
 
+    /// <summary>How long exit waits for staged drag-out and clipboard files to be deleted.</summary>
+    private static readonly TimeSpan StagedFilesCleanupWait = TimeSpan.FromSeconds(2);
+
     public AppServices Services { get; private set; } = null!;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -216,6 +219,9 @@ public partial class App : Application
 
             // Virtual files can't be pasted once FileFluss is gone; don't leave a dead promise behind.
             ExitStep("clipboard", () => services.Export.ReleaseClipboard(clear: true));
+
+            // Staged drag-out and clipboard files are deleted in the background; give that a moment to finish.
+            ExitStep("staged files", () => Core.VirtualFiles.VirtualFileSource.WaitForPendingCleanup(StagedFilesCleanupWait));
             // Closing connections says goodbye to servers (FTP QUIT, SSH disconnect), which can
             // wait on a dead network for a long time each: off this thread, and not for long.
             var providers = services.Accounts.Accounts.Select(a => services.Hub.Get(a.Id)).OfType<Core.Providers.CloudProvider>().ToList();

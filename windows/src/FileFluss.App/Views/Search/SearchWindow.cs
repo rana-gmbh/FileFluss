@@ -167,6 +167,9 @@ public sealed class SearchWindow : Window
             Core.Localization.LanguageChanged -= OnLanguageChanged;
             _refresh.Stop();
             _open = null;
+
+            // Nobody is looking: stop walking drives and accounts. Reopening runs it again.
+            _search.Suspend();
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -182,6 +185,7 @@ public sealed class SearchWindow : Window
             _query.SelectAll();
         };
 
+        _search.Resume();
         Rebuild();
         UpdateHeader();
     }
@@ -269,7 +273,11 @@ public sealed class SearchWindow : Window
             await panel.NavigateAsync(location, select);
             main.Shell.FocusPanel(side);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            // Another navigation replaced this one; nothing went wrong.
+        }
+        catch (Exception e)
         {
             TaskFailures.ShowFailure(e, L("Search"), main.Shell.Window);
         }
@@ -330,10 +338,14 @@ public sealed class SearchWindow : Window
             return;
         }
 
+        // More results of the same search under the same chip keep the list where the user
+        // scrolled it; a new search or another chip starts at the top.
+        var sameList = _shown is { } previous && previous.Run == shown.Completion && previous.Filter == shown.SourceFilter;
         _shown = shown;
         RebuildChips();
 
         var selected = (_results.SelectedItem as ResultRow)?.Item.Id;
+        var scroll = sameList ? ScrollPosition.Of(_results) : default;
         var rows = new List<object>();
         foreach (var group in _search.GroupedResults)
         {
@@ -346,6 +358,8 @@ public sealed class SearchWindow : Window
         {
             _results.SelectedItem = again;
         }
+
+        scroll.Restore();
 
         // The empty states (macOS ContentUnavailableView): nothing typed, searching, no results.
         _empty.Children.Clear();

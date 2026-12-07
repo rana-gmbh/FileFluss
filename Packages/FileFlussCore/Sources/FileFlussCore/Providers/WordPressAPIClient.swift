@@ -220,6 +220,7 @@ public actor WordPressAPIClient {
 
         let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             throw CloudProviderError.serverError((response as? HTTPURLResponse)?.statusCode ?? -1)
         }
         try FileSystemService.placeDownload(from: tempURL, at: localURL)

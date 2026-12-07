@@ -248,6 +248,33 @@ public class DuplicateDetectionTests
         Assert.Equal(5_000_000, DuplicateDetector.Visible(all, 0, true, DuplicateSortOrder.MostWasted)[0].Size);
     }
 
+    [Fact]
+    public void VisibleGroupsAreWorkedOutOncePerChangeOfWhatTheyDependOn()
+    {
+        var memo = new DuplicateDetector.VisibleGroupsMemo();
+        var big = new DuplicateGroup(5_000, DuplicateConfidence.Identical, [Local("/a/big", 5_000), Local("/b/big", 5_000)]);
+        var small = new DuplicateGroup(10, DuplicateConfidence.Identical, [Local("/a/small", 10), Local("/b/small", 10)]);
+        var maybe = new DuplicateGroup(900, DuplicateConfidence.Likely, [Local("/a/maybe", 900), Local("/b/maybe", 900)]);
+        DuplicateGroup[] groups = [big, small, maybe];
+
+        var first = memo.Groups(groups, 1, 0, true, DuplicateSortOrder.LargestFirst);
+        var again = memo.Groups(groups, 1, 0, true, DuplicateSortOrder.LargestFirst);
+        Assert.Equal(1, memo.Computations);
+        Assert.Same(first, again);
+        Assert.Equal(["big", "maybe", "small"], first.Select(g => g.Name));
+
+        var filtered = memo.Groups(groups, 1, 100, false, DuplicateSortOrder.LargestFirst);
+        Assert.Equal(2, memo.Computations);
+        Assert.Equal(["big"], filtered.Select(g => g.Name));
+
+        Assert.Equal(["small", "maybe", "big"], memo.Groups(groups, 1, 0, true, DuplicateSortOrder.SmallestFirst).Select(g => g.Name));
+        Assert.Equal(3, memo.Computations);
+
+        var changed = memo.Groups([new DuplicateGroup(1, DuplicateConfidence.Identical, [Local("/a/new", 1), Local("/b/new", 1)])], 2, 0, true, DuplicateSortOrder.SmallestFirst);
+        Assert.Equal(4, memo.Computations);
+        Assert.Equal(["new"], changed.Select(g => g.Name));
+    }
+
     // MARK: - Scanning
 
     [Fact]
@@ -358,6 +385,103 @@ public class DuplicateDetectionTests
         var afterOne = DuplicateScanner.Without(groups, a);
         Assert.Equal(2, Assert.Single(afterOne).Members.Count);
         Assert.Empty(DuplicateScanner.Without(afterOne, b));
+    }
+
+    // MARK: - Local hashing with a prefix prefilter
+
+    /// <summary>
+    /// Comparing beginnings first skips reading files that can't be copies, and the groups come
+    /// out exactly as they do when every file is hashed in full: same-named files that differ
+    /// (at the start or only at the end) stay apart, copies are identical.
+    /// </summary>
+    [Fact]
+    public async Task ThePrefixPrefilterGivesTheGroupsFullHashingGives()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"dup-prefix-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            const int size = DuplicateScanner.PrefixBytes * 3;
+            byte[] Bytes(byte fill, byte? last = null)
+            {
+                var bytes = Enumerable.Repeat(fill, size).ToArray();
+                if (last is { } l)
+                {
+                    bytes[^1] = l;
+                }
+
+                return bytes;
+            }
+
+            var files = new (string Name, byte[] Content)[]
+            {
+                ("photo.jpg", Bytes(1)),
+                ("photo.jpg", Bytes(1)),          // a copy
+                ("photo.jpg", Bytes(2)),          // same name, different from the first byte
+                ("photo.jpg", Bytes(1, last: 9)), // same name, differs only at the very end
+                ("other.bin", Bytes(3)),          // unique beginning, different name
+            };
+            var entries = new List<DuplicateEntry>();
+            for (var i = 0; i < files.Length; i++)
+            {
+                var sub = Path.Combine(folder, i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(sub);
+                var path = Path.Combine(sub, files[i].Name);
+                await File.WriteAllBytesAsync(path, files[i].Content);
+                entries.Add(new DuplicateEntry(null, null, "This PC", path, files[i].Name, sub, size, null, [], true));
+            }
+
+            var prefiltered = await DuplicateScanner.HashLocalCandidatesAsync(entries, new DuplicateScanProgress(), CancellationToken.None);
+            var full = new List<DuplicateEntry>();
+            foreach (var entry in entries)
+            {
+                full.Add(entry with { Hashes = await MultiHasher.HashFileAsync(entry.Path, new HashSet<HashKind> { HashKind.Sha256 }) });
+            }
+
+            static string[][] Shape(IEnumerable<DuplicateGroup> groups)
+                => groups.Select(g => g.Members.Select(m => m.Path).Order(StringComparer.Ordinal).Prepend(g.Confidence.ToString()).ToArray()).OrderBy(g => g[1], StringComparer.Ordinal).ToArray();
+
+            var expected = Shape(DuplicateDetector.FindGroups(full));
+            Assert.Equal(expected, Shape(DuplicateDetector.FindGroups(prefiltered)));
+            var group = Assert.Single(expected);
+            Assert.Equal([nameof(DuplicateConfidence.Identical), entries[0].Path, entries[1].Path], group);
+
+            // The files whose beginning matched no other's weren't read in full.
+            Assert.DoesNotContain(prefiltered, e => e.Path == entries[2].Path || e.Path == entries[4].Path);
+            Assert.All(prefiltered, e => Assert.NotEmpty(e.Hashes));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>A size with a cloud copy among it hashes every local file in full: the cloud's hash compares whole files.</summary>
+    [Fact]
+    public async Task ASizeWithACloudCopyIsHashedInFull()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"dup-prefix-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            const int size = DuplicateScanner.PrefixBytes * 2;
+            var path = Path.Combine(folder, "a.bin");
+            await File.WriteAllBytesAsync(path, Enumerable.Repeat((byte)7, size).ToArray());
+            var entries = new List<DuplicateEntry>
+            {
+                new(null, null, "This PC", path, "a.bin", folder, size, null, [], true),
+                Cloud("/a.bin", CloudProviderType.GoogleDrive, GoogleAccount, size, Md5A),
+            };
+
+            var hashed = await DuplicateScanner.HashLocalCandidatesAsync(entries, new DuplicateScanProgress(), CancellationToken.None);
+
+            Assert.Equal(2, hashed.Count);
+            Assert.Contains(hashed[0].Hashes, h => h.Kind == HashKind.Md5);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

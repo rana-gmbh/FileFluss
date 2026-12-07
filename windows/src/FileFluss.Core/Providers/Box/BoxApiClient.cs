@@ -478,32 +478,9 @@ internal sealed class BoxApiClient
         path = CloudPath.Normalize(path);
         var folderId = await ResolvePathToIdAsync(path, cancellationToken).ConfigureAwait(false);
         var entries = new List<BoxItem>();
-        var offset = 0;
-        while (true)
+        await foreach (var page in FolderPagesAsync(folderId, ItemFields, sorted: true, path, cancellationToken).ConfigureAwait(false))
         {
-            var page = await ApiRequestAsync<BoxFolderItems>(
-                HttpMethod.Get,
-                $"/folders/{folderId}/items",
-                [
-                    ("fields", ItemFields),
-                    ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
-                    ("offset", offset.ToString(CultureInfo.InvariantCulture)),
-                    ("sort", "name"),
-                    ("direction", "ASC"),
-                ],
-                itemPath: path,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            entries.AddRange(page.Entries);
-            if (page.Entries.Count < PageLimit)
-            {
-                break;
-            }
-
-            offset += page.Entries.Count;
-            if (page.TotalCount is { } total && offset >= total)
-            {
-                break;
-            }
+            entries.AddRange(page);
         }
 
         foreach (var entry in entries)
@@ -523,25 +500,72 @@ internal sealed class BoxApiClient
 
         // Box answers with a 302 to dl.boxcloud.com, which HttpClient follows — and drops the
         // Authorization header on the way, which is right: the signed URL carries its own.
-        using var response = await SendAuthorizedAsync(
-            token =>
-            {
-                var request = new HttpRequestMessage(HttpMethod.Get, $"{ApiUrl}/files/{fileId}/content");
-                request.Headers.Authorization = CloudHttp.Bearer(token);
-                return request;
-            },
-            transfer: true,
-            "GET /files/content",
-            cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        //
+        // A 202 means the file isn't ready yet (Box is still processing it). Its body is a
+        // placeholder, never the file: wait as long as Retry-After asks and try again. Nothing
+        // is written before a real answer arrives, so an existing file stays as it was.
+        for (var attempt = 1; attempt <= DownloadAttempts; attempt++)
         {
-            var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
-            SupportLogger.Shared.Log($"[Box] Download failed: HTTP {(int)response.StatusCode}", LogCategory, LogLevel.Error);
-            throw MapHttpError((int)response.StatusCode, body, remotePath);
+            using var response = await SendAuthorizedAsync(
+                token =>
+                {
+                    var request = new HttpRequestMessage(HttpMethod.Get, $"{ApiUrl}/files/{fileId}/content");
+                    request.Headers.Authorization = CloudHttp.Bearer(token);
+                    return request;
+                },
+                transfer: true,
+                "GET /files/content",
+                cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Accepted)
+            {
+                if (attempt == DownloadAttempts)
+                {
+                    break;
+                }
+
+                var wait = DownloadRetryDelay(RetryAfterHeader(response));
+                SupportLogger.Shared.Log($"[Box] Download not ready (HTTP 202), retrying (attempt {attempt})", LogCategory);
+                await Delay(wait, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
+                SupportLogger.Shared.Log($"[Box] Download failed: HTTP {(int)response.StatusCode}", LogCategory, LogLevel.Error);
+                throw MapHttpError((int)response.StatusCode, body, remotePath);
+            }
+
+            await HttpTransfer.SaveToFileAsync(response, localPath, onBytes, cancellationToken).ConfigureAwait(false);
+            return;
         }
 
-        await HttpTransfer.SaveToFileAsync(response, localPath, onBytes, cancellationToken).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"[Box] Download still not ready after {DownloadAttempts} attempts", LogCategory, LogLevel.Error);
+        throw CloudProviderException.ServerError(202);
     }
+
+    /// <summary>How often a download answered with 202 ("not ready yet") is tried.</summary>
+    internal const int DownloadAttempts = 10;
+
+    /// <summary>
+    /// Box's Retry-After in seconds, clamped to 0–10 s; 1 s when it is missing or unreadable
+    /// (as on macOS, an HTTP date isn't read).
+    /// </summary>
+    internal static TimeSpan DownloadRetryDelay(string? retryAfter)
+    {
+        if (retryAfter is null
+            || !double.TryParse(retryAfter.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            || !double.IsFinite(seconds))
+        {
+            return TimeSpan.FromSeconds(1);
+        }
+
+        return TimeSpan.FromSeconds(Math.Clamp(seconds, 0, 10));
+    }
+
+    /// <summary>The raw Retry-After value: the parsed header would drop a fractional one.</summary>
+    private static string? RetryAfterHeader(HttpResponseMessage response)
+        => response.Headers.NonValidated.TryGetValues("Retry-After", out var values) ? values.FirstOrDefault() : null;
 
     // MARK: - Thumbnails
 
@@ -1233,34 +1257,65 @@ internal sealed class BoxApiClient
     /// </summary>
     private async Task<(string Id, bool IsFolder)?> FindEntryAsync(string parentId, string name, string path, CancellationToken cancellationToken)
     {
-        var offset = 0;
-        while (true)
+        await foreach (var page in FolderPagesAsync(parentId, "id,type,name", sorted: false, path, cancellationToken).ConfigureAwait(false))
         {
-            var page = await ApiRequestAsync<BoxFolderItems>(
-                HttpMethod.Get,
-                $"/folders/{parentId}/items",
-                [
-                    ("fields", "id,type,name"),
-                    ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
-                    ("offset", offset.ToString(CultureInfo.InvariantCulture)),
-                ],
-                itemPath: path,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (page.Entries.FirstOrDefault(e => e.Name == name) is { } hit)
+            if (page.FirstOrDefault(e => e.Name == name) is { } hit)
             {
                 return (hit.Id, hit.IsFolder);
             }
+        }
 
-            if (page.Entries.Count < PageLimit)
+        return null;
+    }
+
+    /// <summary>
+    /// A folder's items, a page of up to <see cref="PageLimit"/> at a time, with marker-based
+    /// paging: Box doesn't promise offset paging works for high offsets, so a folder of more
+    /// than a few thousand items could fail to list. Box doesn't support sorting a marker-paged
+    /// listing of the root folder, so the root comes in Box's own order.
+    /// </summary>
+    private async IAsyncEnumerable<List<BoxItem>> FolderPagesAsync(
+        string folderId,
+        string fields,
+        bool sorted,
+        string path,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        string? marker = null;
+        while (true)
+        {
+            var query = new List<(string, string)>
             {
-                return null;
+                ("fields", fields),
+                ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
+                ("usemarker", "true"),
+            };
+            if (marker is not null)
+            {
+                query.Add(("marker", marker));
             }
 
-            offset += page.Entries.Count;
-            if (page.TotalCount is { } total && offset >= total)
+            if (sorted && folderId != "0")
             {
-                return null;
+                query.Add(("sort", "name"));
+                query.Add(("direction", "ASC"));
             }
+
+            var page = await ApiRequestAsync<BoxFolderItems>(
+                HttpMethod.Get,
+                $"/folders/{folderId}/items",
+                query,
+                itemPath: path,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            yield return page.Entries;
+
+            // A marker that doesn't move on would page for ever.
+            if (string.IsNullOrEmpty(page.NextMarker) || page.NextMarker == marker)
+            {
+                yield break;
+            }
+
+            marker = page.NextMarker;
         }
     }
 

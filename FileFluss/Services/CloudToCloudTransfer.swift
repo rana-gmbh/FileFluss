@@ -286,8 +286,10 @@ enum CloudToCloudTransfer {
                 resolution: resolution
             )
             if item.isDirectory {
+                let lister = WalkLister(root: item, provider: provider, parallel: parallelWalkListings)
+                defer { lister.cancelAll() }
                 do {
-                    try await walk(item, relativePath: "", sourceVM: sourceVM, provider: provider, caseSensitive: caseSensitive, plan: &plan, files: &files, progress: progress)
+                    try await walk(item, relativePath: "", sourceVM: sourceVM, lister: lister, caseSensitive: caseSensitive, plan: &plan, files: &files, progress: progress)
                 } catch {
                     if !wasCancelled(progress) {
                         sourceVM.actionError = L10n.format("Failed to download %@: %@", item.name, error.localizedDescription)
@@ -307,26 +309,127 @@ enum CloudToCloudTransfer {
         return plans
     }
 
+    /// Folder listings a plan's walk keeps in flight. "Preparing…" for a
+    /// cloud tree with thousands of folders took folders × round trips one
+    /// listing at a time. Tests set it to 1 to compare.
+    static var parallelWalkListings = 4
+
+    /// A folder's listing as the walk takes it: its contents, and the
+    /// service's own labels where it has them.
+    struct WalkListing: Sendable {
+        let contents: [CloudFileItem]
+        let native: [String: [FileTag]]?
+    }
+
+    /// Lists the folders of one tree ahead of a depth-first walk, up to
+    /// `parallel` at a time, and hands each listing over when the walk asks
+    /// for it — in the order a one-at-a-time walk lists them, so its entries,
+    /// every parent before its children, and its errors come out unchanged.
+    ///
+    /// The folders still to come are kept in walk order: taking a folder's
+    /// listing puts its subfolders at the front, since a depth-first walk
+    /// goes through them before the folder's later siblings. Prefetching
+    /// takes them from the front. A listing that fails is only reported when
+    /// the walk reaches it; one the walk never reaches is cancelled.
+    @MainActor
+    final class WalkLister {
+        private struct Upcoming {
+            let id: Int
+            let folder: CloudFileItem
+        }
+
+        private let provider: any CloudProvider
+        private let parallel: Int
+        /// The folders still to list, the next one last, so taking it and
+        /// putting subfolders in front of the rest costs nothing however
+        /// many there are.
+        private var upcoming: [Upcoming]
+        private var started: [Int: Task<WalkListing, Error>] = [:]
+        private var nextId = 1
+
+        var nativeTagSupport: NativeTagSupport { provider.nativeTagSupport }
+        var providerType: CloudProviderType { provider.providerType }
+
+        init(root: CloudFileItem, provider: any CloudProvider, parallel: Int) {
+            self.provider = provider
+            self.parallel = max(1, parallel)
+            self.upcoming = [Upcoming(id: 0, folder: root)]
+        }
+
+        /// The listing of `folder`, which must be the next folder of the walk.
+        func listing(of folder: CloudFileItem) async throws -> WalkListing {
+            let next: Upcoming
+            if let first = upcoming.last, first.folder.path == folder.path {
+                next = upcoming.removeLast()
+            } else {
+                // Not where the walk was expected to be: list it on its own.
+                next = Upcoming(id: -1, folder: folder)
+            }
+            if started[next.id] == nil { started[next.id] = Self.list(next.folder, provider) }
+            topUp()
+            let task = started[next.id]!
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            started[next.id] = nil
+            let subfolders = result.contents.filter(\.isDirectory).map { folder -> Upcoming in
+                defer { nextId += 1 }
+                return Upcoming(id: nextId, folder: folder)
+            }
+            upcoming.append(contentsOf: subfolders.reversed())
+            topUp()
+            return result
+        }
+
+        func cancelAll() {
+            for task in started.values { task.cancel() }
+            started.removeAll()
+        }
+
+        /// Starts the listings of the next folders of the walk while fewer
+        /// than `parallel` are in flight or waiting to be taken.
+        private func topUp() {
+            for candidate in upcoming.reversed() {
+                guard started.count < parallel else { break }
+                if started[candidate.id] == nil {
+                    started[candidate.id] = Self.list(candidate.folder, provider)
+                }
+            }
+        }
+
+        private static func list(_ folder: CloudFileItem, _ provider: any CloudProvider) -> Task<WalkListing, Error> {
+            let path = folder.path
+            return Task.detached {
+                let contents = try await provider.listDirectory(at: path)
+                // A folder never opened in a panel has no record yet. Where
+                // the service has labels of its own, they are asked for here
+                // so the files inside arrive tagged all the same.
+                let native = provider.nativeTagSupport == .none ? nil : try? await provider.nativeTags(inFolder: path)
+                return WalkListing(contents: contents, native: native)
+            }
+        }
+    }
+
     private static func walk(
         _ folder: CloudFileItem,
         relativePath: String,
         sourceVM: CloudFileManagerViewModel,
-        provider: any CloudProvider,
+        lister: WalkLister,
         caseSensitive: Bool,
         plan: inout Plan,
         files: inout [SourceFile],
         progress: TransferProgress?
     ) async throws {
         if wasCancelled(progress) { throw CancellationError() }
-        let contents = try await provider.listDirectory(at: folder.path)
+        let listing = try await lister.listing(of: folder)
+        let contents = listing.contents
         let childNames = LocalNameClaims.localNames(for: contents.map(\.name), caseSensitive: caseSensitive)
-        // A folder never opened in a panel has no record yet. Where the
-        // service has labels of its own, they are asked for here so the
-        // files inside arrive tagged all the same.
-        let support = provider.nativeTagSupport
-        let native = support == .none ? nil : try? await provider.nativeTags(inFolder: folder.path)
+        let support = lister.nativeTagSupport
+        let native = listing.native
         let standard = SystemTagNames.standard
-        let providerType = provider.providerType
+        let providerType = lister.providerType
         for (child, childName) in zip(contents, childNames) {
             var childTags: [FileTag]?
             if let native {
@@ -341,7 +444,7 @@ enum CloudToCloudTransfer {
             let childPath = relativePath.isEmpty ? childName : relativePath + "/" + childName
             if child.isDirectory {
                 plan.entries.append(Entry(item: child, relativePath: childPath, fileIndex: nil, knownTags: childTags))
-                try await walk(child, relativePath: childPath, sourceVM: sourceVM, provider: provider, caseSensitive: caseSensitive, plan: &plan, files: &files, progress: progress)
+                try await walk(child, relativePath: childPath, sourceVM: sourceVM, lister: lister, caseSensitive: caseSensitive, plan: &plan, files: &files, progress: progress)
             } else {
                 plan.entries.append(Entry(item: child, relativePath: childPath, fileIndex: files.count, knownTags: childTags))
                 files.append(SourceFile(

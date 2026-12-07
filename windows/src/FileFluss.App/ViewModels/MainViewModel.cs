@@ -574,7 +574,7 @@ public sealed partial class MainViewModel : Observable
             {
                 // Downloaded from someone's server: SmartScreen and Protected View apply, as to
                 // a browser download. (Quick Look's own preview stays unmarked.)
-                await ShellFileOperations.OpenAsync(MarkedForOpening(target, item.Name));
+                await ShellFileOperations.OpenAsync(await MarkedForOpeningAsync(target, item.Name));
             }
             catch (Exception e)
             {
@@ -636,7 +636,7 @@ public sealed partial class MainViewModel : Observable
             {
                 for (var i = 0; i < paths.Count; i++)
                 {
-                    paths[i] = MarkedForOpening(paths[i], Path.GetFileName(paths[i]));
+                    paths[i] = await MarkedForOpeningAsync(paths[i], Path.GetFileName(paths[i]));
                 }
             }
         }
@@ -656,7 +656,7 @@ public sealed partial class MainViewModel : Observable
 
                 var target = copy.Path;
                 var keptAt = copy.TakeKept();
-                paths.Add(MarkedForOpening(target, item.Name));
+                paths.Add(await MarkedForOpeningAsync(target, item.Name));
                 if (keptAt is not null)
                 {
                     kept.Add((item.Name, keptAt));
@@ -713,6 +713,13 @@ public sealed partial class MainViewModel : Observable
     /// a marked copy in the system's own temporary folder is opened instead. (That copy is
     /// cleaned up with the rest of the cache; an edit saved to it isn't watched for, which for
     /// programs and scripts is the right trade.)
+    /// </summary>
+    internal static Task<string> MarkedForOpeningAsync(string target, string fileName)
+        => Task.Run(() => MarkedForOpening(target, fileName));
+
+    /// <summary>
+    /// <see cref="MarkedForOpeningAsync"/>, on the calling thread: it writes the mark and may
+    /// copy a whole installer, so the UI thread awaits the async form.
     /// </summary>
     internal static string MarkedForOpening(string target, string fileName)
     {

@@ -51,14 +51,33 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     func authenticate() async throws {}
     func disconnect() async throws {}
 
+    /// How long each listing takes. Set before use.
+    var listingDelay: Duration?
+    private var failingListings: Set<String> = []
+    private var listingsInFlight = 0
+    private var peakListings = 0
+    func failListing(of path: String) { _ = locked { failingListings.insert(path) } }
+    /// Most listings that were running at once.
+    var peakConcurrentListings: Int { locked { peakListings } }
+
     func listDirectory(at path: String) async throws -> [CloudFileItem] {
-        locked {
+        if let listingDelay {
+            locked {
+                listingsInFlight += 1
+                peakListings = max(peakListings, listingsInFlight)
+            }
+            defer { locked { listingsInFlight -= 1 } }
+            try await Task.sleep(for: listingDelay)
+        }
+        if locked({ failingListings.contains(path) }) { throw CloudProviderError.serverError(503) }
+        return locked {
             let prefix = path == "/" ? "/" : path + "/"
             func isChild(_ candidate: String) -> Bool {
                 candidate.hasPrefix(prefix) && !candidate.dropFirst(prefix.count).contains("/") && candidate != prefix
             }
-            let fileItems = files.keys.filter(isChild).map { item($0, isDirectory: false, size: Int64(files[$0]!.count)) }
-            let folderItems = folders.filter(isChild).map { item($0, isDirectory: true, size: 0) }
+            // Sorted, so two listings of one folder come back alike (a Set's filter is a new Set, in any order).
+            let fileItems = files.keys.filter(isChild).sorted().map { item($0, isDirectory: false, size: Int64(files[$0]!.count)) }
+            let folderItems = folders.filter(isChild).sorted().map { item($0, isDirectory: true, size: 0) }
             return fileItems + folderItems + (extraListing[path] ?? [])
         }
     }
@@ -583,6 +602,33 @@ struct MoveTests {
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(names.count == 2)
         #expect(read(folder.appendingPathComponent("keepboth.txt")) == "local")
+    }
+
+    /// Keep Both used to copy the file into staging under its new name, on
+    /// the main thread, and left the copy there when the upload failed. The
+    /// original is now uploaded under the new name directly.
+    @Test("Keep Both on an upload sends the original under a new name")
+    func keepBothUpload() async throws {
+        let provider = FakeProvider()
+        provider.addFolder("/docs")
+        provider.put("/docs/keepup.txt", "cloud")
+        let folder = try temporaryFolder()
+        let local = folder.appendingPathComponent("keepup.txt")
+        try write("local", to: local)
+
+        try await withAccount(provider) { accountId in
+            let vm = CloudFileManagerViewModel(accountId: accountId)
+            async let upload: Void = vm.uploadFiles(from: [local], toPath: "/docs")
+            await answer(.keepBoth, about: "keepup.txt")
+            await upload
+        }
+        let uploaded = provider.allPaths.filter { $0.hasPrefix("/docs/") && $0 != "/docs/keepup.txt" }
+        #expect(uploaded.count == 1)
+        #expect(uploaded.first.flatMap(provider.text) == "local")
+        #expect(provider.text("/docs/keepup.txt") == "cloud")
+        #expect(read(local) == "local")
+        let staged = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path)) ?? []
+        #expect(!staged.contains { uploaded.first.map { ($0 as NSString).lastPathComponent } == $0 })
     }
 
     @Test("A failed download doesn't cost the file it was replacing")

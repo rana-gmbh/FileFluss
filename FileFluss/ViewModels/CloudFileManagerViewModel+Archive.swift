@@ -19,7 +19,7 @@ extension CloudFileManagerViewModel {
         guard !selection.isEmpty else { return }
         let staging = StagingLocation.stagingDirectory(prefix: "compress")
         let source = staging.appendingPathComponent("source", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: staging) }
+        defer { StagingLocation.removeInBackground(staging) }
 
         let takenNames = Set(items.map(\.name))
         let archiveName = format.archiveName(forItemNames: selection.map(\.name)) {
@@ -230,7 +230,7 @@ extension CloudFileManagerViewModel {
     func extract(_ archive: CloudFileItem, to destination: ExtractDestination, progress: TransferProgress? = nil) async {
         guard let format = ArchiveFormat.detect(fileName: archive.name) else { return }
         let staging = StagingLocation.stagingDirectory(prefix: "extract")
-        defer { try? FileManager.default.removeItem(at: staging) }
+        defer { StagingLocation.removeInBackground(staging) }
 
         func finish(failure: String? = nil) {
             if let failure {

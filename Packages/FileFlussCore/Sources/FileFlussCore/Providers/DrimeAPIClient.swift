@@ -462,6 +462,8 @@ public actor DrimeAPIClient {
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
 
         let url = URL(string: "\(Self.apiURL)/uploads")!
+        // The body goes out again after a 401; its bytes count once.
+        let progress = HighWaterProgress(onBytes)
         func attempt(forceRefreshFirst: Bool) async throws -> (Data, HTTPURLResponse) {
             let creds = forceRefreshFirst ? try await forceRefresh() : try await refreshTokenIfNeeded()
             var request = URLRequest(url: url)
@@ -470,7 +472,7 @@ public actor DrimeAPIClient {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await session.uploadReportingProgress(for: request, body: body, onBytes: onBytes)
+            let (data, response) = try await session.uploadReportingProgress(for: request, body: body, onBytes: progress.nextAttempt())
             guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
             return (data, http)
         }
@@ -639,16 +641,16 @@ public actor DrimeAPIClient {
     /// header, the signature is in the URL. Transient failures are retried;
     /// progress is only reported once per byte however often it's resent.
     private static func putPart(_ chunk: Data, to url: URL, session: URLSession, onBytes: ByteProgressHandler?) async throws -> String {
-        let progress = PartProgress(onBytes)
+        let progress = HighWaterProgress(onBytes)
         var delay: UInt64 = 1_000_000_000
         for attempt in 1...4 {
             try Task.checkCancellation()
-            progress.beginAttempt()
+            let onAttemptBytes = progress.nextAttempt()
             var request = URLRequest(url: url)
             request.httpMethod = "PUT"
             request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
             do {
-                let (data, response) = try await session.uploadReportingProgress(for: request, body: chunk, onBytes: progress.handler)
+                let (data, response) = try await session.uploadReportingProgress(for: request, body: chunk, onBytes: onAttemptBytes)
                 guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
                 if (200...299).contains(http.statusCode) {
                     // S3 wants the ETag back exactly as sent, quotes and all.
@@ -1097,30 +1099,6 @@ public actor DrimeAPIClient {
         if let date = formatter.date(from: raw) { return date }
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: raw)
-    }
-}
-
-/// Forwards byte progress for one part without counting resent bytes twice.
-private final class PartProgress: @unchecked Sendable {
-    private let lock = NSLock()
-    private let onBytes: ByteProgressHandler?
-    private var high: Int64 = 0
-    private var current: Int64 = 0
-
-    init(_ onBytes: ByteProgressHandler?) { self.onBytes = onBytes }
-
-    func beginAttempt() { lock.lock(); current = 0; lock.unlock() }
-
-    var handler: ByteProgressHandler? {
-        guard let onBytes else { return nil }
-        return { [self] delta in
-            lock.lock()
-            current += delta
-            let forward = max(0, current - high)
-            high = max(high, current)
-            lock.unlock()
-            if forward > 0 { onBytes(forward) }
-        }
     }
 }
 

@@ -84,9 +84,13 @@ public actor BoxAPIClient {
     private var inflightRefresh: Task<BoxCredentials, Error>?
 
     public init(credentials: BoxCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// For tests: a session whose answers are canned.
+    init(credentials: BoxCredentials, session: URLSession) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
     }
 
     // MARK: - OAuth2
@@ -533,23 +537,10 @@ public actor BoxAPIClient {
 
         let fields = "id,type,name,size,modified_at,content_modified_at,sha1"
         var allEntries: [BoxItem] = []
-        var offset = 0
-        let limit = 1000
-
-        repeat {
-            let queryItems = [
-                URLQueryItem(name: "fields", value: fields),
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "offset", value: "\(offset)"),
-                URLQueryItem(name: "sort", value: "name"),
-                URLQueryItem(name: "direction", value: "ASC"),
-            ]
-            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(folderId)/items", queryItems: queryItems)
-            allEntries.append(contentsOf: page.entries)
-            if page.entries.count < limit { break }
-            offset += page.entries.count
-            if let total = page.total_count, offset >= total { break }
-        } while true
+        try await forEachFolderPage(folderId: folderId, fields: fields, sorted: true) { page in
+            allEntries.append(contentsOf: page)
+            return true
+        }
 
         for entry in allEntries {
             let childPath = joinedPath(parent: path, name: entry.name)
@@ -578,14 +569,43 @@ public actor BoxAPIClient {
         // On redirect to a different host, URLSession strips the
         // Authorization header by default, which is what we want — the
         // signed URL embeds its own credentials.
-        let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        //
+        // A 202 means the file isn't ready yet (Box is still processing it).
+        // Its body is a placeholder, never the file: wait as long as
+        // Retry-After asks and try again.
+        for attempt in 1...Self.downloadAttempts {
+            let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
             let http = response as? HTTPURLResponse
-            let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
-            boxLog.error("[Box] Download failed: HTTP \(http?.statusCode ?? 0)")
-            throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: errorData)
+            let status = http?.statusCode ?? 0
+            if status == 202 {
+                try? FileManager.default.removeItem(at: tempURL)
+                guard attempt < Self.downloadAttempts else { break }
+                let retryAfter = http?.value(forHTTPHeaderField: "Retry-After")
+                try await Task.sleep(nanoseconds: Self.retryDelayNanos(retryAfter: retryAfter))
+                continue
+            }
+            guard (200...299).contains(status) else {
+                let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
+                try? FileManager.default.removeItem(at: tempURL)
+                boxLog.error("[Box] Download failed: HTTP \(status)")
+                throw Self.mapHTTPError(statusCode: status, responseBody: errorData)
+            }
+            try FileSystemService.placeDownload(from: tempURL, at: localURL)
+            return
         }
-        try FileSystemService.placeDownload(from: tempURL, at: localURL)
+        boxLog.error("[Box] Download still not ready after \(Self.downloadAttempts) attempts")
+        throw CloudProviderError.serverError(202)
+    }
+
+    /// How often a download answered with 202 ("not ready yet") is tried.
+    static let downloadAttempts = 10
+
+    /// Box's Retry-After in seconds, clamped to 0–10 s; 1 s when it is
+    /// missing or unreadable.
+    static func retryDelayNanos(retryAfter: String?) -> UInt64 {
+        let parsed = retryAfter.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard let seconds = parsed, seconds.isFinite else { return 1_000_000_000 }
+        return UInt64(min(max(seconds, 0), 10) * 1_000_000_000)
     }
 
     // MARK: - Thumbnails
@@ -1247,21 +1267,49 @@ public actor BoxAPIClient {
     /// page through up to 1000 items at a time and look locally. For most
     /// folders one page is enough.
     private func findEntry(parentId: String, name: String) async throws -> ResolvedEntry? {
-        var offset = 0
-        let limit = 1000
+        var found: ResolvedEntry?
+        try await forEachFolderPage(folderId: parentId, fields: "id,type,name", sorted: false) { page in
+            guard let hit = page.first(where: { $0.name == name }) else { return true }
+            found = ResolvedEntry(id: hit.id, isFolder: hit.isFolder)
+            return false
+        }
+        return found
+    }
+
+    /// Items a folder listing asks for per page.
+    static let folderPageLimit = 1000
+
+    /// Hands `visit` a folder's items a page of up to `folderPageLimit` at a
+    /// time until it returns false or the folder ends. Marker-based paging:
+    /// Box doesn't promise offset paging works for high offsets, so a folder
+    /// of more than a few thousand items could fail to list. Box doesn't
+    /// support sorting a marker-paged listing of the root folder, so the root
+    /// comes in Box's own order.
+    private func forEachFolderPage(
+        folderId: String,
+        fields: String,
+        sorted: Bool,
+        _ visit: ([BoxItem]) -> Bool
+    ) async throws {
+        var marker: String?
         while true {
-            let queryItems = [
-                URLQueryItem(name: "fields", value: "id,type,name"),
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "offset", value: "\(offset)"),
+            var queryItems = [
+                URLQueryItem(name: "fields", value: fields),
+                URLQueryItem(name: "limit", value: "\(Self.folderPageLimit)"),
+                URLQueryItem(name: "usemarker", value: "true"),
             ]
-            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(parentId)/items", queryItems: queryItems)
-            if let hit = page.entries.first(where: { $0.name == name }) {
-                return ResolvedEntry(id: hit.id, isFolder: hit.isFolder)
+            if let marker {
+                queryItems.append(URLQueryItem(name: "marker", value: marker))
             }
-            if page.entries.count < limit { return nil }
-            offset += page.entries.count
-            if let total = page.total_count, offset >= total { return nil }
+            if sorted, folderId != "0" {
+                queryItems.append(URLQueryItem(name: "sort", value: "name"))
+                queryItems.append(URLQueryItem(name: "direction", value: "ASC"))
+            }
+            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(folderId)/items", queryItems: queryItems)
+            guard visit(page.entries) else { return }
+            // A marker that doesn't move on would page for ever.
+            guard let next = page.next_marker, !next.isEmpty, next != marker else { return }
+            marker = next
         }
     }
 
@@ -1512,4 +1560,7 @@ struct BoxFolderItems: Decodable {
     let total_count: Int?
     let limit: Int?
     let offset: Int?
+    /// Marker-based paging: where the next page starts; nil or empty on the
+    /// last page.
+    let next_marker: String?
 }

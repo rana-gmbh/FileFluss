@@ -377,6 +377,39 @@ enum DuplicateDetector {
         sorted(groups.filter { $0.size >= minimumSize && (includeLikely || $0.confidence == .identical) }, by: order)
     }
 
+    /// `visible`, kept until one of its inputs changes. The results window
+    /// needs it twice per redraw (the list and the summary above it), and
+    /// redraws whenever a delete starts or ends: a filter and a localised
+    /// sort over every group each time.
+    @MainActor
+    final class VisibleGroupsMemo {
+        private struct Key: Equatable {
+            let version: Int
+            let minimumSize: Int64
+            let includeLikely: Bool
+            let order: DuplicateSortOrder
+        }
+        private var key: Key?
+        private var value: [DuplicateGroup] = []
+        private(set) var computations = 0
+
+        /// `version` has to change whenever `groups` does.
+        func groups(
+            _ groups: [DuplicateGroup],
+            version: Int,
+            minimumSize: Int64,
+            includeLikely: Bool,
+            order: DuplicateSortOrder
+        ) -> [DuplicateGroup] {
+            let key = Key(version: version, minimumSize: minimumSize, includeLikely: includeLikely, order: order)
+            if key == self.key { return value }
+            value = DuplicateDetector.visible(groups, minimumSize: minimumSize, includeLikely: includeLikely, order: order)
+            self.key = key
+            computations += 1
+            return value
+        }
+    }
+
     // MARK: Hash planning
 
     /// What a local file in this size bucket has to be hashed with: SHA-256

@@ -177,6 +177,10 @@ struct TelegramChatIndex: Sendable {
     private(set) var markers: [String: [Int32]] = [:]
     /// Newest message date under each folder, for the folders' dates.
     private(set) var folderDates: [String: Date] = [:]
+    /// Each folder's direct children, sorted, built with the index: the
+    /// index is listed folder by folder, and scanning every file and folder
+    /// for each listing made a walk of a big chat quadratic.
+    private var childrenByFolder: [String: (folders: [String], files: [TelegramIndexEntry])] = [:]
 
     init(messages: [TelegramMediaFile]) {
         var byPath: [String: [TelegramMediaFile]] = [:]
@@ -216,6 +220,19 @@ struct TelegramChatIndex: Sendable {
                                              TelegramPaths.disambiguate(entry.name, with: String(entry.file.messageID)))
             files[renamed] = TelegramIndexEntry(relativePath: renamed, file: entry.file)
         }
+
+        var children: [String: (folders: [String], files: [TelegramIndexEntry])] = [:]
+        for folder in folders where folder != "/" {
+            children[TelegramPaths.parent(folder), default: ([], [])].folders.append(TelegramPaths.lastComponent(folder))
+        }
+        for entry in files.values {
+            children[TelegramPaths.parent(entry.relativePath), default: ([], [])].files.append(entry)
+        }
+        for key in children.keys {
+            children[key]?.folders.sort()
+            children[key]?.files.sort { $0.relativePath < $1.relativePath }
+        }
+        childrenByFolder = children
     }
 
     private mutating func addFolder(_ folder: String, date: Date) {
@@ -230,9 +247,7 @@ struct TelegramChatIndex: Sendable {
 
     /// The direct children of a folder: subfolder names and files.
     func children(of folder: String) -> (folders: [String], files: [TelegramIndexEntry]) {
-        let subfolders = folders.filter { $0 != "/" && TelegramPaths.parent($0) == folder }.map { TelegramPaths.lastComponent($0) }
-        let direct = files.values.filter { TelegramPaths.parent($0.relativePath) == folder }
-        return (subfolders.sorted(), direct.sorted { $0.relativePath < $1.relativePath })
+        childrenByFolder[folder] ?? ([], [])
     }
 
     /// Everything inside a folder, at any depth.

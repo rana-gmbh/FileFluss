@@ -293,17 +293,25 @@ final class FileManagerViewModel {
             try? await Task.sleep(for: .seconds(delay))
             guard let self else { return }
             self.pendingWatchRefresh = nil
-            if FileManager.default.fileExists(atPath: self.currentDirectory.path) {
+            // Off the main thread: when an SMB share drops, a stat of it
+            // can hang for many seconds.
+            let shown = self.currentDirectory
+            let nearest = await Task.detached(priority: .userInitiated) {
+                Self.nearestExistingFolder(to: shown)
+            }.value
+            guard self.currentDirectory == shown else { return }
+            if nearest == shown {
                 await self.refresh()
             } else {
-                await self.loadDirectory(at: self.nearestExistingFolder())
+                await self.loadDirectory(at: nearest)
             }
         }
     }
 
-    /// Where to go when the folder on screen has gone away.
-    private func nearestExistingFolder() -> URL {
-        var folder = currentDirectory
+    /// Where to go when the folder on screen has gone away: `folder` itself
+    /// while it is still there.
+    nonisolated private static func nearestExistingFolder(to folder: URL) -> URL {
+        var folder = folder
         while folder.path != "/", !FileManager.default.fileExists(atPath: folder.path) {
             folder = folder.deletingLastPathComponent()
         }
@@ -670,6 +678,8 @@ final class FileManagerViewModel {
         progress?.transferredFolderNames = Set(items.filter(\.isDirectory).map(\.name))
 
         var applyToAllChoice: ConflictChoice?
+        // Listed at the first conflict, for the "remaining" count.
+        var takenNames: Set<String>?
         for (index, item) in items.enumerated() {
             if progress?.isCancelled == true || Task.isCancelled { break }
             var dest = folder.appendingPathComponent(item.name)
@@ -708,15 +718,16 @@ final class FileManagerViewModel {
                 continue
             }
 
-            if FileManager.default.fileExists(atPath: dest.path) {
+            // Stats off the main thread: a slow or hung volume would
+            // otherwise freeze the app.
+            if await FileSystemService.shared.itemExists(at: dest) {
                 let choice: ConflictChoice
                 if let saved = applyToAllChoice {
                     choice = saved
                 } else {
-                    let remaining = items[(index + 1)...].filter {
-                        FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.name).path)
-                    }.count
-                    let destInfo = Self.localFileInfo(at: dest)
+                    if takenNames == nil { takenNames = await Self.takenNames(in: folder) }
+                    let remaining = Self.conflictCount(of: items[(index + 1)...].lazy.map(\.name), in: takenNames ?? [])
+                    let destInfo = await Self.localFileInfoOffMain(at: dest)
                     let resolution = await ConflictPrompter.shared.ask(PendingConflict(
                         source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: item.url.pathExtension, localURL: item.url),
                         destination: destInfo,
@@ -734,14 +745,15 @@ final class FileManagerViewModel {
                 case .stop:
                     progress?.endTime = Date(); progress?.isComplete = true; await loadDirectory(); return
                 case .keepBoth:
-                    dest = Self.uniqueDestination(for: dest)
+                    let taken = dest
+                    dest = await Task.detached(priority: .userInitiated) { Self.uniqueDestination(for: taken) }.value
                 case .replace: break
                 }
             }
 
             do {
                 progress?.totalBytes += item.size
-                if FileManager.default.fileExists(atPath: dest.path) {
+                if await FileSystemService.shared.itemExists(at: dest) {
                     try await FileSystemService.shared.replaceItem(at: dest, withMoved: item.url)
                 } else {
                     try await FileSystemService.shared.moveItem(from: item.url, to: dest)
@@ -763,6 +775,8 @@ final class FileManagerViewModel {
         progress?.transferredFolderNames = Set(items.filter(\.isDirectory).map(\.name))
 
         var applyToAllChoice: ConflictChoice?
+        // Listed at the first conflict, for the "remaining" count.
+        var takenNames: Set<String>?
         for (index, item) in items.enumerated() {
             if progress?.isCancelled == true || Task.isCancelled { break }
             var dest = folder.appendingPathComponent(item.name)
@@ -801,15 +815,16 @@ final class FileManagerViewModel {
                 continue
             }
 
-            if FileManager.default.fileExists(atPath: dest.path) {
+            // Stats off the main thread: a slow or hung volume would
+            // otherwise freeze the app.
+            if await FileSystemService.shared.itemExists(at: dest) {
                 let choice: ConflictChoice
                 if let saved = applyToAllChoice {
                     choice = saved
                 } else {
-                    let remaining = items[(index + 1)...].filter {
-                        FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.name).path)
-                    }.count
-                    let destInfo = Self.localFileInfo(at: dest)
+                    if takenNames == nil { takenNames = await Self.takenNames(in: folder) }
+                    let remaining = Self.conflictCount(of: items[(index + 1)...].lazy.map(\.name), in: takenNames ?? [])
+                    let destInfo = await Self.localFileInfoOffMain(at: dest)
                     let resolution = await ConflictPrompter.shared.ask(PendingConflict(
                         source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: item.url.pathExtension, localURL: item.url),
                         destination: destInfo,
@@ -827,14 +842,15 @@ final class FileManagerViewModel {
                 case .stop:
                     progress?.endTime = Date(); progress?.isComplete = true; await loadDirectory(); return
                 case .keepBoth:
-                    dest = Self.uniqueDestination(for: dest)
+                    let taken = dest
+                    dest = await Task.detached(priority: .userInitiated) { Self.uniqueDestination(for: taken) }.value
                 case .replace: break
                 }
             }
 
             do {
                 progress?.totalBytes += item.size
-                if FileManager.default.fileExists(atPath: dest.path) {
+                if await FileSystemService.shared.itemExists(at: dest) {
                     try await FileSystemService.shared.replaceItem(at: dest, withCopyOf: item.url)
                 } else {
                     try await FileSystemService.shared.copyItem(from: item.url, to: dest)
@@ -957,6 +973,7 @@ final class FileManagerViewModel {
             let destination = try await Self.unpack(
                 archive: item.url, named: item.name, format: format, into: directory,
                 isTaken: { FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path) },
+                listed: tree,
                 onBytes: { inbox?.addDownload($0) }
             )
             progress?.recordSuccess(destination.lastPathComponent)
@@ -985,13 +1002,15 @@ final class FileManagerViewModel {
     /// behind, and the move is a same-volume rename that costs nothing.
     /// `isTaken` decides whether a name in `directory` is in use, which lets
     /// a caller that will upload the result check against a cloud folder
-    /// rather than the disk.
+    /// rather than the disk. `listed` is the archive's listing when the
+    /// caller already has one, so it isn't read a second time.
     nonisolated static func unpack(
         archive: URL,
         named archiveName: String,
         format: ArchiveFormat,
         into directory: URL,
         isTaken: @escaping @Sendable (String) -> Bool,
+        listed: ArchiveTree? = nil,
         onBytes: (@Sendable (Int64) -> Void)? = nil
     ) async throws -> URL {
         let fm = FileManager.default
@@ -1001,7 +1020,7 @@ final class FileManagerViewModel {
         do {
             try fm.createDirectory(at: work, withIntermediateDirectories: true)
             try await ArchiveService.extractAll(
-                from: archive, format: format, into: work, onBytes: onBytes
+                from: archive, format: format, into: work, listed: listed, onBytes: onBytes
             )
             let roots = try fm.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)
             let preferred = roots.count == 1
@@ -1052,7 +1071,7 @@ final class FileManagerViewModel {
             progress?.expectedBytesUpload = tree.totalSize
             let inbox = progress?.byteInbox
             try await ArchiveService.extractAll(
-                from: item.url, format: format, into: staging,
+                from: item.url, format: format, into: staging, listed: tree,
                 onBytes: { inbox?.addDownload($0) }
             )
             let contents = try FileManager.default.contentsOfDirectory(
@@ -1131,7 +1150,36 @@ final class FileManagerViewModel {
         pathHistoryIndex = pathHistory.count - 1
     }
 
-    static func localFileInfo(at url: URL) -> ConflictFileInfo {
+    /// The key a name is compared by when counting conflicts. Folded the way
+    /// the default macOS volume compares names, case and Unicode spelling
+    /// ignored. On a case-sensitive volume the count can be a little high,
+    /// which is harmless: it's only shown.
+    nonisolated static func conflictKey(_ name: String) -> String {
+        name.precomposedStringWithCanonicalMapping.lowercased()
+    }
+
+    /// What's in `folder`, by `conflictKey`, from one listing. A conflict
+    /// prompt says how many of the remaining items also clash; counting
+    /// them with a stat per item, on the main thread, at every prompt was
+    /// O(n²) stats, and on a slow share a hang.
+    nonisolated static func takenNames(in folder: URL) async -> Set<String> {
+        await Task.detached(priority: .userInitiated) {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            return Set(names.map(conflictKey))
+        }.value
+    }
+
+    /// How many of `names` are among `taken` (built by `takenNames`).
+    nonisolated static func conflictCount<S: Sequence<String>>(of names: S, in taken: Set<String>) -> Int {
+        names.reduce(0) { $0 + (taken.contains(conflictKey($1)) ? 1 : 0) }
+    }
+
+    /// The conflict details of a local item, read off the main thread.
+    nonisolated static func localFileInfoOffMain(at url: URL) async -> ConflictFileInfo {
+        await Task.detached(priority: .userInitiated) { localFileInfo(at: url) }.value
+    }
+
+    nonisolated static func localFileInfo(at url: URL) -> ConflictFileInfo {
         let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .totalFileSizeKey])
         return ConflictFileInfo(
             name: url.lastPathComponent,
@@ -1143,7 +1191,7 @@ final class FileManagerViewModel {
     }
 
 
-    static func uniqueDestination(for url: URL) -> URL {
+    nonisolated static func uniqueDestination(for url: URL) -> URL {
         let fm = FileManager.default
         let dir = url.deletingLastPathComponent()
         let name = url.deletingPathExtension().lastPathComponent

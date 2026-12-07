@@ -20,6 +20,9 @@ final class IndexingService {
     /// however big the source is.
     nonisolated static let writeBatchSize = 10_000
 
+    /// The least time between two progress updates of a local walk.
+    nonisolated static let progressInterval: Duration = .milliseconds(150)
+
     @Observable @MainActor
     final class Job: Identifiable {
         let id = UUID()
@@ -148,6 +151,7 @@ final class IndexingService {
 
         var processed = 0
         var lastReport = 0
+        var lastReportTime = ContinuousClock.now
 
         while let url = enumerator?.nextObject() as? URL {
             if Task.isCancelled { break }
@@ -188,8 +192,14 @@ final class IndexingService {
                     break
                 }
             }
-            if processed - lastReport >= 250 {
+            // By the clock as well as by count: 250 files go by in a
+            // quarter of a millisecond on an SSD, and a main-actor hop for
+            // each batch flooded the main thread with about a thousand
+            // updates a second, which no one can read.
+            if processed - lastReport >= 250,
+               ContinuousClock.now - lastReportTime >= Self.progressInterval {
                 lastReport = processed
+                lastReportTime = ContinuousClock.now
                 let snapshot = processed
                 let pathSnap = rel
                 await MainActor.run {

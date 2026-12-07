@@ -657,12 +657,12 @@ public actor GoogleDriveAPIClient {
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let http = response as? HTTPURLResponse
             let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
+            try? FileManager.default.removeItem(at: tempURL)
             let bodyStr = String(data: errorData, encoding: .utf8) ?? ""
             googleLog.error("[Google] Download failed: HTTP \(http?.statusCode ?? 0): \(bodyStr.prefix(500))")
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: errorData)
         }
-        try? FileManager.default.removeItem(at: actualLocalURL)
-        try FileManager.default.moveItem(at: tempURL, to: actualLocalURL)
+        try FileSystemService.placeDownload(from: tempURL, at: actualLocalURL)
     }
 
     public func uploadFile(from localURL: URL, to remotePath: String) async throws {

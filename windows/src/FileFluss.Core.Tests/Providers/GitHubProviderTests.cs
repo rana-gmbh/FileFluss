@@ -173,6 +173,33 @@ public sealed class GitHubProviderTests : IDisposable
     }
 
     [Fact]
+    public void ListingEveryFolderOfABigTreeStaysLinear()
+    {
+        // 2,000 folders of 20 files each, listed folder by folder as a walk does.
+        var entries = new List<GitHubTreeEntry>();
+        for (var folder = 0; folder < 2_000; folder++)
+        {
+            entries.Add(new GitHubTreeEntry($"d{folder}", true, 0, "t"));
+            entries.AddRange(Enumerable.Range(0, 20).Select(file => new GitHubTreeEntry($"d{folder}/f{file}.txt", false, 1, "b")));
+        }
+
+        var tree = new GitHubTree(entries, false);
+
+        Assert.Equal(2_000, tree.Listing("").Count);
+        for (var folder = 0; folder < 2_000; folder++)
+        {
+            Assert.Equal(20, tree.Listing($"d{folder}").Count);
+        }
+
+        Assert.Equal(CloudErrorKind.NotFound, Assert.Throws<CloudProviderException>(() => tree.Listing("d0/f0.txt")).Kind);
+        Assert.Equal(CloudErrorKind.NotFound, Assert.Throws<CloudProviderException>(() => tree.Listing("missing")).Kind);
+
+        // A copy with other entries lists its own.
+        var other = tree with { Entries = [new GitHubTreeEntry("only.txt", false, 1, "b")] };
+        Assert.Equal(["only.txt"], other.Listing("").Select(e => e.Name));
+    }
+
+    [Fact]
     public void FolderSizesAddUpEveryBlobUnderneath()
     {
         var tree = GitHubResponseParser.Tree(TreeJson);

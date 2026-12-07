@@ -4,9 +4,26 @@ import FileFlussCore
 @Observable @MainActor
 final class SearchViewModel {
     var searchText: String = ""
-    var results: [SearchResultItem] = []
+    var results: [SearchResultItem] = [] {
+        didSet { _filteredCache = nil; _groupedCache = nil; _sourcesCache = nil }
+    }
     var status: SearchStatus = .idle
-    var sourceFilter: SourceFilter = .all
+    var sourceFilter: SourceFilter = .all {
+        didSet { _filteredCache = nil; _groupedCache = nil }
+    }
+
+    /// Memoised `filteredResults`, `groupedResults` and `availableSources`.
+    /// The popup reads them several times per redraw, and it redraws for
+    /// every batch while results stream in: recomputed each time, that was
+    /// a pass over every result so far, several times a batch. Invalidated
+    /// by the `didSet`s above; `@ObservationIgnored` so filling them never
+    /// triggers a redraw of its own.
+    @ObservationIgnored private var _filteredCache: [SearchResultItem]?
+    @ObservationIgnored private var _groupedCache: [ResultGroup]?
+    @ObservationIgnored private var _sourcesCache: [SourceOption]?
+
+    typealias ResultGroup = (source: String, icon: String?, providerType: CloudProviderType?, items: [SearchResultItem])
+    typealias SourceOption = (label: String, filter: SourceFilter, providerType: CloudProviderType?)
     /// When on, search also queries the offline index for unmounted drives
     /// and disconnected cloud accounts. Persisted across launches.
     var includeOffline: Bool = UserDefaults.standard.object(forKey: "search.includeOffline") as? Bool ?? false {
@@ -15,6 +32,13 @@ final class SearchViewModel {
 
     private var searchTask: Task<Void, Never>?
 
+    /// Set while nobody is looking (the search window is closed): searches
+    /// wait until `resume()`.
+    @ObservationIgnored private var isSuspended = false
+    /// A search was stopped, or asked for, while suspended: `resume()` says
+    /// to run it.
+    @ObservationIgnored private var rerunOnResume = false
+
     enum SourceFilter: Hashable {
         case all
         case local
@@ -22,18 +46,34 @@ final class SearchViewModel {
     }
 
     var filteredResults: [SearchResultItem] {
+        // Read first, so a view that only ever gets the cached value still
+        // depends on the inputs.
+        let results = results
+        let sourceFilter = sourceFilter
+        if let cached = _filteredCache { return cached }
+        let filtered: [SearchResultItem]
         switch sourceFilter {
         case .all:
-            return results
+            filtered = results
         case .local:
-            return results.filter { $0.localFileItem != nil }
+            filtered = results.filter { $0.localFileItem != nil }
         case .cloud(let accountId):
-            return results.filter { $0.cloudAccountId == accountId }
+            filtered = results.filter { $0.cloudAccountId == accountId }
         }
+        _filteredCache = filtered
+        return filtered
     }
 
     /// Groups results by source for display
-    var groupedResults: [(source: String, icon: String?, providerType: CloudProviderType?, items: [SearchResultItem])] {
+    var groupedResults: [ResultGroup] {
+        let filteredResults = filteredResults
+        if let cached = _groupedCache { return cached }
+        let groups = Self.group(filteredResults)
+        _groupedCache = groups
+        return groups
+    }
+
+    private static func group(_ filteredResults: [SearchResultItem]) -> [ResultGroup] {
         var localItems: [SearchResultItem] = []
         var cloudGroups: [UUID: (name: String, providerType: CloudProviderType?, items: [SearchResultItem])] = [:]
         var offlineGroups: [String: (name: String, items: [SearchResultItem])] = [:]
@@ -67,8 +107,16 @@ final class SearchViewModel {
     }
 
     /// Available filter options based on current results
-    var availableSources: [(label: String, filter: SourceFilter, providerType: CloudProviderType?)] {
-        var sources: [(label: String, filter: SourceFilter, providerType: CloudProviderType?)] = []
+    var availableSources: [SourceOption] {
+        let results = results
+        if let cached = _sourcesCache { return cached }
+        let sources = Self.sources(in: results)
+        _sourcesCache = sources
+        return sources
+    }
+
+    private static func sources(in results: [SearchResultItem]) -> [SourceOption] {
+        var sources: [SourceOption] = []
         sources.append((L10n.text("All"), .all, nil))
 
         let hasLocal = results.contains { $0.localFileItem != nil }
@@ -91,9 +139,12 @@ final class SearchViewModel {
         allAccounts: [(id: UUID, name: String)],
         extraLocalRoots: [(url: URL, name: String)] = [],
         offlineCloudAccounts: [(id: UUID, name: String)] = [],
-        offlineDrives: [(id: String, name: String)] = []
+        offlineDrives: [(id: String, name: String)] = [],
+        debounce: Bool = true
     ) {
         searchTask?.cancel()
+        searchTask = nil
+        rerunOnResume = false
 
         guard !searchText.isEmpty else {
             results = []
@@ -101,10 +152,18 @@ final class SearchViewModel {
             return
         }
 
+        if isSuspended {
+            // Asked for while the window is closed: search when it opens.
+            rerunOnResume = true
+            return
+        }
+
         status = .searching(sourcesCompleted: 0, sourcesTotal: 0)
 
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(200))
+            if debounce {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
             guard !Task.isCancelled else { return }
 
             results = []
@@ -149,11 +208,36 @@ final class SearchViewModel {
                     sourcesTotal: max(totalSources, completedSources)
                 )
             }
+            // A stopped search isn't complete; its successor sets the status.
+            guard !Task.isCancelled else { return }
             status = .complete(resultCount: results.count)
         }
     }
 
+    /// The search window closed: a search still running stops rather than
+    /// walking every drive and account for nobody, and `resume()` asks for
+    /// it again. Results already complete stay as they are, so reopening the
+    /// window shows them without searching again.
+    func suspend() {
+        isSuspended = true
+        guard let searchTask, case .searching = status else { return }
+        searchTask.cancel()
+        self.searchTask = nil
+        rerunOnResume = true
+    }
+
+    /// The search window opened again. True when a search that `suspend()`
+    /// stopped, or that was asked for meanwhile, should run now — the caller
+    /// runs it, since it knows the panels and accounts to search.
+    func resume() -> Bool {
+        isSuspended = false
+        let rerun = rerunOnResume
+        rerunOnResume = false
+        return rerun && !searchText.isEmpty
+    }
+
     func clear() {
+        rerunOnResume = false
         searchTask?.cancel()
         searchTask = nil
         searchText = ""

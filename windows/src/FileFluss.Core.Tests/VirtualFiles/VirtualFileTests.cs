@@ -446,6 +446,34 @@ public sealed class VirtualFileSourceTests
     }
 
     [Fact]
+    public async Task DisposingDeletesTheStagedFilesOnlyOnceTheDownloadWritingThemHasStopped()
+    {
+        var stubborn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cloud = new CountingProvider { StubbornGate = stubborn };
+        cloud.Inner.AddFile("/a.txt", "alpha");
+        var source = await SourceAsync(cloud, "a.txt");
+        var ended = new TaskCompletionSource<TransferProgress>(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.SessionEnded += p => ended.TrySetResult(p);
+
+        var open = source.OpenAsync(0);
+        var staged = await cloud.Writing.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Returns at once (it is called on the UI thread) even though the download hasn't stopped.
+        source.Dispose();
+        Assert.True(source.IsDisposed);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => open);
+        await Task.Delay(200);
+        Assert.False(ended.Task.IsCompleted);
+        Assert.True(File.Exists(staged));
+
+        stubborn.SetResult();
+        var progress = await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(progress.IsComplete);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(staged)));
+        Assert.True(VirtualFileSource.WaitForPendingCleanup(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task TreeFailuresSurfaceFromTheTask()
     {
         var cloud = new MemoryCloudProvider();
@@ -488,6 +516,12 @@ internal sealed class CountingProvider : FileProvider
 
     public TaskCompletionSource? Gate { get; init; }
 
+    /// <summary>Writes part of the file, then waits for this without heeding cancellation: a download slow to stop.</summary>
+    public TaskCompletionSource? StubbornGate { get; init; }
+
+    /// <summary>Where a <see cref="StubbornGate"/> download is writing, once it has started.</summary>
+    public TaskCompletionSource<string> Writing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public override Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _listings);
@@ -500,6 +534,13 @@ internal sealed class CountingProvider : FileProvider
         if (Gate is { } gate)
         {
             await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        if (StubbornGate is { } stubborn)
+        {
+            await File.WriteAllTextAsync(localPath, "partial", CancellationToken.None);
+            Writing.TrySetResult(localPath);
+            await stubborn.Task;
         }
 
         if (FailNext > 0)

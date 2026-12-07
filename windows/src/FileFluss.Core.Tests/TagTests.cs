@@ -393,6 +393,98 @@ public sealed class TagStoreTests : IDisposable
         Assert.Equal([Blue], store.Tags(other, "/Backup/Folder/a.txt"));
     }
 
+    /// <summary>
+    /// Carrying tags to a transfer's arrivals in one go gives what copying the item and then
+    /// every arrival one by one gave — renamed arrivals included — without a pass over every
+    /// tagged entry per file.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CarryingTagsToArrivalsMatchesCopyingEachArrival(bool sameScope)
+    {
+        var other = sameScope ? Account : TagScope.Account(Guid.NewGuid(), lastingItemIds: false);
+        (string Source, string Destination)[] arrivals =
+        [
+            ("/Src/a.txt", "/Dst/Src/a.txt"),
+            ("/Src/sub/b.txt", "/Dst/Src/sub/b.txt"),
+            ("/Src/sub/c:d.txt", "/Dst/Src/sub/c_d.txt"),
+            ("/Src/doc", "/Dst/Src/doc.docx"),
+            ("/Src/sub/e.txt", "/Dst/Src/sub/E (renamed).txt"),
+        ];
+        string[] checkedPaths =
+        [
+            "/Dst/Src", "/Dst/Src/a.txt", "/Dst/Src/sub", "/Dst/Src/sub/b.txt", "/Dst/Src/sub/c:d.txt", "/Dst/Src/sub/c_d.txt",
+            "/Dst/Src/doc", "/Dst/Src/doc.docx", "/Dst/Src/sub/e.txt", "/Dst/Src/sub/E (renamed).txt", "/Dst/Srcx/z.txt", "/Dst/keep.txt",
+            "/Src/a.txt", "/Src/doc", "/Srcx/z.txt",
+        ];
+
+        TagStore Seeded(string folder)
+        {
+            var store = new TagStore(folder);
+            store.SetTags(Account, "/Src", [Red]);
+            store.SetTags(Account, "/Src/a.txt", [Blue]);
+            store.SetTags(Account, "/Src/sub", [Green]);
+            store.SetTags(Account, "/Src/sub/b.txt", [Red, Blue]);
+            store.SetTags(Account, "/Src/sub/c:d.txt", [Project]);
+            store.SetTags(Account, "/Src/doc", [Green]);
+            store.SetTags(Account, "/Src/sub/e.txt", [Blue]);
+            store.SetTags(Account, "/Srcx/z.txt", [Red]);
+            store.SetTags(other, "/Dst/keep.txt", [Project]);
+            store.SetTags(other, "/Dst/Src/doc.docx", [Red]);
+            return store;
+        }
+
+        var batched = Seeded(Path.Combine(_root, "batched"));
+        var oneByOne = Seeded(Path.Combine(_root, "reference"));
+
+        batched.CopyArrivals(Account, "/Src", other, "/Dst/Src", arrivals);
+        oneByOne.CopySubtree(Account, "/Src", other, "/Dst/Src");
+        foreach (var (source, destination) in arrivals)
+        {
+            oneByOne.CopySubtree(Account, source, other, destination);
+        }
+
+        foreach (var path in checkedPaths)
+        {
+            Assert.Equal(oneByOne.Tags(other, path), batched.Tags(other, path));
+            Assert.Equal(oneByOne.Tags(Account, path), batched.Tags(Account, path));
+        }
+
+        Assert.Equal([Project], batched.Tags(other, "/Dst/Src/sub/c_d.txt"));
+        Assert.Equal([Green], batched.Tags(other, "/Dst/Src/doc.docx"));
+    }
+
+    [Fact]
+    public void RemovingManySubtreesMatchesRemovingEach()
+    {
+        string[] doomed = ["/a", "/b/c.txt", "/d/", "/missing"];
+        string[] checkedPaths = ["/a", "/a/x", "/ab", "/b", "/b/c.txt", "/b/c.txt2", "/d", "/d/e", "/f"];
+
+        TagStore Seeded(string folder)
+        {
+            var store = new TagStore(folder);
+            foreach (var path in checkedPaths)
+            {
+                store.SetTags(Account, path, [Red]);
+            }
+
+            return store;
+        }
+
+        var batched = Seeded(Path.Combine(_root, "batched"));
+        var oneByOne = Seeded(Path.Combine(_root, "reference"));
+        batched.RemoveSubtrees(Account, doomed);
+        foreach (var path in doomed)
+        {
+            oneByOne.RemoveSubtree(Account, path);
+        }
+
+        Assert.Equal(checkedPaths.Select(p => oneByOne.Tags(Account, p).Count), checkedPaths.Select(p => batched.Tags(Account, p).Count));
+        Assert.Empty(batched.Tags(Account, "/a/x"));
+        Assert.NotEmpty(batched.Tags(Account, "/ab"));
+    }
+
     [Fact]
     public void ACopyOnlyAddsUnlessItReplaces()
     {

@@ -2959,9 +2959,6 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   <data name="&quot;{0}&quot; is already in this folder." xml:space="preserve">
     <value>"{0}" is already in this folder.</value>
   </data>
-  <data name="Couldn&apos;t stage a copy for &quot;Keep Both&quot;: {0}" xml:space="preserve">
-    <value>Couldn't stage a copy for "Keep Both": {0}</value>
-  </data>
   <data name="The server wouldn&apos;t move this item — try copying it and deleting the original." xml:space="preserve">
     <value>The server wouldn't move this item — try copying it and deleting the original.</value>
   </data>

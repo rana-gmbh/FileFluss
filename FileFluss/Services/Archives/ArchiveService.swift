@@ -117,17 +117,28 @@ enum ArchiveService {
     }
 
     /// Unpacks the whole archive into `destination`, which must already exist.
+    ///
+    /// `listed` is the archive's listing when the caller already has one.
+    /// For a tar, 7z or rar listing is a full pass through the file (for a
+    /// compressed tar, a full decompression), so listing it again here would
+    /// cost as much as the extraction itself.
     static func extractAll(
         from url: URL,
         format: ArchiveFormat,
         into destination: URL,
+        listed: ArchiveTree? = nil,
         onBytes: (@Sendable (Int64) -> Void)? = nil
     ) async throws {
         // Listed first, whichever tool unpacks it: an encrypted archive has
         // to be reported as one. ditto's own failure on a locked zip says
         // nothing about a password, and that is the one failure a user can
         // actually do something about.
-        let tree = try await list(url, format: format)
+        let tree: ArchiveTree
+        if let listed {
+            tree = listed
+        } else {
+            tree = try await list(url, format: format)
+        }
         guard !tree.containsEncryptedEntries else { throw ArchiveError.encrypted }
 
         // A zip then goes through ditto, because a zip made on a Mac carries
@@ -382,20 +393,29 @@ enum ArchiveService {
             arguments = ["a", "-r", "-ol", "-y", safeName, "--"] + safeNames
         }
 
-        try await runTool(
-            executable,
-            arguments,
-            currentDirectory: directory,
-            onOutput: { line in
-                if let name = addedFileName(from: line) {
-                    onFileAdded?(name)
-                } else {
-                    SupportLogger.shared.log(
-                        "\((executable as NSString).lastPathComponent): \(line)", category: "archive"
-                    )
+        do {
+            try await runTool(
+                executable,
+                arguments,
+                currentDirectory: directory,
+                onOutput: { line in
+                    if let name = addedFileName(from: line) {
+                        onFileAdded?(name)
+                    } else {
+                        SupportLogger.shared.log(
+                            "\((executable as NSString).lastPathComponent): \(line)", category: "archive"
+                        )
+                    }
                 }
-            }
-        )
+            )
+        } catch {
+            // bsdtar and rar write straight to the final name, so a failure
+            // or a cancel would otherwise leave a truncated archive that
+            // looks like a finished one. The name was free when we started,
+            // so whatever is there now is ours.
+            try? FileManager.default.removeItem(at: archiveURL)
+            throw error
+        }
         return archiveURL
     }
 
@@ -585,17 +605,21 @@ enum ArchiveService {
     /// `Process` is not `Sendable` and the handler runs on whichever thread
     /// cancelled; only `interrupt()` is called across that boundary, which
     /// Foundation permits.
-    private final class ToolProcess: @unchecked Sendable {
+    final class ToolProcess: @unchecked Sendable {
         private let lock = NSLock()
         private var process: Process?
         private var interrupted = false
 
-        func adopt(_ process: Process) -> Bool {
+        /// Launches `process` unless a cancel came first. Launching and
+        /// recording it happen under the lock, so `interrupt()` never reaches
+        /// a process that hasn't been launched yet: `-interrupt` on one
+        /// raises an Objective-C exception and takes the app down.
+        func launch(_ process: Process) throws {
             lock.lock()
             defer { lock.unlock() }
-            guard !interrupted else { return false }
+            guard !interrupted else { throw CancellationError() }
+            try process.run()
             self.process = process
-            return true
         }
 
         /// SIGINT rather than SIGTERM: zip handles an interrupt by deleting
@@ -626,28 +650,22 @@ enum ArchiveService {
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = arguments
                 if let currentDirectory { process.currentDirectoryURL = currentDirectory }
-                guard box.adopt(process) else { throw CancellationError() }
 
                 let pipe = Pipe()
                 process.standardOutput = pipe
                 process.standardError = pipe
-                try process.run()
+                try box.launch(process)
 
                 // Drained while the tool runs: the pipe buffer fills on a large
                 // archive and the tool then blocks on write for good.
-                var collected = Data()
-                var pending = ""
+                var tail = ToolOutputTail()
+                var lines = ToolOutputLines()
                 while true {
                     let chunk = pipe.fileHandleForReading.availableData
                     if chunk.isEmpty { break }
-                    collected.append(chunk)
+                    tail.append(chunk)
                     guard let onOutput else { continue }
-                    pending += String(decoding: chunk, as: UTF8.self)
-                    while let newline = pending.firstIndex(of: "\n") {
-                        let line = String(pending[pending.startIndex..<newline])
-                        pending = String(pending[pending.index(after: newline)...])
-                        if !line.isEmpty { onOutput(line) }
-                    }
+                    for line in lines.feed(chunk) { onOutput(line) }
                 }
                 process.waitUntilExit()
                 try Task.checkCancellation()
@@ -656,12 +674,61 @@ enum ArchiveService {
                     throw ArchiveError.toolFailed(
                         tool: (executable as NSString).lastPathComponent,
                         status: process.terminationStatus,
-                        output: String(decoding: collected.suffix(2048), as: UTF8.self)
+                        output: String(decoding: tail.shown, as: UTF8.self)
                     )
                 }
             }
         } onCancel: {
             box.interrupt()
         }
+    }
+}
+
+/// The last few KB of a helper tool's output, for the error message. Only
+/// the end is ever shown, so a chatty tool packing 100,000 files doesn't
+/// hold all of its output in memory until it exits.
+struct ToolOutputTail {
+    static let shownBytes = 2048
+    private var data = Data()
+
+    mutating func append(_ chunk: Data) {
+        data.append(chunk)
+        // Trimmed in batches rather than on every chunk, so the copy is rare.
+        if data.count > Self.shownBytes * 4 {
+            data = Data(data.suffix(Self.shownBytes))
+        }
+    }
+
+    /// What is shown: the last `shownBytes` at most.
+    var shown: Data { Data(data.suffix(Self.shownBytes)) }
+
+    /// What is held, which stays bounded however much the tool writes.
+    var heldBytes: Int { data.count }
+}
+
+/// Splits a helper tool's output into lines as it arrives. Each chunk is
+/// split once (the old loop copied the rest of the buffer for every line),
+/// and bytes wait until their line is complete, so a character split
+/// between two reads isn't garbled.
+struct ToolOutputLines {
+    /// A tool that never writes a newline still has its output passed on,
+    /// in pieces of about this size, rather than buffered without end.
+    static let maxPendingBytes = 64 * 1024
+    private var pending = Data()
+
+    /// The complete, non-empty lines that `chunk` finishes.
+    mutating func feed(_ chunk: Data) -> [String] {
+        pending.append(chunk)
+        guard let lastNewline = pending.lastIndex(of: UInt8(ascii: "\n")) else {
+            guard pending.count > Self.maxPendingBytes else { return [] }
+            let line = String(decoding: pending, as: UTF8.self)
+            pending = Data()
+            return [line]
+        }
+        let lines = pending[pending.startIndex..<lastNewline]
+            .split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
+            .map { String(decoding: $0, as: UTF8.self) }
+        pending = Data(pending[pending.index(after: lastNewline)...])
+        return lines
     }
 }

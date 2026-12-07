@@ -2959,9 +2959,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="&quot;{0}&quot; is already in this folder." xml:space="preserve">
     <value>「{0}」已在此檔案夾中。</value>
   </data>
-  <data name="Couldn&apos;t stage a copy for &quot;Keep Both&quot;: {0}" xml:space="preserve">
-    <value>無法為「兩者都保留」準備副本：{0}</value>
-  </data>
   <data name="The server wouldn&apos;t move this item — try copying it and deleting the original." xml:space="preserve">
     <value>伺服器拒絕移動此項目——請嘗試複製後刪除原項目。</value>
   </data>

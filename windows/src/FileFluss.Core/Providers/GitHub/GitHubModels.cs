@@ -78,21 +78,28 @@ internal sealed record GitHubTree(IReadOnlyList<GitHubTreeEntry> Entries, bool I
 {
     public static readonly GitHubTree Empty = new([], false);
 
-    /// <summary>Entries directly inside <paramref name="directory"/> ("" for the repository root).</summary>
-    public IReadOnlyList<GitHubTreeEntry> Children(string directory)
-    {
-        var prefix = directory.Length == 0 ? string.Empty : directory + "/";
-        return Entries.Where(entry =>
-        {
-            if (!entry.Path.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return false;
-            }
+    /// <summary>
+    /// Children by parent directory and the set of directories, built once per entry list: the
+    /// tree is cached per repository and listed folder by folder, and a scan of every entry per
+    /// folder made a walk of a big repository quadratic. Kept beside the list rather than in a
+    /// field, so the record's equality and <c>with</c> copies are as they were.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<GitHubTreeEntry>, TreeShape> Shapes = new();
 
-            var remainder = entry.Path.AsSpan(prefix.Length);
-            return remainder.Length > 0 && !remainder.Contains('/');
-        }).ToList();
+    private sealed class TreeShape(IReadOnlyList<GitHubTreeEntry> entries)
+    {
+        // An entry named "" (a path ending in "/") is nobody's child.
+        public ILookup<string, GitHubTreeEntry> Children { get; } = entries
+            .Where(entry => entry.Name.Length > 0)
+            .ToLookup(entry => entry.Path.LastIndexOf('/') is var slash and >= 0 ? entry.Path[..slash] : string.Empty, StringComparer.Ordinal);
+
+        public HashSet<string> Directories { get; } = entries.Where(entry => entry.IsDirectory).Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
     }
+
+    private TreeShape Shape => Shapes.GetValue(Entries, entries => new TreeShape(entries));
+
+    /// <summary>Entries directly inside <paramref name="directory"/> ("" for the repository root).</summary>
+    public IReadOnlyList<GitHubTreeEntry> Children(string directory) => Shape.Children[directory].ToList();
 
     /// <summary>
     /// Entries directly inside <paramref name="directory"/>, or NotFound when the tree has no such
@@ -101,7 +108,7 @@ internal sealed record GitHubTree(IReadOnlyList<GitHubTreeEntry> Entries, bool I
     /// </summary>
     public IReadOnlyList<GitHubTreeEntry> Listing(string directory)
     {
-        if (directory.Length > 0 && !Entries.Any(e => e.IsDirectory && e.Path == directory))
+        if (directory.Length > 0 && !Shape.Directories.Contains(directory))
         {
             throw CloudProviderException.NotFound(directory);
         }

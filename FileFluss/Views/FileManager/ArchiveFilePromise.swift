@@ -21,11 +21,15 @@ struct ArchiveDragPlan: Sendable {
     }
 }
 
-/// Identifies one dragged entry. Rides along in the promise provider's
-/// `userInfo`.
+/// Identifies one dragged entry and the archive it comes from. Rides along
+/// in the promise provider's `userInfo`, so each promise keeps the plan of
+/// its own drag. The delegate is shared by every drag out of the panel: a
+/// plan stored there was written on the main thread while the promise queue
+/// read it, and a queued promise could pick up the next drag's plan.
 struct ArchiveEntryPromise: Sendable {
     let entryPath: String
     let name: String
+    let plan: ArchiveDragPlan
 }
 
 /// Fulfils a drag out of an archive by unpacking the dragged entry into
@@ -36,8 +40,6 @@ struct ArchiveEntryPromise: Sendable {
 /// drop end of it free of archive knowledge: the other panel, Finder and any
 /// other app that accepts files all get a real file written for them.
 final class ArchiveFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate, @unchecked Sendable {
-    nonisolated(unsafe) var plan: ArchiveDragPlan?
-
     private let queue: OperationQueue = {
         let queue = OperationQueue()
         queue.qualityOfService = .userInitiated
@@ -59,8 +61,7 @@ final class ArchiveFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate,
         writePromiseTo url: URL,
         completionHandler: @escaping ((any Error)?) -> Void
     ) {
-        guard let plan,
-              let promise = filePromiseProvider.userInfo as? ArchiveEntryPromise else {
+        guard let promise = filePromiseProvider.userInfo as? ArchiveEntryPromise else {
             completionHandler(nil)
             return
         }
@@ -68,7 +69,7 @@ final class ArchiveFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate,
         // queue below, which is why the work is done inline rather than
         // handed to a task.
         do {
-            try Self.write(promise, from: plan, to: url)
+            try Self.write(promise, from: promise.plan, to: url)
             completionHandler(nil)
         } catch {
             SupportLogger.shared.log(

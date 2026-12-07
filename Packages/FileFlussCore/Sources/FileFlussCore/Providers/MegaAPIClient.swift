@@ -15,8 +15,19 @@ public actor MegaAPIClient {
 
     private(set) var credentials: MegaCredentials
     private let session: URLSession
-    /// Cached node tree: handle → node
-    private var nodes: [String: MegaNode] = [:]
+    /// Cached node tree: handle → node. Every change drops the children
+    /// index, so it can never describe a tree that is no longer there.
+    private var nodes: [String: MegaNode] = [:] {
+        didSet { childrenByParent = nil }
+    }
+    /// Parent handle → its children, in the order `nodes` enumerates them,
+    /// so a path is resolved one dictionary lookup per component instead of
+    /// a scan of every node per component (a full-account walk was folders ×
+    /// nodes comparisons). Built on first use, dropped by every change to
+    /// `nodes`.
+    private var childrenByParent: [String: [MegaNode]]?
+    /// How often the children index was built (for tests).
+    private(set) var childrenIndexBuilds = 0
     /// Root folder handle
     private var rootHandle: String?
     /// Cached decrypted file keys: handle → full 8-word decrypted key (for files) or 4-word key (for folders)
@@ -326,8 +337,8 @@ public actor MegaAPIClient {
 
         let parentHandle = try resolveHandle(for: path)
 
-        return nodes.values
-            .filter { $0.parentHandle == parentHandle && $0.type <= 1 }
+        return children(of: parentHandle)
+            .filter { $0.type <= 1 }
             .map { node in
                 let itemPath = path == "/" ? "/\(node.name)" : "\(path)/\(node.name)"
                 return CloudFileItem(
@@ -382,12 +393,12 @@ public actor MegaAPIClient {
         var request = URLRequest(url: downloadURL)
         request.httpMethod = "GET"
         let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw CloudProviderError.invalidResponse
         }
 
         let data = try Data(contentsOf: tempURL)
-        try? FileManager.default.removeItem(at: tempURL)
 
         // Decrypt the downloaded file using the node key
         let decryptedData = try decryptFileData(data, handle: handle)
@@ -490,14 +501,13 @@ public actor MegaAPIClient {
         // same name exists; without cleanup, a "replace" leaves two files in
         // the folder (and delete only removes one). After the new node is
         // committed, remove any older siblings with the same parent+name.
-        let staleHandles = nodes
-            .filter { entry in
-                !newHandles.contains(entry.key)
-                    && entry.value.parentHandle == parentHandle
-                    && entry.value.name == fileName
-                    && entry.value.type == 0
+        let staleHandles = children(of: parentHandle)
+            .filter { node in
+                !newHandles.contains(node.handle)
+                    && node.name == fileName
+                    && node.type == 0
             }
-            .map(\.key)
+            .map(\.handle)
         for stale in staleHandles {
             _ = try? await apiCall([["a": "d", "n": stale]])
             nodes.removeValue(forKey: stale)
@@ -599,7 +609,7 @@ public actor MegaAPIClient {
         try await ensureNodes()
         let parentHandle = try resolveHandle(for: path)
         var result: [String: Int] = [:]
-        for node in nodes.values where node.parentHandle == parentHandle && node.type <= 1 {
+        for node in children(of: parentHandle) where node.type <= 1 {
             let label = MegaNodeAttributes.label(in: node.attributes)
             if label != 0 {
                 result[path == "/" ? "/\(node.name)" : "\(path)/\(node.name)"] = label
@@ -991,9 +1001,7 @@ public actor MegaAPIClient {
 
         var currentHandle = root
         for component in components {
-            guard let child = nodes.values.first(where: {
-                $0.parentHandle == currentHandle && $0.name == component
-            }) else {
+            guard let child = children(of: currentHandle).first(where: { $0.name == component }) else {
                 throw CloudProviderError.notFound(path)
             }
             currentHandle = child.handle
@@ -1002,9 +1010,24 @@ public actor MegaAPIClient {
         return currentHandle
     }
 
+    /// A folder's children, in the order a scan of every node used to find
+    /// them.
+    private func children(of parent: String) -> [MegaNode] {
+        if let index = childrenByParent {
+            return index[parent] ?? []
+        }
+        var index: [String: [MegaNode]] = [:]
+        for node in nodes.values {
+            index[node.parentHandle, default: []].append(node)
+        }
+        childrenByParent = index
+        childrenIndexBuilds += 1
+        return index[parent] ?? []
+    }
+
     private func computeFolderSize(handle: String) -> Int64 {
         var total: Int64 = 0
-        for node in nodes.values where node.parentHandle == handle {
+        for node in children(of: handle) {
             if node.type == 1 {
                 total += computeFolderSize(handle: node.handle)
             } else {

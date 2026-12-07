@@ -204,7 +204,7 @@ public static class ShellFileOperations
             };
 
             var cancelFlag = 0;
-            var copied = CopyFileEx(ExtendedPath(source), ExtendedPath(partial), callback, 0, ref cancelFlag, 0);
+            var copied = CopyFileEx(ExtendedPath(source), ExtendedPath(partial), callback, 0, ref cancelFlag, CopyFlags(SourceLength(source)));
             var error = Marshal.GetLastPInvokeError();
             GC.KeepAlive(callback);
             if (!copied)
@@ -231,6 +231,32 @@ public static class ShellFileOperations
                 throw;
             }
         }, cancellationToken);
+
+    /// <summary>
+    /// From this size on a copy bypasses the system file cache, as Explorer and robocopy /J do
+    /// for big files: copying many gigabytes through the cache pushes everything else out of it
+    /// for data that is written once and not read again, and is often slower too.
+    /// </summary>
+    internal const long UnbufferedCopyThreshold = 256L * 1024 * 1024;
+
+    /// <summary>COPY_FILE_NO_BUFFERING: unbuffered I/O, which Microsoft recommends for very large files.</summary>
+    internal const uint CopyFileNoBuffering = 0x00001000;
+
+    /// <summary>The CopyFileEx flags for a file of <paramref name=length/> bytes (unknown: -1).</summary>
+    internal static uint CopyFlags(long length) => length >= UnbufferedCopyThreshold ? CopyFileNoBuffering : 0;
+
+    private static long SourceLength(string source)
+    {
+        try
+        {
+            return new FileInfo(source).Length;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // CopyFileEx reports what is wrong with the source; the size only picks the flags.
+            return -1;
+        }
+    }
 
     /// <summary>
     /// The "\\?\" form of a long path. .NET's own file APIs add it themselves, but a path handed

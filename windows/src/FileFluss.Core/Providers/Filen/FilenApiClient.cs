@@ -48,12 +48,24 @@ internal sealed class FilenApiClient
     /// </summary>
     private readonly ConcurrentDictionary<string, FileChunkInfo> _fileChunkInfo = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Folder path → UUID, learnt from every listing (as Internxt's node cache). Without it each
+    /// operation listed and decrypted every ancestor folder: downloading N files from one folder
+    /// cost N × (depth + 2) folder fetches. A listing is the truth for its own level and drops
+    /// what it no longer contains; this app's own renames and trashes update it.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> _folderUuids = new(StringComparer.Ordinal);
+
     public FilenApiClient(HttpClient http, FilenCredentials credentials)
     {
         _http = http;
         Credentials = credentials;
         _masterAesKeys = credentials.MasterKeys.Select(FilenCrypto.AesKeyFromV2MasterKey).ToArray();
+        _folderUuids["/"] = credentials.RootFolderUuid;
     }
+
+    /// <summary>The folder UUIDs known by path; for tests.</summary>
+    internal IReadOnlyDictionary<string, string> FolderUuidCache => _folderUuids;
 
     public FilenCredentials Credentials { get; }
 
@@ -147,18 +159,56 @@ internal sealed class FilenApiClient
     /// </summary>
     public async Task<IReadOnlyList<CloudFileItem>> ListFolderAsync(string path, CancellationToken cancellationToken)
     {
-        var uuid = await ResolveUuidAsync(path, cancellationToken).ConfigureAwait(false);
-        return await ListChildrenAsync(uuid, path, cancellationToken).ConfigureAwait(false);
+        var normalized = CloudPath.Normalize(path);
+        var cached = normalized != "/" && _folderUuids.ContainsKey(normalized);
+        var uuid = await ResolveUuidAsync(normalized, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ListChildrenAsync(uuid, normalized, cancellationToken).ConfigureAwait(false);
+        }
+        catch (CloudProviderException e) when (cached && e.Kind == CloudErrorKind.NotFound)
+        {
+            // The folder went elsewhere (deleted or moved on another device): forget what was
+            // cached for it and find the path afresh.
+            _folderUuids.RemovePathSubtree(normalized);
+            uuid = await ResolveUuidAsync(normalized, cancellationToken).ConfigureAwait(false);
+            return await ListChildrenAsync(uuid, normalized, cancellationToken).ConfigureAwait(false);
+        }
     }
 
+    /// <summary>
+    /// A folder's UUID: from the cache, or by listing down from the deepest folder above it
+    /// that is cached (each listing caches the folders it shows).
+    /// </summary>
     private async Task<string> ResolveUuidAsync(string path, CancellationToken cancellationToken)
     {
-        var current = Credentials.RootFolderUuid;
-        var currentPath = string.Empty;
-        foreach (var segment in CloudPath.Components(path))
+        var normalized = CloudPath.Normalize(path);
+        if (_folderUuids.TryGetValue(normalized, out var known))
         {
-            currentPath += "/" + segment;
-            var children = await ListChildrenAsync(current, string.Empty, cancellationToken).ConfigureAwait(false);
+            return known;
+        }
+
+        var segments = CloudPath.Components(normalized);
+        var current = Credentials.RootFolderUuid;
+        var currentPath = "/";
+        var start = 0;
+        for (var depth = segments.Length - 1; depth > 0; depth--)
+        {
+            var ancestor = "/" + string.Join('/', segments[..depth]);
+            if (_folderUuids.TryGetValue(ancestor, out var ancestorUuid))
+            {
+                current = ancestorUuid;
+                currentPath = ancestor;
+                start = depth;
+                break;
+            }
+        }
+
+        for (var i = start; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            var children = await ListChildrenAsync(current, currentPath, cancellationToken).ConfigureAwait(false);
+            currentPath = CloudPath.Combine(currentPath, segment);
             var match = children.FirstOrDefault(c => c.Name == segment && c.IsDirectory)
                 ?? throw CloudProviderException.NotFound(currentPath);
             current = Uuid(match);
@@ -167,6 +217,10 @@ internal sealed class FilenApiClient
         return current;
     }
 
+    /// <summary>
+    /// One folder's children, with paths beneath <paramref name="parentPath"/>. A completed
+    /// listing also brings the folder cache up to date for that level.
+    /// </summary>
     private async Task<List<CloudFileItem>> ListChildrenAsync(string parentUuid, string parentPath, CancellationToken cancellationToken)
     {
         var data = await PostAsync(_http, Credentials.ApiKey, "/v3/dir/content", new JsonObject { ["uuid"] = parentUuid }, cancellationToken).ConfigureAwait(false);
@@ -211,6 +265,22 @@ internal sealed class FilenApiClient
                 meta.Size,
                 meta.Mime);
             items.Add(new CloudFileItem($"f:{uuid}", meta.Name, ChildPath(parentBase, meta.Name), false, meta.Size, meta.LastModified, meta.Hash));
+        }
+
+        if (parentPath.Length > 0)
+        {
+            var normalizedParent = CloudPath.Normalize(parentPath);
+            var folderNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in items.Where(i => i.IsDirectory))
+            {
+                // With two folders of one name, the first listed wins, as the walk always chose.
+                if (folderNames.Add(item.Name))
+                {
+                    _folderUuids[CloudPath.Combine(normalizedParent, item.Name)] = Uuid(item);
+                }
+            }
+
+            _folderUuids.RetainPathChildren(normalizedParent, folderNames);
         }
 
         return items;
@@ -377,25 +447,27 @@ internal sealed class FilenApiClient
     {
         var name = CloudPath.Name(path);
         var parentUuid = await ResolveUuidAsync(CloudPath.Parent(path), cancellationToken).ConfigureAwait(false);
-        var siblings = await ListChildrenAsync(parentUuid, string.Empty, cancellationToken).ConfigureAwait(false);
+        var siblings = await ListChildrenAsync(parentUuid, CloudPath.Parent(path), cancellationToken).ConfigureAwait(false);
         if (siblings.Any(s => s.IsDirectory && s.Name == name))
         {
             return;
         }
 
         var folderMeta = new JsonObject { ["name"] = name, ["creation"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        var folderUuid = Guid.NewGuid().ToString("D");
         await PostAsync(
             _http,
             Credentials.ApiKey,
             "/v3/dir/create",
             new JsonObject
             {
-                ["uuid"] = Guid.NewGuid().ToString("D"),
+                ["uuid"] = folderUuid,
                 ["name"] = FilenCrypto.EncryptMetadata(folderMeta.ToJsonString(), ActiveMasterKey()),
                 ["nameHashed"] = FilenCrypto.V2HashName(name),
                 ["parent"] = parentUuid,
             },
             cancellationToken).ConfigureAwait(false);
+        _folderUuids[CloudPath.Normalize(path)] = folderUuid;
     }
 
     /// <summary>Moves a file or folder to Filen's trash (not a hard delete).</summary>
@@ -404,6 +476,10 @@ internal sealed class FilenApiClient
         var item = await FindAsync(path, cancellationToken).ConfigureAwait(false);
         var endpoint = item.IsDirectory ? "/v3/dir/trash" : "/v3/file/trash";
         await PostAsync(_http, Credentials.ApiKey, endpoint, new JsonObject { ["uuid"] = Uuid(item) }, cancellationToken).ConfigureAwait(false);
+        if (item.IsDirectory)
+        {
+            _folderUuids.RemovePathSubtree(CloudPath.Normalize(path));
+        }
     }
 
     /// <summary>
@@ -431,6 +507,11 @@ internal sealed class FilenApiClient
                     ["name"] = FilenCrypto.EncryptMetadata(folderMeta.ToJsonString(), masterKey),
                 },
                 cancellationToken).ConfigureAwait(false);
+
+            // Every path beneath the old name is gone; the folder itself keeps its UUID.
+            var oldPath = CloudPath.Normalize(path);
+            _folderUuids.RemovePathSubtree(oldPath);
+            _folderUuids[CloudPath.Combine(CloudPath.Parent(oldPath), newName)] = uuid;
             return;
         }
 
@@ -738,8 +819,12 @@ internal sealed class FilenChunkStream : Stream
         set => throw new NotSupportedException();
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
-        => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+    /// <summary>
+    /// Asynchronous only: every chunk is a network fetch, and blocking a thread on it (a
+    /// thread-pool thread, or worse the UI thread) is what a synchronous caller would do. A
+    /// future one fails loudly here instead of quietly stalling.
+    /// </summary>
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {

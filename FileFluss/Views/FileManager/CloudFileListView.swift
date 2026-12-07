@@ -989,15 +989,22 @@ struct CloudFileListView: View {
     private func openCloudFiles(_ items: [CloudFileItem], withApplication app: URL) {
         if !vm.isBrowsingArchive, let mount = appState.mountService.mount(for: accountId) {
             let mounted = items.map { mount.url(forRemotePath: $0.path) }
-            if mounted.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) {
-                Task {
+            Task {
+                if await Self.allExist(mounted) {
                     await Self.markAsDownloaded(mounted)
                     NSWorkspace.shared.open(mounted, withApplication: app)
+                } else {
+                    openDownloadedCopies(items, withApplication: app)
                 }
-                return
             }
+            return
         }
+        openDownloadedCopies(items, withApplication: app)
+    }
 
+    /// Opens downloaded copies of `items` in `app`, shown in the transfer
+    /// list.
+    private func openDownloadedCopies(_ items: [CloudFileItem], withApplication app: URL) {
         let transfer = TransferProgress(operation: "Opening", totalItems: items.count)
         transfer.transferredFileNames = items.map(\.name)
         transfer.totalFiles = items.count
@@ -1047,22 +1054,39 @@ struct CloudFileListView: View {
         // the server, in Pages or anything else.
         if let mount = appState.mountService.mount(for: accountId) {
             let mounted = mount.url(forRemotePath: item.path)
-            if FileManager.default.fileExists(atPath: mounted.path) {
-                Task {
+            let mountPath = mount.mountPoint.path
+            Task {
+                if await Self.allExist([mounted]) {
                     await Self.markAsDownloaded([mounted])
                     NSWorkspace.shared.open(mounted)
+                    return
                 }
-                return
+                // The path didn't resolve inside the volume — a mount rooted
+                // somewhere else, or a listing from before it moved. Fall back
+                // to the copy rather than refusing to open anything.
+                SupportLogger.shared.log(
+                    "open: \(item.path) not found inside the mount at \(mountPath); opening a copy instead",
+                    category: "cloud"
+                )
+                openDownloadedCopy(item)
             }
-            // The path didn't resolve inside the volume — a mount rooted
-            // somewhere else, or a listing from before it moved. Fall back
-            // to the copy rather than refusing to open anything.
-            SupportLogger.shared.log(
-                "open: \(item.path) not found inside the mount at \(mount.mountPoint.path); opening a copy instead",
-                category: "cloud"
-            )
+            return
         }
+        openDownloadedCopy(item)
+    }
 
+    /// Whether every one of `urls` exists, asked off the main thread. A path
+    /// inside the account's mount is answered by a listing on the account,
+    /// over the network: on main that froze the app for a round trip on
+    /// every double-click.
+    private static func allExist(_ urls: [URL]) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
+        }.value
+    }
+
+    /// Opens a downloaded copy of `item`, shown in the transfer list.
+    private func openDownloadedCopy(_ item: CloudFileItem) {
         let transfer = TransferProgress(operation: "Opening", totalItems: 1)
         transfer.transferredFileNames = [item.name]
         transfer.totalFiles = 1

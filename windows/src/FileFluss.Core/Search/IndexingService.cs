@@ -305,7 +305,7 @@ public sealed class IndexingService
         var requested = 0;
         var rejected = 0;
         var processed = 0;
-        var lastReport = 0;
+        var reports = new ProgressThrottle(LocalReportInterval);
         string? failure = null;
 
         _index.DiscardStagedFiles(sourceId);
@@ -360,9 +360,8 @@ public sealed class IndexingService
                     batch.Clear();
                 }
 
-                if (processed - lastReport >= LocalReportInterval)
+                if (reports.ShouldReport(processed))
                 {
-                    lastReport = processed;
                     var snapshot = processed;
                     var path = file.ParentPath;
                     _ui.Post(() => job.Report(snapshot, path));
@@ -429,17 +428,18 @@ public sealed class IndexingService
             SupportLogger.Shared.Log($"Indexing {job.DisplayName} failed to write: {failure}", LogCategory, LogLevel.Error);
         }
 
-        var bytes = stored is not null ? _index.GetSource(sourceId)?.TotalBytes ?? 0 : 0;
-        Finish(job, processed, cancelled, failure is null ? null : Localization.L("Could not save the index: {0}", failure), stored, () =>
+        // Nothing was stored, so nothing is claimed: the drive keeps whatever it said
+        // before. "Indexed N files" after a failed write is what sent a user looking for a
+        // database that had never been written. The count is what the index holds.
+        // Recorded here, on the walk's thread, before the job is posted as finished: saving
+        // the drive list is an index write, and the UI thread mustn't wait on it.
+        if (stored is { } count && _drives is not null)
         {
-            // Nothing was stored, so nothing is claimed: the drive keeps whatever it said
-            // before. "Indexed N files" after a failed write is what sent a user looking for a
-            // database that had never been written. The count is what the index holds.
-            if (stored is { } count && _drives is not null)
-            {
-                _drives.RecordIndexed(sourceId, DateTimeOffset.Now, count, bytes);
-            }
-        });
+            var bytes = _index.GetSource(sourceId)?.TotalBytes ?? 0;
+            _drives.RecordIndexed(sourceId, DateTimeOffset.Now, count, bytes);
+        }
+
+        Finish(job, processed, cancelled, failure is null ? null : Localization.L("Could not save the index: {0}", failure), stored);
     }
 
     // MARK: - Cloud walk
@@ -456,7 +456,7 @@ public sealed class IndexingService
         var pending = new Queue<string>();
         pending.Enqueue(rootPath);
         var processed = 0;
-        var lastReport = 0;
+        var reports = new ProgressThrottle(CloudReportInterval);
         var isRoot = true;
 
         while (pending.Count > 0 && !token.IsCancellationRequested)
@@ -512,9 +512,8 @@ public sealed class IndexingService
                 processed++;
             }
 
-            if (processed - lastReport >= CloudReportInterval)
+            if (reports.ShouldReport(processed))
             {
-                lastReport = processed;
                 var snapshot = processed;
                 var current = path;
                 _ui.Post(() => job.Report(snapshot, current));
@@ -534,7 +533,7 @@ public sealed class IndexingService
         Finish(job, processed, cancelled, null, stored);
     }
 
-    private void Finish(IndexingJob job, int processed, bool cancelled, string? error, int? stored, Action? beforeEvent = null)
+    private void Finish(IndexingJob job, int processed, bool cancelled, string? error, int? stored)
         => _ui.Post(() =>
         {
             if (job.IsComplete)
@@ -544,7 +543,6 @@ public sealed class IndexingService
 
             try
             {
-                beforeEvent?.Invoke();
                 job.Finish(processed, cancelled, error, stored);
                 IndexingFinished?.Invoke(this, new IndexingFinishedEventArgs(job));
             }
@@ -572,5 +570,43 @@ public sealed class IndexingService
 
             Finish(job, job.FilesProcessed, cancelled: false, e.Message, null);
         }
+    }
+}
+
+/// <summary>
+/// When a walk posts its progress to the UI thread: once at least <c>files</c> more have gone
+/// by <em>and</em> <see cref="Interval"/> has passed since the last post. By count alone, 250
+/// files go by in well under a millisecond on an SSD, and a post for each flooded the UI
+/// thread with about a thousand updates a second that no one can read. The final count is
+/// posted by the walk's end, whatever this says.
+/// </summary>
+internal sealed class ProgressThrottle
+{
+    /// <summary>The least time between two progress posts.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(150);
+
+    private readonly int _files;
+    private readonly TimeProvider _time;
+    private int _lastCount;
+    private long _lastTimestamp;
+
+    public ProgressThrottle(int files, TimeProvider? time = null)
+    {
+        _files = files;
+        _time = time ?? TimeProvider.System;
+        _lastTimestamp = _time.GetTimestamp();
+    }
+
+    /// <summary>Whether to post now that <paramref name="processed"/> files have gone by; true starts the next wait.</summary>
+    public bool ShouldReport(int processed)
+    {
+        if (processed - _lastCount < _files || _time.GetElapsedTime(_lastTimestamp) < Interval)
+        {
+            return false;
+        }
+
+        _lastCount = processed;
+        _lastTimestamp = _time.GetTimestamp();
+        return true;
     }
 }

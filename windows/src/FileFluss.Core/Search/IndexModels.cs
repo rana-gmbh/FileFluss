@@ -57,9 +57,6 @@ public sealed record IndexedAccountSummary(Guid Id, DateTimeOffset LastIndexed, 
 /// <summary>A cloud cache hit: the account it belongs to, the item, and when it was last seen.</summary>
 public sealed record IndexedCloudFile(Guid AccountId, CloudFileItem Item, DateTimeOffset LastIndexed);
 
-/// <summary>Bulk read of the cloud cache for Compare and Storage Analysis.</summary>
-public sealed record CloudIndexedFile(Guid AccountId, string Path, string Name, bool IsDirectory, long Size, DateTimeOffset ModificationDate);
-
 /// <summary>
 /// One row of Settings → Index Status: what has been indexed, when, and how much. Cloud rows
 /// count from the cloud cache, drive rows from <c>indexed_files</c> — the same split the macOS

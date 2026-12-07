@@ -223,6 +223,18 @@ public sealed class TeraBoxProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task AServerThatIgnoresThePageStopsTheListingInsteadOfLoopingForever()
+    {
+        var fullPage = string.Join(',', Enumerable.Range(0, 100).Select(n => Entry($"f{n}.txt", "/Docs")));
+        WithDrivePage().On(HttpMethod.Get, "/api/list", (_, _) => FakeHttpHandler.Json($$"""{"errno":0,"list":[{{fullPage}}]}"""));
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => Client().ListFolderAsync("/Docs", CancellationToken.None));
+
+        Assert.Equal(CloudErrorKind.InvalidResponse, error.Kind);
+        Assert.Equal(2, _http.Requests.Count(r => r.Uri.AbsolutePath == "/api/list"));
+    }
+
+    [Fact]
     public async Task AStalePageTokenIsReadAgainFromThePage()
     {
         var fetches = 0;

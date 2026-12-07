@@ -102,6 +102,28 @@ struct TeraBoxTests {
         #expect(calls.allSatisfy { $0.query("jsToken") == "ABC123" && $0.query("bdstoken") == "bds" && $0.query("dir") == "/Docs" })
     }
 
+    @Test("A server that ignores the page stops the listing instead of looping for ever")
+    func pageIgnored() async throws {
+        let host = StubHTTP.uniqueHost("terabox")
+        let fullPage = (0..<100).map { Self.entry("f\($0).txt", in: "/Docs") }.joined(separator: ",")
+        let session = StubHTTP.session(host: host) { request in
+            switch request.url.path {
+            case "/main": return StubHTTP.Reply(headers: ["Content-Type": "text/html"], body: Data(Self.drivePage().utf8))
+            case "/api/list": return .json(#"{"errno":0,"list":[\#(fullPage)]}"#)
+            default: return .json(#"{"errno":-1}"#, status: 404)
+            }
+        }
+        let client = TeraBoxAPIClient(credentials: Self.credentials(host: host), session: session)
+
+        await #expect {
+            try await client.listFolder(path: "/Docs")
+        } throws: { error in
+            if case CloudProviderError.invalidResponse = error { return true }
+            return false
+        }
+        #expect(StubHTTP.requests(host: host).filter { $0.url.path == "/api/list" }.count == 2)
+    }
+
     @Test("A stale page token is read again from the page")
     func stalePageToken() async throws {
         let host = StubHTTP.uniqueHost("terabox")

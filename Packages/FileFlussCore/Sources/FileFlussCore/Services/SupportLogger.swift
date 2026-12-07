@@ -9,6 +9,8 @@ import Foundation
 /// package) logs every operation through it. The save-to-disk side of
 /// support-log capture (the SupportLogService class, NSSavePanel, etc.)
 /// stays in the macOS app.
+/// `@unchecked Sendable`: every stored mutable property is read and written
+/// only while holding `lock`.
 public final class SupportLogger: @unchecked Sendable {
     public static let shared = SupportLogger()
 
@@ -24,24 +26,48 @@ public final class SupportLogger: @unchecked Sendable {
     }
 
     private let lock = NSLock()
+    /// Fixed-capacity ring: once full, each new entry overwrites the oldest
+    /// one in place, so `log` stays O(1) no matter how busy the app is.
     private var entries: [Entry] = []
-    private let maxEntries = 5000
+    /// Index of the oldest entry once the ring is full (where the next
+    /// entry is written).
+    private var head = 0
+    private let maxEntries: Int
+
+    public convenience init() {
+        self.init(maxEntries: 5000)
+    }
+
+    /// `maxEntries` is exposed for tests; the app uses `shared`.
+    init(maxEntries: Int) {
+        self.maxEntries = max(1, maxEntries)
+        entries.reserveCapacity(self.maxEntries)
+    }
 
     public func log(_ message: String, category: String = "general", level: Level = .info) {
         // Redact before storing, outside the lock: the saved log goes to
         // whoever the user sends it to, and an echoed token must not.
         let entry = Entry(date: Date(), level: level, category: category, message: LogRedactor.redact(message))
         lock.lock()
-        entries.append(entry)
-        if entries.count > maxEntries {
-            entries.removeFirst(entries.count - maxEntries)
+        if entries.count < maxEntries {
+            entries.append(entry)
+        } else {
+            entries[head] = entry
+            head = (head + 1) % maxEntries
         }
         lock.unlock()
     }
 
+    /// Entries logged at or after `date`, oldest first.
     public func snapshot(since date: Date) -> [Entry] {
         lock.lock()
         defer { lock.unlock() }
-        return entries.filter { $0.date >= date }
+        var result: [Entry] = []
+        let count = entries.count
+        for offset in 0..<count {
+            let entry = entries[(head + offset) % count]
+            if entry.date >= date { result.append(entry) }
+        }
+        return result
     }
 }

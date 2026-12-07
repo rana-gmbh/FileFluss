@@ -58,7 +58,7 @@ final class ArchiveBrowseSession {
 
     deinit {
         if let stagingRoot, !hasOpenedExternally {
-            try? FileManager.default.removeItem(at: stagingRoot)
+            StagingLocation.removeInBackground(stagingRoot)
         }
     }
 
@@ -228,9 +228,11 @@ final class ArchiveBrowseSession {
     }
 
     /// Drops the unpacked files. Called when the panel leaves the archive.
+    /// In the background: they can be gigabytes, and deleting them on the
+    /// main thread froze the app on the way out.
     func close() {
         if let stagingRoot, !hasOpenedExternally {
-            try? FileManager.default.removeItem(at: stagingRoot)
+            StagingLocation.removeInBackground(stagingRoot)
         }
         stagingRoot = nil
     }

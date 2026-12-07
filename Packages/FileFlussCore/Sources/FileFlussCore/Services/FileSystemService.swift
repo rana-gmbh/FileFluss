@@ -339,16 +339,21 @@ public final class FileSystemService: Sendable {
     /// Replaces `destination` with a copy of `source`. As above: the old item
     /// stays until the copy is complete.
     public func replaceItem(at destination: URL, withCopyOf source: URL) async throws {
-        try await Self.perform {
-            let temporary = Self.temporarySibling(of: destination)
-            let fm = Foundation.FileManager.default
-            do {
-                try fm.copyItem(at: source, to: temporary)
-                try Self.install(temporary, at: destination)
-            } catch {
-                try? fm.removeItem(at: temporary)
-                throw error
-            }
+        try await Self.perform { try Self.placeCopy(of: source, at: destination) }
+    }
+
+    /// Synchronous form of `replaceItem(at:withCopyOf:)`, for callers that are
+    /// already off the main thread (providers). The copy goes beside
+    /// `destination` first, so a failed copy leaves the old item untouched.
+    public static func placeCopy(of source: URL, at destination: URL) throws {
+        let temporary = temporarySibling(of: destination)
+        let fm = Foundation.FileManager.default
+        do {
+            try fm.copyItem(at: source, to: temporary)
+            try install(temporary, at: destination)
+        } catch {
+            try? fm.removeItem(at: temporary)
+            throw error
         }
     }
 
@@ -364,6 +369,9 @@ public final class FileSystemService: Sendable {
             try install(sibling, at: destination)
         } catch {
             try? fm.removeItem(at: sibling)
+            // The staging file is no use once the download can't be placed,
+            // and it is as big as the download.
+            try? fm.removeItem(at: temporary)
             throw error
         }
     }

@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import FileFlussCore
 import os
 
@@ -74,7 +75,10 @@ final class DuplicateScanCounters: Sendable {
 final class DuplicateScanner {
     private(set) var isScanning = false
     private(set) var progress = DuplicateScanCounters.Snapshot()
-    private(set) var groups: [DuplicateGroup] = []
+    private(set) var groups: [DuplicateGroup] = [] { didSet { groupsVersion &+= 1 } }
+    /// Changes whenever `groups` does, so what is derived from them can be
+    /// kept until they change without comparing the whole list.
+    private(set) var groupsVersion = 0
     private(set) var hasResult = false
     private(set) var wasCancelled = false
     /// Sources whose top folder couldn't be read at all.
@@ -245,7 +249,7 @@ enum DuplicateScanWork {
 
         // 2. Hash local candidates, 3. group.
         let hashed = await Task.detached(priority: .utility) {
-            hashLocalCandidates(entries, counters: counters)
+            await hashLocalCandidates(entries, counters: counters)
         }.value
         var groups = DuplicateDetector.groups(from: hashed)
 
@@ -371,20 +375,44 @@ enum DuplicateScanWork {
 
     // MARK: Hashing
 
+    /// How much of a file the prefilter reads: its first 64 KB.
+    static let prefixBytes = 64 * 1024
+    /// Files hashed at once: enough to keep an SSD and the hashing busy, few
+    /// enough not to thrash a spinning disk.
+    private static let parallelFullHashes = 2
+    /// Prefix reads at once; each is a single small read.
+    private static let parallelPrefixReads = 8
+
     /// Hashes the local files that share their size with another file.
-    static func hashLocalCandidates(_ entries: [DuplicateEntry], counters: DuplicateScanCounters) -> [DuplicateEntry] {
+    ///
+    /// Where every file of a size is a readable local one larger than
+    /// `prefixBytes`, their beginnings are compared first: a file whose
+    /// beginning matches no other's can't be a copy of any of them, so it
+    /// isn't read in full. Hashed, it would have differed from every other
+    /// member and joined no group — so it is left out of the result instead,
+    /// and the groups come out exactly as they did when every file was
+    /// hashed. A size with a cloud copy or a placeholder among it, or a
+    /// beginning that can't be read, hashes everything as before; so does a
+    /// size where another member's full hash then fails, since that member
+    /// could still join the left-out file by name.
+    static func hashLocalCandidates(_ entries: [DuplicateEntry], counters: DuplicateScanCounters) async -> [DuplicateEntry] {
         var result = entries
         let buckets = Dictionary(grouping: result.indices, by: { result[$0].size })
         var work: [(index: Int, algorithms: Set<ContentHash.Algorithm>)] = []
-        for (_, indices) in buckets where indices.count > 1 {
+        var prefiltered: [(indices: [Int], algorithms: Set<ContentHash.Algorithm>)] = []
+        for (size, indices) in buckets where indices.count > 1 {
             let bucket = indices.map { result[$0] }
             let algorithms = DuplicateDetector.algorithmsToCompute(forBucket: bucket)
-            for i in indices where result[i].isLocal && result[i].isReadableLocally {
-                work.append((i, algorithms))
+            let readable = indices.filter { result[$0].isLocal && result[$0].isReadableLocally }
+            if size > Int64(prefixBytes), readable.count == indices.count {
+                prefiltered.append((indices, algorithms))
+            } else {
+                work.append(contentsOf: readable.map { ($0, algorithms) })
             }
         }
+        let count = work.count + prefiltered.reduce(0) { $0 + $1.indices.count }
         let totalBytes = work.reduce(Int64(0)) { $0 + result[$1.index].size }
-        let count = work.count
+            + prefiltered.reduce(Int64(0)) { sum, bucket in bucket.indices.reduce(sum) { $0 + result[$1].size } }
         counters.update {
             $0.phase = .hashing
             $0.done = 0
@@ -393,25 +421,153 @@ enum DuplicateScanWork {
             $0.bytesTotal = totalBytes
         }
 
-        for item in work {
-            if counters.isStopped { break }
-            let entry = result[item.index]
-            counters.update { $0.current = entry.path }
+        let paths = result.map(\.path)
+
+        // 1. Beginnings, for the sizes where they can settle it.
+        var excluded: [Int: [Int]] = [:]   // prefiltered bucket → left-out members
+        if !prefiltered.isEmpty {
+            let prefixes = await forEachConcurrently(
+                prefiltered.flatMap(\.indices),
+                degree: parallelPrefixReads,
+                counters: counters
+            ) { index in
+                prefixDigest(ofFileAt: paths[index])
+            }.compactMapValues { $0 }
+            if counters.isStopped { return result }
+
+            for (b, bucket) in prefiltered.enumerated() {
+                if bucket.indices.contains(where: { prefixes[$0] == nil }) {
+                    // One unreadable beginning would compare as "unknown"
+                    // with the rest, which only a full hash of the others
+                    // can settle: hash them all, as before.
+                    work.append(contentsOf: bucket.indices.map { ($0, bucket.algorithms) })
+                    continue
+                }
+                let byPrefix = Dictionary(grouping: bucket.indices, by: { prefixes[$0]! })
+                for index in bucket.indices {
+                    if byPrefix[prefixes[index]!]!.count > 1 {
+                        work.append((index, bucket.algorithms))
+                    } else {
+                        excluded[b, default: []].append(index)
+                        let size = result[index].size
+                        counters.update {
+                            $0.done += 1
+                            $0.bytesDone += size
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Whole files.
+        for (index, hashes) in await fullHashes(work, paths: paths, counters: counters) {
+            result[index].hashes = hashes
+        }
+
+        // 3. A left-out file differs from every member that was hashed, but
+        // would be "unknown" next to one whose hash failed — and could join
+        // it by name. Hash it after all, so the groups stay the same.
+        if !counters.isStopped {
+            var again: [(index: Int, algorithms: Set<ContentHash.Algorithm>)] = []
+            for (b, left) in excluded {
+                let bucket = prefiltered[b]
+                let failed = bucket.indices.contains { !left.contains($0) && result[$0].hashes.isEmpty }
+                guard failed else { continue }
+                again.append(contentsOf: left.map { ($0, bucket.algorithms) })
+                excluded[b] = nil
+            }
+            if !again.isEmpty {
+                let extraBytes = again.reduce(Int64(0)) { $0 + result[$1.index].size }
+                let extra = again.count
+                counters.update {
+                    $0.total += extra
+                    $0.bytesTotal += extraBytes
+                }
+                for (index, hashes) in await fullHashes(again, paths: paths, counters: counters) {
+                    result[index].hashes = hashes
+                }
+            }
+        }
+
+        let leftOut = Set(excluded.values.joined())
+        guard !leftOut.isEmpty else { return result }
+        return result.indices.filter { !leftOut.contains($0) }.map { result[$0] }
+    }
+
+    /// Hashes `work` in full, `parallelFullHashes` files at a time. Files
+    /// that can't be read, or weren't reached before a stop, are left out.
+    private static func fullHashes(
+        _ work: [(index: Int, algorithms: Set<ContentHash.Algorithm>)],
+        paths: [String],
+        counters: DuplicateScanCounters
+    ) async -> [Int: [ContentHash]] {
+        var algorithmsOf: [Int: Set<ContentHash.Algorithm>] = [:]
+        for item in work { algorithmsOf[item.index] = item.algorithms }
+        let algorithms = algorithmsOf
+        let hashed = await forEachConcurrently(
+            work.map(\.index),
+            degree: parallelFullHashes,
+            counters: counters
+        ) { index -> [ContentHash]? in
+            let path = paths[index]
+            counters.update { $0.current = path }
+            defer { counters.update { $0.done += 1 } }
             do {
-                if let hashes = try MultiHasher.hashes(
-                    ofFileAt: URL(fileURLWithPath: entry.path),
-                    algorithms: item.algorithms,
+                return try MultiHasher.hashes(
+                    ofFileAt: URL(fileURLWithPath: path),
+                    algorithms: algorithms[index] ?? [.sha256],
                     onBytes: { bytes in counters.update { $0.bytesDone += Int64(bytes) } },
                     shouldStop: { counters.isStopped }
-                ) {
-                    result[item.index].hashes = hashes
-                }
+                )
             } catch {
-                duplicateScanLog.info("[Duplicates] Couldn't read \(entry.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                duplicateScanLog.info("[Duplicates] Couldn't read \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                return nil
             }
-            counters.update { $0.done += 1 }
         }
-        return result
+        return hashed.compactMapValues { $0 }
+    }
+
+    /// SHA-256 of a file's first `prefixBytes`; nil when it can't be read.
+    static func prefixDigest(ofFileAt path: String) -> Data? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        var buffer = Data()
+        do {
+            while buffer.count < prefixBytes {
+                guard let chunk = try handle.read(upToCount: prefixBytes - buffer.count), !chunk.isEmpty else { break }
+                buffer.append(chunk)
+            }
+        } catch {
+            return nil
+        }
+        return Data(SHA256.hash(data: buffer))
+    }
+
+    /// Runs `body` for each of `indices`, at most `degree` at a time, and
+    /// collects what it returns by index. Once the scan is stopped, indices
+    /// not yet started are skipped.
+    private static func forEachConcurrently<T: Sendable>(
+        _ indices: [Int],
+        degree: Int,
+        counters: DuplicateScanCounters,
+        _ body: @escaping @Sendable (Int) -> T
+    ) async -> [Int: T] {
+        await withTaskGroup(of: (Int, T).self) { group in
+            var next = 0
+            func startNext() {
+                guard next < indices.count, !counters.isStopped else { return }
+                let index = indices[next]
+                next += 1
+                group.addTask { (index, body(index)) }
+            }
+            for _ in 0..<degree { startNext() }
+            var out: [Int: T] = [:]
+            for await (index, value) in group {
+                out[index] = value
+                startNext()
+            }
+            return out
+        }
     }
 
     /// Downloads the cloud copies in likely groups that nothing else can

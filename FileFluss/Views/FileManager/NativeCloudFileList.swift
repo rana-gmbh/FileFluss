@@ -1303,11 +1303,10 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         // a marker for a provider download, and the provider has never heard
         // of this path.
         if archiveMode, let plan = archiveDragPlan {
-            archivePromiseDelegate.plan = plan
             let fileType = item.isDirectory ? UTType.folder.identifier : UTType.data.identifier
             let provider = NSFilePromiseProvider(fileType: fileType, delegate: archivePromiseDelegate)
             provider.userInfo = ArchiveEntryPromise(
-                entryPath: plan.entryPath(forName: item.name), name: item.name
+                entryPath: plan.entryPath(forName: item.name), name: item.name, plan: plan
             )
             return provider
         }

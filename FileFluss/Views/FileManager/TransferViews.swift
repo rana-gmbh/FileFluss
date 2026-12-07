@@ -352,8 +352,10 @@ struct TransferDetailsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
+            // Lazy: a big sync records one result per operation, and only
+            // the rows in view should be built while the popover is open.
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
+                LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(transfer.itemResults) { result in
                         TransferItemRow(result: result)
                     }
@@ -369,9 +371,11 @@ struct TransferDetailsView: View {
                 .foregroundStyle(.secondary)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(transfer.transferredFileNames, id: \.self) { name in
-                        Text(name)
+                // By position: two files of the same name in different
+                // folders would otherwise share an id.
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(transfer.transferredFileNames.indices, id: \.self) { index in
+                        Text(transfer.transferredFileNames[index])
                             .font(.caption)
                             .lineLimit(1)
                     }

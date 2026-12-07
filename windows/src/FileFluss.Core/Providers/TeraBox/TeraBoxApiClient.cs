@@ -473,6 +473,10 @@ internal sealed partial class TeraBoxApiClient
     {
         var dir = CloudPath.Normalize(path);
         var items = new List<CloudFileItem>();
+
+        // A server that ignores "page" would answer the first page forever: a page is followed
+        // by the first entry it starts with, which no later page of a real listing repeats.
+        var guard = new PageGuard("TeraBox listing");
         for (var page = 1; ; page++)
         {
             var json = await ApiAsync("/api/list",
@@ -487,6 +491,8 @@ internal sealed partial class TeraBoxApiClient
             {
                 return items;
             }
+
+            guard.Follow(Str(entries[0], "path") ?? entries[0].GetRawText());
         }
     }
 

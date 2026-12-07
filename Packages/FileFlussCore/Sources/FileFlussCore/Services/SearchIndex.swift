@@ -118,6 +118,18 @@ public actor SearchIndex {
             )
         """)
 
+        // The direct children of a folder, read by index instead of by
+        // evaluating a parent expression for every row of the account (an
+        // account root read every row). An index on an expression rather
+        // than a parent_path column: it needs no migration of existing rows
+        // and nothing to keep in step on writes. Building it over an existing
+        // large cache takes a moment, once — on the index actor, never the
+        // main thread.
+        try execute("""
+            CREATE INDEX IF NOT EXISTS idx_cloud_files_parent
+            ON cloud_files(account_id, \(Self.cloudParentPrefix))
+        """)
+
         try execute("""
             CREATE VIRTUAL TABLE IF NOT EXISTS cloud_files_fts USING fts5(
                 name,
@@ -199,14 +211,14 @@ public actor SearchIndex {
         // crash, a quit mid-index. It is not an index, so it goes.
         try execute("DELETE FROM indexed_files_staging")
 
-        try execute("""
-            CREATE VIRTUAL TABLE IF NOT EXISTS indexed_files_fts USING fts5(
-                source_id UNINDEXED,
-                name,
-                path UNINDEXED,
-                tokenize='unicode61'
+        if let db, try Self.createDriveNameIndex(db) {
+            searchIndexLog.notice("[index] the drives' name index was migrated to external content")
+            SupportLogger.shared.log(
+                "Index: the drives' name index was migrated to external content",
+                category: "Indexing",
+                level: .info
             )
-        """)
+        }
 
         // One-shot migration: earlier builds wrote garbage (5 zero bytes
         // from a dangling pointer — see the comment in `recordCloudSource`)
@@ -240,6 +252,112 @@ public actor SearchIndex {
     /// cloud account, by the `source_id` prefixes DriveMonitor gives drives.
     static let driveSourcePredicate =
         "source_id LIKE 'vol:%' OR source_id LIKE 'vol-name:%' OR source_id LIKE 'net:%'"
+
+    // MARK: - Cloud children by parent prefix
+
+    /// A cached path's parent prefix, "/a/b/c" → "/a/b/" and "/c" → "/":
+    /// trimming from the right every character that isn't a slash stops at
+    /// the last slash. Queries must spell it exactly like this for SQLite to
+    /// use `idx_cloud_files_parent`.
+    static let cloudParentPrefix = "rtrim(path, replace(path, '/', ''))"
+
+    /// The cached entries directly beneath the folder whose prefix ("/" or
+    /// "/a/b/") is bound twice, first as the parent prefix and then as the
+    /// low end of the path range, with the prefix's upper bound third. The
+    /// range only keeps the folder itself out ("/" is its own parent
+    /// prefix); the lookup is by parent prefix.
+    ///
+    /// `INDEXED BY`, because without statistics SQLite prefers the primary
+    /// key's range on `path` — the whole-subtree scan this replaces. A
+    /// missing index then fails loudly rather than scanning quietly.
+    static let cloudChildrenSQL = """
+        SELECT path, name, is_directory, size, modification_date
+        FROM cloud_files INDEXED BY idx_cloud_files_parent
+        WHERE account_id = ? AND \(cloudParentPrefix) = ? AND path > ? AND path < ?
+        ORDER BY is_directory DESC, name COLLATE NOCASE ASC
+    """
+
+    /// The smallest string above every path that starts with `prefix`
+    /// (which ends in "/"): the same prefix with its slash replaced by the
+    /// next character, "0".
+    static func upperBound(ofPrefix prefix: String) -> String {
+        String(prefix.dropLast()) + "0"
+    }
+
+    // MARK: - Drives' name index
+
+    /// The drives' name index: external content over `indexed_files`, keyed
+    /// by its rowid like `cloud_files_fts`, so one drive's rows are found
+    /// (and deleted) through `indexed_files`' source key instead of by
+    /// scanning every drive's FTS rows, and an erase is FTS5's `delete-all`.
+    /// There are no triggers: `indexed_files` only changes a whole source at
+    /// a time, and those writes keep both in step explicitly.
+    static let indexedFilesFTSDefinition = """
+        CREATE VIRTUAL TABLE IF NOT EXISTS indexed_files_fts USING fts5(
+            source_id UNINDEXED,
+            name,
+            path UNINDEXED,
+            content='indexed_files',
+            content_rowid='rowid',
+            tokenize='unicode61'
+        )
+    """
+
+    /// Replaces the self-contained table of earlier versions (which kept its
+    /// own copy of every row, filtered on an unindexed source_id) and
+    /// rebuilds it from `indexed_files`.
+    static let indexedFilesFTSMigration = [
+        "DROP TABLE indexed_files_fts",
+        indexedFilesFTSDefinition,
+        "INSERT INTO indexed_files_fts(indexed_files_fts) VALUES('rebuild')",
+    ]
+
+    /// Takes one drive's rows out of `indexed_files_fts`. External content
+    /// needs the old values, so this reads them from `indexed_files` and must
+    /// run before those rows go.
+    static let deleteSourceFromFTS = """
+        INSERT INTO indexed_files_fts(indexed_files_fts, rowid, source_id, name, path)
+        SELECT 'delete', rowid, source_id, name, path FROM indexed_files WHERE source_id = ?
+    """
+
+    /// Creates the drives' name index, migrating an old one once: in one
+    /// transaction, so a launch interrupted part way — or a step that fails —
+    /// leaves the old table exactly as it was, to be migrated next time.
+    /// Returns true when it migrated.
+    @discardableResult
+    static func createDriveNameIndex(_ db: OpaquePointer, migration: [String] = indexedFilesFTSMigration) throws -> Bool {
+        var existing: String?
+        var probe: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'indexed_files_fts'", -1, &probe, nil) == SQLITE_OK {
+            if sqlite3_step(probe) == SQLITE_ROW, let text = sqlite3_column_text(probe, 0) {
+                existing = String(cString: text)
+            }
+        }
+        sqlite3_finalize(probe)
+
+        if existing == nil || existing!.range(of: "content=", options: .caseInsensitive) != nil {
+            try execChecked(db, indexedFilesFTSDefinition)
+            return false
+        }
+
+        try execChecked(db, "BEGIN IMMEDIATE")
+        do {
+            for sql in migration {
+                try execChecked(db, sql)
+            }
+            try execChecked(db, "COMMIT")
+        } catch {
+            sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+        return true
+    }
+
+    private static func execChecked(_ db: OpaquePointer, _ sql: String) throws {
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+            throw SearchIndexError.executionFailed("\(sql): \(String(cString: sqlite3_errmsg(db)))")
+        }
+    }
 
     public func close() {
         if let db {
@@ -473,8 +591,8 @@ public actor SearchIndex {
         try exec(db, "BEGIN TRANSACTION")
         do {
             for sql in [
-                "DELETE FROM indexed_files WHERE source_id = ?",
-                "DELETE FROM indexed_files_fts WHERE source_id = ?"
+                Self.deleteSourceFromFTS,
+                "DELETE FROM indexed_files WHERE source_id = ?"
             ] {
                 var del: OpaquePointer?
                 try prepare(db, sql, into: &del)
@@ -495,8 +613,8 @@ public actor SearchIndex {
 
             var moveFts: OpaquePointer?
             try prepare(db, """
-                INSERT INTO indexed_files_fts (source_id, name, path)
-                SELECT source_id, name, path FROM indexed_files_staging WHERE source_id = ?
+                INSERT INTO indexed_files_fts (rowid, source_id, name, path)
+                SELECT rowid, source_id, name, path FROM indexed_files WHERE source_id = ?
             """, into: &moveFts)
             sqlite3_bind_text(moveFts, 1, (sourceId as NSString).utf8String, -1, SQLITE_TRANSIENT)
             try step(db, moveFts, "store the search index")
@@ -617,8 +735,8 @@ public actor SearchIndex {
         guard let db = handle() else { return }
         sqlite3_exec(db, "BEGIN TRANSACTION", nil, nil, nil)
         for sql in [
+            Self.deleteSourceFromFTS,
             "DELETE FROM indexed_files WHERE source_id = ?",
-            "DELETE FROM indexed_files_fts WHERE source_id = ?",
             "DELETE FROM indexed_sources WHERE source_id = ?"
         ] {
             var stmt: OpaquePointer?
@@ -654,32 +772,29 @@ public actor SearchIndex {
     }
 
     /// Cloud equivalent of `listChildren`. Cloud accounts store their
-    /// entries in `cloud_files`, where `parent_path` isn't an indexed
-    /// column (the drive table has it explicitly). Derive it from `path`
-    /// in SQL so the offline cloud browser can drill folder by folder
-    /// without changing the schema.
+    /// entries in `cloud_files`, which has no `parent_path` column (the
+    /// drive table has it explicitly). Children are the paths whose parent
+    /// prefix (`cloudParentPrefix`) is the folder's, read through
+    /// `idx_cloud_files_parent` rather than by evaluating an expression for
+    /// every row of the account.
     public func listCloudChildren(accountId: UUID, parentPath: String) -> [IndexedFile] {
         guard let db = handle() else { return [] }
-        // `path` is always "/foo/bar"; the parent path is everything up
-        // to (but not including) the last "/". Special-case root because
-        // rfind('/') in a top-level path like "/file.txt" returns position 1,
-        // whose substr(... , 1, 0) is empty — but the intended parent is "/".
-        let sql = """
-            SELECT path, name, is_directory, size, modification_date
-            FROM cloud_files
-            WHERE account_id = ?
-              AND (
-                CASE WHEN instr(substr(path, 2), '/') = 0 THEN '/'
-                     ELSE substr(path, 1, length(path) - length(name) - 1)
-                END
-              ) = ?
-            ORDER BY is_directory DESC, name COLLATE NOCASE ASC
-        """
+        // `path` is always "/foo/bar"; the parent prefix of "/foo/bar" is
+        // "/foo/" and of "/file.txt" is "/".
+        var parent = parentPath
+        while parent.count > 1, parent.hasSuffix("/") { parent.removeLast() }
+        if parent.isEmpty { parent = "/" }
+        let prefix = parent == "/" ? "/" : parent + "/"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        guard sqlite3_prepare_v2(db, Self.cloudChildrenSQL, -1, &stmt, nil) == SQLITE_OK else {
+            searchIndexLog.error("[index] listCloudChildren: \(String(cString: sqlite3_errmsg(db)), privacy: .public)")
+            return []
+        }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, (accountId.uuidString as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, (parentPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, (prefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 3, (prefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 4, (Self.upperBound(ofPrefix: prefix) as NSString).utf8String, -1, SQLITE_TRANSIENT)
 
         var rows: [IndexedFile] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
@@ -730,8 +845,12 @@ public actor SearchIndex {
     }
 
     /// Full-text search of indexed files. If `sourceIds` is non-nil, only
-    /// those sources are queried; otherwise all sources are searched.
+    /// those sources are queried (none, for an empty list); otherwise all
+    /// sources are searched.
     public func searchIndexed(query: String, sourceIds: [String]? = nil, limit: Int = 500) -> [IndexedFile] {
+        // An empty list asks for no sources, not for every one: read as "no
+        // filter", it brought mounted drives back as offline duplicates.
+        if let sourceIds, sourceIds.isEmpty { return [] }
         guard let db = handle() else { return [] }
         let fts = Self.makeFTSQuery(from: query)
         guard !fts.isEmpty else { return [] }
@@ -739,10 +858,10 @@ public actor SearchIndex {
         var sql = """
             SELECT i.source_id, i.path, i.parent_path, i.name, i.is_directory, i.size, i.modification_date
             FROM indexed_files i
-            JOIN indexed_files_fts fts ON i.path = fts.path AND i.source_id = fts.source_id
+            JOIN indexed_files_fts fts ON i.rowid = fts.rowid
             WHERE fts.name MATCH ?
         """
-        if let ids = sourceIds, !ids.isEmpty {
+        if let ids = sourceIds {
             let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
             sql += " AND i.source_id IN (\(placeholders))"
         }
@@ -781,7 +900,9 @@ public actor SearchIndex {
     /// accounts. Used by SearchCoordinator when "show offline results" is on
     /// and a cloud account is not currently connected.
     public func searchCloudCached(query: String, accountIds: [UUID], limit: Int = 500) -> [IndexedCloudFile] {
-        guard let db, !accountIds.isEmpty else { return [] }
+        // `handle()` opens the index if nothing else has yet; reading `db`
+        // directly gave no offline results until something else had.
+        guard !accountIds.isEmpty, let db = handle() else { return [] }
         let fts = Self.makeFTSQuery(from: query)
         guard !fts.isEmpty else { return [] }
 
@@ -1079,8 +1200,8 @@ public actor SearchIndex {
         sqlite3_exec(db, "BEGIN TRANSACTION", nil, nil, nil)
         for sql in [
             "DELETE FROM indexed_sources WHERE source_id = ?",
+            Self.deleteSourceFromFTS,
             "DELETE FROM indexed_files WHERE source_id = ?",
-            "DELETE FROM indexed_files_fts WHERE source_id = ?",
             "DELETE FROM cloud_files WHERE account_id = ?"
         ] {
             var stmt: OpaquePointer?
@@ -1122,8 +1243,8 @@ public actor SearchIndex {
         for orphanId in orphans {
             for sql in [
                 "DELETE FROM indexed_sources WHERE source_id = ?",
+                Self.deleteSourceFromFTS,
                 "DELETE FROM indexed_files WHERE source_id = ?",
-                "DELETE FROM indexed_files_fts WHERE source_id = ?",
                 "DELETE FROM cloud_files WHERE account_id = ?"
             ] {
                 var del: OpaquePointer?
@@ -1167,8 +1288,8 @@ public actor SearchIndex {
         guard let db = handle() else { return }
         sqlite3_exec(db, "BEGIN TRANSACTION", nil, nil, nil)
         for sql in [
+            "INSERT INTO indexed_files_fts(indexed_files_fts) VALUES('delete-all')",
             "DELETE FROM indexed_files",
-            "DELETE FROM indexed_files_fts",
             "DELETE FROM indexed_sources",
             "DELETE FROM cloud_files"
         ] {
