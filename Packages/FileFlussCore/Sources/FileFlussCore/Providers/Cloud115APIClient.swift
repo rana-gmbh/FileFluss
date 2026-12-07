@@ -839,6 +839,7 @@ public actor Cloud115APIClient {
 
         let partSize = max(Self.minimumPartSize, (size + 9_999) / 10_000)
         var etags: [String] = []
+        let progress = HighWaterProgress(onBytes)
         do {
             let handle = try FileHandle(forReadingFrom: localURL)
             defer { try? handle.close() }
@@ -849,14 +850,22 @@ public actor Cloud115APIClient {
                 // STS credentials last an hour.
                 if Date().timeIntervalSince(token.fetchedAt) > 45 * 60 { token = try await ossToken() }
                 let subresource = "partNumber=\(number)&uploadId=\(uploadID)"
-                var request = ossRequest("PUT", bucket: bucket, object: object, subresource: subresource,
-                                         contentType: "application/octet-stream", extraOSSHeaders: [:], token: token)
-                var (data, response) = try await session.uploadReportingProgress(for: request, body: chunk, onBytes: onBytes)
-                if Self.ossTokenExpired(response, data) {
-                    token = try await ossToken()
-                    request = ossRequest("PUT", bucket: bucket, object: object, subresource: subresource,
-                                         contentType: "application/octet-stream", extraOSSHeaders: [:], token: token)
-                    (data, response) = try await session.uploadReportingProgress(for: request, body: chunk, onBytes: nil)
+                let partOffset = Int64(number - 1) * partSize
+                // A part PUT again replaces the earlier one, so a passing failure is retried.
+                let (data, response) = try await ChunkRetry.send { _ in
+                    var request = ossRequest("PUT", bucket: bucket, object: object, subresource: subresource,
+                                             contentType: "application/octet-stream", extraOSSHeaders: [:], token: token)
+                    var (data, response) = try await session.uploadReportingProgress(
+                        for: request, body: chunk, onBytes: progress.nextAttempt(from: partOffset))
+                    if Self.ossTokenExpired(response, data) {
+                        token = try await ossToken()
+                        request = ossRequest("PUT", bucket: bucket, object: object, subresource: subresource,
+                                             contentType: "application/octet-stream", extraOSSHeaders: [:], token: token)
+                        (data, response) = try await session.uploadReportingProgress(
+                            for: request, body: chunk, onBytes: progress.nextAttempt(from: partOffset))
+                    }
+                    guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
+                    return (data, http)
                 }
                 try Self.checkOSS(data, response)
                 guard let etag = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag") else {
