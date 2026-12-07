@@ -976,6 +976,11 @@ enum FilenCrypto {
     public static func encryptFileChunk(_ plain: Data, aesKey: SymmetricKey) throws -> Data {
         var nonceBytes = [UInt8](repeating: 0, count: 12)
         _ = SecRandomCopyBytes(kSecRandomDefault, 12, &nonceBytes)
+        return try encryptFileChunk(plain, aesKey: aesKey, nonce: nonceBytes)
+    }
+
+    /// The same with a given 12-byte nonce, so tests can pin the output.
+    static func encryptFileChunk(_ plain: Data, aesKey: SymmetricKey, nonce nonceBytes: [UInt8]) throws -> Data {
         let nonce = try AES.GCM.Nonce(data: Data(nonceBytes))
         let sealed = try AES.GCM.seal(plain, using: aesKey, nonce: nonce)
         return Data(nonceBytes) + sealed.ciphertext + sealed.tag

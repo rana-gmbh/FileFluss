@@ -1198,7 +1198,7 @@ public actor MegaAPIClient {
     /// AES-128-CTR encrypt/decrypt (symmetric operation). Throws rather than
     /// hand the input back unchanged: on the way down that would write the
     /// encrypted bytes as the file, on the way up upload the plain ones.
-    private static func aesCTR(data: Data, key: [UInt32], iv: [UInt32]) throws -> Data {
+    static func aesCTR(data: Data, key: [UInt32], iv: [UInt32]) throws -> Data {
         let keyBytes = uint32ArrayToBytes(key)
         // CTR counter: [nonce0, nonce1, 0, 0] — 16 bytes total
         var ivBytes = uint32ArrayToBytes(iv)
