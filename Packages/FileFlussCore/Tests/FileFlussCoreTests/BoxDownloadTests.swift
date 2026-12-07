@@ -85,4 +85,78 @@ struct BoxDownloadTests {
         #expect(BoxAPIClient.retryDelayNanos(retryAfter: "120") == 10_000_000_000)
         #expect(BoxAPIClient.retryDelayNanos(retryAfter: "-5") == 0)
     }
+
+    // MARK: - Listing by marker
+
+    /// A Box folder tree served as Box answers marker paging: no
+    /// total_count, and a next_marker until the last page.
+    private func makeTreeClient(_ tree: [String: [(id: String, type: String, name: String)]]) -> BoxAPIClient {
+        let session = StubHTTP.session(host: Self.host) { request in
+            let parts = request.url.path.split(separator: "/")
+            guard parts.count >= 3, parts[parts.count - 1] == "items", parts[parts.count - 3] == "folders",
+                  let children = tree[String(parts[parts.count - 2])] else {
+                return .json("{}", status: 404)
+            }
+            let limit = Int(request.query("limit") ?? "100") ?? 100
+            let start: Int
+            if request.query("usemarker") == "true" {
+                start = request.query("marker").flatMap { Int($0.dropFirst()) } ?? 0
+            } else {
+                start = Int(request.query("offset") ?? "0") ?? 0
+            }
+            let page = children.dropFirst(start).prefix(limit).map { child in
+                #"{"id": "\#(child.id)", "type": "\#(child.type)", "name": "\#(child.name)", "size": 1}"#
+            }
+            let next = start + limit < children.count ? #", "next_marker": "m\#(start + limit)""# : #", "next_marker": null"#
+            return .json(#"{"entries": [\#(page.joined(separator: ","))], "limit": \#(limit)\#(next)}"#)
+        }
+        let credentials = BoxCredentials(
+            accessToken: "token",
+            refreshToken: "refresh",
+            expiresAt: Date().addingTimeInterval(3600),
+            userLogin: "user@example.test",
+            displayName: "User"
+        )
+        return BoxAPIClient(credentials: credentials, session: session)
+    }
+
+    private func listings() -> [StubHTTP.Recorded] {
+        StubHTTP.requests(host: Self.host).filter { $0.url.path.hasSuffix("/items") }
+    }
+
+    @Test("A large root folder is listed by marker, unsorted")
+    func rootListsByMarker() async throws {
+        let client = makeTreeClient(["0": (0..<1500).map { (id: "f\($0)", type: "file", name: String(format: "file%04d.txt", $0)) }])
+
+        let items = try await client.listFolder(path: "/")
+
+        #expect(items.count == 1500)
+        #expect(Set(items.map(\.name)).count == 1500)
+        let requests = listings()
+        #expect(requests.map { $0.query("marker") } == [nil, "m1000"])
+        #expect(requests.allSatisfy { $0.query("usemarker") == "true" && $0.query("offset") == nil })
+        #expect(requests.allSatisfy { $0.query("limit") == "1000" })
+        // Box can't sort a marker-paged listing of the root folder.
+        #expect(requests.allSatisfy { $0.query("sort") == nil })
+    }
+
+    @Test("A name beyond the first page is found by following the marker, and other folders are sorted")
+    func findingANameFollowsTheMarker() async throws {
+        let client = makeTreeClient([
+            "0": (0..<2500).map { (id: "d\($0)", type: "folder", name: String(format: "dir%04d", $0)) },
+            "d2400": [(id: "x", type: "file", name: "inside.txt")],
+        ])
+
+        let items = try await client.listFolder(path: "/dir2400")
+
+        #expect(items.map(\.path) == ["/dir2400/inside.txt"])
+        let requests = listings()
+        // The lookup stops at the page that has the name.
+        #expect(requests.filter { $0.url.path.hasSuffix("/folders/0/items") }.map { $0.query("marker") } == [nil, "m1000", "m2000"])
+        let inner = try #require(requests.last)
+        #expect(inner.url.path.hasSuffix("/folders/d2400/items"))
+        #expect(inner.query("sort") == "name")
+        #expect(inner.query("direction") == "ASC")
+        #expect(inner.query("usemarker") == "true")
+    }
 }

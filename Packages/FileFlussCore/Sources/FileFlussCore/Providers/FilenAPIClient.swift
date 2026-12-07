@@ -101,10 +101,25 @@ public actor FilenAPIClient {
     private(set) var credentials: FilenCredentials
     private let session: URLSession
 
+    /// Folder path → UUID, learnt from every listing (as Internxt's node
+    /// cache). Without it each operation listed and decrypted every ancestor
+    /// folder: downloading N files from one folder cost N × (depth + 2)
+    /// folder fetches. A listing is the truth for its own level and drops
+    /// what it no longer contains; this app's own creates, renames and
+    /// trashes update it; a cached folder that turns out to be gone is
+    /// forgotten and its path resolved again.
+    private(set) var folderUuids: [String: String]
+
     public init(credentials: FilenCredentials) {
-        self.credentials = credentials
         let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.init(credentials: credentials, session: URLSession(configuration: config))
+    }
+
+    /// A client on a session of the caller's choosing, for tests.
+    init(credentials: FilenCredentials, session: URLSession) {
+        self.credentials = credentials
+        self.session = session
+        self.folderUuids = ["/": credentials.rootFolderUuid]
     }
 
     // MARK: - Authentication
@@ -191,20 +206,54 @@ public actor FilenAPIClient {
     /// name matches — Filen's API is UUID-keyed, so we have no way to
     /// resolve a path in one round-trip.
     public func listFolder(path: String) async throws -> [CloudFileItem] {
-        let targetUuid = try await resolveUuid(forPath: path)
-        return try await listChildren(parentUuid: targetUuid, parentPath: path)
+        let normalized = Self.normalizedPath(path)
+        let wasCached = normalized != "/" && folderUuids[normalized] != nil
+        let targetUuid = try await resolveUuid(forPath: normalized)
+        do {
+            return try await listChildren(parentUuid: targetUuid, parentPath: path)
+        } catch let error as CloudProviderError where wasCached && Self.meansGone(error) {
+            // The folder went elsewhere (deleted or moved on another device):
+            // forget what was cached for it and find the path afresh.
+            folderUuids.removePathSubtree(normalized)
+            let freshUuid = try await resolveUuid(forPath: normalized)
+            return try await listChildren(parentUuid: freshUuid, parentPath: path)
+        }
     }
 
+    /// A folder's UUID: from the cache, or by listing down from the deepest
+    /// folder above it that is cached (each listing caches the folders it
+    /// shows).
     private func resolveUuid(forPath path: String) async throws -> String {
-        let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        var currentUuid = credentials.rootFolderUuid
-        var currentPath = ""
-        if trimmed.isEmpty { return currentUuid }
+        let normalized = Self.normalizedPath(path)
+        if let known = folderUuids[normalized] { return known }
 
-        for segment in trimmed.split(separator: "/") {
-            currentPath += "/\(segment)"
-            let children = try await listChildren(parentUuid: currentUuid, parentPath: "")
-            guard let match = children.first(where: { $0.name == String(segment) && $0.isDirectory }) else {
+        let segments = normalized.split(separator: "/").map(String.init)
+        var currentUuid = credentials.rootFolderUuid
+        var currentPath = "/"
+        var start = 0
+        for depth in stride(from: segments.count - 1, to: 0, by: -1) {
+            let ancestor = "/" + segments[..<depth].joined(separator: "/")
+            if let uuid = folderUuids[ancestor] {
+                currentUuid = uuid
+                currentPath = ancestor
+                start = depth
+                break
+            }
+        }
+
+        for index in start..<segments.count {
+            let segment = segments[index]
+            let children: [CloudFileItem]
+            do {
+                children = try await listChildren(parentUuid: currentUuid, parentPath: currentPath)
+            } catch let error as CloudProviderError where index == start && start > 0 && Self.meansGone(error) {
+                // The cached folder the walk started from is gone: forget it
+                // and walk from further up. Each retry drops one entry.
+                folderUuids.removePathSubtree(currentPath)
+                return try await resolveUuid(forPath: normalized)
+            }
+            currentPath = currentPath == "/" ? "/\(segment)" : "\(currentPath)/\(segment)"
+            guard let match = children.first(where: { $0.name == segment && $0.isDirectory }) else {
                 throw CloudProviderError.notFound(currentPath)
             }
             // Children carry their UUID embedded in the synthetic id we mint
@@ -214,6 +263,8 @@ public actor FilenAPIClient {
         return currentUuid
     }
 
+    /// One folder's children, with paths beneath `parentPath`. A completed
+    /// listing also brings the folder cache up to date for that level.
     private func listChildren(parentUuid: String, parentPath: String) async throws -> [CloudFileItem] {
         let body: [String: Any] = ["uuid": parentUuid]
         let response = try await postAuthenticated(path: "/v3/dir/content", body: body, expectedKey: "data")
@@ -224,7 +275,36 @@ public actor FilenAPIClient {
         // boundary), so per-file crypto state lives in this actor's cache
         // instead of being threaded through the item.
         fileChunkInfo.merge(content.chunkInfo) { _, new in new }
+
+        let parent = Self.normalizedPath(parentPath)
+        var folderNames = Set<String>()
+        for item in content.items where item.isDirectory {
+            // With two folders of one name, the first listed wins, as the
+            // walk always chose.
+            if folderNames.insert(item.name).inserted {
+                folderUuids[Self.childPath(parent, item.name)] = String(item.id.dropFirst(2))
+            }
+        }
+        folderUuids.retainPathChildren(of: parent, named: folderNames)
         return content.items
+    }
+
+    /// "/a/b/" and "a/b" → "/a/b"; "" → "/".
+    static func normalizedPath(_ path: String) -> String {
+        "/" + path.split(separator: "/").joined(separator: "/")
+    }
+
+    private static func childPath(_ parent: String, _ name: String) -> String {
+        parent == "/" ? "/\(name)" : "\(parent)/\(name)"
+    }
+
+    /// An answer that can mean the folder is no longer there: a 404, or the
+    /// error Filen puts in its envelope instead.
+    private static func meansGone(_ error: CloudProviderError) -> Bool {
+        switch error {
+        case .notFound, .commandFailed: return true
+        default: return false
+        }
     }
 
     /// Reads a `/v3/dir/content` answer into items, plus each file's chunk
@@ -592,6 +672,7 @@ public actor FilenAPIClient {
             "parent": parentUuid,
         ]
         _ = try await postAuthenticated(path: "/v3/dir/create", body: body, expectedKey: "data")
+        folderUuids[Self.normalizedPath(path)] = newUuid
     }
 
     /// Trash a file or folder by panel path. Filen has two endpoints —
@@ -610,6 +691,9 @@ public actor FilenAPIClient {
         let uuid = String(item.id.dropFirst(2))
         let endpoint = item.isDirectory ? "/v3/dir/trash" : "/v3/file/trash"
         _ = try await postAuthenticated(path: endpoint, body: ["uuid": uuid], expectedKey: "data")
+        if item.isDirectory {
+            folderUuids.removePathSubtree(Self.normalizedPath(path))
+        }
     }
 
     /// Rename a file or folder. Filen has different endpoints for each
@@ -641,6 +725,10 @@ public actor FilenAPIClient {
                 "name": encryptedName,
             ]
             _ = try await postAuthenticated(path: "/v3/dir/metadata", body: body, expectedKey: "data")
+            // Every path beneath the old name is gone; the folder itself
+            // keeps its UUID.
+            folderUuids.removePathSubtree(Self.normalizedPath(path))
+            folderUuids[Self.childPath(Self.normalizedPath(parent), newName)] = uuid
         } else {
             // For files we also need to rewrite the master-key-encrypted
             // metadata blob (so listing shows the new name) AND a standalone

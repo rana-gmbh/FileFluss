@@ -537,23 +537,10 @@ public actor BoxAPIClient {
 
         let fields = "id,type,name,size,modified_at,content_modified_at,sha1"
         var allEntries: [BoxItem] = []
-        var offset = 0
-        let limit = 1000
-
-        repeat {
-            let queryItems = [
-                URLQueryItem(name: "fields", value: fields),
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "offset", value: "\(offset)"),
-                URLQueryItem(name: "sort", value: "name"),
-                URLQueryItem(name: "direction", value: "ASC"),
-            ]
-            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(folderId)/items", queryItems: queryItems)
-            allEntries.append(contentsOf: page.entries)
-            if page.entries.count < limit { break }
-            offset += page.entries.count
-            if let total = page.total_count, offset >= total { break }
-        } while true
+        try await forEachFolderPage(folderId: folderId, fields: fields, sorted: true) { page in
+            allEntries.append(contentsOf: page)
+            return true
+        }
 
         for entry in allEntries {
             let childPath = joinedPath(parent: path, name: entry.name)
@@ -1280,21 +1267,49 @@ public actor BoxAPIClient {
     /// page through up to 1000 items at a time and look locally. For most
     /// folders one page is enough.
     private func findEntry(parentId: String, name: String) async throws -> ResolvedEntry? {
-        var offset = 0
-        let limit = 1000
+        var found: ResolvedEntry?
+        try await forEachFolderPage(folderId: parentId, fields: "id,type,name", sorted: false) { page in
+            guard let hit = page.first(where: { $0.name == name }) else { return true }
+            found = ResolvedEntry(id: hit.id, isFolder: hit.isFolder)
+            return false
+        }
+        return found
+    }
+
+    /// Items a folder listing asks for per page.
+    static let folderPageLimit = 1000
+
+    /// Hands `visit` a folder's items a page of up to `folderPageLimit` at a
+    /// time until it returns false or the folder ends. Marker-based paging:
+    /// Box doesn't promise offset paging works for high offsets, so a folder
+    /// of more than a few thousand items could fail to list. Box doesn't
+    /// support sorting a marker-paged listing of the root folder, so the root
+    /// comes in Box's own order.
+    private func forEachFolderPage(
+        folderId: String,
+        fields: String,
+        sorted: Bool,
+        _ visit: ([BoxItem]) -> Bool
+    ) async throws {
+        var marker: String?
         while true {
-            let queryItems = [
-                URLQueryItem(name: "fields", value: "id,type,name"),
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "offset", value: "\(offset)"),
+            var queryItems = [
+                URLQueryItem(name: "fields", value: fields),
+                URLQueryItem(name: "limit", value: "\(Self.folderPageLimit)"),
+                URLQueryItem(name: "usemarker", value: "true"),
             ]
-            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(parentId)/items", queryItems: queryItems)
-            if let hit = page.entries.first(where: { $0.name == name }) {
-                return ResolvedEntry(id: hit.id, isFolder: hit.isFolder)
+            if let marker {
+                queryItems.append(URLQueryItem(name: "marker", value: marker))
             }
-            if page.entries.count < limit { return nil }
-            offset += page.entries.count
-            if let total = page.total_count, offset >= total { return nil }
+            if sorted, folderId != "0" {
+                queryItems.append(URLQueryItem(name: "sort", value: "name"))
+                queryItems.append(URLQueryItem(name: "direction", value: "ASC"))
+            }
+            let page: BoxFolderItems = try await apiRequest(.get, path: "/folders/\(folderId)/items", queryItems: queryItems)
+            guard visit(page.entries) else { return }
+            // A marker that doesn't move on would page for ever.
+            guard let next = page.next_marker, !next.isEmpty, next != marker else { return }
+            marker = next
         }
     }
 
@@ -1545,4 +1560,7 @@ struct BoxFolderItems: Decodable {
     let total_count: Int?
     let limit: Int?
     let offset: Int?
+    /// Marker-based paging: where the next page starts; nil or empty on the
+    /// last page.
+    let next_marker: String?
 }

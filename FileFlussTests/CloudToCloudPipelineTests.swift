@@ -270,6 +270,88 @@ struct CloudToCloudPipelineTests {
         #expect(!leftovers)
     }
 
+    /// A tree whose folders take a while to list: four folders listed at
+    /// once must give exactly what one at a time did — the same folders made
+    /// in the same order, the same files sent in the same order.
+    @Test("Listing folders in parallel plans exactly what one at a time did")
+    func parallelWalkMatchesSequential() async throws {
+        let source = FakeProvider()
+        source.addFolder("/tree")
+        for top in 1...4 {
+            source.addFolder("/tree/d\(top)")
+            source.put("/tree/d\(top)/f.txt", "f\(top)")
+            for inner in 1...3 {
+                source.addFolder("/tree/d\(top)/e\(inner)")
+                source.put("/tree/d\(top)/e\(inner)/g.txt", "g\(top)\(inner)")
+            }
+        }
+        source.addFolder("/tree/d2/e1/deep")
+        source.put("/tree/d2/e1/deep/h.txt", "h")
+        source.put("/tree/top.txt", "top")
+        source.put("/single.txt", "single")
+        source.listingDelay = .milliseconds(20)
+
+        func run(parallel: Int) async throws -> (log: [String], target: FakeProvider, progress: TransferProgress) {
+            let saved = CloudToCloudTransfer.parallelWalkListings
+            CloudToCloudTransfer.parallelWalkListings = parallel
+            defer { CloudToCloudTransfer.parallelWalkListings = saved }
+            let log = EventLog()
+            let target = FakeProvider()
+            target.log = log
+            let progress = TransferProgress(operation: "Copying", totalItems: 2)
+            let leftovers = try await transfer([Self.folder("/tree"), Self.file("/single.txt", size: 6)], from: source, to: target, progress: progress)
+            #expect(!leftovers)
+            return (log.all.filter { $0.hasPrefix("mkdir:") || $0.hasPrefix("up:") }, target, progress)
+        }
+
+        let sequential = try await run(parallel: 1)
+        #expect(source.peakConcurrentListings == 1)
+        let parallel = try await run(parallel: 4)
+        #expect(source.peakConcurrentListings > 1)
+        #expect(source.peakConcurrentListings <= 4)
+
+        #expect(parallel.log == sequential.log)
+        #expect(sequential.log.filter { $0.hasPrefix("mkdir:") }.count == 18)
+        #expect(parallel.target.text("/tree/d2/e1/deep/h.txt") == "h")
+        #expect(parallel.progress.succeededNames == ["tree", "single.txt"])
+        #expect(parallel.progress.succeededNames == sequential.progress.succeededNames)
+        // Every folder is made before anything inside it.
+        let made = parallel.log
+        for (index, entry) in made.enumerated() {
+            let path = String(entry.split(separator: ":", maxSplits: 1)[1])
+            let parent = (path as NSString).deletingLastPathComponent
+            guard parent != "/" else { continue }
+            let parentMade = made.firstIndex(of: "mkdir:\(parent)")
+            #expect(parentMade != nil && parentMade! < index, "\(entry) before its folder")
+        }
+    }
+
+    @Test("An unreadable folder deep in the tree fails its item, whether listed in parallel or not")
+    func parallelWalkKeepsErrors() async throws {
+        let source = FakeProvider()
+        source.addFolder("/tree")
+        for top in 1...5 {
+            source.addFolder("/tree/d\(top)")
+            source.put("/tree/d\(top)/f.txt", "f\(top)")
+        }
+        source.failListing(of: "/tree/d4")
+        source.put("/after.txt", "after")
+        source.listingDelay = .milliseconds(10)
+
+        for parallel in [1, 4] {
+            let saved = CloudToCloudTransfer.parallelWalkListings
+            CloudToCloudTransfer.parallelWalkListings = parallel
+            defer { CloudToCloudTransfer.parallelWalkListings = saved }
+            let target = FakeProvider()
+            let progress = TransferProgress(operation: "Copying", totalItems: 2)
+            let leftovers = try await transfer([Self.folder("/tree"), Self.file("/after.txt", size: 5)], from: source, to: target, progress: progress)
+            #expect(progress.itemResults.first { $0.name == "tree" }?.status == .failed, "parallel \(parallel)")
+            #expect(progress.succeededNames == ["after.txt"], "parallel \(parallel)")
+            #expect(target.text("/tree/d1/f.txt") == nil, "nothing of a tree that couldn't be read is sent")
+            #expect(!leftovers)
+        }
+    }
+
     @Test("A download failing part way fails its item only; a move keeps that source")
     func failurePartWay() async throws {
         let source = FakeProvider()

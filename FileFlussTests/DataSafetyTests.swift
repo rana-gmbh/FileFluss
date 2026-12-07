@@ -51,14 +51,33 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     func authenticate() async throws {}
     func disconnect() async throws {}
 
+    /// How long each listing takes. Set before use.
+    var listingDelay: Duration?
+    private var failingListings: Set<String> = []
+    private var listingsInFlight = 0
+    private var peakListings = 0
+    func failListing(of path: String) { _ = locked { failingListings.insert(path) } }
+    /// Most listings that were running at once.
+    var peakConcurrentListings: Int { locked { peakListings } }
+
     func listDirectory(at path: String) async throws -> [CloudFileItem] {
-        locked {
+        if let listingDelay {
+            locked {
+                listingsInFlight += 1
+                peakListings = max(peakListings, listingsInFlight)
+            }
+            defer { locked { listingsInFlight -= 1 } }
+            try await Task.sleep(for: listingDelay)
+        }
+        if locked({ failingListings.contains(path) }) { throw CloudProviderError.serverError(503) }
+        return locked {
             let prefix = path == "/" ? "/" : path + "/"
             func isChild(_ candidate: String) -> Bool {
                 candidate.hasPrefix(prefix) && !candidate.dropFirst(prefix.count).contains("/") && candidate != prefix
             }
-            let fileItems = files.keys.filter(isChild).map { item($0, isDirectory: false, size: Int64(files[$0]!.count)) }
-            let folderItems = folders.filter(isChild).map { item($0, isDirectory: true, size: 0) }
+            // Sorted, so two listings of one folder come back alike (a Set's filter is a new Set, in any order).
+            let fileItems = files.keys.filter(isChild).sorted().map { item($0, isDirectory: false, size: Int64(files[$0]!.count)) }
+            let folderItems = folders.filter(isChild).sorted().map { item($0, isDirectory: true, size: 0) }
             return fileItems + folderItems + (extraListing[path] ?? [])
         }
     }

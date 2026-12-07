@@ -19,6 +19,16 @@ struct SearchPopupView: View {
         .onChange(of: appState.searchVM.searchText) {
             triggerSearch()
         }
+        .onAppear {
+            // Runs the search that closing the window stopped, if any.
+            if appState.searchVM.resume() {
+                triggerSearch(debounce: false)
+            }
+        }
+        .onDisappear {
+            // Nobody is looking: stop walking drives and accounts.
+            appState.searchVM.suspend()
+        }
     }
 
     private var searchHeader: some View {
@@ -253,7 +263,7 @@ struct SearchPopupView: View {
         // Only the close button / Esc / red traffic light should dismiss.
     }
 
-    private func triggerSearch() {
+    private func triggerSearch(debounce: Bool = true) {
         let localDir = appState.activeFileManager.currentDirectory
         // Online-only accounts feed the live search; anything the user has
         // forced into offline mode (or that's simply disconnected) goes
@@ -283,7 +293,8 @@ struct SearchPopupView: View {
             allAccounts: connectedAccounts,
             extraLocalRoots: extraRoots,
             offlineCloudAccounts: offlineAccounts,
-            offlineDrives: offlineDrives
+            offlineDrives: offlineDrives,
+            debounce: debounce
         )
     }
 }

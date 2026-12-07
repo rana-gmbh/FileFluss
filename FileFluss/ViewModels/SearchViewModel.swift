@@ -32,6 +32,13 @@ final class SearchViewModel {
 
     private var searchTask: Task<Void, Never>?
 
+    /// Set while nobody is looking (the search window is closed): searches
+    /// wait until `resume()`.
+    @ObservationIgnored private var isSuspended = false
+    /// A search was stopped, or asked for, while suspended: `resume()` says
+    /// to run it.
+    @ObservationIgnored private var rerunOnResume = false
+
     enum SourceFilter: Hashable {
         case all
         case local
@@ -132,9 +139,12 @@ final class SearchViewModel {
         allAccounts: [(id: UUID, name: String)],
         extraLocalRoots: [(url: URL, name: String)] = [],
         offlineCloudAccounts: [(id: UUID, name: String)] = [],
-        offlineDrives: [(id: String, name: String)] = []
+        offlineDrives: [(id: String, name: String)] = [],
+        debounce: Bool = true
     ) {
         searchTask?.cancel()
+        searchTask = nil
+        rerunOnResume = false
 
         guard !searchText.isEmpty else {
             results = []
@@ -142,10 +152,18 @@ final class SearchViewModel {
             return
         }
 
+        if isSuspended {
+            // Asked for while the window is closed: search when it opens.
+            rerunOnResume = true
+            return
+        }
+
         status = .searching(sourcesCompleted: 0, sourcesTotal: 0)
 
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(200))
+            if debounce {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
             guard !Task.isCancelled else { return }
 
             results = []
@@ -190,11 +208,36 @@ final class SearchViewModel {
                     sourcesTotal: max(totalSources, completedSources)
                 )
             }
+            // A stopped search isn't complete; its successor sets the status.
+            guard !Task.isCancelled else { return }
             status = .complete(resultCount: results.count)
         }
     }
 
+    /// The search window closed: a search still running stops rather than
+    /// walking every drive and account for nobody, and `resume()` asks for
+    /// it again. Results already complete stay as they are, so reopening the
+    /// window shows them without searching again.
+    func suspend() {
+        isSuspended = true
+        guard let searchTask, case .searching = status else { return }
+        searchTask.cancel()
+        self.searchTask = nil
+        rerunOnResume = true
+    }
+
+    /// The search window opened again. True when a search that `suspend()`
+    /// stopped, or that was asked for meanwhile, should run now — the caller
+    /// runs it, since it knows the panels and accounts to search.
+    func resume() -> Bool {
+        isSuspended = false
+        let rerun = rerunOnResume
+        rerunOnResume = false
+        return rerun && !searchText.isEmpty
+    }
+
     func clear() {
+        rerunOnResume = false
         searchTask?.cancel()
         searchTask = nil
         searchText = ""

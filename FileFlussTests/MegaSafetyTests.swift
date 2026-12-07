@@ -189,6 +189,43 @@ struct MegaSafetyTests {
         #expect(!names.contains("Unknown"))
     }
 
+    // MARK: - Children index
+
+    /// Paths resolve through a children index built once per tree, not a
+    /// scan of every node per path component; a change to the tree drops it,
+    /// so renames and deletes show at once.
+    @Test("Paths resolve through a children index that follows every change")
+    func childrenIndexFollowsChanges() async throws {
+        let folderKey: [UInt32] = [11, 12, 13, 14]
+        let key: [UInt32] = [1, 2, 3, 4], nonce: [UInt32] = [5, 6]
+        let docs = #"{"h":"DOCS","p":"ROOT","u":"\#(Self.ownHandle)","t":1,"ts":0,"a":"\#(TestMega.attributes(name: "Docs", key: folderKey))","k":"\#(Self.ownHandle):\#(TestMega.b64(TestMega.bytes(TestMega.ecb(folderKey, key: Self.masterKey))))"}"#
+        let fileA = Self.ownFile(handle: "A", name: "a.txt", content: Array("a".utf8), key: key, nonce: nonce)
+        let inDocs = Self.ownFile(handle: "C", name: "c.txt", content: Array("c".utf8), key: key, nonce: nonce)
+            .replacingOccurrences(of: #""p":"ROOT""#, with: #""p":"DOCS""#)
+        let tree = [Self.root(), docs, fileA, inDocs].joined(separator: ",")
+        let client = client(host: "mega-children.test", maxAge: 3600) { _, body in
+            guard Self.command(body)["a"] as? String == "f" else { return .json("[0]") }
+            return .json(#"[{"f":[\#(tree)]}]"#)
+        }
+
+        for _ in 0..<20 {
+            #expect(try await client.listFolder(path: "/Docs").map(\.name) == ["c.txt"])
+            #expect(try await client.stat(at: "/a.txt").name == "a.txt")
+        }
+        #expect(try await client.listFolder(path: "/").map(\.name) == ["Docs", "a.txt"])
+        #expect(try await client.folderSize(at: "/") == 2)
+        #expect(await client.childrenIndexBuilds == 1)
+
+        try await client.renameItem(at: "/a.txt", to: "b.txt")
+        #expect(try await client.listFolder(path: "/").map(\.name) == ["Docs", "b.txt"])
+        await #expect(throws: CloudProviderError.self) { try await client.stat(at: "/a.txt") }
+
+        try await client.deleteItem(at: "/Docs")
+        #expect(try await client.listFolder(path: "/").map(\.name) == ["b.txt"])
+        await #expect(throws: CloudProviderError.self) { try await client.listFolder(path: "/Docs") }
+        #expect(await client.childrenIndexBuilds == 3)
+    }
+
     @Test("A key part that fails the MEGA check is never taken")
     func wrongKeyIsRejected() {
         let rightKey: [UInt32] = [1, 2, 3, 4]
