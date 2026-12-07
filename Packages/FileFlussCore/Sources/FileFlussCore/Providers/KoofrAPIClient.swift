@@ -19,7 +19,8 @@ public actor KoofrAPIClient {
     public init(credentials: KoofrCredentials) {
         self.credentials = credentials
         let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        // Basic auth is set by hand; it mustn't follow a redirect elsewhere.
+        self.session = .credentialSafe(configuration: config)
     }
 
     private var authHeader: String {
@@ -43,7 +44,7 @@ public actor KoofrAPIClient {
         var userRequest = URLRequest(url: userURL)
         userRequest.setValue(auth, forHTTPHeaderField: "Authorization")
 
-        let (userData, userResponse) = try await URLSession.shared.data(for: userRequest)
+        let (userData, userResponse) = try await URLSession.credentialSafe.data(for: userRequest)
         guard let http = userResponse as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -69,7 +70,7 @@ public actor KoofrAPIClient {
         var mountsRequest = URLRequest(url: mountsURL)
         mountsRequest.setValue(auth, forHTTPHeaderField: "Authorization")
 
-        let (mountsData, mountsResponse) = try await URLSession.shared.data(for: mountsRequest)
+        let (mountsData, mountsResponse) = try await URLSession.credentialSafe.data(for: mountsRequest)
         guard let mountsHttp = mountsResponse as? HTTPURLResponse, (200...299).contains(mountsHttp.statusCode) else {
             throw CloudProviderError.invalidResponse
         }

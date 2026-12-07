@@ -1069,7 +1069,10 @@ final class SyncViewModel {
         authError = nil
 
         do {
-            try await provider.connectCOHN(ipAddress: ipAddress, username: username, password: password, cameraName: nil)
+            try await provider.connectCOHN(
+                ipAddress: ipAddress, username: username, password: password, cameraName: nil,
+                confirmCertificateChange: { change in await Self.confirmCertificateChange(change) }
+            )
             var connectedAccount = account
             connectedAccount.displayName = (try? await provider.userDisplayName()) ?? L10n.text("GoPro Camera")
             connectedAccount.isConnected = true

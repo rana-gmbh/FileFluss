@@ -411,9 +411,14 @@ public actor FTPAPIClient {
     }
 
     /// Escape a value for inclusion in a double-quoted curl config entry.
-    private static func escapeForConfig(_ value: String) -> String {
+    /// CR and LF become `\r` / `\n`, which curl's config parser turns back
+    /// into the real characters inside double quotes; left raw, a line break
+    /// in a password would end the entry and start a new curl option.
+    static func escapeForConfig(_ value: String) -> String {
         value.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\n", with: "\\n")
     }
 
     /// Map curl's documented FTP exit codes to useful errors.

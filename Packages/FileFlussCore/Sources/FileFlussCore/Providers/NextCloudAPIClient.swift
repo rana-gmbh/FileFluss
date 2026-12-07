@@ -18,7 +18,8 @@ public actor NextCloudAPIClient {
     public init(credentials: NextCloudCredentials) {
         self.credentials = credentials
         let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        // Basic auth is set by hand; it mustn't follow a redirect elsewhere.
+        self.session = .credentialSafe(configuration: config)
 
         let base = credentials.serverURL.hasSuffix("/")
             ? String(credentials.serverURL.dropLast())
@@ -67,7 +68,7 @@ public actor NextCloudAPIClient {
         initRequest.setValue("FileFluss", forHTTPHeaderField: "User-Agent")
         initRequest.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let (initData, initResponse) = try await URLSession.shared.data(for: initRequest)
+        let (initData, initResponse) = try await URLSession.credentialSafe.data(for: initRequest)
         guard let initHTTP = initResponse as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
         guard (200...299).contains(initHTTP.statusCode) else {
             let body = String(data: initData, encoding: .utf8) ?? ""
@@ -104,7 +105,7 @@ public actor NextCloudAPIClient {
                 let bodyStr = "token=\(token)"
                 pollRequest.httpBody = bodyStr.data(using: .utf8)
 
-                let (pollData, pollResponse) = try await URLSession.shared.data(for: pollRequest)
+                let (pollData, pollResponse) = try await URLSession.credentialSafe.data(for: pollRequest)
                 guard let pollHTTP = pollResponse as? HTTPURLResponse else { continue }
 
                 if pollHTTP.statusCode == 200 {
@@ -156,7 +157,7 @@ public actor NextCloudAPIClient {
         request.setValue("Basic \(encoded)", forHTTPHeaderField: "Authorization")
         request.setValue("true", forHTTPHeaderField: "OCS-APIRequest")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.credentialSafe.data(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             return username
         }
@@ -183,7 +184,7 @@ public actor NextCloudAPIClient {
         request.setValue("true", forHTTPHeaderField: "OCS-APIRequest")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.credentialSafe.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw CloudProviderError.invalidResponse
         }
@@ -226,7 +227,7 @@ public actor NextCloudAPIClient {
         request.setValue("true", forHTTPHeaderField: "OCS-APIRequest")
         request.setValue("application/xml", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.credentialSafe.data(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             return nil
         }

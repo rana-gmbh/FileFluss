@@ -76,17 +76,45 @@ public final class GoProProvider: CloudProvider, @unchecked Sendable {
         self.client = client
         self.connection = conn
         try KeychainService.save(key: keychainKey, value: conn)
+        // USB and the camera's own Wi-Fi speak plain HTTP: a COHN pin from
+        // before has no use.
+        CertificatePins.forget(credentialKey: keychainKey)
         startKeepAlive()
         goProProviderLog.info("[GoPro] connected to \(camera.name) at \(camera.ipAddress)")
     }
 
     /// Connects to a camera on the user's home Wi-Fi (COHN): HTTPS + Basic
     /// auth at a user-entered IP, provisioned beforehand via the GoPro app.
-    /// Confirms reachability before saving.
-    public func connectCOHN(ipAddress: String, username: String, password: String, cameraName: String?) async throws {
-        let client = GoProAPIClient(cohnHost: ipAddress, username: username, password: password)
-        guard await client.ping() else {
-            throw CloudProviderError.networkError(URLError(.cannotConnectToHost))
+    /// Asks the camera for real before saving, so a wrong address, password
+    /// or certificate fails now rather than on the first listing.
+    ///
+    /// The camera's self-signed certificate is pinned with the account, not
+    /// with its address: DHCP may hand the camera another one, but its key
+    /// stays. A different certificate later is refused; connecting again asks
+    /// (`confirmCertificateChange`) before trusting it, as the NAS providers do.
+    public func connectCOHN(
+        ipAddress: String,
+        username: String,
+        password: String,
+        cameraName: String?,
+        confirmCertificateChange: @escaping @Sendable (CertificateChange) async -> Bool = { _ in false }
+    ) async throws {
+        let client = try await CertificatePins.connect(
+            credentialKey: keychainKey,
+            host: ipAddress,
+            allowSelfSigned: true,
+            pinFollowsAccount: true,
+            confirmChange: confirmCertificateChange
+        ) { trust in
+            // allowSelfSigned is set and the host isn't empty here, so there is a trust.
+            guard let trust else { throw CloudProviderError.networkError(URLError(.cannotConnectToHost)) }
+            let client = GoProAPIClient(cohnHost: ipAddress, username: username, password: password, trust: trust)
+            do {
+                try await client.verify()
+            } catch CloudProviderError.unauthorized {
+                throw CloudProviderError.invalidCredentials
+            }
+            return client
         }
         let conn = GoProConnection(
             cameraName: cameraName?.isEmpty == false ? cameraName! : "GoPro Camera (Home Wi-Fi)",
@@ -113,6 +141,7 @@ public final class GoProProvider: CloudProvider, @unchecked Sendable {
         keepAliveTask = nil
         client = nil
         connection = nil
+        CertificatePins.forget(credentialKey: keychainKey)
         try KeychainService.delete(key: keychainKey)
     }
 
@@ -134,7 +163,9 @@ public final class GoProProvider: CloudProvider, @unchecked Sendable {
                   let pass = connection.cohnPassword else {
                 throw CloudProviderError.notAuthenticated
             }
-            let fresh = GoProAPIClient(cohnHost: ip, username: user, password: pass)
+            let fresh = GoProAPIClient(cohnHost: ip, username: user, password: pass, trust: Self.cohnTrust(
+                credentialKey: keychainKey, ipAddress: ip
+            ))
             guard await fresh.ping() else {
                 throw CloudProviderError.networkError(URLError(.cannotConnectToHost))
             }
@@ -163,6 +194,15 @@ public final class GoProProvider: CloudProvider, @unchecked Sendable {
         }
         startKeepAlive()
         return fresh
+    }
+
+    /// The camera's certificate is trusted at `ipAddress` only, and only
+    /// while it is the one pinned with the account (whatever address the
+    /// camera had then). An account from before pinning pins the first one
+    /// seen.
+    static func cohnTrust(credentialKey: String, ipAddress: String) -> SelfSignedTrust {
+        CertificatePins.trust(credentialKey: credentialKey, host: ipAddress, allowSelfSigned: true, pinFollowsAccount: true)
+            ?? SelfSignedTrust(host: ipAddress, pin: nil)
     }
 
     private func startKeepAlive() {

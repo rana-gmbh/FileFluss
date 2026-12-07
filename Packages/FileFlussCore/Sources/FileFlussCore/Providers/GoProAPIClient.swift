@@ -34,10 +34,15 @@ public actor GoProAPIClient {
     /// unauthenticated local AP/USB API.
     private let basicAuthHeader: String?
 
+    /// The pin for the camera's self-signed COHN certificate; nil on the
+    /// plain-HTTP AP/USB link.
+    private let trust: SelfSignedTrust?
+
     /// Plain local API over the camera AP/USB link (`http://ip:8080`, no auth).
     public init(ipAddress: String, port: Int = 8080) {
         self.baseURL = URL(string: "http://\(ipAddress):\(port)")!
         self.basicAuthHeader = nil
+        self.trust = nil
         let config = URLSessionConfiguration.default
         // The camera AP/USB link is local; fail fast rather than hang the UI
         // when it has gone to sleep or been unplugged.
@@ -47,21 +52,34 @@ public actor GoProAPIClient {
     }
 
     /// COHN: same endpoints over `https://ip` with Basic auth and the camera's
-    /// self-signed certificate (trusted via the session delegate). COHN is only
-    /// available on the modern API, so the dialect is fixed to `.modern`.
-    public init(cohnHost ipAddress: String, port: Int = 443, username: String, password: String) {
+    /// self-signed certificate. COHN is only available on the modern API, so
+    /// the dialect is fixed to `.modern`.
+    ///
+    /// `trust` accepts the self-signed certificate only from `ipAddress`, and
+    /// only while it is the one pinned with the account. Accepting any
+    /// certificate would let anyone on the network impersonate the camera and
+    /// collect the Basic credentials sent with every request.
+    public init(cohnHost ipAddress: String, port: Int = 443, username: String, password: String, trust: SelfSignedTrust) {
         self.baseURL = URL(string: "https://\(ipAddress):\(port)")!
         let token = Data("\(username):\(password)".utf8).base64EncodedString()
         self.basicAuthHeader = "Basic \(token)"
         self.dialect = .modern
+        self.trust = trust
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.waitsForConnectivity = false
         self.session = URLSession(
             configuration: config,
-            delegate: GoProTLSDelegate(host: ipAddress),
+            delegate: SelfSignedTrustDelegate(trust: trust),
             delegateQueue: nil
         )
+    }
+
+    /// A real request to the status endpoint. COHN presets the dialect, so
+    /// `ping()` answers without asking the camera; this asks, so a wrong
+    /// address, password or certificate shows at once.
+    public func verify() async throws {
+        try await get("/gopro/camera/state")
     }
 
     // MARK: - Reachability / lifecycle
@@ -151,7 +169,9 @@ public actor GoProAPIClient {
         request.httpMethod = "GET"
         if let basicAuthHeader { request.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization") }
 
-        let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
+        let (tempURL, response) = try await withCertificateCheck(trust) {
+            try await session.downloadReportingProgress(for: request, onBytes: onBytes)
+        }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             try? FileManager.default.removeItem(at: tempURL)
             throw Self.mapHTTPError((response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -208,7 +228,9 @@ public actor GoProAPIClient {
         request.httpMethod = "GET"
         if let basicAuthHeader { request.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization") }
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await withCertificateCheck(trust) {
+                try await session.data(for: request)
+            }
             guard let http = response as? HTTPURLResponse else {
                 throw CloudProviderError.invalidResponse
             }
@@ -217,6 +239,8 @@ public actor GoProAPIClient {
             }
             return data
         } catch let error as CloudProviderError {
+            throw error
+        } catch let error as CertificateChangedError {
             throw error
         } catch {
             goProLog.error("[GoPro] GET \(path) failed: \(error.localizedDescription)")
@@ -243,33 +267,4 @@ private extension CharacterSet {
         set.remove(charactersIn: "&=?+/")
         return set
     }()
-}
-
-/// Trusts the GoPro camera's self-signed COHN certificate. COHN endpoints are
-/// reached by the IP the user provisioned via the GoPro app on their own LAN,
-/// and the camera presents a self-signed cert — the same trust model the
-/// Synology/Seafile/FTP providers already use for user-entered local servers.
-/// Trusts the self-signed certificate a GoPro presents for COHN — but only
-/// for the camera address the user configured. Accepting any certificate
-/// from any host would let anyone on the same network impersonate the
-/// camera and collect the Basic credentials this session sends with every
-/// request. Scoped the same way the Seafile and Synology delegates are.
-private final class GoProTLSDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
-    private let host: String
-
-    init(host: String) {
-        self.host = host
-    }
-
-    func urlSession(_ session: URLSession,
-                    didReceive challenge: URLAuthenticationChallenge,
-                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              challenge.protectionSpace.host == host,
-              let trust = challenge.protectionSpace.serverTrust else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        completionHandler(.useCredential, URLCredential(trust: trust))
-    }
 }
