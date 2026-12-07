@@ -392,6 +392,80 @@ public sealed class TransferConcurrencyTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALargeFileTravelsAloneAndSmallOnesStillGoTogetherAroundIt(bool inAFolder)
+    {
+        // Small files on both sides of the large one: in a folder, those of a subfolder come
+        // after it (the tree is gone through folder by folder); a selection keeps its order.
+        var cloud = new MemoryCloudProvider();
+        var folder = inAFolder ? "/Mix" : "/";
+        for (var i = 0; i < 16; i++)
+        {
+            cloud.AddFile(CloudPath.Combine(inAFolder && i >= 4 ? "/Mix/sub" : folder, $"s{i:00}.txt"), "small");
+        }
+
+        var big = CloudPath.Combine(folder, "big.bin");
+        cloud.AddFile(big, "stands in for 64 MB");
+        cloud.ListedSizes[big] = TransferEngine.LargeFileBytes;
+
+        var gate = new object();
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        var overlapped = new List<string>();
+        var smallPeak = 0;
+        cloud.BeforeDownload = async (path, ct) =>
+        {
+            var isBig = path == big;
+            lock (gate)
+            {
+                if (isBig ? active.Count > 0 : active.Contains(big))
+                {
+                    overlapped.Add(path);
+                }
+
+                active.Add(path);
+                if (!isBig)
+                {
+                    smallPeak = Math.Max(smallPeak, active.Count);
+                }
+            }
+
+            try
+            {
+                await Task.Delay(isBig ? 120 : 30, ct);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    active.Remove(path);
+                }
+            }
+        };
+
+        List<CloudFileItem> items;
+        if (inAFolder)
+        {
+            items = [await cloud.GetFileMetadataAsync("/Mix")];
+        }
+        else
+        {
+            var listed = await cloud.ListDirectoryAsync("/");
+            items = [.. listed.Where(i => i.Path != big).OrderBy(i => i.Name, StringComparer.Ordinal)];
+            items.Insert(8, listed.Single(i => i.Path == big));
+        }
+
+        var target = LocalDir("mixed");
+        var progress = await Run(new TransferRequest(cloud, items, _local, target, IsMove: false));
+
+        Assert.True(progress.CompletedCleanly, progress.CompletionSummary);
+        Assert.Empty(overlapped);
+        Assert.Equal(Width, smallPeak);
+        Assert.Equal(17, progress.CompletedFiles);
+        Assert.True(File.Exists(Path.Combine(target, inAFolder ? "Mix" : string.Empty, "big.bin")));
+    }
+
     [Fact]
     public void EachFileInFlightKeepsItsOwnBytes()
     {

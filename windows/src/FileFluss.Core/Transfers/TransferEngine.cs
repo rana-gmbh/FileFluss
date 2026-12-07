@@ -312,8 +312,8 @@ public static class TransferEngine
         // Between a cloud and this PC a few files travel at once: a folder of small files is
         // otherwise bound by two round trips per file. One limit for the files of all items;
         // the items themselves are taken up a few at a time, in order.
-        var fileSlots = MovesFilesConcurrently(request) ? new SemaphoreSlim(ConcurrentFileTransfers) : null;
-        var items = new Lanes(fileSlots is null ? null : new SemaphoreSlim(ConcurrentFileTransfers));
+        var fileSlots = MovesFilesConcurrently(request) ? new TransferSlots(ConcurrentFileTransfers) : null;
+        var items = new Lanes(fileSlots is null ? null : new TransferSlots(ConcurrentFileTransfers));
         try
         {
             try
@@ -321,7 +321,7 @@ public static class TransferEngine
                 foreach (var plan in plans)
                 {
                     ct.ThrowIfCancellationRequested();
-                    await items.RunAsync(() => TransferPlanAsync(plan), ct).ConfigureAwait(false);
+                    await items.RunAsync(() => TransferPlanAsync(plan), 1, ct).ConfigureAwait(false);
                 }
             }
             catch
@@ -435,6 +435,16 @@ public static class TransferEngine
     public const int ConcurrentFileTransfers = 4;
 
     /// <summary>
+    /// A file this big takes every place and travels alone (the macOS app's threshold): it is
+    /// bound by bandwidth, not round trips, and sharing the line would only slow it down while
+    /// several partial uploads competed for the same connection.
+    /// </summary>
+    public const long LargeFileBytes = 64L * 1024 * 1024;
+
+    /// <summary>How many of the places a file takes: all of them when it is large.</summary>
+    private static int SlotsFor(CloudFileItem file) => file.Size >= LargeFileBytes ? ConcurrentFileTransfers : 1;
+
+    /// <summary>
     /// Whether files travel several at once: between a cloud account and this PC. Between two
     /// accounts the downloads already run ahead of the uploads, and a copy on this PC goes
     /// through the shell's copy one file at a time, as Explorer's does.
@@ -444,16 +454,108 @@ public static class TransferEngine
            (request.Source is CloudProvider || request.Destination is CloudProvider);
 
     /// <summary>
+    /// The places a transfer's requests share. A file normally takes one and a large one takes
+    /// them all; a folder listed or created on the way takes one too, so a tree of many small
+    /// folders can't add requests beyond the limit. Places are handed out first come, first
+    /// served: a large file waiting for the line to clear isn't overtaken by small ones
+    /// forever. A waiter takes all its places at once, so two large files can never each hold
+    /// half and wait for the other.
+    /// </summary>
+    internal sealed class TransferSlots(int capacity)
+    {
+        private readonly Lock _gate = new();
+        private readonly LinkedList<(int Weight, TaskCompletionSource Ready)> _waiting = new();
+        private readonly int _capacity = capacity;
+        private int _free = capacity;
+
+        public Task WaitAsync(int weight, CancellationToken ct)
+        {
+            weight = Math.Clamp(weight, 1, _capacity);
+            LinkedListNode<(int Weight, TaskCompletionSource Ready)> node;
+            lock (_gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (_waiting.Count == 0 && _free >= weight)
+                {
+                    _free -= weight;
+                    return Task.CompletedTask;
+                }
+
+                node = _waiting.AddLast((weight, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)));
+            }
+
+            return WaitInLineAsync(node, ct);
+        }
+
+        private async Task WaitInLineAsync(LinkedListNode<(int Weight, TaskCompletionSource Ready)> node, CancellationToken ct)
+        {
+            using (ct.Register(() => GiveUp(node, ct)))
+            {
+                await node.Value.Ready.Task.ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>A cancelled waiter leaves the line, unless its places were already handed over.</summary>
+        private void GiveUp(LinkedListNode<(int Weight, TaskCompletionSource Ready)> node, CancellationToken ct)
+        {
+            lock (_gate)
+            {
+                if (node.List is null)
+                {
+                    return;
+                }
+
+                _waiting.Remove(node);
+                node.Value.Ready.TrySetCanceled(ct);
+                HandOutLocked();
+            }
+        }
+
+        public void Release(int weight)
+        {
+            lock (_gate)
+            {
+                _free += Math.Clamp(weight, 1, _capacity);
+                HandOutLocked();
+            }
+        }
+
+        private void HandOutLocked()
+        {
+            while (_waiting.First is { } first && first.Value.Weight <= _free)
+            {
+                _free -= first.Value.Weight;
+                _waiting.RemoveFirst();
+                first.Value.Ready.TrySetResult();
+            }
+        }
+
+        /// <summary>Runs <paramref name="request"/> in one place: a folder listed or created on the way.</summary>
+        public async Task<T> RunAsync<T>(Func<Task<T>> request, CancellationToken ct)
+        {
+            await WaitAsync(1, ct).ConfigureAwait(false);
+            try
+            {
+                return await request().ConfigureAwait(false);
+            }
+            finally
+            {
+                Release(1);
+            }
+        }
+    }
+
+    /// <summary>
     /// Work started under a limit shared with others, and awaited together: nothing a scope
     /// starts outlives it. Without a limit each piece runs inline, one after the other.
     /// Only the flow that owns it starts work, so the list needs no lock.
     /// </summary>
-    private sealed class Lanes(SemaphoreSlim? slots)
+    private sealed class Lanes(TransferSlots? slots)
     {
         private readonly List<Task> _running = [];
 
-        /// <summary>Waits for a free slot, then starts <paramref name="work"/> beside what is running.</summary>
-        public async Task RunAsync(Func<Task> work, CancellationToken ct)
+        /// <summary>Waits for <paramref name="weight"/> free places, then starts <paramref name="work"/> beside what is running.</summary>
+        public async Task RunAsync(Func<Task> work, int weight, CancellationToken ct)
         {
             if (slots is null)
             {
@@ -461,7 +563,7 @@ public static class TransferEngine
                 return;
             }
 
-            await slots.WaitAsync(ct).ConfigureAwait(false);
+            await slots.WaitAsync(weight, ct).ConfigureAwait(false);
             if (_running.Count >= 64)
             {
                 // Finished work holds nothing worth keeping; a failure is kept to be reported.
@@ -477,7 +579,7 @@ public static class TransferEngine
                     }
                     finally
                     {
-                        slots.Release();
+                        slots.Release(weight);
                     }
                 },
                 CancellationToken.None));
@@ -1098,7 +1200,7 @@ public static class TransferEngine
         ItemPlan plan,
         string targetPath,
         Staging? staging,
-        SemaphoreSlim? fileSlots,
+        TransferSlots? fileSlots,
         TransferProgress progress,
         CancellationToken ct)
     {
@@ -1107,9 +1209,10 @@ public static class TransferEngine
 
         if (!plan.Item.IsDirectory)
         {
+            var weight = SlotsFor(plan.Item);
             if (fileSlots is not null)
             {
-                await fileSlots.WaitAsync(ct).ConfigureAwait(false);
+                await fileSlots.WaitAsync(weight, ct).ConfigureAwait(false);
             }
 
             try
@@ -1150,7 +1253,7 @@ public static class TransferEngine
             }
             finally
             {
-                fileSlots?.Release();
+                fileSlots?.Release(weight);
             }
 
             return outcome;
@@ -1224,23 +1327,32 @@ public static class TransferEngine
     ///
     /// <para>The tree is gone through in order, and every folder is created on the way, before
     /// anything inside it. With <paramref name="fileSlots"/> the files then travel several at a
-    /// time; names are settled here, in order, so a file's place never depends on which of
-    /// its neighbours finished first. Nothing started outlives this call.</para>
+    /// time (a large one alone), and each folder listed or created here takes a place too;
+    /// names are settled here, in order, so a file's place never depends on which of its
+    /// neighbours finished first. Nothing started outlives this call.</para>
     /// </summary>
     private static async Task CopyTreeAsync(
         TransferRequest request,
         ItemPlan plan,
         string targetPath,
         Staging? staging,
-        SemaphoreSlim? fileSlots,
+        TransferSlots? fileSlots,
         TransferProgress progress,
         CopyOutcome outcome,
         CancellationToken ct)
     {
         var destination = request.Destination;
 
+        // A folder listed or created takes one of the places the files share.
+        Task<T> Request<T>(Func<Task<T>> request) => fileSlots is null ? request() : fileSlots.RunAsync(request, ct);
+        Task CreateFolderAsync(string path) => Request(async () =>
+        {
+            await destination.CreateDirectoryAsync(path, ct).ConfigureAwait(false);
+            return true;
+        });
+
         // Folders merge into an existing folder of the same name, as Explorer does.
-        await destination.CreateDirectoryAsync(targetPath, ct).ConfigureAwait(false);
+        await CreateFolderAsync(targetPath).ConfigureAwait(false);
         var createdFolders = new Dictionary<string, string>(StringComparer.Ordinal) { [string.Empty] = targetPath };
 
         // Per destination folder: what was there before (listed lazily, and only for folders
@@ -1276,7 +1388,7 @@ public static class TransferEngine
                         before = new Dictionary<string, CloudFileItem>(matcher);
                         if (!fresh.Contains(parentPath))
                         {
-                            foreach (var child in await ListOrEmptyAsync(destination, parentPath, ct).ConfigureAwait(false))
+                            foreach (var child in await Request(() => ListOrEmptyAsync(destination, parentPath, ct)).ConfigureAwait(false))
                             {
                                 before.TryAdd(child.Name, child);
                             }
@@ -1317,7 +1429,7 @@ public static class TransferEngine
                     path = destination.CombinePath(parentPath, name);
                     if (entry.Item.IsDirectory)
                     {
-                        await destination.CreateDirectoryAsync(path, ct).ConfigureAwait(false);
+                        await CreateFolderAsync(path).ConfigureAwait(false);
                         createdFolders[entry.Key] = path;
                         if (clash is null)
                         {
@@ -1340,7 +1452,7 @@ public static class TransferEngine
                 }
 
                 var (file, fileName, filePath, inTheWay) = (entry.Item, name, path, clash);
-                await files.RunAsync(() => CopyTreeFileAsync(request, file, fileName, filePath, inTheWay, staging, progress, outcome, ct), ct).ConfigureAwait(false);
+                await files.RunAsync(() => CopyTreeFileAsync(request, file, fileName, filePath, inTheWay, staging, progress, outcome, ct), SlotsFor(file), ct).ConfigureAwait(false);
             }
         }
         catch

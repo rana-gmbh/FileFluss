@@ -152,8 +152,11 @@ public sealed class MemoryCloudProvider : CloudProvider
         }
     }
 
+    /// <summary>Sizes the listings claim for these paths instead of the content's, to stand in for big files cheaply.</summary>
+    public ConcurrentDictionary<string, long> ListedSizes { get; } = new(StringComparer.Ordinal);
+
     private CloudFileItem ToItem(string path, Node node)
-        => new(path, CloudPath.Name(path), path, node.IsDirectory, node.Content.Length, node.Modified);
+        => new(path, CloudPath.Name(path), path, node.IsDirectory, ListedSizes.TryGetValue(path, out var size) ? size : node.Content.Length, node.Modified);
 
     // MARK: - Contract
 
