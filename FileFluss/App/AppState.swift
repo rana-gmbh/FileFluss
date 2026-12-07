@@ -1,5 +1,6 @@
 import SwiftUI
 import FileFlussCore
+import os
 
 enum PanelSide: Hashable {
     case left, right
@@ -1944,6 +1945,29 @@ final class TransferByteInbox: @unchecked Sendable {
     }
 }
 
+/// One of several files a transfer moves side by side, with a byte count
+/// of its own. A transfer between a cloud and this Mac runs a few files at
+/// once, and the shared counters can't say how far any one of them is.
+/// `add` is called per network chunk from whatever thread the provider is
+/// on, so the count sits behind a lock.
+final class TransferFileTicket: Sendable {
+    let name: String
+    let size: Int64
+    private let moved = OSAllocatedUnfairLock(initialState: Int64(0))
+
+    init(name: String, size: Int64) {
+        self.name = name
+        self.size = size
+    }
+
+    var bytes: Int64 { moved.withLock { $0 } }
+
+    func add(_ bytes: Int64) {
+        guard bytes > 0 else { return }
+        moved.withLock { $0 += bytes }
+    }
+}
+
 /// A transfer together with the panel it belongs to. Needed because the
 /// toolbar's list mixes both panels and still has to tell the sidebar-side
 /// row which panel to remove a finished transfer from.
@@ -2155,13 +2179,52 @@ final class TransferProgress: Identifiable {
     func addDownloadBytes(_ delta: Int64) {
         guard delta > 0 else { return }
         downloadBytes += delta
-        if currentFileCountsDownloads { creditCurrentFile(delta) }
+        if currentFileCountsDownloads, parallelFiles.isEmpty { creditCurrentFile(delta) }
     }
 
     func addUploadBytes(_ delta: Int64) {
         guard delta > 0 else { return }
         uploadBytes += delta
-        creditCurrentFile(delta)
+        if parallelFiles.isEmpty { creditCurrentFile(delta) }
+    }
+
+    // MARK: - Files moving side by side
+
+    /// Files under way at once, oldest first. While there are any, the row
+    /// shows the oldest — the one that has been going longest — with its
+    /// own bytes, not everyone's.
+    @ObservationIgnored private var parallelFiles: [TransferFileTicket] = []
+
+    /// Starts a file that moves alongside others. Its bytes go to the
+    /// ticket as well as the inbox; `endParallelFile` when it's done, however
+    /// it ends.
+    func beginParallelFile(_ name: String, size: Int64 = 0) -> TransferFileTicket {
+        let ticket = TransferFileTicket(name: name, size: size)
+        parallelFiles.append(ticket)
+        if parallelFiles.count == 1 { show(ticket) }
+        return ticket
+    }
+
+    func endParallelFile(_ ticket: TransferFileTicket) {
+        guard let index = parallelFiles.firstIndex(where: { $0 === ticket }) else { return }
+        parallelFiles.remove(at: index)
+        guard index == 0 else { return }
+        if let next = parallelFiles.first {
+            show(next)
+        } else {
+            // The last one: its name stays until something else starts, as
+            // after any file, with what it moved.
+            currentFileBytes = ticket.bytes
+        }
+    }
+
+    /// How many files are under way side by side; for tests.
+    var parallelFileCount: Int { parallelFiles.count }
+
+    private func show(_ ticket: TransferFileTicket) {
+        currentFileName = ticket.name
+        currentFileSize = ticket.size
+        currentFileBytes = ticket.bytes
     }
 
     // MARK: - Live figures (issue #50)
@@ -2186,9 +2249,9 @@ final class TransferProgress: Identifiable {
     /// moving now?".
     var liveBytesPerSecond: Double?
 
-    /// True once any byte has been reported. A local copy reports none —
-    /// `FileManager.copyItem` has nothing to report — so speed and per-file
-    /// progress stay hidden there rather than showing a bar that can't move.
+    /// True once any byte has been reported. A path that reports none — a
+    /// move on one volume, which is only a rename — keeps speed and per-file
+    /// progress hidden rather than showing a bar that can't move.
     var hasByteReporting: Bool { downloadBytes + uploadBytes > 0 }
 
     private struct ByteSample {
@@ -2281,6 +2344,7 @@ final class TransferProgress: Identifiable {
         let batch = byteInbox.drain()
         if batch.download > 0 { addDownloadBytes(batch.download) }
         if batch.upload > 0 { addUploadBytes(batch.upload) }
+        if let shown = parallelFiles.first { currentFileBytes = shown.bytes }
 
         let fileBatch = byteInbox.drainFiles()
         if fileBatch.count > 0 {

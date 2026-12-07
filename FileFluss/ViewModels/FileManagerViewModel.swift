@@ -1,5 +1,6 @@
 import SwiftUI
 import FileFlussCore
+import os
 
 
 /// Counts and total size of a listing, computed in one pass and cached.
@@ -674,8 +675,36 @@ final class FileManagerViewModel {
     // MARK: - Drag & Drop
 
     func performMove(items: [FileItem], to folder: URL, progress: TransferProgress? = nil) async {
+        await transferLocally(items: items, to: folder, progress: progress, move: true)
+    }
+
+    func performCopy(items: [FileItem], to folder: URL, progress: TransferProgress? = nil) async {
+        await transferLocally(items: items, to: folder, progress: progress, move: false)
+    }
+
+    /// Copies or moves items between two folders on this Mac. A copy, and a
+    /// move to another volume, goes through `copyfile`: the bytes show in the
+    /// bar, Cancel stops it mid-file, and a cancelled or failed item leaves
+    /// nothing at the destination. A move on one volume is a rename.
+    private func transferLocally(items: [FileItem], to folder: URL, progress: TransferProgress?, move: Bool) async {
         progress?.transferredFileNames = items.map(\.name)
         progress?.transferredFolderNames = Set(items.filter(\.isDirectory).map(\.name))
+
+        // The bytes the bar measures against: everything a copy copies, and
+        // for a move only what crosses to another volume — a rename moves
+        // none. Sizing a folder walks it, so it runs beside the transfer,
+        // and until it reports the bar counts items.
+        if let progress {
+            let sources = items.map(\.url)
+            Task {
+                let bytes = await Task.detached(priority: .utility) {
+                    Self.bytesToCopy(sources, into: folder, move: move)
+                }.value
+                if bytes > 0, !progress.isComplete {
+                    progress.expectedBytesSingle = bytes
+                }
+            }
+        }
 
         var applyToAllChoice: ConflictChoice?
         // Listed at the first conflict, for the "remaining" count.
@@ -683,7 +712,7 @@ final class FileManagerViewModel {
         for (index, item) in items.enumerated() {
             if progress?.isCancelled == true || Task.isCancelled { break }
             var dest = folder.appendingPathComponent(item.name)
-            progress?.beginFile(item.name, size: item.size)
+            progress?.beginFile(item.name, size: item.isDirectory ? 0 : item.size)
 
             // A folder into itself or into a folder inside it (pasting A into
             // the other panel showing A/B): a copy recursed into its own copy
@@ -751,17 +780,41 @@ final class FileManagerViewModel {
                 }
             }
 
+            // Straight into the inbox: copyfile reports per chunk, from the
+            // copying thread.
+            let inbox = progress?.byteInbox
+            let copied = OSAllocatedUnfairLock(initialState: Int64(0))
+            let onBytes: FileSystemService.CopyProgress = { bytes in
+                copied.withLock { $0 += bytes }
+                inbox?.addDownload(bytes)
+            }
             do {
-                progress?.totalBytes += item.size
-                if await FileSystemService.shared.itemExists(at: dest) {
-                    try await FileSystemService.shared.replaceItem(at: dest, withMoved: item.url)
-                } else {
-                    try await FileSystemService.shared.moveItem(from: item.url, to: dest)
+                let replacing = await FileSystemService.shared.itemExists(at: dest)
+                switch (move, replacing) {
+                case (true, true):
+                    try await FileSystemService.shared.replaceItem(at: dest, withMoved: item.url, onBytes: onBytes)
+                case (true, false):
+                    try await FileSystemService.shared.moveItem(from: item.url, to: dest, onBytes: onBytes)
+                case (false, true):
+                    try await FileSystemService.shared.replaceItem(at: dest, withCopyOf: item.url, onBytes: onBytes)
+                case (false, false):
+                    try await FileSystemService.shared.copyItem(from: item.url, to: dest, onBytes: onBytes)
                 }
+                // A rename moves no bytes; the item's own size stands in.
+                let bytes = copied.withLock { $0 }
+                progress?.totalBytes += bytes > 0 ? bytes : item.size
                 progress?.completedItems = index + 1
                 progress?.recordSuccess(item.name)
             } catch {
-                self.error = L10n.format("Failed to move %@: %@", item.name, error.localizedDescription)
+                // Cancelling isn't a failure, and the copy has already taken
+                // away what it had made of this item.
+                if error is CancellationError || progress?.isCancelled == true || Task.isCancelled {
+                    progress?.recordSkip(item.name)
+                    break
+                }
+                self.error = move
+                    ? L10n.format("Failed to move %@: %@", item.name, error.localizedDescription)
+                    : L10n.format("Failed to copy %@: %@", item.name, error.localizedDescription)
                 progress?.recordFailure(item.name, error: error.localizedDescription)
             }
         }
@@ -770,101 +823,14 @@ final class FileManagerViewModel {
         await loadDirectory()
     }
 
-    func performCopy(items: [FileItem], to folder: URL, progress: TransferProgress? = nil) async {
-        progress?.transferredFileNames = items.map(\.name)
-        progress?.transferredFolderNames = Set(items.filter(\.isDirectory).map(\.name))
-
-        var applyToAllChoice: ConflictChoice?
-        // Listed at the first conflict, for the "remaining" count.
-        var takenNames: Set<String>?
-        for (index, item) in items.enumerated() {
-            if progress?.isCancelled == true || Task.isCancelled { break }
-            var dest = folder.appendingPathComponent(item.name)
-            progress?.beginFile(item.name, size: item.size)
-
-            // A folder into itself or into a folder inside it (pasting A into
-            // the other panel showing A/B): a copy recursed into its own copy
-            // until the path got too long, or the disk filled up.
-            if item.isDirectory, Self.isSameOrInside(folder, of: item.url) {
-                let msg = L10n.text("A folder can't be copied or moved into itself.")
-                self.error = msg
-                progress?.recordFailure(item.name, error: msg)
-                progress?.completedItems = index + 1
-                continue
-            }
-
-            // Pasting into the folder the file already lives in: source and
-            // destination are the same file. "Replace" would delete it and
-            // then copy from a path that no longer exists, destroying it for
-            // good (deletion here is permanent, not Trash).
-            if dest.standardizedFileURL == item.url.standardizedFileURL {
-                let msg = L10n.format("\"%@\" is already in this folder.", item.name)
-                self.error = msg
-                progress?.recordSkip(item.name)
-                progress?.completedItems = index + 1
-                continue
-            }
-
-            // Moving /A/foo/foo to /A: the item it would replace is a folder
-            // holding the item itself, so "Replace" would delete both.
-            if Self.isInside(item.url, folder: dest) {
-                let msg = L10n.format("“%@” can't replace a folder it's inside.", item.name)
-                self.error = msg
-                progress?.recordFailure(item.name, error: msg)
-                progress?.completedItems = index + 1
-                continue
-            }
-
-            // Stats off the main thread: a slow or hung volume would
-            // otherwise freeze the app.
-            if await FileSystemService.shared.itemExists(at: dest) {
-                let choice: ConflictChoice
-                if let saved = applyToAllChoice {
-                    choice = saved
-                } else {
-                    if takenNames == nil { takenNames = await Self.takenNames(in: folder) }
-                    let remaining = Self.conflictCount(of: items[(index + 1)...].lazy.map(\.name), in: takenNames ?? [])
-                    let destInfo = await Self.localFileInfoOffMain(at: dest)
-                    let resolution = await ConflictPrompter.shared.ask(PendingConflict(
-                        source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: item.url.pathExtension, localURL: item.url),
-                        destination: destInfo,
-                        remainingConflicts: remaining,
-                        direction: self.conflictDirection
-                    ))
-                    choice = resolution.choice
-                    if resolution.applyToAll { applyToAllChoice = choice }
-                }
-                switch choice {
-                case .skip:
-                    progress?.recordSkip(item.name)
-                    progress?.completedItems = index + 1
-                    continue
-                case .stop:
-                    progress?.endTime = Date(); progress?.isComplete = true; await loadDirectory(); return
-                case .keepBoth:
-                    let taken = dest
-                    dest = await Task.detached(priority: .userInitiated) { Self.uniqueDestination(for: taken) }.value
-                case .replace: break
-                }
-            }
-
-            do {
-                progress?.totalBytes += item.size
-                if await FileSystemService.shared.itemExists(at: dest) {
-                    try await FileSystemService.shared.replaceItem(at: dest, withCopyOf: item.url)
-                } else {
-                    try await FileSystemService.shared.copyItem(from: item.url, to: dest)
-                }
-                progress?.completedItems = index + 1
-                progress?.recordSuccess(item.name)
-            } catch {
-                self.error = L10n.format("Failed to copy %@: %@", item.name, error.localizedDescription)
-                progress?.recordFailure(item.name, error: error.localizedDescription)
-            }
+    /// What a local copy or move will copy, in bytes: all of it for a copy,
+    /// and for a move only the items bound for another volume.
+    nonisolated static func bytesToCopy(_ sources: [URL], into folder: URL, move: Bool) -> Int64 {
+        let destination = folder.appendingPathComponent("item")
+        return sources.reduce(Int64(0)) { total, source in
+            if move, FileSystemService.isOnSameVolume(source, asFolderOf: destination) { return total }
+            return total + CloudFileManagerViewModel.localSizeRecursively(url: source)
         }
-        progress?.endTime = Date()
-        progress?.isComplete = true
-        await loadDirectory()
     }
 
     /// Whether `folder` is the folder `item` or lies somewhere inside it.
