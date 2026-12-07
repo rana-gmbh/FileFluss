@@ -494,6 +494,10 @@ public actor IDriveAPIClient {
         try await evs("upload_session", [("file_name", name), ("file_size", String(size))], idempotent: false)
     }
 
+    /// The pause before a chunk is sent again, unless the server asks for
+    /// another. Short under test.
+    static var chunkRetryPause: TimeInterval { ChunkRetry.policy.baseDelay * 2 }
+
     /// One multipart request to `upload`. Without `file` the field still
     /// goes along, as the web app sends it on the closing call.
     private func uploadChunk(fieldsBefore: [(String, String)], file: Data?, fileName: String, fieldsAfter: [(String, String)]) async throws {
@@ -514,7 +518,7 @@ public actor IDriveAPIClient {
                 guard let httpResponse = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
                 (data, http) = (responseData, httpResponse)
             } catch let error as URLError where attempt < 2 && Self.isTransient(error) {
-                try await Task.sleep(nanoseconds: 2_000_000_000)
+                try await ChunkRetry.pause(Self.chunkRetryPause)
                 continue
             }
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -523,8 +527,13 @@ public actor IDriveAPIClient {
                 if attempt < 2 { continue }
                 throw CloudProviderError.notAuthenticated
             }
-            if [500, 502, 503, 504].contains(http.statusCode), attempt < 2 {
-                try await Task.sleep(nanoseconds: 2_000_000_000)
+            // A 5xx, a 429 or a timeout answer: send the chunk again — after
+            // the Retry-After a 429/503 asks for, if it says.
+            if ChunkRetry.isTransient(status: http.statusCode), attempt < 2 {
+                let asked = [429, 503].contains(http.statusCode)
+                    ? http.value(forHTTPHeaderField: "Retry-After").flatMap { ChunkRetry.retryAfterSeconds($0) }
+                    : nil
+                try await ChunkRetry.pause(min(max(asked ?? Self.chunkRetryPause, 0), ChunkRetry.policy.maxDelay))
                 continue
             }
             if http.statusCode == 413 { throw CloudProviderError.fileTooLarge(fileBytes: 0, providerLimitBytes: nil) }
