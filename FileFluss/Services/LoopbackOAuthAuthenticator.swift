@@ -50,9 +50,9 @@ struct LoopbackOAuthAuthenticator: OAuthAuthenticator {
                   let endpointPort = NWEndpoint.Port(rawValue: port) else {
                 throw CloudProviderError.commandFailed(L10n.text("The sign-in needs a free local port, and all of them are in use by other apps."))
             }
-            listener = try NWListener(using: .tcp, on: endpointPort)
+            listener = try NWListener(using: Self.loopbackParameters(), on: endpointPort)
         } else {
-            listener = try NWListener(using: .tcp, on: .any)
+            listener = try NWListener(using: Self.loopbackParameters(), on: .any)
         }
         let guard_ = ContinuationGuard<OAuthCallback>()
 
@@ -79,6 +79,12 @@ struct LoopbackOAuthAuthenticator: OAuthAuthenticator {
             }
 
             listener.newConnectionHandler = { connection in
+                // Defence in depth: the loopback-only parameters should make
+                // off-machine peers unreachable already.
+                guard connection.endpoint.isLoopbackPeer else {
+                    connection.cancel()
+                    return
+                }
                 connection.start(queue: .global())
                 connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
                     guard let data, let requestString = String(data: data, encoding: .utf8) else {
@@ -97,8 +103,8 @@ struct LoopbackOAuthAuthenticator: OAuthAuthenticator {
 
                     if let errorParam = components?.queryItems?.first(where: { $0.name == "error" })?.value {
                         oauthLog.error("[OAuth] error: \(errorParam)")
-                        let errorHTML = "<!DOCTYPE html><html><body><h2>Authentication failed</h2><p>\(errorParam)</p><p>You can close this window.</p></body></html>"
-                        let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(errorHTML.utf8.count)\r\nConnection: close\r\n\r\n\(errorHTML)"
+                        let errorHTML = "<!DOCTYPE html><html><body><h2>Authentication failed</h2><p>\(Self.htmlEscaped(errorParam))</p><p>You can close this window.</p></body></html>"
+                        let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(errorHTML.utf8.count)\r\nConnection: close\r\n\r\n\(errorHTML)"
                         connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
                             connection.cancel()
                         })
@@ -144,6 +150,35 @@ struct LoopbackOAuthAuthenticator: OAuthAuthenticator {
 }
 
 extension LoopbackOAuthAuthenticator {
+    /// TCP on the loopback interface only. An unparameterised listener binds
+    /// the IPv6 wildcard and is reachable from the LAN for as long as the
+    /// sign-in waits. Restricting the interface type (rather than pinning
+    /// 127.0.0.1) keeps both 127.0.0.1 and ::1 working, which matters because
+    /// the redirect URI says `localhost` and browsers may resolve it either way.
+    static func loopbackParameters() -> NWParameters {
+        let params = NWParameters.tcp
+        params.requiredInterfaceType = .loopback
+        return params
+    }
+
+    /// `text` safe to place in HTML element content. The OAuth `error`
+    /// parameter comes from the query string, which anyone can craft.
+    static func htmlEscaped(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        for ch in text {
+            switch ch {
+            case "&": out += "&amp;"
+            case "<": out += "&lt;"
+            case ">": out += "&gt;"
+            case "\"": out += "&quot;"
+            case "'": out += "&#39;"
+            default: out.append(ch)
+            }
+        }
+        return out
+    }
+
     /// The redirect URI handed to the provider, which must match what was
     /// registered with the OAuth server character for character (apart
     /// from the port, where the server allows that).
@@ -218,5 +253,24 @@ private final class ContinuationGuard<T: Sendable>: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         continuation?.resume(throwing: error)
         continuation = nil
+    }
+}
+
+extension NWEndpoint {
+    /// Whether this (peer) endpoint is on the loopback interface: 127.0.0.0/8,
+    /// ::1 or an IPv4-mapped 127.x address. Used by the local listeners
+    /// (OAuth callback, Google Drive Picker) to turn away anything else.
+    var isLoopbackPeer: Bool {
+        guard case .hostPort(let host, _) = self else { return false }
+        switch host {
+        case .ipv4(let addr):
+            return addr.rawValue.first == 127
+        case .ipv6(let addr):
+            if addr == .loopback { return true }
+            if let v4 = addr.asIPv4 { return v4.rawValue.first == 127 }
+            return false
+        default:
+            return false
+        }
     }
 }
