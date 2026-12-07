@@ -1076,7 +1076,7 @@ final class CloudFileManagerViewModel {
             // A listing is a request like a download, and takes a slot.
             let support = provider.nativeTagSupport
             let path = item.path
-            let (contents, native) = try await run.slots.run {
+            let (contents, native) = try await withTransferSlot(run.slots) {
                 let contents = try await provider.listDirectory(at: path)
                 // A folder never opened in a panel has no record yet. Where
                 // the service has labels of its own, they are asked for here
@@ -1131,7 +1131,7 @@ final class CloudFileManagerViewModel {
             // main-actor hop each time costs more than the figure is worth.
             let inbox = progress?.byteInbox
             let path = item.path
-            try await run.slots.run(weight: TransferConcurrency.weight(forSize: item.size, limit: run.limit)) {
+            try await withTransferSlot(run.slots, weight: TransferConcurrency.weight(forSize: item.size, limit: run.limit)) {
                 try await provider.downloadFile(remotePath: path, to: localURL, onBytes: { bytes in
                     inbox?.addDownload(bytes)
                     ticket?.add(bytes)
@@ -1813,7 +1813,7 @@ final class CloudFileManagerViewModel {
 
         if local.isDirectory {
             cloudFileVMLog.debug("Upload: creating directory \(itemRemotePath, privacy: .public)")
-            try await run.slots.run {
+            try await withTransferSlot(run.slots) {
                 do {
                     try await provider.createDirectory(at: itemRemotePath)
                 } catch let error as CloudProviderError {
@@ -1858,7 +1858,7 @@ final class CloudFileManagerViewModel {
             cloudFileVMLog.debug("Upload: \(url.lastPathComponent, privacy: .public) (\(fileBytes) bytes) → \(itemRemotePath, privacy: .public)")
             let inbox = progress?.byteInbox
             let modificationDate = local.modificationDate
-            try await run.slots.run(weight: TransferConcurrency.weight(forSize: fileBytes, limit: run.limit)) {
+            try await withTransferSlot(run.slots, weight: TransferConcurrency.weight(forSize: fileBytes, limit: run.limit)) {
                 try await provider.uploadFile(from: url, to: itemRemotePath, onBytes: { bytes in
                     inbox?.addUpload(bytes)
                     ticket?.add(bytes)

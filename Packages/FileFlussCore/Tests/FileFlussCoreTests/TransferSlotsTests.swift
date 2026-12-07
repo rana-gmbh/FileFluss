@@ -21,7 +21,7 @@ struct TransferSlotsTests {
         try await withThrowingTaskGroup(of: Void.self) { group in
             for _ in 0..<40 {
                 group.addTask {
-                    try await slots.run {
+                    try await withTransferSlot(slots) {
                         inFlight.enter()
                         try await Task.sleep(for: .milliseconds(5))
                         inFlight.leave()
@@ -49,7 +49,7 @@ struct TransferSlotsTests {
             for index in 0..<12 {
                 let weight = index % 4 == 0 ? big : 1
                 group.addTask {
-                    try await slots.run(weight: weight) {
+                    try await withTransferSlot(slots, weight: weight) {
                         inFlight.enter()
                         if weight == big { bigRunning.withLock { $0 = true } } else if bigRunning.withLock({ $0 }) { overlapped.withLock { $0 = true } }
                         try await Task.sleep(for: .milliseconds(5))

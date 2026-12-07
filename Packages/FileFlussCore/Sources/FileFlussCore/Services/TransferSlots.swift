@@ -105,21 +105,24 @@ public actor TransferSlots {
     }
 }
 
-extension TransferSlots {
-    /// Runs `body` while holding `weight` slots, in the caller's isolation.
-    public func run<T>(
-        weight: Int = 1,
-        isolation: isolated (any Actor)? = #isolation,
-        _ body: () async throws -> T
-    ) async throws -> T {
-        try await acquire(weight)
-        do {
-            let result = try await body()
-            await release(weight)
-            return result
-        } catch {
-            await release(weight)
-            throw error
-        }
+/// Runs `body` while holding `weight` of `slots`, in the caller's isolation.
+///
+/// A free function rather than a method of `TransferSlots`: an actor's
+/// instance method can't take an `isolated` parameter of another actor, and
+/// `body` has to run where the caller is (the main actor, for the panels).
+public func withTransferSlot<T>(
+    _ slots: TransferSlots,
+    weight: Int = 1,
+    isolation: isolated (any Actor)? = #isolation,
+    _ body: () async throws -> T
+) async throws -> T {
+    try await slots.acquire(weight)
+    do {
+        let result = try await body()
+        await slots.release(weight)
+        return result
+    } catch {
+        await slots.release(weight)
+        throw error
     }
 }
