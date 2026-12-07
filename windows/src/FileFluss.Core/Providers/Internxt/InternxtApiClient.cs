@@ -84,6 +84,9 @@ internal sealed class InternxtApiClient
     /// <summary>Back-off unit for transient-failure retries (0.6 s, 1.2 s); tests shorten it.</summary>
     internal TimeSpan RetryDelayUnit { get; set; } = TimeSpan.FromMilliseconds(600);
 
+    /// <summary>The wait before the shard PUT is sent again; tests set one that doesn't sleep.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     // MARK: - Authentication
 
     /// <summary>
@@ -344,23 +347,16 @@ internal sealed class InternxtApiClient
             uploadUuid = GetString(upload, "uuid") ?? throw CloudProviderException.InvalidResponse();
         }
 
-        // 3. PUT the ciphertext to the presigned URL, encrypting as it streams. Progress across
-        // retries is reported against a high-water mark so it never counts twice.
-        long reported = 0;
-        var sha256 = await RetryingTransientAsync(
-            () =>
-            {
-                long sent = 0;
-                return PutAsync(localPath, size, key, index.AsSpan(0, 16).ToArray(), uploadUrl, delta =>
-                {
-                    sent += delta;
-                    if (sent > reported)
-                    {
-                        onBytes?.Invoke(sent - reported);
-                        reported = sent;
-                    }
-                }, cancellationToken);
-            },
+        // 3. PUT the ciphertext to the presigned URL, encrypting as it streams. The shard is one
+        // request, sent again after a dropped connection, 429 or 5xx. Progress across retries is
+        // reported against a high-water mark so it never counts twice.
+        var progress = new WebDav.HighWaterProgress(onBytes);
+        var iv = index.AsSpan(0, 16).ToArray();
+        var sha256 = await ChunkRetry.RunAsync(
+            _ => PutAsync(localPath, size, key, iv, uploadUrl, progress.NextAttempt() ?? (_ => { }), cancellationToken),
+            Delay,
+            "[Internxt] Shard upload",
+            "Internxt",
             cancellationToken).ConfigureAwait(false);
         var shardHash = InternxtCrypto.ShardHashHex(sha256);
 
@@ -536,7 +532,7 @@ internal sealed class InternxtApiClient
         using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw CloudProviderException.ServerError((int)response.StatusCode);
+            throw ChunkRetry.FromResponse(CloudProviderException.ServerError((int)response.StatusCode), response);
         }
 
         return content.CiphertextSha256 ?? throw CloudProviderException.InvalidResponse();

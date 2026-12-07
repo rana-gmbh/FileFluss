@@ -68,6 +68,8 @@ public sealed class FilenProvider : CloudProvider
 
     public override ConnectSpec ConnectSpec => Spec;
 
+    internal FilenApiClient? Client => _client;
+
     private FilenApiClient Api => _client ?? throw CloudProviderException.NotAuthenticated();
 
     // MARK: - Connecting

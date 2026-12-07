@@ -161,6 +161,12 @@ internal sealed class Cloud115ApiClient
     /// <summary>Waits between calls and before retries; tests make it instant.</summary>
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
 
+    /// <summary><see cref="MultipartThreshold"/>; tests lower it.</summary>
+    internal long MultipartThresholdBytes { get; set; } = MultipartThreshold;
+
+    /// <summary><see cref="MinimumPartSize"/>; tests lower it.</summary>
+    internal long MinimumPartBytes { get; set; } = MinimumPartSize;
+
     /// <summary>Minimum time between two API calls.</summary>
     internal TimeSpan RequestSpacing { get; set; } = TimeSpan.FromMilliseconds(400);
 
@@ -1031,7 +1037,7 @@ internal sealed class Cloud115ApiClient
     /// Puts the file into 115's Aliyun OSS bucket. 115 learns of it through the callback OSS
     /// makes when the object is complete; its answer is what OSS returns, and is returned here.
     /// </summary>
-    private async Task<JsonElement> OssUploadAsync(
+    internal async Task<JsonElement> OssUploadAsync(
         string localPath,
         long size,
         string bucket,
@@ -1048,7 +1054,7 @@ internal sealed class Cloud115ApiClient
             ["x-oss-callback-var"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(callbackVar)),
         };
 
-        if (size < MultipartThreshold)
+        if (size < MultipartThresholdBytes)
         {
             var (status, body, _) = await OssSendAsync(HttpMethod.Put, bucket, objectKey, null, callbackHeaders, token,
                 ProgressStreamContent.FromFile(localPath, onBytes), cancellationToken).ConfigureAwait(false);
@@ -1067,8 +1073,9 @@ internal sealed class Cloud115ApiClient
         CheckOss(startStatus, startBody);
         var uploadId = XmlValue("UploadId", startBody) ?? throw CloudProviderException.InvalidResponse();
 
-        var partSize = Math.Max(MinimumPartSize, (size + 9_999) / 10_000);
+        var partSize = Math.Max(MinimumPartBytes, (size + 9_999) / 10_000);
         var etags = new List<string>();
+        var progress = new WebDav.HighWaterProgress(onBytes);
         try
         {
             for (var (number, offset) = (1, 0L); offset < size; number++, offset += partSize)
@@ -1082,18 +1089,30 @@ internal sealed class Cloud115ApiClient
                 }
 
                 var length = Math.Min(partSize, size - offset);
+                var partOffset = offset;
                 var subresource = $"partNumber={number.ToString(CultureInfo.InvariantCulture)}&uploadId={uploadId}";
-                var (status, body, etag) = await OssSendAsync(HttpMethod.Put, bucket, objectKey, subresource, [], token,
-                    new ProgressStreamContent(new FileSliceStream(localPath, offset, length), onBytes, length), cancellationToken).ConfigureAwait(false);
-                if (OssTokenExpired(status, body))
-                {
-                    token = await OssTokenAsync(cancellationToken).ConfigureAwait(false);
-                    (status, body, etag) = await OssSendAsync(HttpMethod.Put, bucket, objectKey, subresource, [], token,
-                        new ProgressStreamContent(new FileSliceStream(localPath, offset, length), null, length), cancellationToken).ConfigureAwait(false);
-                }
 
-                CheckOss(status, body);
-                etags.Add(etag ?? throw CloudProviderException.InvalidResponse());
+                // A part PUT again replaces the earlier one, so a passing failure is retried.
+                var etag = await ChunkRetry.RunAsync(
+                    async _ =>
+                    {
+                        var (status, body, partETag) = await OssSendAsync(HttpMethod.Put, bucket, objectKey, subresource, [], token,
+                            new ProgressStreamContent(new FileSliceStream(localPath, partOffset, length), progress.NextAttempt(partOffset), length), cancellationToken).ConfigureAwait(false);
+                        if (OssTokenExpired(status, body))
+                        {
+                            token = await OssTokenAsync(cancellationToken).ConfigureAwait(false);
+                            (status, body, partETag) = await OssSendAsync(HttpMethod.Put, bucket, objectKey, subresource, [], token,
+                                new ProgressStreamContent(new FileSliceStream(localPath, partOffset, length), progress.NextAttempt(partOffset), length), cancellationToken).ConfigureAwait(false);
+                        }
+
+                        CheckOssPart(status, body);
+                        return partETag ?? throw CloudProviderException.InvalidResponse();
+                    },
+                    Delay,
+                    $"[115] OSS part {number}",
+                    "115",
+                    cancellationToken).ConfigureAwait(false);
+                etags.Add(etag);
             }
 
             var xml = new StringBuilder("<CompleteMultipartUpload>");
@@ -1162,6 +1181,19 @@ internal sealed class Cloud115ApiClient
 
     private static bool OssTokenExpired(int status, byte[] body)
         => status == 403 && XmlValue("Code", body) is "SecurityTokenExpired" or "InvalidAccessKeyId";
+
+    /// <summary><see cref="CheckOss"/> for a multipart part, its error tied to the status so a passing one is retried.</summary>
+    private static void CheckOssPart(int status, byte[] body)
+    {
+        try
+        {
+            CheckOss(status, body);
+        }
+        catch (CloudProviderException e)
+        {
+            throw ChunkRetry.FromStatus(e, status);
+        }
+    }
 
     private static void CheckOss(int status, byte[] body)
     {

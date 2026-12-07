@@ -59,6 +59,38 @@ internal static class EncryptedProviderTestKit
     }
 
     /// <summary>
+    /// Sits in front of a scripted server and answers (or fails) the requests
+    /// <see cref="Fault"/> picks, before the server sees them: a chunk that fails once, a
+    /// refused upload. The fault gets the request and how many matching requests came before.
+    /// </summary>
+    public sealed class FaultHandler : DelegatingHandler
+    {
+        private int _seen;
+
+        public FaultHandler(HttpMessageHandler inner)
+            : base(inner)
+        {
+        }
+
+        /// <summary>Which requests this handler looks at.</summary>
+        public Func<HttpRequestMessage, bool> Matches { get; set; } = _ => false;
+
+        /// <summary>The answer to the n-th matching request (0-based), or null to pass it on; may throw.</summary>
+        public Func<HttpRequestMessage, int, HttpResponseMessage?> Fault { get; set; } = (_, _) => null;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Matches(request) && Fault(request, Interlocked.Increment(ref _seen) - 1) is { } response)
+            {
+                response.RequestMessage = request;
+                return response;
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Sits in front of <see cref="Support.FakeHttpHandler"/> and keeps every request body as
     /// raw bytes (the fake records bodies as UTF-8 text, which mangles ciphertext). Reading the
     /// body here also runs progress-reporting content exactly once, as the network would.
