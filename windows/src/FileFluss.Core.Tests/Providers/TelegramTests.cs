@@ -576,6 +576,73 @@ public sealed class TelegramProviderTests : IDisposable
         await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/a.txt"));
     }
 
+    /// <summary>Answers messages.sendMedia with the uploaded document, as Telegram does.</summary>
+    private void SendMediaAnswers(int size) => _server.Handle("messages.sendMedia", request => new TLObject("updates")
+    {
+        ["updates"] = new List<object>
+        {
+            new TLObject("updateNewMessage")
+            {
+                ["message"] = TelegramFakeServer.DocumentMessage(5, request.String("message")!, "a.bin", size),
+                ["pts"] = 1,
+                ["pts_count"] = 1,
+            },
+        },
+        ["users"] = new List<object>(),
+        ["chats"] = new List<object>(),
+        ["date"] = 0,
+        ["seq"] = 0,
+    });
+
+    [Fact]
+    public async Task APartTheServerFailsOnceIsSavedAgain()
+    {
+        _server.Handle("messages.getDialogs", _ => Dialogs());
+        var failures = 0;
+        _server.Handle("upload.saveFilePart", request =>
+            request.Int("file_part") == 1 && Interlocked.Increment(ref failures) == 1 ? TelegramException.Rpc(500, "INTERNAL") : true);
+        SendMediaAnswers(700_000);
+        using var provider = SignedIn();
+        var delays = new List<TimeSpan>();
+        provider.Delay = (wait, _) =>
+        {
+            lock (delays)
+            {
+                delays.Add(wait);
+            }
+
+            return Task.CompletedTask;
+        };
+        var local = Path.Combine(_temp, "a.bin");
+        await File.WriteAllBytesAsync(local, new byte[700_000]);
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/Saved Messages/a.bin", delta => Interlocked.Add(ref reported, delta));
+
+        Assert.Equal(700_000, reported);
+        Assert.Equal([0, 1, 1], _server.Requests("upload.saveFilePart").Select(p => p.Int("file_part")).Order());
+        Assert.Single(delays);
+    }
+
+    [Fact]
+    public async Task APartTheServerRefusesIsNotSavedAgainAndFailsTheUpload()
+    {
+        _server.Handle("messages.getDialogs", _ => Dialogs());
+        _server.Handle("upload.saveFilePart", request => request.Int("file_part") == 1 ? TelegramException.Rpc(400, "FILE_PART_INVALID") : true);
+        SendMediaAnswers(700_000);
+        using var provider = SignedIn();
+        provider.Delay = (_, _) => throw new InvalidOperationException("no wait expected");
+        var local = Path.Combine(_temp, "a.bin");
+        await File.WriteAllBytesAsync(local, new byte[700_000]);
+
+        // No progress callback: a failed part used to go unnoticed then, and the file was sent without it.
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/Saved Messages/a.bin"));
+
+        Assert.Contains("FILE_PART_INVALID", error.Message, StringComparison.Ordinal);
+        Assert.Single(_server.Requests("upload.saveFilePart"), p => p.Int("file_part") == 1);
+        Assert.Empty(_server.Requests("messages.sendMedia"));
+    }
+
     [Fact]
     public async Task DownloadsInChunksAndRefreshesAnExpiredFileReference()
     {
