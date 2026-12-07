@@ -602,26 +602,18 @@ public actor GoogleDrivePickerAPIClient {
               let uploadURLString = initHTTP.value(forHTTPHeaderField: "Location"), let uploadURL = URL(string: uploadURLString) else {
             throw Self.mapHTTPError(statusCode: (initResponse as? HTTPURLResponse)?.statusCode ?? 0, path: fileName)
         }
-        let chunkSize = 10 * 1024 * 1024
-        let fileData = try Data(contentsOf: localURL, options: .mappedIfSafe)
-        var offset = 0
-        var finalData: Data?
-        while offset < fileSize {
-            let end = min(offset + chunkSize, fileSize)
-            let chunk = fileData[offset..<end]
-            var chunkRequest = URLRequest(url: uploadURL)
-            chunkRequest.httpMethod = "PUT"
-            chunkRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            chunkRequest.setValue("bytes \(offset)-\(end - 1)/\(fileSize)", forHTTPHeaderField: "Content-Range")
-            let (chunkData, chunkResponse) = try await session.uploadReportingProgress(for: chunkRequest, body: Data(chunk), onBytes: onBytes)
-            guard let chunkHTTP = chunkResponse as? HTTPURLResponse,
-                  (200...299).contains(chunkHTTP.statusCode) || chunkHTTP.statusCode == 308 else {
-                throw Self.mapHTTPError(statusCode: (chunkResponse as? HTTPURLResponse)?.statusCode ?? 0, path: fileName)
-            }
-            if (200...299).contains(chunkHTTP.statusCode) { finalData = chunkData }
-            offset = end
-        }
-        guard let finalData else { throw CloudProviderError.invalidResponse }
+        // Read from disk a chunk at a time (no mapping, which crashes on a
+        // file truncated mid-upload); each chunk goes on from where Drive
+        // says it has data up to, and one that fails is resumed from there.
+        let reader = try FileChunkReader(url: localURL)
+        let finalData = try await GoogleResumableUpload.send(
+            session: session,
+            to: uploadURL,
+            fileSize: fileSize,
+            readChunk: { try reader.read(offset: $0, length: $1) },
+            onBytes: onBytes,
+            mapError: { Self.mapHTTPError(statusCode: $0, path: fileName) }
+        )
         return try JSONDecoder().decode(GoogleDriveFile.self, from: finalData)
     }
 
