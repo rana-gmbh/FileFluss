@@ -478,32 +478,9 @@ internal sealed class BoxApiClient
         path = CloudPath.Normalize(path);
         var folderId = await ResolvePathToIdAsync(path, cancellationToken).ConfigureAwait(false);
         var entries = new List<BoxItem>();
-        var offset = 0;
-        while (true)
+        await foreach (var page in FolderPagesAsync(folderId, ItemFields, sorted: true, path, cancellationToken).ConfigureAwait(false))
         {
-            var page = await ApiRequestAsync<BoxFolderItems>(
-                HttpMethod.Get,
-                $"/folders/{folderId}/items",
-                [
-                    ("fields", ItemFields),
-                    ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
-                    ("offset", offset.ToString(CultureInfo.InvariantCulture)),
-                    ("sort", "name"),
-                    ("direction", "ASC"),
-                ],
-                itemPath: path,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            entries.AddRange(page.Entries);
-            if (page.Entries.Count < PageLimit)
-            {
-                break;
-            }
-
-            offset += page.Entries.Count;
-            if (page.TotalCount is { } total && offset >= total)
-            {
-                break;
-            }
+            entries.AddRange(page);
         }
 
         foreach (var entry in entries)
@@ -1280,34 +1257,65 @@ internal sealed class BoxApiClient
     /// </summary>
     private async Task<(string Id, bool IsFolder)?> FindEntryAsync(string parentId, string name, string path, CancellationToken cancellationToken)
     {
-        var offset = 0;
-        while (true)
+        await foreach (var page in FolderPagesAsync(parentId, "id,type,name", sorted: false, path, cancellationToken).ConfigureAwait(false))
         {
-            var page = await ApiRequestAsync<BoxFolderItems>(
-                HttpMethod.Get,
-                $"/folders/{parentId}/items",
-                [
-                    ("fields", "id,type,name"),
-                    ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
-                    ("offset", offset.ToString(CultureInfo.InvariantCulture)),
-                ],
-                itemPath: path,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (page.Entries.FirstOrDefault(e => e.Name == name) is { } hit)
+            if (page.FirstOrDefault(e => e.Name == name) is { } hit)
             {
                 return (hit.Id, hit.IsFolder);
             }
+        }
 
-            if (page.Entries.Count < PageLimit)
+        return null;
+    }
+
+    /// <summary>
+    /// A folder's items, a page of up to <see cref="PageLimit"/> at a time, with marker-based
+    /// paging: Box doesn't promise offset paging works for high offsets, so a folder of more
+    /// than a few thousand items could fail to list. Box doesn't support sorting a marker-paged
+    /// listing of the root folder, so the root comes in Box's own order.
+    /// </summary>
+    private async IAsyncEnumerable<List<BoxItem>> FolderPagesAsync(
+        string folderId,
+        string fields,
+        bool sorted,
+        string path,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        string? marker = null;
+        while (true)
+        {
+            var query = new List<(string, string)>
             {
-                return null;
+                ("fields", fields),
+                ("limit", PageLimit.ToString(CultureInfo.InvariantCulture)),
+                ("usemarker", "true"),
+            };
+            if (marker is not null)
+            {
+                query.Add(("marker", marker));
             }
 
-            offset += page.Entries.Count;
-            if (page.TotalCount is { } total && offset >= total)
+            if (sorted && folderId != "0")
             {
-                return null;
+                query.Add(("sort", "name"));
+                query.Add(("direction", "ASC"));
             }
+
+            var page = await ApiRequestAsync<BoxFolderItems>(
+                HttpMethod.Get,
+                $"/folders/{folderId}/items",
+                query,
+                itemPath: path,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            yield return page.Entries;
+
+            // A marker that doesn't move on would page for ever.
+            if (string.IsNullOrEmpty(page.NextMarker) || page.NextMarker == marker)
+            {
+                yield break;
+            }
+
+            marker = page.NextMarker;
         }
     }
 

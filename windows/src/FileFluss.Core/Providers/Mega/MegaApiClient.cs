@@ -36,6 +36,13 @@ internal sealed class MegaApiClient
     private Dictionary<string, uint[]> _nodeKeys = new(StringComparer.Ordinal);
     private string? _rootHandle;
 
+    // Guarded by _gate. Parent handle → its children, in the order _nodes enumerates them, so a
+    // path is resolved one dictionary lookup per component instead of a scan of every node per
+    // component (a full-account walk was folders × nodes comparisons, all under the lock).
+    // Built on first use and dropped by every change to _nodes.
+    private Dictionary<string, List<MegaNode>>? _children;
+    private static readonly List<MegaNode> NoChildren = [];
+
     // When the tree was last fetched (guarded by _gate). It used to be fetched once per session
     // and never again, so whatever changed on the web or a phone stayed invisible until the app
     // restarted, and a sync planned — and deleted — from that stale picture.
@@ -262,6 +269,7 @@ internal sealed class MegaApiClient
         lock (_gate)
         {
             _nodes = nodes;
+            _children = null;
             _nodeKeys = keys;
             _rootHandle = root;
             _fetchedAt = DateTimeOffset.UtcNow;
@@ -312,8 +320,8 @@ internal sealed class MegaApiClient
         lock (_gate)
         {
             var parent = ResolveHandleLocked(path);
-            return _nodes.Values
-                .Where(n => n.ParentHandle == parent && n.Type <= 1)
+            return ChildrenLocked(parent)
+                .Where(n => n.Type <= 1)
                 .Select(n => n.ToItem(ChildPath(path, n.Name)))
                 .OrderBy(i => i.IsDirectory ? 0 : 1)
                 .ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -336,13 +344,12 @@ internal sealed class MegaApiClient
         await EnsureNodesAsync(cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {
-            var childrenByParent = _nodes.Values.ToLookup(n => n.ParentHandle, StringComparer.Ordinal);
             long total = 0;
             var pending = new Stack<string>();
             pending.Push(ResolveHandleLocked(path));
             while (pending.Count > 0)
             {
-                foreach (var node in childrenByParent[pending.Pop()])
+                foreach (var node in ChildrenLocked(pending.Pop()))
                 {
                     if (node.Type == 1)
                     {
@@ -530,9 +537,9 @@ internal sealed class MegaApiClient
         List<string> stale;
         lock (_gate)
         {
-            stale = _nodes
-                .Where(e => !newHandles.Contains(e.Key) && e.Value.ParentHandle == parentHandle && e.Value.Name == fileName && e.Value.IsFile)
-                .Select(e => e.Key)
+            stale = ChildrenLocked(parentHandle)
+                .Where(n => !newHandles.Contains(n.Handle) && n.Name == fileName && n.IsFile)
+                .Select(n => n.Handle)
                 .ToList();
         }
 
@@ -550,6 +557,7 @@ internal sealed class MegaApiClient
             lock (_gate)
             {
                 _nodes.Remove(handle);
+                _children = null;
                 _nodeKeys.Remove(handle);
             }
         }
@@ -565,6 +573,7 @@ internal sealed class MegaApiClient
         lock (_gate)
         {
             _nodes.Remove(handle);
+            _children = null;
             _nodeKeys.Remove(handle);
         }
     }
@@ -634,6 +643,7 @@ internal sealed class MegaApiClient
             if (_nodes.TryGetValue(handle, out var node))
             {
                 _nodes[handle] = node with { Name = newName, Attributes = json };
+                _children = null;
             }
         }
     }
@@ -652,9 +662,9 @@ internal sealed class MegaApiClient
         var labels = new Dictionary<string, int>(StringComparer.Ordinal);
         lock (_gate)
         {
-            foreach (var node in _nodes.Values)
+            foreach (var node in ChildrenLocked(parent))
             {
-                if (node.ParentHandle != parent || node.Type > 1)
+                if (node.Type > 1)
                 {
                     continue;
                 }
@@ -709,6 +719,7 @@ internal sealed class MegaApiClient
             if (_nodes.TryGetValue(handle, out var latest))
             {
                 _nodes[handle] = latest with { Attributes = json };
+                _children = null;
             }
         }
     }
@@ -1005,6 +1016,7 @@ internal sealed class MegaApiClient
                 }
 
                 _nodes[handle] = new MegaNode(handle, nodeData.GetString("p") ?? string.Empty, name, (int)type, size, now, MegaAttributes.Json(null, name));
+                _children = null;
                 _nodeKeys[handle] = key;
                 handles.Add(handle);
             }
@@ -1038,13 +1050,38 @@ internal sealed class MegaApiClient
         var current = _rootHandle ?? throw CloudProviderException.NotFound("Root folder not found");
         foreach (var component in CloudPath.Components(path))
         {
-            var child = _nodes.Values.FirstOrDefault(n => n.ParentHandle == current && n.Name == component)
+            var child = ChildrenLocked(current).FirstOrDefault(n => n.Name == component)
                 ?? throw CloudProviderException.NotFound(path);
             current = child.Handle;
         }
 
         return current;
     }
+
+    /// <summary>A folder's children (call under <c>_gate</c>), in the order a scan of every node used to find them.</summary>
+    private List<MegaNode> ChildrenLocked(string parent)
+    {
+        if (_children is null)
+        {
+            _children = new Dictionary<string, List<MegaNode>>(StringComparer.Ordinal);
+            ChildrenIndexBuilds++;
+            foreach (var node in _nodes.Values)
+            {
+                if (!_children.TryGetValue(node.ParentHandle, out var siblings))
+                {
+                    siblings = [];
+                    _children[node.ParentHandle] = siblings;
+                }
+
+                siblings.Add(node);
+            }
+        }
+
+        return _children.TryGetValue(parent, out var children) ? children : NoChildren;
+    }
+
+    /// <summary>How often the children index was built (for tests).</summary>
+    internal int ChildrenIndexBuilds { get; private set; }
 
     private bool IsDescendantLocked(string handle, string ancestor)
     {

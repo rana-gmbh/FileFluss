@@ -83,6 +83,12 @@ public sealed class SearchSession : INotifyPropertyChanged, IDisposable
     private int _sourcesTotal;
     private SearchSourceFilter _sourceFilter = SearchSourceFilter.All;
 
+    /// <summary>Set while nobody is looking (the window is closed): searches wait until <see cref="Resume"/>.</summary>
+    private bool _suspended;
+
+    /// <summary>A search was stopped, or asked for, while suspended: <see cref="Resume"/> runs it.</summary>
+    private bool _rerunOnResume;
+
     /// <param name="context">Asked at the start of every search: the active panel's location and the accounts.</param>
     /// <param name="drives">Mounted drives are searched on disk, unplugged indexed ones from the index.</param>
     /// <param name="settings">Supplies and persists "Show offline results" (<see cref="AppSettings.SearchIncludeOffline"/>).</param>
@@ -273,11 +279,50 @@ public sealed class SearchSession : INotifyPropertyChanged, IDisposable
     /// <summary>Runs the current query again now (Enter in the search field).</summary>
     public void Refresh() => Restart(debounce: false);
 
+    /// <summary>
+    /// The window closed: a search still running stops rather than walking every drive and
+    /// account for nobody, and is run again by <see cref="Resume"/>. Results already complete
+    /// stay as they are, so reopening the window shows them without searching again.
+    /// </summary>
+    public void Suspend()
+    {
+        lock (_gate)
+        {
+            _suspended = true;
+            if (_cancellation is null || Status != SearchStatus.Searching)
+            {
+                return;
+            }
+
+            _cancellation.Cancel();
+            _cancellation = null;
+            _rerunOnResume = true;
+        }
+    }
+
+    /// <summary>The window opened again: runs the search <see cref="Suspend"/> stopped, if any.</summary>
+    public void Resume()
+    {
+        bool rerun;
+        lock (_gate)
+        {
+            _suspended = false;
+            rerun = _rerunOnResume;
+            _rerunOnResume = false;
+        }
+
+        if (rerun)
+        {
+            Restart(debounce: false);
+        }
+    }
+
     /// <summary>Clears the query, the results and the filter.</summary>
     public void Clear()
     {
         lock (_gate)
         {
+            _rerunOnResume = false;
             _cancellation?.Cancel();
             _cancellation = null;
             ResetResults();
@@ -327,10 +372,18 @@ public sealed class SearchSession : INotifyPropertyChanged, IDisposable
         {
             _cancellation?.Cancel();
             _cancellation = null;
+            _rerunOnResume = false;
             if (string.IsNullOrWhiteSpace(_searchText))
             {
                 ResetResults();
                 cancellation = null;
+            }
+            else if (_suspended)
+            {
+                // A setting changed while the window is closed: search when it opens.
+                _rerunOnResume = true;
+                Completion = Task.CompletedTask;
+                return;
             }
             else
             {

@@ -132,14 +132,12 @@ public sealed class OfflineIndexProvider : FileProvider
     public override Task<IReadOnlyList<CloudFileItem>?> SearchFilesAsync(string query, string? path, CancellationToken cancellationToken = default)
         => Task.Run<IReadOnlyList<CloudFileItem>?>(() =>
         {
+            // The folder goes into the query: filtering afterwards applied the hit limit to the
+            // whole source first, so a folder's matches could be crowded out by hits elsewhere.
+            var under = string.IsNullOrEmpty(path) || CloudPath.IsRoot(path) ? null : path;
             var items = SourceKind == OfflineSourceKind.Cloud
-                ? _index.Search(query, AccountId).Select(hit => hit.Item)
-                : _index.SearchIndexed(query, [SourceId]).Select(row => row.ToCloudFileItem());
-            if (!string.IsNullOrEmpty(path) && !CloudPath.IsRoot(path))
-            {
-                items = items.Where(item => CloudPath.IsWithin(item.Path, path) && CloudPath.Normalize(item.Path) != CloudPath.Normalize(path));
-            }
-
+                ? _index.Search(query, AccountId, under: under).Select(hit => hit.Item)
+                : _index.SearchIndexed(query, [SourceId], under: under).Select(row => row.ToCloudFileItem());
             return items.ToList();
         }, cancellationToken);
 

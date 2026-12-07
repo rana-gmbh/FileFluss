@@ -167,6 +167,9 @@ public sealed class SearchWindow : Window
             Core.Localization.LanguageChanged -= OnLanguageChanged;
             _refresh.Stop();
             _open = null;
+
+            // Nobody is looking: stop walking drives and accounts. Reopening runs it again.
+            _search.Suspend();
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -182,6 +185,7 @@ public sealed class SearchWindow : Window
             _query.SelectAll();
         };
 
+        _search.Resume();
         Rebuild();
         UpdateHeader();
     }

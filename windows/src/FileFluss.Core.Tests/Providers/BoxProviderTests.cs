@@ -255,7 +255,9 @@ public sealed class BoxProviderTests : IDisposable
         var list = Query(gets[2]);
         Assert.Equal(BoxApiClient.ItemFields, list["fields"]);
         Assert.Equal("1000", list["limit"]);
-        Assert.Equal("0", list["offset"]);
+        Assert.Equal("true", list["usemarker"]);
+        Assert.Null(list["marker"]);
+        Assert.Null(list["offset"]);
         Assert.Equal("name", list["sort"]);
         Assert.Equal("ASC", list["direction"]);
         Assert.Equal("application/json", gets[2].Headers["Accept"]);
@@ -277,7 +279,28 @@ public sealed class BoxProviderTests : IDisposable
         var items = await provider.ListDirectoryAsync("/");
 
         Assert.Equal(1500, items.Count);
-        Assert.Equal(["0", "1000"], _http.Requests.Select(r => Query(r)["offset"]));
+        Assert.Equal(1500, items.Select(i => i.Name).Distinct().Count());
+
+        // Marker paging: Box doesn't promise offset paging works past a few thousand items.
+        Assert.Equal([null, "m1000"], _http.Requests.Select(r => Query(r)["marker"]));
+        Assert.All(_http.Requests, r => Assert.Null(Query(r)["offset"]));
+
+        // Box can't sort a marker-paged listing of the root folder, so the root isn't asked to.
+        Assert.All(_http.Requests, r => Assert.Null(Query(r)["sort"]));
+    }
+
+    [Fact]
+    public async Task FindingANameBeyondTheFirstPageFollowsTheMarker()
+    {
+        _tree["0"] = Enumerable.Range(0, 2500).Select(i => Folder($"d{i}", $"dir{i:D4}")).ToList();
+        _tree["d2400"] = [new Node("x", "file", "inside.txt", 1)];
+        ServeTree();
+        using var provider = Provider();
+
+        var items = await provider.ListDirectoryAsync("/dir2400");
+
+        Assert.Equal("/dir2400/inside.txt", Assert.Single(items).Path);
+        Assert.Contains(_http.Requests, r => Query(r)["marker"] == "m2000");
     }
 
     [Fact]
@@ -950,8 +973,25 @@ public sealed class BoxProviderTests : IDisposable
             }
 
             var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
-            var offset = int.Parse(query["offset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
             var limit = int.Parse(query["limit"] ?? "100", System.Globalization.CultureInfo.InvariantCulture);
+            if (query["usemarker"] == "true")
+            {
+                // Marker paging, as Box answers it: no total_count, a next_marker until the last page.
+                var start = query["marker"] is { } marker ? int.Parse(marker[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
+                var page = new JsonObject
+                {
+                    ["entries"] = new JsonArray(children.Skip(start).Take(limit).Select(NodeJson).ToArray<JsonNode?>()),
+                    ["limit"] = limit,
+                };
+                if (start + limit < children.Count)
+                {
+                    page["next_marker"] = "m" + (start + limit).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                return FakeHttpHandler.Json(page.ToJsonString());
+            }
+
+            var offset = int.Parse(query["offset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
             var entries = new JsonArray(children.Skip(offset).Take(limit).Select(NodeJson).ToArray<JsonNode?>());
             return FakeHttpHandler.Json(new JsonObject
             {

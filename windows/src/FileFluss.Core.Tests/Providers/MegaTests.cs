@@ -762,6 +762,33 @@ public class MegaProviderTests
         Assert.Equal("/Docs/legacy report.bin", inDocs.Path);
     }
 
+    /// <summary>
+    /// Paths resolve through a children index built once per tree, not a scan of every node per
+    /// path component; a change to the tree rebuilds it, so renames and deletes show at once.
+    /// </summary>
+    [Fact]
+    public async Task PathsResolveThroughAChildrenIndexThatFollowsChanges()
+    {
+        using var h = new MegaHarness();
+        var client = h.Provider.Client!;
+
+        for (var i = 0; i < 20; i++)
+        {
+            await h.Provider.ListDirectoryAsync("/Docs");
+            await h.Provider.GetFileMetadataAsync("/a.txt");
+        }
+
+        Assert.Equal(1, client.ChildrenIndexBuilds);
+
+        await h.Provider.RenameItemAsync("/a.txt", "b.txt");
+        Assert.Contains(await h.Provider.ListDirectoryAsync("/"), i => i.Name == "b.txt");
+        Assert.Equal(CloudErrorKind.NotFound, (await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.GetFileMetadataAsync("/a.txt"))).Kind);
+
+        await h.Provider.DeleteItemAsync("/Docs");
+        Assert.Equal(["b.txt"], (await h.Provider.ListDirectoryAsync("/")).Select(i => i.Name));
+        Assert.Equal(3, client.ChildrenIndexBuilds);
+    }
+
     [Fact]
     public async Task MissingPathsAreNotFound()
     {

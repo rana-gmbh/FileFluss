@@ -168,6 +168,10 @@ internal sealed class BoxFolderItems
 
     [JsonPropertyName("offset")]
     public int? Offset { get; set; }
+
+    /// <summary>Marker-based paging: where the next page starts; null or empty on the last page.</summary>
+    [JsonPropertyName("next_marker")]
+    public string? NextMarker { get; set; }
 }
 
 /// <summary>

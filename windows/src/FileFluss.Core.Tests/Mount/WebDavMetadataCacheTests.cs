@@ -56,6 +56,68 @@ public sealed class WebDavMetadataCacheTests
         Assert.Null(cache.Children("/f"));
     }
 
+    /// <summary>
+    /// While Explorer copies many files onto the drive, a PUT into one folder no longer throws
+    /// away a listing of another folder that was on its way.
+    /// </summary>
+    [Fact]
+    public void AWriteElsewhereDoesNotSpoilAPendingListing()
+    {
+        var cache = new WebDavMetadataCache(StringComparer.Ordinal, TimeSpan.FromMinutes(1));
+
+        var generation = cache.Generation;
+        for (var i = 0; i < 50; i++)
+        {
+            cache.InvalidateParentOf($"/target/copy{i}.bin");
+            cache.InvalidateTree($"/target/folder{i}");
+        }
+
+        cache.Store("/f", [File("a.txt")], generation);
+        cache.Store("/target-sibling", [File("b.txt")], generation);
+
+        Assert.NotNull(cache.Children("/f"));
+        Assert.NotNull(cache.Children("/target-sibling"));
+    }
+
+    [Fact]
+    public void RemovingOrMovingAFolderSpoilsPendingListingsBeneathIt()
+    {
+        var cache = new WebDavMetadataCache(StringComparer.Ordinal, TimeSpan.FromMinutes(1));
+
+        var generation = cache.Generation;
+        cache.InvalidateTree("/a/b");
+
+        cache.Store("/a/b", [File("x.txt")], generation);
+        cache.Store("/a/b/c/d", [File("y.txt")], generation);
+        cache.Store("/a", [File("b")], generation);
+        cache.Store("/a/bc", [File("z.txt")], generation);
+
+        Assert.Null(cache.Children("/a/b"));
+        Assert.Null(cache.Children("/a/b/c/d"));
+        Assert.Null(cache.Children("/a"));
+        Assert.NotNull(cache.Children("/a/bc"));
+    }
+
+    /// <summary>The per-folder records stay bounded; folding them away errs towards not storing.</summary>
+    [Fact]
+    public void ManyWritesFoldIntoAFloorThatStillRefusesStaleListings()
+    {
+        var cache = new WebDavMetadataCache(StringComparer.Ordinal, TimeSpan.FromMinutes(1));
+
+        var before = cache.Generation;
+        cache.InvalidateParentOf("/f/new.txt");
+        for (var i = 0; i < WebDavMetadataCache.MaxInvalidationRecords + 10; i++)
+        {
+            cache.InvalidateParentOf($"/other{i}/x.txt");
+        }
+
+        cache.Store("/f", [File("old.txt")], before);
+        Assert.Null(cache.Children("/f"));
+
+        cache.Store("/f", [File("new.txt")], cache.Generation);
+        Assert.NotNull(cache.Children("/f"));
+    }
+
     [Fact]
     public void ExpiredListingsAreDroppedEvenIfNobodyLooksThemUpAgain()
     {

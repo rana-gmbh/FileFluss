@@ -277,6 +277,85 @@ public sealed class TagStore : IDisposable
     public void CopySubtree(TagScope from, string path, TagScope to, string toPath, bool replaceDestination = false)
         => Transfer(from, path, to, toPath, keepSource: true, replaceDestination);
 
+    /// <summary>
+    /// A transferred item's tags, carried to where its files actually landed: the item and
+    /// everything inside it by position (<see cref="CopySubtree"/>), then each arrival by its
+    /// real destination — a name that isn't legal there was changed on the way, a downloaded
+    /// document gained an extension. The same as copying the item and then every arrival, but
+    /// an arrival that landed exactly where its position put it is already copied, and the rest
+    /// are found in one pass over the record rather than one pass each: with many tags, copying
+    /// a big folder was files × tagged entries comparisons under the lock.
+    /// </summary>
+    public void CopyArrivals(TagScope from, string path, TagScope to, string toPath, IEnumerable<(string Source, string Destination)> arrivals)
+    {
+        CopySubtree(from, path, to, toPath);
+
+        var root = Normalized(path);
+        var target = Normalized(toPath);
+        var destinationComparer = PathComparer(to);
+        var displaced = new List<(string Source, string Destination)>();
+        foreach (var (source, destination) in arrivals)
+        {
+            var normalizedSource = Normalized(source);
+            var normalizedDestination = Normalized(destination);
+            if (Remainder(from, root, normalizedSource) is not { } remainder ||
+                !destinationComparer.Equals(target + Rebased(remainder, from, to), normalizedDestination))
+            {
+                displaced.Add((normalizedSource, normalizedDestination));
+            }
+        }
+
+        if (displaced.Count == 0)
+        {
+            return;
+        }
+
+        // Within one scope a copy into its own tree could create keys a later arrival would
+        // then pick up; that never happens between distinct trees, so only then the one pass.
+        var sameScope = string.Equals(from.Key, to.Key, StringComparison.Ordinal);
+        if (displaced.Count == 1 || (sameScope && (Remainder(from, root, target) is not null || Remainder(from, target, root) is not null)))
+        {
+            foreach (var (source, destination) in displaced)
+            {
+                CopySubtree(from, source, to, destination);
+            }
+
+            return;
+        }
+
+        lock (_gate)
+        {
+            var keys = SubtreeKeysOfEach(from, Entries(from), displaced.Select(d => d.Source));
+            foreach (var (source, destination) in displaced)
+            {
+                TransferLocked(from, source, keys.TryGetValue(source, out var found) ? found : [], to, destination, keepSource: true, replaceDestination: false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="RemoveSubtree"/> for many paths, in one pass over the record. Removing only
+    /// takes keys away, so removing them all at once is the same as one by one.
+    /// </summary>
+    public void RemoveSubtrees(TagScope scope, IEnumerable<string> paths)
+    {
+        lock (_gate)
+        {
+            var entries = Entries(scope);
+            var doomed = SubtreeKeysOfEach(scope, entries, paths.Select(Normalized));
+            var removed = false;
+            foreach (var key in doomed.Values.SelectMany(k => k))
+            {
+                removed |= entries.Remove(key);
+            }
+
+            if (removed)
+            {
+                MarkDirty(scope);
+            }
+        }
+    }
+
     public void RemoveSubtree(TagScope scope, string path)
     {
         lock (_gate)
@@ -322,54 +401,65 @@ public sealed class TagStore : IDisposable
 
         lock (_gate)
         {
-            var source = Entries(fromScope);
-            var keys = SubtreeKeys(fromScope, source, from);
-            var moving = new List<(string Path, Entry Entry)>(keys.Count);
-            foreach (var key in keys)
-            {
-                var entry = source[key];
-                if (keepSource)
-                {
-                    entry = entry with { ItemId = null };
-                }
-                else
-                {
-                    source.Remove(key);
-                }
-
-                // An identifier means nothing on another account.
-                if (!sameScope || !toScope.LastingItemIds)
-                {
-                    entry = entry with { ItemId = null };
-                }
-
-                moving.Add((to + Rebased(key[from.Length..], fromScope, toScope), entry));
-            }
-
-            var destination = Entries(toScope);
-            var replaced = replaceDestination ? SubtreeKeys(toScope, destination, to) : [];
-            if (moving.Count == 0 && replaced.Count == 0)
-            {
-                return;
-            }
-
-            foreach (var key in replaced)
-            {
-                destination.Remove(key);
-            }
-
-            foreach (var (key, entry) in moving)
-            {
-                destination[key] = entry;
-            }
-
-            if (!sameScope && !keepSource && keys.Count > 0)
-            {
-                MarkDirty(fromScope);
-            }
-
-            MarkDirty(toScope);
+            TransferLocked(fromScope, from, SubtreeKeys(fromScope, Entries(fromScope), from), toScope, to, keepSource, replaceDestination);
         }
+    }
+
+    /// <summary>The body of <see cref="Transfer"/> (under <c>_gate</c>), with the source's subtree keys already found.</summary>
+    private void TransferLocked(TagScope fromScope, string from, List<string> keys, TagScope toScope, string to, bool keepSource, bool replaceDestination)
+    {
+        var sameScope = string.Equals(fromScope.Key, toScope.Key, StringComparison.Ordinal);
+        if (sameScope && PathComparer(fromScope).Equals(from, to))
+        {
+            return;
+        }
+
+        var source = Entries(fromScope);
+        var moving = new List<(string Path, Entry Entry)>(keys.Count);
+        foreach (var key in keys)
+        {
+            var entry = source[key];
+            if (keepSource)
+            {
+                entry = entry with { ItemId = null };
+            }
+            else
+            {
+                source.Remove(key);
+            }
+
+            // An identifier means nothing on another account.
+            if (!sameScope || !toScope.LastingItemIds)
+            {
+                entry = entry with { ItemId = null };
+            }
+
+            moving.Add((to + Rebased(key[from.Length..], fromScope, toScope), entry));
+        }
+
+        var destination = Entries(toScope);
+        var replaced = replaceDestination ? SubtreeKeys(toScope, destination, to) : [];
+        if (moving.Count == 0 && replaced.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var key in replaced)
+        {
+            destination.Remove(key);
+        }
+
+        foreach (var (key, entry) in moving)
+        {
+            destination[key] = entry;
+        }
+
+        if (!sameScope && !keepSource && keys.Count > 0)
+        {
+            MarkDirty(fromScope);
+        }
+
+        MarkDirty(toScope);
     }
 
     // MARK: - Paths
@@ -388,6 +478,61 @@ public sealed class TagStore : IDisposable
         }
 
         return path.Length == 3 && path[1] == ':' ? path : path[..^1];
+    }
+
+    /// <summary>
+    /// What follows <paramref name="root"/> in <paramref name="path"/> when the path is the root
+    /// or inside it ("", "/b" or "\b"); null when it is elsewhere. Matches <see cref="SubtreeKeys"/>.
+    /// </summary>
+    private static string? Remainder(TagScope scope, string root, string path)
+    {
+        var comparison = scope.CaseSensitivePaths ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (!path.StartsWith(root, comparison))
+        {
+            return null;
+        }
+
+        var endsInSeparator = root.Length > 0 && IsSeparator(root[^1]);
+        return path.Length == root.Length || endsInSeparator || IsSeparator(path[root.Length]) ? path[root.Length..] : null;
+    }
+
+    /// <summary>
+    /// <see cref="SubtreeKeys"/> of every one of <paramref name="paths"/>, in one pass: each key
+    /// is looked up, with each of its ancestors, among the paths.
+    /// </summary>
+    private static Dictionary<string, List<string>> SubtreeKeysOfEach(TagScope scope, Dictionary<string, Entry> entries, IEnumerable<string> paths)
+    {
+        var comparer = PathComparer(scope);
+        var result = new Dictionary<string, List<string>>(comparer);
+        foreach (var path in paths)
+        {
+            result.TryAdd(path, []);
+        }
+
+        if (result.Count == 0)
+        {
+            return result;
+        }
+
+        // A key is in the subtree of the key itself, of every prefix ending just before a
+        // separator, and of every prefix ending in one ("/", "C:\") — as SubtreeKeys decides.
+        foreach (var key in entries.Keys)
+        {
+            for (var end = key.Length; end > 0; end--)
+            {
+                if (end != key.Length && !IsSeparator(key[end]) && !IsSeparator(key[end - 1]))
+                {
+                    continue;
+                }
+
+                if (result.TryGetValue(key[..end], out var keys))
+                {
+                    keys.Add(key);
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>The path itself and everything below it.</summary>

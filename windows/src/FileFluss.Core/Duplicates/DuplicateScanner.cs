@@ -221,15 +221,35 @@ public static class DuplicateScanner
 
     // MARK: - Hashing
 
-    /// <summary>Hashes the local files that share their size with another file.</summary>
+    /// <summary>How much of a file the prefilter reads: its first 64 KB.</summary>
+    internal const int PrefixBytes = 64 * 1024;
+
+    /// <summary>Files hashed at once: enough to keep an SSD and the hashing busy, few enough not to thrash a spinning disk.</summary>
+    private const int ParallelFullHashes = 2;
+
+    /// <summary>Prefix reads at once; each is a single small read.</summary>
+    private const int ParallelPrefixReads = 8;
+
+    /// <summary>
+    /// Hashes the local files that share their size with another file.
+    ///
+    /// <para>Where every file of a size is a readable local one, their first
+    /// <see cref="PrefixBytes"/> are compared first: a file whose beginning matches no other's
+    /// can't be a copy of any of them, so it isn't read in full. Hashed, it would have differed
+    /// from every other member and joined no group — so it is left out of the result instead,
+    /// and the groups come out exactly as they did when every file was hashed. A size with a
+    /// cloud copy or a placeholder among it, or a prefix that can't be read, hashes everything
+    /// as before.</para>
+    /// </summary>
     internal static async Task<List<DuplicateEntry>> HashLocalCandidatesAsync(
         List<DuplicateEntry> entries,
         DuplicateScanProgress progress,
         CancellationToken cancellationToken)
     {
-        var result = entries.ToList();
+        var result = entries.ToArray();
         var work = new List<(int Index, IReadOnlySet<HashKind> Kinds)>();
-        foreach (var bucket in Enumerable.Range(0, result.Count).GroupBy(i => result[i].Size))
+        var prefiltered = new List<(List<int> Indices, IReadOnlySet<HashKind> Kinds)>();
+        foreach (var bucket in Enumerable.Range(0, result.Length).GroupBy(i => result[i].Size))
         {
             var indices = bucket.ToList();
             if (indices.Count < 2)
@@ -238,30 +258,74 @@ public static class DuplicateScanner
             }
 
             var kinds = DuplicateDetector.KindsToCompute(indices.Select(i => result[i]));
-            work.AddRange(indices.Where(i => result[i].IsLocal && result[i].IsReadableLocally).Select(i => (i, kinds)));
+            var readable = indices.Where(i => result[i].IsLocal && result[i].IsReadableLocally).ToList();
+            if (bucket.Key > PrefixBytes && readable.Count == indices.Count)
+            {
+                prefiltered.Add((indices, kinds));
+            }
+            else
+            {
+                work.AddRange(readable.Select(i => (i, kinds)));
+            }
         }
 
-        var totalBytes = work.Sum(w => result[w.Index].Size);
-        progress.Update(s => s with { Phase = DuplicateScanPhase.Hashing, Done = 0, Total = work.Count, BytesDone = 0, BytesTotal = totalBytes });
-        foreach (var (index, kinds) in work)
+        var total = work.Count + prefiltered.Sum(b => b.Indices.Count);
+        var totalBytes = work.Sum(w => result[w.Index].Size) + prefiltered.Sum(b => b.Indices.Sum(i => result[i].Size));
+        progress.Update(s => s with { Phase = DuplicateScanPhase.Hashing, Done = 0, Total = total, BytesDone = 0, BytesTotal = totalBytes });
+
+        // 1. Beginnings, for the sizes where they can settle it.
+        var excluded = new bool[result.Length];
+        if (prefiltered.Count > 0)
         {
+            var prefixes = new string?[result.Length];
+            await ForEachAsync(prefiltered.SelectMany(b => b.Indices), ParallelPrefixReads, async index =>
+            {
+                prefixes[index] = await PrefixDigestAsync(result[index].Path, cancellationToken).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested)
             {
-                break;
+                return [.. result];
             }
 
-            var entry = result[index];
+            foreach (var (indices, kinds) in prefiltered)
+            {
+                if (indices.Any(i => prefixes[i] is null))
+                {
+                    // One unreadable beginning would compare as "unknown" with the rest, which
+                    // a full hash of the others has to settle: hash them all, as before.
+                    work.AddRange(indices.Select(i => (i, kinds)));
+                    continue;
+                }
+
+                foreach (var same in indices.GroupBy(i => prefixes[i], StringComparer.Ordinal))
+                {
+                    var members = same.ToList();
+                    if (members.Count > 1)
+                    {
+                        work.AddRange(members.Select(i => (i, kinds)));
+                        continue;
+                    }
+
+                    var alone = members[0];
+                    excluded[alone] = true;
+                    progress.Update(s => s with { Done = s.Done + 1, BytesDone = s.BytesDone + result[alone].Size });
+                }
+            }
+        }
+
+        // 2. Whole files.
+        await ForEachAsync(work, ParallelFullHashes, async item =>
+        {
+            var entry = result[item.Index];
             progress.Update(s => s with { Current = entry.Path });
             try
             {
-                var hashes = await Task.Run(
-                    () => MultiHasher.HashFileAsync(entry.Path, kinds, read => progress.Update(s => s with { BytesDone = s.BytesDone + read }), cancellationToken),
-                    CancellationToken.None).ConfigureAwait(false);
-                result[index] = entry with { Hashes = hashes };
+                var hashes = await MultiHasher.HashFileAsync(entry.Path, item.Kinds, read => progress.Update(s => s with { BytesDone = s.BytesDone + read }), cancellationToken).ConfigureAwait(false);
+                result[item.Index] = entry with { Hashes = hashes };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                break;
+                return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -269,9 +333,69 @@ public static class DuplicateScanner
             }
 
             progress.Update(s => s with { Done = s.Done + 1 });
+        }, cancellationToken).ConfigureAwait(false);
+
+        return result.Where((_, index) => !excluded[index]).ToList();
+    }
+
+    /// <summary>SHA-256 of a file's first <see cref="PrefixBytes"/>; null when it can't be read.</summary>
+    private static async Task<string?> PrefixDigestAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous);
+            var buffer = new byte[PrefixBytes];
+            var filled = 0;
+            int read;
+            while (filled < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(filled), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                filled += read;
+            }
+
+            return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(buffer.AsSpan(0, filled)));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="body"/> for each item, at most <paramref name="degree"/> at a time,
+    /// off the caller's thread. Once cancelled, items not yet started are skipped and the
+    /// call returns when the running ones have.
+    /// </summary>
+    private static async Task ForEachAsync<T>(IEnumerable<T> items, int degree, Func<T, Task> body, CancellationToken cancellationToken)
+    {
+        using var gate = new SemaphoreSlim(degree);
+        var running = new List<Task>();
+        foreach (var item in items)
+        {
+            await gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                gate.Release();
+                break;
+            }
+
+            running.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    await body(item).ConfigureAwait(false);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }, CancellationToken.None));
         }
 
-        return result;
+        await Task.WhenAll(running).ConfigureAwait(false);
     }
 
     /// <summary>Downloads the cloud copies in likely groups that nothing else can compare, hashes them, and deletes the download again.</summary>

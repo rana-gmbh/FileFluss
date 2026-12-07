@@ -223,6 +223,15 @@ public sealed class SearchIndex : IDisposable
             )
             """);
 
+        // The direct children of a folder, read by index instead of by scanning its whole cached
+        // subtree (an account root would read every row). An index on an expression rather than
+        // a parent_path column: it needs no migration of existing rows and nothing to keep in
+        // step on writes. Building it over an existing large cache takes a moment, once.
+        Execute(connection, $"""
+            CREATE INDEX IF NOT EXISTS idx_cloud_files_parent
+            ON cloud_files(account_id, {CloudParentPrefix})
+            """);
+
         // Triggers keep the FTS table in sync with cloud_files.
         Execute(connection, """
             CREATE TRIGGER IF NOT EXISTS cloud_files_ai AFTER INSERT ON cloud_files BEGIN
@@ -292,14 +301,7 @@ public sealed class SearchIndex : IDisposable
         // mid-index. It is not an index, so it goes.
         Execute(connection, "DELETE FROM indexed_files_staging");
 
-        Execute(connection, """
-            CREATE VIRTUAL TABLE IF NOT EXISTS indexed_files_fts USING fts5(
-                source_id UNINDEXED,
-                name,
-                path UNINDEXED,
-                tokenize='unicode61'
-            )
-            """);
+        CreateIndexedFilesFts(connection);
 
         // Drives the app has seen (macOS keeps this list in UserDefaults under "drives.known"),
         // so an indexed drive that is unplugged still appears, offline, under Drives.
@@ -316,6 +318,69 @@ public sealed class SearchIndex : IDisposable
             )
             """);
     }
+
+    /// <summary>
+    /// The drives' name index: external content over <c>indexed_files</c>, keyed by its rowid
+    /// like <c>cloud_files_fts</c>, so one drive's rows are found (and deleted) through
+    /// <c>indexed_files</c>' source index instead of by scanning every drive's FTS rows, and an
+    /// erase is FTS5's <c>'delete-all'</c>. There are no triggers: <c>indexed_files</c> only
+    /// changes a whole source at a time, and those writes keep both in step explicitly.
+    /// </summary>
+    private const string IndexedFilesFtsDefinition = """
+        CREATE VIRTUAL TABLE IF NOT EXISTS indexed_files_fts USING fts5(
+            source_id UNINDEXED,
+            name,
+            path UNINDEXED,
+            content='indexed_files',
+            content_rowid='rowid',
+            tokenize='unicode61'
+        )
+        """;
+
+    /// <summary>
+    /// Creates the drives' name index, replacing the self-contained table of earlier versions
+    /// (which kept its own copy of every row, filtered on an unindexed source_id) and
+    /// rebuilding it from <c>indexed_files</c> — once, in one transaction, so an interrupted
+    /// launch leaves the old table to be migrated next time.
+    /// </summary>
+    private static void CreateIndexedFilesFts(SqliteConnection connection)
+    {
+        string? existing;
+        using (var probe = Command(connection, null, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'indexed_files_fts'"))
+        {
+            existing = probe.ExecuteScalar() as string;
+        }
+
+        if (existing is null || existing.Contains("content=", StringComparison.OrdinalIgnoreCase))
+        {
+            Execute(connection, IndexedFilesFtsDefinition);
+            return;
+        }
+
+        using var transaction = connection.BeginTransaction();
+        foreach (var sql in new[]
+        {
+            "DROP TABLE indexed_files_fts",
+            IndexedFilesFtsDefinition,
+            "INSERT INTO indexed_files_fts(indexed_files_fts) VALUES('rebuild')",
+        })
+        {
+            using var command = Command(connection, transaction, sql);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        SupportLogger.Shared.Log("[index] the drives' name index was migrated to external content", LogCategory, LogLevel.Notice);
+    }
+
+    /// <summary>
+    /// Takes one drive's rows out of <c>indexed_files_fts</c>. External content needs the old
+    /// values, so this reads them from <c>indexed_files</c> and must run before those rows go.
+    /// </summary>
+    private const string DeleteSourceFromFts = """
+        INSERT INTO indexed_files_fts(indexed_files_fts, rowid, source_id, name, path)
+        SELECT 'delete', rowid, source_id, name, path FROM indexed_files WHERE source_id = $source
+        """;
 
     // MARK: - Cloud cache: writes
 
@@ -380,10 +445,9 @@ public sealed class SearchIndex : IDisposable
             var listed = new HashSet<string>(items.Select(i => i.Path), StringComparer.Ordinal);
             var prefix = parent == "/" ? "/" : parent + "/";
             var stale = new List<string>();
-            using (var children = Command(connection, transaction, """
-                SELECT path FROM cloud_files
-                WHERE account_id = $account AND path > $low AND path < $high
-                  AND instr(substr(path, length($low) + 1), '/') = 0
+            using (var children = Command(connection, transaction, $$"""
+                SELECT path FROM {{CloudChildrenSource}}
+                WHERE {{CloudChildrenFilter}}
                 """))
             {
                 children.Parameters.AddWithValue("$account", account);
@@ -506,10 +570,35 @@ public sealed class SearchIndex : IDisposable
     /// </summary>
     private static string UpperBound(string prefix) => prefix[..^1] + "0";
 
+    /// <summary>
+    /// A cached path's parent prefix, "/a/b/c" → "/a/b/" and "/c" → "/": trimming from the
+    /// right every character that isn't a slash stops at the last slash. Queries must spell it
+    /// exactly like this for SQLite to use <c>idx_cloud_files_parent</c>.
+    /// </summary>
+    private const string CloudParentPrefix = "rtrim(path, replace(path, '/', ''))";
+
+    /// <summary>
+    /// The cached entries directly beneath the folder whose prefix ("/" or "/a/b/") is
+    /// <c>$low</c>, with <c>$high</c> its <see cref="UpperBound"/>. The path range only keeps
+    /// the folder itself out ("/" is its own parent prefix); the lookup is by parent prefix.
+    /// </summary>
+    internal const string CloudChildrenFilter = $"account_id = $account AND {CloudParentPrefix} = $low AND path > $low AND path < $high";
+
+    /// <summary>
+    /// Where <see cref="CloudChildrenFilter"/> reads from. Named, because without statistics
+    /// SQLite prefers the primary key's covering range on <c>path</c> — the whole-subtree scan
+    /// this replaces; a missing index then fails loudly rather than scanning quietly.
+    /// </summary>
+    internal const string CloudChildrenSource = "cloud_files INDEXED BY idx_cloud_files_parent";
+
     // MARK: - Cloud cache: reads
 
-    /// <summary>Name search over the cloud cache, optionally for one account.</summary>
-    public IReadOnlyList<IndexedCloudFile> Search(string query, Guid? accountId, int limit = DefaultSearchLimit)
+    /// <summary>
+    /// Name search over the cloud cache, optionally for one account and optionally only
+    /// beneath the folder <paramref name="under"/> (the folder itself excluded). The folder is
+    /// part of the query, so <paramref name="limit"/> counts hits inside it, not hits anywhere.
+    /// </summary>
+    public IReadOnlyList<IndexedCloudFile> Search(string query, Guid? accountId, int limit = DefaultSearchLimit, string? under = null)
     {
         var fts = MakeFtsQuery(query);
         if (fts.Length == 0)
@@ -523,7 +612,7 @@ public sealed class SearchIndex : IDisposable
                 SELECT cf.account_id, cf.path, cf.name, cf.is_directory, cf.size, cf.modification_date, cf.checksum, cf.last_indexed
                 FROM cloud_files cf
                 JOIN cloud_files_fts ON cf.rowid = cloud_files_fts.rowid
-                WHERE cloud_files_fts MATCH $query{(accountId is null ? string.Empty : " AND cf.account_id = $account")}
+                WHERE cloud_files_fts MATCH $query{(accountId is null ? string.Empty : " AND cf.account_id = $account")}{UnderFilter(command: null, "cf", under)}
                 LIMIT $limit
                 """);
             command.Parameters.AddWithValue("$query", fts);
@@ -532,9 +621,31 @@ public sealed class SearchIndex : IDisposable
                 command.Parameters.AddWithValue("$account", SourceIdFor(id));
             }
 
+            UnderFilter(command, "cf", under);
             command.Parameters.AddWithValue("$limit", limit);
             return ReadCloudHits(command);
         });
+    }
+
+    /// <summary>
+    /// The SQL condition (and, given a command, its parameters) for "strictly beneath
+    /// <paramref name="under"/>": an index range on the path. Nothing for no folder or the root.
+    /// </summary>
+    private static string UnderFilter(SqliteCommand? command, string alias, string? under)
+    {
+        if (string.IsNullOrEmpty(under) || CloudPath.IsRoot(under))
+        {
+            return string.Empty;
+        }
+
+        if (command is not null)
+        {
+            var prefix = CloudPath.Normalize(under) + "/";
+            command.Parameters.AddWithValue("$underLow", prefix);
+            command.Parameters.AddWithValue("$underHigh", UpperBound(prefix));
+        }
+
+        return $" AND {alias}.path >= $underLow AND {alias}.path < $underHigh";
     }
 
     /// <summary>
@@ -604,7 +715,8 @@ public sealed class SearchIndex : IDisposable
     /// <summary>
     /// The direct children of <paramref name="parentPath"/> in an account's cache, folders
     /// first — what an offline account shows. The cache has no parent column; children are
-    /// the paths one level below the parent's prefix.
+    /// the paths whose <see cref="CloudParentPrefix"/> is the parent's prefix, read through
+    /// the expression index rather than by scanning the folder's whole subtree.
     /// </summary>
     public IReadOnlyList<IndexedFile> ListCloudChildren(Guid accountId, string parentPath)
     {
@@ -613,11 +725,10 @@ public sealed class SearchIndex : IDisposable
         var prefix = parent == "/" ? "/" : parent + "/";
         return Read<IReadOnlyList<IndexedFile>>([], connection =>
         {
-            using var command = Command(connection, null, """
+            using var command = Command(connection, null, $$"""
                 SELECT path, name, is_directory, size, modification_date
-                FROM cloud_files
-                WHERE account_id = $account AND path > $low AND path < $high
-                  AND instr(substr(path, length($low) + 1), '/') = 0
+                FROM {{CloudChildrenSource}}
+                WHERE {{CloudChildrenFilter}}
                 ORDER BY is_directory DESC, name COLLATE NOCASE ASC
                 """);
             command.Parameters.AddWithValue("$account", account);
@@ -775,16 +886,16 @@ public sealed class SearchIndex : IDisposable
         {
             foreach (var sql in new[]
             {
+                DeleteSourceFromFts,
                 "DELETE FROM indexed_files WHERE source_id = $source",
-                "DELETE FROM indexed_files_fts WHERE source_id = $source",
                 """
                 INSERT INTO indexed_files (source_id, path, parent_path, name, is_directory, size, modification_date)
                 SELECT source_id, path, parent_path, name, is_directory, size, modification_date
                 FROM indexed_files_staging WHERE source_id = $source
                 """,
                 """
-                INSERT INTO indexed_files_fts (source_id, name, path)
-                SELECT source_id, name, path FROM indexed_files_staging WHERE source_id = $source
+                INSERT INTO indexed_files_fts (rowid, source_id, name, path)
+                SELECT rowid, source_id, name, path FROM indexed_files WHERE source_id = $source
                 """,
                 "DELETE FROM indexed_files_staging WHERE source_id = $source",
             })
@@ -899,9 +1010,10 @@ public sealed class SearchIndex : IDisposable
     /// <summary>
     /// Full-text name search of indexed drives. Null <paramref name="sourceIds"/> searches
     /// every source; an empty list searches none (macOS searched every source then, which put
-    /// online drives' rows among the "offline" results).
+    /// online drives' rows among the "offline" results). <paramref name="under"/> limits it to
+    /// what lies beneath that folder, inside the query, as for <see cref="Search"/>.
     /// </summary>
-    public IReadOnlyList<IndexedFile> SearchIndexed(string query, IReadOnlyCollection<string>? sourceIds = null, int limit = DefaultSearchLimit)
+    public IReadOnlyList<IndexedFile> SearchIndexed(string query, IReadOnlyCollection<string>? sourceIds = null, int limit = DefaultSearchLimit, string? under = null)
     {
         var fts = MakeFtsQuery(query);
         if (fts.Length == 0 || sourceIds is { Count: 0 })
@@ -918,11 +1030,12 @@ public sealed class SearchIndex : IDisposable
             using var command = Command(connection, null, $"""
                 SELECT i.path, i.parent_path, i.name, i.is_directory, i.size, i.modification_date, i.source_id
                 FROM indexed_files i
-                JOIN indexed_files_fts ON i.path = indexed_files_fts.path AND i.source_id = indexed_files_fts.source_id
-                WHERE indexed_files_fts MATCH $query{filter}
+                JOIN indexed_files_fts ON i.rowid = indexed_files_fts.rowid
+                WHERE indexed_files_fts MATCH $query{filter}{UnderFilter(command: null, "i", under)}
                 LIMIT $limit
                 """);
             command.Parameters.AddWithValue("$query", fts);
+            UnderFilter(command, "i", under);
             for (var i = 0; i < ids.Count; i++)
             {
                 command.Parameters.AddWithValue("$s" + i.ToString(CultureInfo.InvariantCulture), ids[i]);
@@ -1138,8 +1251,8 @@ public sealed class SearchIndex : IDisposable
         {
             foreach (var sql in new[]
             {
+                "INSERT INTO indexed_files_fts(indexed_files_fts) VALUES('delete-all')",
                 "DELETE FROM indexed_files",
-                "DELETE FROM indexed_files_fts",
                 "DELETE FROM indexed_sources",
                 "DELETE FROM cloud_files",
             })
@@ -1153,8 +1266,8 @@ public sealed class SearchIndex : IDisposable
     {
         var statements = new List<string>
         {
+            DeleteSourceFromFts,
             "DELETE FROM indexed_files WHERE source_id = $source",
-            "DELETE FROM indexed_files_fts WHERE source_id = $source",
             "DELETE FROM indexed_sources WHERE source_id = $source",
         };
         if (includeCloudCache)

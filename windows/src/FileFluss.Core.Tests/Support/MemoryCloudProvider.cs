@@ -97,6 +97,9 @@ public sealed class MemoryCloudProvider : CloudProvider
     /// <summary>Runs before each download, e.g. to hold one back until something else happened.</summary>
     public Func<string, CancellationToken, Task>? BeforeDownload { get; set; }
 
+    /// <summary>Runs before each listing with the folder's path, e.g. to make listings slow.</summary>
+    public Func<string, CancellationToken, Task>? BeforeList { get; set; }
+
     /// <summary>Calls in the order they happen: "down:", "downloaded:", "up:", "mkdir:" plus the path.</summary>
     public Action<string>? Log { get; set; }
 
@@ -151,7 +154,17 @@ public sealed class MemoryCloudProvider : CloudProvider
 
     // MARK: - Contract
 
-    public override Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
+    public override async Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
+    {
+        if (BeforeList is { } beforeList)
+        {
+            await beforeList(path, cancellationToken);
+        }
+
+        return List(path);
+    }
+
+    private IReadOnlyList<CloudFileItem> List(string path)
     {
         var normalized = CloudPath.Normalize(path);
         if (!_nodes.TryGetValue(normalized, out var node) || !node.IsDirectory)
@@ -168,7 +181,7 @@ public sealed class MemoryCloudProvider : CloudProvider
             .Where(kv => kv.Key != "/" && CloudPath.Parent(kv.Key) == normalized)
             .Select(kv => ToItem(kv.Key, kv.Value))
             .ToList();
-        return Task.FromResult(children);
+        return children;
     }
 
     public override async Task DownloadFileAsync(string remotePath, string localPath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)

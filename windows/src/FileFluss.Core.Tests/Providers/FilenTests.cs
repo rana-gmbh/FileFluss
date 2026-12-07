@@ -433,6 +433,52 @@ public class FilenProviderTests
         Assert.Equal("/Missing", error.ItemPath);
     }
 
+    /// <summary>
+    /// Folder UUIDs learnt from listings are kept by path: a folder already seen is listed
+    /// directly, without listing and decrypting every folder above it again.
+    /// </summary>
+    [Fact]
+    public async Task KnownFoldersAreNotResolvedAgain()
+    {
+        using var h = new FilenHarness();
+        string?[] Listed() => h.Server.CallsTo("/v3/dir/content").Select(b => (string?)b["uuid"]).ToArray();
+
+        await h.Provider.ListDirectoryAsync("/Photos");
+        await h.Provider.ListDirectoryAsync("/Photos/");
+        await h.Provider.CreateDirectoryAsync("/Photos");
+        Assert.Equal(["root-uuid", "photos-uuid", "photos-uuid", "root-uuid"], Listed());
+
+        // A file in a folder already known: one listing of that folder.
+        using var temp = new TempDirectory();
+        await h.Provider.DownloadFileAsync("/report.pdf", temp.Combine("a.pdf"));
+        await h.Provider.DownloadFileAsync("/report.pdf", temp.Combine("b.pdf"));
+        Assert.Equal(["root-uuid", "photos-uuid", "photos-uuid", "root-uuid", "root-uuid", "root-uuid"], Listed());
+    }
+
+    /// <summary>The app's own renames and deletes move or drop the cached folder, so its old path no longer resolves.</summary>
+    [Fact]
+    public async Task RenamingOrTrashingAFolderUpdatesWhatIsKnown()
+    {
+        using var h = new FilenHarness();
+        await h.Provider.ListDirectoryAsync("/Photos");
+
+        await h.Provider.RenameItemAsync("/Photos", "Pictures");
+        var listed = h.Server.CallsTo("/v3/dir/content").Length;
+        Assert.Empty(await h.Provider.ListDirectoryAsync("/Pictures"));
+        Assert.Equal("photos-uuid", (string?)h.Server.CallsTo("/v3/dir/content")[listed]["uuid"]);
+
+        // A listing is the truth for its level: the (unchanged) test server still says "Photos".
+        await h.Provider.ListDirectoryAsync("/");
+        Assert.Equal(CloudErrorKind.NotFound, (await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.ListDirectoryAsync("/Pictures"))).Kind);
+
+        // A trashed folder is forgotten: its path is resolved afresh, from the root.
+        await h.Provider.ListDirectoryAsync("/Photos");
+        await h.Provider.DeleteItemAsync("/Photos");
+        listed = h.Server.CallsTo("/v3/dir/content").Length;
+        await h.Provider.ListDirectoryAsync("/Photos");
+        Assert.Equal(["root-uuid", "photos-uuid"], h.Server.CallsTo("/v3/dir/content")[listed..].Select(b => (string?)b["uuid"]));
+    }
+
     [Fact]
     public async Task DownloadFetchesAndDecryptsEveryChunk()
     {

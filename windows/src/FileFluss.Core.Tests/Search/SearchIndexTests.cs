@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using FileFluss.Core.Search;
+using Microsoft.Data.Sqlite;
 using static FileFluss.Core.Tests.Search.SearchTestData;
 
 namespace FileFluss.Core.Tests.Search;
@@ -112,6 +113,63 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Equal(["Deep", "inner.txt"], alpha.Select(r => r.Name));
         Assert.Equal(["/Alpha/Deep/deeper.txt"], Index.ListCloudChildren(_account, "/Alpha/Deep").Select(r => r.Path));
         Assert.Empty(Index.ListCloudChildren(Guid.NewGuid(), "/"));
+    }
+
+    /// <summary>
+    /// A folder's direct children are read through the parent-prefix index, not by scanning its
+    /// whole cached subtree under the write lock (an account root read every row).
+    /// </summary>
+    [Fact]
+    public void CloudChildrenAreReadByIndexNotBySubtreeScan()
+    {
+        Index.UpsertItems([CloudItem("/a", isDirectory: true), CloudItem("/a/b.txt")], _account);
+
+        using var connection = new SqliteConnection($"Data Source={_temp.Path};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"EXPLAIN QUERY PLAN SELECT path FROM {SearchIndex.CloudChildrenSource} WHERE {SearchIndex.CloudChildrenFilter}";
+        command.Parameters.AddWithValue("$account", SearchIndex.SourceIdFor(_account));
+        command.Parameters.AddWithValue("$low", "/");
+        command.Parameters.AddWithValue("$high", "0");
+        var plan = new List<string>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                plan.Add(reader.GetString(3));
+            }
+        }
+
+        Assert.Contains(plan, step => step.Contains("idx_cloud_files_parent", StringComparison.Ordinal));
+    }
+
+    /// <summary>The parent-prefix lookup gives exactly what the old substring test did, edge names included.</summary>
+    [Fact]
+    public void CloudChildrenByParentPrefixKeepTheirEdgeCases()
+    {
+        Index.UpsertItems(
+        [
+            CloudItem("/a", isDirectory: true),
+            CloudItem("/a/x y.txt"),
+            CloudItem("/a/Ünïcødé ✓.txt"),
+            CloudItem("/a/sub", isDirectory: true),
+            CloudItem("/a/sub/deep.txt"),
+            CloudItem("/a b", isDirectory: true),
+            CloudItem("/a b/c.txt"),
+            CloudItem("/a.txt"),
+            CloudItem("/ab", isDirectory: true),
+            CloudItem("/ab/c.txt"),
+        ], _account);
+
+        Assert.Equal(["/a", "/a b", "/a.txt", "/ab"], Index.ListCloudChildren(_account, "/").Select(r => r.Path).Order(StringComparer.Ordinal));
+        Assert.Equal(["/a/sub", "/a/x y.txt", "/a/Ünïcødé ✓.txt"], Index.ListCloudChildren(_account, "/a").Select(r => r.Path).Order(StringComparer.Ordinal));
+        Assert.Equal(["/a/sub/deep.txt"], Index.ListCloudChildren(_account, "/a/sub").Select(r => r.Path));
+
+        // A listing of /a retires only /a's own children that are gone, with their subtree.
+        Assert.Equal(2, Index.ApplyListing(_account, "/a", [CloudItem("/a/x y.txt"), CloudItem("/a/Ünïcødé ✓.txt")]));
+        Assert.Null(Index.CloudEntry(_account, "/a/sub/deep.txt"));
+        Assert.NotNull(Index.CloudEntry(_account, "/ab/c.txt"));
+        Assert.NotNull(Index.CloudEntry(_account, "/a b/c.txt"));
     }
 
     /// <summary>
@@ -252,6 +310,115 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Empty(Index.SearchIndexed("photo", ["vol:2"]));
     }
 
+    /// <summary>
+    /// The search hit limit counts hits inside the folder searched, not hits anywhere: with the
+    /// folder filtered afterwards, a folder's matches were crowded out by the source's others.
+    /// </summary>
+    [Fact]
+    public void SearchingInsideAFolderLimitsWithinIt()
+    {
+        var elsewhere = Enumerable.Range(0, 30).Select(i => CloudItem($"/Other/report {i}.txt")).ToList();
+        Index.UpsertItems([.. elsewhere, CloudItem("/Work", isDirectory: true), CloudItem("/Work/report.txt"), CloudItem("/Work/report", isDirectory: true), CloudItem("/Workshop/report.txt")], _account);
+
+        var hits = Index.Search("report", _account, limit: 5, under: "/Work");
+        Assert.Equal(["/Work/report", "/Work/report.txt"], hits.Select(h => h.Item.Path).Order(StringComparer.Ordinal));
+        Assert.Empty(Index.Search("Work", _account, under: "/Work"));
+        Assert.Equal(5, Index.Search("report", _account, limit: 5).Count);
+
+        Index.ReplaceFiles("vol:1", "drive-external", "Disk",
+        [
+            .. Enumerable.Range(0, 30).Select(i => new IndexedFile("vol:1", $"/x/photo {i}.jpg", "/x", $"photo {i}.jpg", false, 1, Stamp)),
+            new IndexedFile("vol:1", "/y", "/", "y", true, 0, Stamp),
+            new IndexedFile("vol:1", "/y/photo.jpg", "/y", "photo.jpg", false, 1, Stamp),
+        ]);
+        Assert.Equal("/y/photo.jpg", Assert.Single(Index.SearchIndexed("photo", ["vol:1"], limit: 5, under: "/y")).Path);
+    }
+
+    /// <summary>
+    /// The drives' name index is keyed by indexed_files' rowid, so re-indexing or removing one
+    /// drive touches only that drive's rows, and the others stay searchable.
+    /// </summary>
+    [Fact]
+    public void ReplacingOrDroppingOneDriveLeavesTheOthersSearchable()
+    {
+        Index.ReplaceFiles("vol:1", "drive-external", "One", [new IndexedFile("vol:1", "/a/invoice.pdf", "/a", "invoice.pdf", false, 1, Stamp)]);
+        Index.ReplaceFiles("vol:2", "drive-external", "Two", [new IndexedFile("vol:2", "/b/invoice.pdf", "/b", "invoice.pdf", false, 1, Stamp)]);
+
+        Index.ReplaceFiles("vol:1", "drive-external", "One", [new IndexedFile("vol:1", "/a/receipt.pdf", "/a", "receipt.pdf", false, 1, Stamp)]);
+
+        Assert.Equal("/b/invoice.pdf", Assert.Single(Index.SearchIndexed("invoice")).Path);
+        Assert.Equal("/a/receipt.pdf", Assert.Single(Index.SearchIndexed("receipt")).Path);
+
+        Index.DropSource("vol:2");
+        Assert.Empty(Index.SearchIndexed("invoice"));
+        Assert.Single(Index.SearchIndexed("receipt"));
+        Assert.Equal("ok", FtsIntegrity());
+    }
+
+    /// <summary>
+    /// An index written by an earlier version — a self-contained FTS table filtered on its
+    /// unindexed source_id — is migrated on open, its drives still found afterwards.
+    /// </summary>
+    [Fact]
+    public void AnOldDriveNameIndexIsMigratedOnOpen()
+    {
+        Index.ReplaceFiles("vol:1", "drive-external", "Disk", [new IndexedFile("vol:1", "/old/holiday.jpg", "/old", "holiday.jpg", false, 1, Stamp)]);
+        Index.Close();
+        using (var connection = new SqliteConnection($"Data Source={_temp.Path};Pooling=False"))
+        {
+            connection.Open();
+            foreach (var sql in new[]
+            {
+                "DROP TABLE indexed_files_fts",
+                "CREATE VIRTUAL TABLE indexed_files_fts USING fts5(source_id UNINDEXED, name, path UNINDEXED, tokenize='unicode61')",
+                "INSERT INTO indexed_files_fts (source_id, name, path) SELECT source_id, name, path FROM indexed_files",
+            })
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+        }
+
+        Assert.DoesNotContain("content=", FtsDefinition(), StringComparison.Ordinal);
+        using var next = _temp.Reopen();
+
+        Assert.Equal("/old/holiday.jpg", Assert.Single(next.SearchIndexed("holiday")).Path);
+        next.ReplaceFiles("vol:1", "drive-external", "Disk", [new IndexedFile("vol:1", "/new/beach.jpg", "/new", "beach.jpg", false, 1, Stamp)]);
+        Assert.Empty(next.SearchIndexed("holiday"));
+        Assert.Single(next.SearchIndexed("beach"));
+        next.Close();
+        Assert.Contains("content=", FtsDefinition(), StringComparison.Ordinal);
+        Assert.Equal("ok", FtsIntegrity());
+    }
+
+    private string FtsDefinition()
+    {
+        using var connection = new SqliteConnection($"Data Source={_temp.Path};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT sql FROM sqlite_master WHERE name = 'indexed_files_fts'";
+        return (string)command.ExecuteScalar()!;
+    }
+
+    /// <summary>FTS5's own check that the external-content index matches indexed_files.</summary>
+    private string FtsIntegrity()
+    {
+        using var connection = new SqliteConnection($"Data Source={_temp.Path};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO indexed_files_fts(indexed_files_fts, rank) VALUES('integrity-check', 1)";
+        try
+        {
+            command.ExecuteNonQuery();
+            return "ok";
+        }
+        catch (SqliteException e)
+        {
+            return e.Message;
+        }
+    }
+
     // MARK: - Maintenance
 
     [Fact]
@@ -312,6 +479,11 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Empty(Index.Search("f", null));
         Assert.Empty(Index.SearchIndexed("f"));
         Assert.Null(Index.CloudAccountSummary(_account));
+        Assert.Equal("ok", FtsIntegrity());
+
+        // The emptied index takes a new drive as before.
+        Index.ReplaceFiles("vol:1", "drive-external", "Disk", [new IndexedFile("vol:1", "/g.txt", "/", "g.txt", false, 1, Stamp)]);
+        Assert.Single(Index.SearchIndexed("g"));
     }
 
     [Fact]

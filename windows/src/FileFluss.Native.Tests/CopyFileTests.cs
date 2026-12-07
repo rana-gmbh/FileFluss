@@ -19,6 +19,16 @@ public sealed class CopyFileTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
+    /// <summary>Very large files bypass the system file cache, as Explorer copies them; everything else is copied as before.</summary>
+    [Theory]
+    [InlineData(-1L, 0u)]
+    [InlineData(0L, 0u)]
+    [InlineData(ShellFileOperations.UnbufferedCopyThreshold - 1, 0u)]
+    [InlineData(ShellFileOperations.UnbufferedCopyThreshold, ShellFileOperations.CopyFileNoBuffering)]
+    [InlineData(20L * 1024 * 1024 * 1024, ShellFileOperations.CopyFileNoBuffering)]
+    public void OnlyVeryLargeFilesAreCopiedUnbuffered(long length, uint flags)
+        => Assert.Equal(flags, ShellFileOperations.CopyFlags(length));
+
     [Fact]
     public async Task ReplacingAReadOnlyFileWorksAndKeepsTheSourcesAttributes()
     {
