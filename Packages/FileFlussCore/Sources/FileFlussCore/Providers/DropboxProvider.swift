@@ -18,11 +18,6 @@ public final class DropboxProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: DropboxCredentials) {
-        self.keychainKey = "dropbox.\(credentials.accountId)"
-        self.apiClient = DropboxAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication (OAuth2 PKCE Loopback)
 
     public func startOAuthFlow() async throws -> DropboxCredentials {

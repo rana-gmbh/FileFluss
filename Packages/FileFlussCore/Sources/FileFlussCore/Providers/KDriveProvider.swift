@@ -39,11 +39,6 @@ public final class KDriveProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: KDriveCredentials) {
-        self.keychainKey = "kdrive.\(credentials.driveId)"
-        self.apiClient = KDriveAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     /// Result of pre-auth discovery: the drives the user has access to plus

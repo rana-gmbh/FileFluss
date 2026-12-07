@@ -18,11 +18,6 @@ public final class OneDriveProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: OneDriveCredentials) {
-        self.keychainKey = "onedrive.\(credentials.userEmail)"
-        self.apiClient = OneDriveAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication (Loopback OAuth + PKCE)
 
     /// Runs Microsoft's loopback OAuth flow and persists the resulting

@@ -18,11 +18,6 @@ public final class MegaProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: MegaCredentials) {
-        self.keychainKey = "mega.\(credentials.email)"
-        self.apiClient = MegaAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     public func authenticate(email: String, password: String, mfaCode: String? = nil) async throws {
