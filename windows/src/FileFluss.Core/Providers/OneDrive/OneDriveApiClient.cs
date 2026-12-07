@@ -1023,7 +1023,7 @@ internal sealed class OneDriveApiClient
 
     private static string? NonEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
-    private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
+    private static string Truncate(string text, int length) => CloudHttp.Snippet(text, length);
 
     /// <summary>
     /// Progress across a retried upload: the retry re-sends bytes the first attempt already

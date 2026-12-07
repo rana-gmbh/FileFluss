@@ -83,7 +83,8 @@ public actor JottacloudAPIClient {
     typealias TokenPoster = @Sendable (_ endpoint: String, _ form: [String: String]) async throws -> TokenResponse
     private let tokenPoster: TokenPoster
 
-    private let session: URLSession = .shared
+    /// Drops the bearer token on a redirect to another host or to plain HTTP.
+    private let session: URLSession = .credentialSafe
 
     public init(
         credentials: JottacloudCredentials,

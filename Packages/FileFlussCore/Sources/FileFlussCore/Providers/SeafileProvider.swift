@@ -18,11 +18,6 @@ public final class SeafileProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: SeafileCredentials) {
-        self.keychainKey = "seafile.\(credentials.username)@\(credentials.serverURL)"
-        self.apiClient = SeafileAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     /// Exchange the user's email + password (+ optional 2FA OTP) for a

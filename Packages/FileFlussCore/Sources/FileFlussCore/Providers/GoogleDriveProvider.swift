@@ -18,11 +18,6 @@ public final class GoogleDriveProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: GoogleDriveCredentials) {
-        self.keychainKey = "googledrive.\(credentials.userEmail)"
-        self.apiClient = GoogleDriveAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication (OAuth2 Loopback)
 
     /// Starts the OAuth2 flow: opens the browser for Google sign-in and waits for the redirect.

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FileFluss.Core.Diagnostics;
@@ -16,7 +17,16 @@ internal sealed record KoofrCredentials(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("appPassword")] string AppPassword,
     [property: JsonPropertyName("primaryMountId")] string PrimaryMountId,
-    [property: JsonPropertyName("displayName")] string DisplayName);
+    [property: JsonPropertyName("displayName")] string DisplayName)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Email), Email),
+        (nameof(AppPassword), SecretRecordPrinter.Secret(AppPassword)),
+        (nameof(PrimaryMountId), PrimaryMountId),
+        (nameof(DisplayName), DisplayName));
+}
 
 /// <summary>
 /// Koofr's REST API (<c>app.koofr.net/api/v2</c>, content under <c>/content/api/v2</c>) with

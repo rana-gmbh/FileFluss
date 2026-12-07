@@ -25,11 +25,6 @@ public final class FilenProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: FilenCredentials) {
-        self.keychainKey = "filen.\(credentials.email)"
-        self.apiClient = FilenAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     /// Run the v2 PBKDF2-login dance and stash the resulting bearer token +

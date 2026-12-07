@@ -246,12 +246,14 @@ public func withCertificateCheck<T>(
 }
 
 /// URLSession delegate that asks a `SelfSignedTrust` about server
-/// certificates and leaves everything else alone.
-public final class SelfSignedTrustDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+/// certificates, and (from `CredentialRedirectDelegate`) keeps credential
+/// headers from following a redirect to another host or down to plain HTTP.
+public final class SelfSignedTrustDelegate: CredentialRedirectDelegate, @unchecked Sendable {
     public let trust: SelfSignedTrust
 
     public init(trust: SelfSignedTrust) {
         self.trust = trust
+        super.init()
     }
 
     public func urlSession(
@@ -276,9 +278,10 @@ public final class SelfSignedTrustDelegate: NSObject, URLSessionTaskDelegate, @u
 
 extension URLSession {
     /// A session for a self-hosted server: trusting `trust`'s certificate
-    /// when there is one, the system's alone otherwise.
+    /// when there is one, the system's alone otherwise. Either way, credential
+    /// headers don't follow a redirect to another host or down to plain HTTP.
     static func trusting(_ trust: SelfSignedTrust?, configuration: URLSessionConfiguration) -> URLSession {
-        guard let trust else { return URLSession(configuration: configuration) }
+        guard let trust else { return .credentialSafe(configuration: configuration) }
         return URLSession(configuration: configuration, delegate: SelfSignedTrustDelegate(trust: trust), delegateQueue: nil)
     }
 }
@@ -298,19 +301,31 @@ public enum CertificatePins {
         "\(credentialKey).certificate"
     }
 
-    /// The fingerprint pinned for `host`, or nil (none, or pinned for another host).
-    public static func stored(credentialKey: String, host: String) -> String? {
+    /// The host recorded with a pin that belongs to the account rather than
+    /// to one address: a device whose address changes with DHCP (a GoPro on
+    /// the home network) keeps its key, so its pin follows it.
+    static let anyHost = "*"
+
+    static func recordHost(_ host: String, pinFollowsAccount: Bool) -> String {
+        pinFollowsAccount ? anyHost : host
+    }
+
+    /// The fingerprint pinned for `host`, or nil (none, or pinned for another
+    /// host). With `pinFollowsAccount` the pin applies whatever the address.
+    public static func stored(credentialKey: String, host: String, pinFollowsAccount: Bool = false) -> String? {
         guard let record = KeychainService.load(key: key(for: credentialKey), as: Record.self),
-              record.host.caseInsensitiveCompare(host) == .orderedSame
+              record.host.caseInsensitiveCompare(recordHost(host, pinFollowsAccount: pinFollowsAccount)) == .orderedSame
         else { return nil }
         return record.fingerprint
     }
 
-    /// Remembers `fingerprint` for `host`; nil forgets it.
-    public static func save(credentialKey: String, host: String, fingerprint: String?) {
+    /// Remembers `fingerprint` for `host` (for the account, with
+    /// `pinFollowsAccount`); nil forgets it.
+    public static func save(credentialKey: String, host: String, fingerprint: String?, pinFollowsAccount: Bool = false) {
         do {
             if let fingerprint {
-                try KeychainService.save(key: key(for: credentialKey), value: Record(host: host, fingerprint: fingerprint))
+                let record = Record(host: recordHost(host, pinFollowsAccount: pinFollowsAccount), fingerprint: fingerprint)
+                try KeychainService.save(key: key(for: credentialKey), value: record)
             } else {
                 try KeychainService.delete(key: key(for: credentialKey))
             }
@@ -330,11 +345,14 @@ public enum CertificatePins {
     /// server showed) — the first one seen, remembered at once. Only while
     /// the account is still stored: a pin learned just after it was removed
     /// must not bring an item of it back.
-    public static func trust(credentialKey: String, host: String?, allowSelfSigned: Bool) -> SelfSignedTrust? {
+    public static func trust(
+        credentialKey: String, host: String?, allowSelfSigned: Bool, pinFollowsAccount: Bool = false
+    ) -> SelfSignedTrust? {
         guard allowSelfSigned, let host, !host.isEmpty else { return nil }
-        return SelfSignedTrust(host: host, pin: stored(credentialKey: credentialKey, host: host)) { fingerprint in
+        let pin = stored(credentialKey: credentialKey, host: host, pinFollowsAccount: pinFollowsAccount)
+        return SelfSignedTrust(host: host, pin: pin) { fingerprint in
             guard KeychainService.load(key: credentialKey) != nil else { return }
-            save(credentialKey: credentialKey, host: host, fingerprint: fingerprint)
+            save(credentialKey: credentialKey, host: host, fingerprint: fingerprint, pinFollowsAccount: pinFollowsAccount)
         }
     }
 
@@ -349,6 +367,7 @@ public enum CertificatePins {
         credentialKey: String,
         host: String?,
         allowSelfSigned: Bool,
+        pinFollowsAccount: Bool = false,
         confirmChange: @Sendable (CertificateChange) async -> Bool,
         isolation: isolated (any Actor)? = #isolation,
         attempt: (SelfSignedTrust?) async throws -> T
@@ -359,7 +378,9 @@ public enum CertificatePins {
             return result
         }
 
-        var trust = SelfSignedTrust(host: host, pin: stored(credentialKey: credentialKey, host: host))
+        var trust = SelfSignedTrust(
+            host: host, pin: stored(credentialKey: credentialKey, host: host, pinFollowsAccount: pinFollowsAccount)
+        )
         let result: T
         do {
             result = try await attempt(trust)
@@ -375,7 +396,7 @@ public enum CertificatePins {
         // Nil when the server's certificate validated normally: nothing to
         // pin, and a pin kept from before stays (trust started from it).
         if let pin = trust.pin {
-            save(credentialKey: credentialKey, host: host, fingerprint: pin)
+            save(credentialKey: credentialKey, host: host, fingerprint: pin, pinFollowsAccount: pinFollowsAccount)
         }
         return result
     }

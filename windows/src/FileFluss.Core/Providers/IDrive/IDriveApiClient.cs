@@ -24,6 +24,13 @@ internal sealed record IDriveCredentials
 
     /// <summary>The EVS server holding the account's Cloud Drive, from the token.</summary>
     public string DriveServer { get; init; } = string.Empty;
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccountToken), SecretRecordPrinter.Secret(AccountToken)),
+        (nameof(UserName), UserName),
+        (nameof(DriveServer), DriveServer));
 }
 
 /// <summary>

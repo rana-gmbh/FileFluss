@@ -15,11 +15,6 @@ public final class PCloudProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: PCloudCredentials) {
-        self.keychainKey = "pcloud.\(credentials.userId)"
-        self.apiClient = PCloudAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     /// Signs in through pCloud's own page in the browser (OAuth 2.0 code

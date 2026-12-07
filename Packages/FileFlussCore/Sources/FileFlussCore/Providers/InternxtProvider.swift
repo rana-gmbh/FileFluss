@@ -22,11 +22,6 @@ public final class InternxtProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: InternxtCredentials) {
-        self.keychainKey = "internxt.\(credentials.email)"
-        self.apiClient = InternxtAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     @discardableResult

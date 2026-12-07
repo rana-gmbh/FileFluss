@@ -50,7 +50,7 @@ public sealed class DpapiCredentialStore : ICredentialStore
             }
             catch
             {
-                TryDelete(temporary);
+                TryDelete(temporary, key + " (temporary file)");
                 throw;
             }
         }
@@ -104,7 +104,13 @@ public sealed class DpapiCredentialStore : ICredentialStore
         PrivateFolder.Apply(_directory);
     }
 
-    private static void TryDelete(string path)
+    /// <summary>
+    /// Best effort, but never silent: a file antivirus holds open or whose permissions changed
+    /// stays behind with a live sign-in in it, and the log is the only place that says so.
+    /// Logged as <see cref="Load"/> logs a failed read: the kind of failure and the key (an
+    /// account id, not a secret), never the contents or the file's path.
+    /// </summary>
+    private static void TryDelete(string path, string what)
     {
         try
         {
@@ -112,6 +118,10 @@ public sealed class DpapiCredentialStore : ICredentialStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            SupportLogger.Shared.Log(
+                $"Credential delete for {what} failed ({e.GetType().Name}, 0x{e.HResult:X8})",
+                CredentialStoreExtensions.LogCategory,
+                LogLevel.Error);
         }
     }
 
@@ -119,7 +129,7 @@ public sealed class DpapiCredentialStore : ICredentialStore
     {
         lock (_gate)
         {
-            TryDelete(PathFor(key));
+            TryDelete(PathFor(key), key);
         }
     }
 

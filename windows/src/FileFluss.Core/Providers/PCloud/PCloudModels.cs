@@ -1,9 +1,11 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
 
@@ -30,6 +32,14 @@ internal sealed record PCloudCredentials(
     /// <summary>The query parameter every API call carries the token in.</summary>
     [JsonIgnore]
     public (string Key, string Value) AuthParameter => (IsOAuth == true ? "access_token" : "auth", AccessToken);
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(Hostname), Hostname),
+        (nameof(UserId), UserId),
+        (nameof(IsOAuth), IsOAuth));
 }
 
 internal sealed record PCloudUserInfoResponse(

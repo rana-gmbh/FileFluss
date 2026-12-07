@@ -47,7 +47,16 @@ public sealed class DriveMappingException(DriveMappingError kind, string message
 }
 
 /// <summary>One drive letter that points at a FileFluss loopback mount.</summary>
-public sealed record LoopbackDrive(string DriveLetter, string RemoteName, int Port, string Secret);
+public sealed record LoopbackDrive(string DriveLetter, string RemoteName, int Port, string Secret)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(DriveLetter), DriveLetter),
+        (nameof(RemoteName), Secret.Length == 0 ? RemoteName : RemoteName.Replace(Secret, SecretRecordPrinter.Mask, StringComparison.Ordinal)),
+        (nameof(Port), Port),
+        (nameof(Secret), SecretRecordPrinter.Secret(Secret)));
+}
 
 /// <summary>
 /// Maps a loopback <see cref="FileFluss.Core.Mount.WebDavServer"/> as a drive letter through

@@ -2,6 +2,7 @@
 
 using System.Collections.Concurrent;
 using System.Net;
+using System.Text;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
@@ -23,7 +24,19 @@ internal sealed record GoogleDriveCredentials(
     string UserEmail,
     string DisplayName,
     string? ClientId = null,
-    string? ClientSecret = null);
+    string? ClientSecret = null)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(UserEmail), UserEmail),
+        (nameof(DisplayName), DisplayName),
+        (nameof(ClientId), ClientId),
+        (nameof(ClientSecret), SecretRecordPrinter.Secret(ClientSecret)));
+}
 
 /// <summary>
 /// "Google Drive" — full <c>drive</c> scope (Project A, see <see cref="GoogleOAuthClient"/>).

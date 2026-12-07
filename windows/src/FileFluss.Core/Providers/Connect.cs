@@ -1,5 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
+using FileFluss.Core.Diagnostics;
+
 namespace FileFluss.Core.Providers;
 
 /// <summary>What kind of input a connect-form field is.</summary>
@@ -231,7 +234,15 @@ public sealed record WebSignInRequest(string Title, Uri StartUrl, Func<Uri, bool
 }
 
 /// <summary>A cookie as the sign-in window's browser keeps it.</summary>
-public sealed record WebCookie(string Name, string Value, string Domain);
+public sealed record WebCookie(string Name, string Value, string Domain)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Name), Name),
+        (nameof(Value), SecretRecordPrinter.Secret(Value)),
+        (nameof(Domain), Domain));
+}
 
 /// <summary>A prompt that answers nothing — for reconnecting stored accounts, where nobody is there to ask.</summary>
 public sealed class SilentConnectPrompt : IConnectPrompt

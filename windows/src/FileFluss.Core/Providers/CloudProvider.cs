@@ -83,10 +83,14 @@ public abstract class CloudProvider : FileProvider, IDisposable
     /// </summary>
     protected string CertificatePinKey => $"{CredentialKey}.certificate";
 
-    /// <summary>The fingerprint pinned for <paramref name="host"/>, or null (none, or pinned for another host).</summary>
-    protected string? StoredCertificatePin(string host)
+    /// <summary>
+    /// The fingerprint pinned for <paramref name="host"/>, or null (none, or pinned for another
+    /// host). With <paramref name="pinFollowsAccount"/> the pin is the account's whatever host it
+    /// was seen on: a device whose address changes with DHCP (a GoPro camera) keeps its key.
+    /// </summary>
+    protected string? StoredCertificatePin(string host, bool pinFollowsAccount = false)
         => Credentials.Load<CertificatePinRecord>(CertificatePinKey) is { } record &&
-           string.Equals(record.Host, host, StringComparison.OrdinalIgnoreCase)
+           (pinFollowsAccount || string.Equals(record.Host, host, StringComparison.OrdinalIgnoreCase))
             ? record.Fingerprint
             : null;
 
@@ -107,10 +111,11 @@ public abstract class CloudProvider : FileProvider, IDisposable
     /// The trust a stored account's client uses: null without the option; otherwise the pinned
     /// certificate, and — for an account pinned nothing yet (set up before pinning existed, so
     /// it already trusted whatever its server showed) — the first one seen, remembered at once.
+    /// <para><paramref name="pinFollowsAccount"/>: see <see cref="StoredCertificatePin"/>.</para>
     /// </summary>
-    protected Net.SelfSignedTrust? SelfSignedTrustFor(string? host, bool allowSelfSigned)
+    protected Net.SelfSignedTrust? SelfSignedTrustFor(string? host, bool allowSelfSigned, bool pinFollowsAccount = false)
         => allowSelfSigned && !string.IsNullOrEmpty(host)
-            ? new Net.SelfSignedTrust(host, StoredCertificatePin(host), fingerprint => SaveCertificatePin(host, fingerprint))
+            ? new Net.SelfSignedTrust(host, StoredCertificatePin(host, pinFollowsAccount), fingerprint => SaveCertificatePin(host, fingerprint))
             : null;
 
     /// <summary>
@@ -119,14 +124,15 @@ public abstract class CloudProvider : FileProvider, IDisposable
     /// with both fingerprints and accepted only on an explicit yes (then the attempt runs once
     /// more, trusting exactly the certificate the user saw), the way a changed SSH host key is.
     /// The pin is stored only once the attempt succeeded, so a failed sign-in changes nothing;
-    /// turning the option off forgets it.
+    /// turning the option off forgets it. <paramref name="pinFollowsAccount"/>: see <see cref="StoredCertificatePin"/>.
     /// </summary>
     protected async Task<T> ConnectTrustingAsync<T>(
         string? host,
         bool allowSelfSigned,
         IConnectPrompt prompt,
         Func<Net.SelfSignedTrust?, Task<T>> attempt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool pinFollowsAccount = false)
     {
         if (!allowSelfSigned || string.IsNullOrEmpty(host))
         {
@@ -135,7 +141,7 @@ public abstract class CloudProvider : FileProvider, IDisposable
             return plain;
         }
 
-        var trust = new Net.SelfSignedTrust(host, StoredCertificatePin(host));
+        var trust = new Net.SelfSignedTrust(host, StoredCertificatePin(host, pinFollowsAccount));
         T result;
         try
         {

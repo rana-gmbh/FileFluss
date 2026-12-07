@@ -28,7 +28,9 @@ public final class SupportLogger: @unchecked Sendable {
     private let maxEntries = 5000
 
     public func log(_ message: String, category: String = "general", level: Level = .info) {
-        let entry = Entry(date: Date(), level: level, category: category, message: message)
+        // Redact before storing, outside the lock: the saved log goes to
+        // whoever the user sends it to, and an echoed token must not.
+        let entry = Entry(date: Date(), level: level, category: category, message: LogRedactor.redact(message))
         lock.lock()
         entries.append(entry)
         if entries.count > maxEntries {

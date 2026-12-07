@@ -1,8 +1,10 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
 
@@ -13,13 +15,31 @@ internal sealed record OneDriveCredentials(
     [property: JsonPropertyName("accessToken")] string AccessToken,
     [property: JsonPropertyName("refreshToken")] string RefreshToken,
     [property: JsonPropertyName("expiresAt")] DateTimeOffset ExpiresAt,
-    [property: JsonPropertyName("userEmail")] string UserEmail);
+    [property: JsonPropertyName("userEmail")] string UserEmail)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt),
+        (nameof(UserEmail), UserEmail));
+}
 
 internal sealed record OneDriveTokenResponse(
     [property: JsonPropertyName("access_token")] string? AccessToken,
     [property: JsonPropertyName("refresh_token")] string? RefreshToken,
     [property: JsonPropertyName("expires_in")] long ExpiresIn,
-    [property: JsonPropertyName("token_type")] string? TokenType);
+    [property: JsonPropertyName("token_type")] string? TokenType)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresIn), ExpiresIn),
+        (nameof(TokenType), TokenType));
+}
 
 internal sealed record GraphUser(
     [property: JsonPropertyName("displayName")] string? DisplayName,

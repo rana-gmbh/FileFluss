@@ -31,6 +31,14 @@ internal sealed record TeraBoxCredentials
     /// <summary>Whether these cookies hold a sign-in at all.</summary>
     [JsonIgnore]
     public bool IsSignedIn => Cookies.TryGetValue(TeraBoxApiClient.SessionCookie, out var value) && value.Length > 0;
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Origin), Origin),
+        (nameof(Cookies), SecretRecordPrinter.Secret(Cookies)),
+        (nameof(UserName), UserName),
+        (nameof(IsSignedIn), IsSignedIn));
 }
 
 /// <summary>
@@ -89,7 +97,16 @@ internal sealed partial class TeraBoxApiClient
     }
 
     /// <summary>The tokens every call needs, read from the website's page.</summary>
-    internal sealed record PageTokens(string JsToken, string BdsToken, string ApiOrigin, string DomainPrefix);
+    internal sealed record PageTokens(string JsToken, string BdsToken, string ApiOrigin, string DomainPrefix)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(JsToken), SecretRecordPrinter.Secret(JsToken)),
+            (nameof(BdsToken), SecretRecordPrinter.Secret(BdsToken)),
+            (nameof(ApiOrigin), ApiOrigin),
+            (nameof(DomainPrefix), DomainPrefix));
+    }
 
     /// <summary>Waits between retries; tests make it instant.</summary>
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;

@@ -1,8 +1,10 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 
 namespace FileFluss.Core.Providers.Mega;
@@ -11,7 +13,15 @@ namespace FileFluss.Core.Providers.Mega;
 /// What a MEGA sign-in leaves behind (the macOS <c>MegaCredentials</c>): the session id and
 /// the decrypted 128-bit master key as four big-endian words. The password is never stored.
 /// </summary>
-internal sealed record MegaCredentials(string SessionId, uint[] MasterKey, string Email);
+internal sealed record MegaCredentials(string SessionId, uint[] MasterKey, string Email)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(SessionId), SecretRecordPrinter.Secret(SessionId)),
+        (nameof(MasterKey), SecretRecordPrinter.Secret(MasterKey)),
+        (nameof(Email), Email));
+}
 
 /// <summary>One node of the account's tree. Types: 0 file, 1 folder, 2 Cloud Drive root, 3 Inbox, 4 Trash.</summary>
 /// <param name="Attributes">

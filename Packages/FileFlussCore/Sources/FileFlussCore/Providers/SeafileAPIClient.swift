@@ -158,7 +158,7 @@ public actor SeafileAPIClient {
         }
         let authSession: URLSession = trust.map {
             URLSession(configuration: .default, delegate: SelfSignedTrustDelegate(trust: $0), delegateQueue: nil)
-        } ?? URLSession.shared
+        } ?? URLSession.credentialSafe
 
         let (data, response) = try await authSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {

@@ -31,7 +31,19 @@ internal sealed record InternxtCredentials(
     string Bucket,
     string RootFolderUuid,
     string BridgeUser,
-    string UserId);
+    string UserId)
+{
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Email), Email),
+        (nameof(Token), SecretRecordPrinter.Secret(Token)),
+        (nameof(Mnemonic), SecretRecordPrinter.Secret(Mnemonic)),
+        (nameof(Bucket), Bucket),
+        (nameof(RootFolderUuid), RootFolderUuid),
+        (nameof(BridgeUser), BridgeUser),
+        (nameof(UserId), UserId));
+}
 
 /// <summary>
 /// Internxt's two services, transliterated (like the macOS client) from @internxt/cli and

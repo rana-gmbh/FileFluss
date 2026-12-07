@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using System.Text.Json.Serialization;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Net;
@@ -11,6 +12,13 @@ internal sealed record GoogleToken(string AccessToken, string RefreshToken, Date
 {
     /// <summary>Refresh a minute early so a token never runs out in the middle of a request.</summary>
     public bool IsExpiring(DateTimeOffset now) => now >= ExpiresAt.AddSeconds(-60);
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(AccessToken), SecretRecordPrinter.Secret(AccessToken)),
+        (nameof(RefreshToken), SecretRecordPrinter.Secret(RefreshToken)),
+        (nameof(ExpiresAt), ExpiresAt));
 }
 
 /// <summary>What a completed browser sign-in produced.</summary>
@@ -174,7 +182,7 @@ internal sealed class GoogleOAuthClient
 
         // An error body carries no token. Read whole: Google's reason comes after a long message.
         var body = await response.ReadBodySnippetAsync(cancellationToken, maxLength: 16_384).ConfigureAwait(false);
-        SupportLogger.Shared.Log($"Drive access check failed: HTTP {(int)response.StatusCode}: {(body.Length <= 500 ? body : body[..500])}", logCategory, LogLevel.Error);
+        SupportLogger.Shared.Log($"Drive access check failed: HTTP {(int)response.StatusCode}: {CloudHttp.Snippet(body, 500)}", logCategory, LogLevel.Error);
         if (body.Contains("accessNotConfigured", StringComparison.Ordinal) || body.Contains("SERVICE_DISABLED", StringComparison.Ordinal))
         {
             throw CloudProviderException.CommandFailed(Localization.L("The Google Drive API isn't enabled in your Google Cloud project. Enable it, wait a minute, then connect again."));

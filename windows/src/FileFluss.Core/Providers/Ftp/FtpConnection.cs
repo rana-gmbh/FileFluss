@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Diagnostics;
 
 namespace FileFluss.Core.Providers.Ftp;
 
@@ -30,6 +32,17 @@ internal sealed record FtpCredentials
     /// <summary>Accept a self-signed or otherwise untrusted certificate (FTPS only).</summary>
     [JsonPropertyName("allowInvalidCertificate")]
     public bool AllowInvalidCertificate { get; init; }
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(Host), Host),
+        (nameof(Port), Port),
+        (nameof(Username), Username),
+        (nameof(Password), SecretRecordPrinter.Secret(Password)),
+        (nameof(RemotePath), RemotePath),
+        (nameof(UseTls), UseTls),
+        (nameof(AllowInvalidCertificate), AllowInvalidCertificate));
 }
 
 internal enum FtpEntryKind

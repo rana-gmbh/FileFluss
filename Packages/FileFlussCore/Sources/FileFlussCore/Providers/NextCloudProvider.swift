@@ -18,11 +18,6 @@ public final class NextCloudProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: NextCloudCredentials) {
-        self.keychainKey = "nextcloud.\(credentials.username)"
-        self.apiClient = NextCloudAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     public func authenticate(serverURL: String, username: String, appPassword: String) async throws {

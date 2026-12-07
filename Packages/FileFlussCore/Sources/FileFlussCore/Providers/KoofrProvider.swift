@@ -18,11 +18,6 @@ public final class KoofrProvider: CloudProvider, @unchecked Sendable {
         restoreCredentials()
     }
 
-    public init(credentials: KoofrCredentials) {
-        self.keychainKey = "koofr.\(credentials.email)"
-        self.apiClient = KoofrAPIClient(credentials: credentials)
-    }
-
     // MARK: - Authentication
 
     public func authenticate(email: String, appPassword: String) async throws {

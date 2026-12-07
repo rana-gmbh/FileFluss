@@ -57,7 +57,18 @@ internal sealed class FilenApiClient
 
     public FilenCredentials Credentials { get; }
 
-    internal sealed record FileChunkInfo(string Key, string Region, string Bucket, int Chunks, long Size, string Mime);
+    internal sealed record FileChunkInfo(string Key, string Region, string Bucket, int Chunks, long Size, string Mime)
+    {
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(Key), SecretRecordPrinter.Secret(Key)),
+            (nameof(Region), Region),
+            (nameof(Bucket), Bucket),
+            (nameof(Chunks), Chunks),
+            (nameof(Size), Size),
+            (nameof(Mime), Mime));
+    }
 
     // MARK: - Authentication
 

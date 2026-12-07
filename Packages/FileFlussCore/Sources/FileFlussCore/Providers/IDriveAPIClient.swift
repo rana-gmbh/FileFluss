@@ -57,7 +57,8 @@ public actor IDriveAPIClient {
 
     public init(credentials: IDriveCredentials, session: URLSession? = nil) {
         self.credentials = credentials
-        self.session = session ?? URLSession(configuration: Self.sessionConfiguration())
+        // The bearer token is set by hand; it mustn't follow a redirect elsewhere.
+        self.session = session ?? .credentialSafe(configuration: Self.sessionConfiguration())
     }
 
     static func sessionConfiguration() -> URLSessionConfiguration {

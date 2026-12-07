@@ -47,6 +47,18 @@ public sealed record WebDavServerOptions
 
     /// <summary>How long a folder listing answers repeated questions; see <see cref="WebDavMetadataCache"/>.</summary>
     public TimeSpan MetadataLifetime { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+    private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+        builder,
+        (nameof(MountRoot), MountRoot),
+        (nameof(DisplayName), DisplayName),
+        (nameof(ReadCache), ReadCache),
+        (nameof(Sidecar), Sidecar),
+        (nameof(Secret), SecretRecordPrinter.Secret(Secret)),
+        (nameof(TempDirectory), TempDirectory),
+        (nameof(UploadReplacesInPlace), UploadReplacesInPlace),
+        (nameof(MetadataLifetime), MetadataLifetime));
 }
 
 /// <summary>
@@ -491,6 +503,13 @@ public sealed class WebDavServer : IAsyncDisposable
     private sealed record Target(string SecretSegment, string Relative, string ProviderPath)
     {
         public string Name => CloudPath.Name(ProviderPath);
+
+        /// <summary>Secrets masked: see <see cref="SecretRecordPrinter"/>.</summary>
+        private bool PrintMembers(StringBuilder builder) => SecretRecordPrinter.Print(
+            builder,
+            (nameof(SecretSegment), SecretRecordPrinter.Secret(SecretSegment)),
+            (nameof(Relative), Relative),
+            (nameof(ProviderPath), ProviderPath));
     }
 
     private async Task<DavResponse> DispatchAsync(DavRequest request, CancellationToken cancellationToken)

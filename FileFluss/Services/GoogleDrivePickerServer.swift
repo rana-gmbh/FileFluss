@@ -57,7 +57,7 @@ struct GoogleDrivePickerServer {
                 // Defence in depth: the binding above should make this
                 // unreachable from off-machine, so anything that isn't
                 // loopback is refused rather than served.
-                guard Self.isLoopback(connection.endpoint) else {
+                guard connection.endpoint.isLoopbackPeer else {
                     connection.cancel()
                     return
                 }
@@ -110,15 +110,6 @@ struct GoogleDrivePickerServer {
     }
 
     /// True only for 127.0.0.0/8 and ::1.
-    private static func isLoopback(_ endpoint: NWEndpoint) -> Bool {
-        guard case .hostPort(let host, _) = endpoint else { return false }
-        switch host {
-        case .ipv4(let addr): return addr.rawValue.first == 127
-        case .ipv6(let addr): return addr == .loopback
-        default: return false
-        }
-    }
-
     private static func respond(_ connection: NWConnection, status: String = "200 OK", html: String) {
         let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n\(html)"
         connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
