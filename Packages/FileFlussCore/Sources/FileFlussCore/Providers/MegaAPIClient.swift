@@ -882,7 +882,12 @@ public actor MegaAPIClient {
 
     // MARK: - Hashcash Proof-of-Work
 
-    private static func solveHashcash(challenge: String) async throws -> String {
+    /// Solves an `X-Hashcash: 1:<easiness>:<time>:<token>` challenge: finds a
+    /// 4-byte nonce such that SHA-256(nonce ‖ token × 262 144) starts with a
+    /// word at or below the threshold. One worker per core, each with its own
+    /// ~12 MB buffer. Cancelling the calling task stops every worker within
+    /// one hash and throws CancellationError, as on Windows.
+    static func solveHashcash(challenge: String, workerCount: Int? = nil) async throws -> String {
         let parts = challenge.split(separator: ":")
         guard parts.count == 4,
               parts[0] == "1",
@@ -901,10 +906,9 @@ public actor MegaAPIClient {
             throw CloudProviderError.invalidResponse
         }
 
-        // Compute threshold from easiness byte
         let threshold = hashcashThreshold(easiness)
 
-        // Build the ~12MB buffer template: 4-byte nonce + 262144 repetitions of 48-byte token
+        // The ~12 MB template: 4-byte nonce + 262144 repetitions of the 48-byte token.
         let kRepeat = 262_144
         let bufSize = 4 + kRepeat * 48
         var templateBuffer = Data(count: bufSize)
@@ -917,88 +921,58 @@ public actor MegaAPIClient {
                 }
             }
         }
+        let template = templateBuffer
 
-        // Solve on background threads
-        let solution = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
-            let workerCount = ProcessInfo.processInfo.activeProcessorCount
-            // Use pointers for shared mutable state across threads
-            nonisolated(unsafe) let stop = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
-            stop.initialize(to: false)
-            nonisolated(unsafe) let resolved = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
-            resolved.initialize(to: false)
-            let group = DispatchGroup()
-            let resultLock = NSLock()
-
-            for w in 0..<workerCount {
-                group.enter()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    defer { group.leave() }
-                    var buf = templateBuffer
-                    var n = UInt32(w)
-                    let stride = UInt32(workerCount)
-
-                    buf.withUnsafeMutableBytes { rawBuf in
-                        let ptr = rawBuf.baseAddress!
-                        var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-
-                        while !stop.pointee {
-                            // Write nonce in big-endian
-                            var nonceBE = n.bigEndian
-                            memcpy(ptr, &nonceBE, 4)
-
-                            // SHA-256 of entire buffer
-                            CC_SHA256(ptr, CC_LONG(bufSize), &digest)
-
-                            // First 4 bytes as big-endian uint32
-                            let hashWord = UInt32(digest[0]) << 24
-                                | UInt32(digest[1]) << 16
-                                | UInt32(digest[2]) << 8
-                                | UInt32(digest[3])
-
-                            if hashWord <= threshold {
-                                resultLock.lock()
-                                if !stop.pointee {
-                                    stop.pointee = true
-                                    // Encode nonce as base64url
-                                    var nonceBE = n.bigEndian
-                                    let nonceData = Data(bytes: &nonceBE, count: 4)
-                                    let encoded = nonceData.base64EncodedString()
-                                        .replacingOccurrences(of: "+", with: "-")
-                                        .replacingOccurrences(of: "/", with: "_")
-                                        .replacingOccurrences(of: "=", with: "")
-
-                                    let solution = "1:\(token):\(encoded)"
-                                    resolved.pointee = true
-                                    resultLock.unlock()
-                                    continuation.resume(returning: solution)
-                                } else {
-                                    resultLock.unlock()
+        let search = HashcashSearch()
+        let workers = max(1, workerCount ?? ProcessInfo.processInfo.activeProcessorCount)
+        let nonce: UInt32? = try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return await withCheckedContinuation { (continuation: CheckedContinuation<UInt32?, Never>) in
+                let group = DispatchGroup()
+                for w in 0..<workers {
+                    group.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        defer { group.leave() }
+                        var buf = template
+                        var n = UInt32(w)
+                        let stride = UInt32(workers)
+                        buf.withUnsafeMutableBytes { rawBuf in
+                            let ptr = rawBuf.baseAddress!
+                            var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+                            while !search.isStopped {
+                                var nonceBE = n.bigEndian
+                                memcpy(ptr, &nonceBE, 4)
+                                CC_SHA256(ptr, CC_LONG(bufSize), &digest)
+                                let hashWord = UInt32(digest[0]) << 24
+                                    | UInt32(digest[1]) << 16
+                                    | UInt32(digest[2]) << 8
+                                    | UInt32(digest[3])
+                                if hashWord <= threshold {
+                                    search.found(n)
+                                    return
                                 }
-                                return
+                                let (next, overflow) = n.addingReportingOverflow(stride)
+                                if overflow { return } // this worker's share of the nonce space is used up
+                                n = next
                             }
-
-                            let (next, overflow) = n.addingReportingOverflow(stride)
-                            if overflow { return }
-                            n = next
                         }
                     }
                 }
+                group.notify(queue: .global()) { continuation.resume(returning: search.solution) }
             }
-
-            group.notify(queue: .global()) {
-                resultLock.lock()
-                let wasResolved = resolved.pointee
-                resultLock.unlock()
-                stop.deallocate()
-                resolved.deallocate()
-                if !wasResolved {
-                    continuation.resume(throwing: CloudProviderError.serverError(402))
-                }
-            }
+        } onCancel: {
+            search.stop()
         }
+        try Task.checkCancellation()
+        guard let nonce else { throw CloudProviderError.serverError(402) }
 
+        var nonceBE = nonce.bigEndian
+        let encoded = Data(bytes: &nonceBE, count: 4).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
         megaLog.info("[Mega] Hashcash solved")
-        return solution
+        return "1:\(token):\(encoded)"
     }
 
     private static func hashcashThreshold(_ easiness: UInt8) -> UInt32 {
@@ -2058,5 +2032,26 @@ extension Data {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Shared state of the hashcash workers: whether to stop, and the first
+/// nonce found. Read and written under one lock.
+private final class HashcashSearch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopped = false
+    private var nonce: UInt32?
+
+    var isStopped: Bool { lock.withLock { stopped } }
+    var solution: UInt32? { lock.withLock { nonce } }
+
+    func stop() { lock.withLock { stopped = true } }
+
+    /// Keeps the first nonce found and stops the others.
+    func found(_ n: UInt32) {
+        lock.withLock {
+            if nonce == nil { nonce = n }
+            stopped = true
+        }
     }
 }
