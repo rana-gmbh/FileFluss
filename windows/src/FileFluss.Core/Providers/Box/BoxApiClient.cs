@@ -523,25 +523,72 @@ internal sealed class BoxApiClient
 
         // Box answers with a 302 to dl.boxcloud.com, which HttpClient follows — and drops the
         // Authorization header on the way, which is right: the signed URL carries its own.
-        using var response = await SendAuthorizedAsync(
-            token =>
-            {
-                var request = new HttpRequestMessage(HttpMethod.Get, $"{ApiUrl}/files/{fileId}/content");
-                request.Headers.Authorization = CloudHttp.Bearer(token);
-                return request;
-            },
-            transfer: true,
-            "GET /files/content",
-            cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        //
+        // A 202 means the file isn't ready yet (Box is still processing it). Its body is a
+        // placeholder, never the file: wait as long as Retry-After asks and try again. Nothing
+        // is written before a real answer arrives, so an existing file stays as it was.
+        for (var attempt = 1; attempt <= DownloadAttempts; attempt++)
         {
-            var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
-            SupportLogger.Shared.Log($"[Box] Download failed: HTTP {(int)response.StatusCode}", LogCategory, LogLevel.Error);
-            throw MapHttpError((int)response.StatusCode, body, remotePath);
+            using var response = await SendAuthorizedAsync(
+                token =>
+                {
+                    var request = new HttpRequestMessage(HttpMethod.Get, $"{ApiUrl}/files/{fileId}/content");
+                    request.Headers.Authorization = CloudHttp.Bearer(token);
+                    return request;
+                },
+                transfer: true,
+                "GET /files/content",
+                cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Accepted)
+            {
+                if (attempt == DownloadAttempts)
+                {
+                    break;
+                }
+
+                var wait = DownloadRetryDelay(RetryAfterHeader(response));
+                SupportLogger.Shared.Log($"[Box] Download not ready (HTTP 202), retrying (attempt {attempt})", LogCategory);
+                await Delay(wait, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
+                SupportLogger.Shared.Log($"[Box] Download failed: HTTP {(int)response.StatusCode}", LogCategory, LogLevel.Error);
+                throw MapHttpError((int)response.StatusCode, body, remotePath);
+            }
+
+            await HttpTransfer.SaveToFileAsync(response, localPath, onBytes, cancellationToken).ConfigureAwait(false);
+            return;
         }
 
-        await HttpTransfer.SaveToFileAsync(response, localPath, onBytes, cancellationToken).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"[Box] Download still not ready after {DownloadAttempts} attempts", LogCategory, LogLevel.Error);
+        throw CloudProviderException.ServerError(202);
     }
+
+    /// <summary>How often a download answered with 202 ("not ready yet") is tried.</summary>
+    internal const int DownloadAttempts = 10;
+
+    /// <summary>
+    /// Box's Retry-After in seconds, clamped to 0–10 s; 1 s when it is missing or unreadable
+    /// (as on macOS, an HTTP date isn't read).
+    /// </summary>
+    internal static TimeSpan DownloadRetryDelay(string? retryAfter)
+    {
+        if (retryAfter is null
+            || !double.TryParse(retryAfter.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            || !double.IsFinite(seconds))
+        {
+            return TimeSpan.FromSeconds(1);
+        }
+
+        return TimeSpan.FromSeconds(Math.Clamp(seconds, 0, 10));
+    }
+
+    /// <summary>The raw Retry-After value: the parsed header would drop a fractional one.</summary>
+    private static string? RetryAfterHeader(HttpResponseMessage response)
+        => response.Headers.NonValidated.TryGetValues("Retry-After", out var values) ? values.FirstOrDefault() : null;
 
     // MARK: - Thumbnails
 

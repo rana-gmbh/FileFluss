@@ -501,6 +501,35 @@ public static class DuplicateDetector
     public static IReadOnlyList<DuplicateGroup> Visible(IEnumerable<DuplicateGroup> groups, long minimumSize, bool includeLikely, DuplicateSortOrder order)
         => Sort(groups.Where(g => g.Size >= minimumSize && (includeLikely || g.Confidence == DuplicateConfidence.Identical)), order);
 
+    /// <summary>
+    /// <see cref="Visible"/>, kept until one of its inputs changes. The results window needs it
+    /// for the list and for the summary above it, and redraws whenever a delete starts or ends:
+    /// a filter and a culture-aware sort over every group each time. Not thread-safe (UI thread).
+    /// </summary>
+    public sealed class VisibleGroupsMemo
+    {
+        private (int Version, long MinimumSize, bool IncludeLikely, DuplicateSortOrder Order)? _key;
+        private IReadOnlyList<DuplicateGroup> _value = [];
+
+        /// <summary>How often the groups were actually worked out (for tests).</summary>
+        public int Computations { get; private set; }
+
+        /// <param name="version">Has to change whenever <paramref name="groups"/> does.</param>
+        public IReadOnlyList<DuplicateGroup> Groups(IReadOnlyList<DuplicateGroup> groups, int version, long minimumSize, bool includeLikely, DuplicateSortOrder order)
+        {
+            var key = (version, minimumSize, includeLikely, order);
+            if (_key == key)
+            {
+                return _value;
+            }
+
+            _value = Visible(groups, minimumSize, includeLikely, order);
+            _key = key;
+            Computations++;
+            return _value;
+        }
+    }
+
     // MARK: - Hash planning
 
     /// <summary>

@@ -305,7 +305,7 @@ public sealed class IndexingService
         var requested = 0;
         var rejected = 0;
         var processed = 0;
-        var lastReport = 0;
+        var reports = new ProgressThrottle(LocalReportInterval);
         string? failure = null;
 
         _index.DiscardStagedFiles(sourceId);
@@ -360,9 +360,8 @@ public sealed class IndexingService
                     batch.Clear();
                 }
 
-                if (processed - lastReport >= LocalReportInterval)
+                if (reports.ShouldReport(processed))
                 {
-                    lastReport = processed;
                     var snapshot = processed;
                     var path = file.ParentPath;
                     _ui.Post(() => job.Report(snapshot, path));
@@ -457,7 +456,7 @@ public sealed class IndexingService
         var pending = new Queue<string>();
         pending.Enqueue(rootPath);
         var processed = 0;
-        var lastReport = 0;
+        var reports = new ProgressThrottle(CloudReportInterval);
         var isRoot = true;
 
         while (pending.Count > 0 && !token.IsCancellationRequested)
@@ -513,9 +512,8 @@ public sealed class IndexingService
                 processed++;
             }
 
-            if (processed - lastReport >= CloudReportInterval)
+            if (reports.ShouldReport(processed))
             {
-                lastReport = processed;
                 var snapshot = processed;
                 var current = path;
                 _ui.Post(() => job.Report(snapshot, current));
@@ -572,5 +570,43 @@ public sealed class IndexingService
 
             Finish(job, job.FilesProcessed, cancelled: false, e.Message, null);
         }
+    }
+}
+
+/// <summary>
+/// When a walk posts its progress to the UI thread: once at least <c>files</c> more have gone
+/// by <em>and</em> <see cref="Interval"/> has passed since the last post. By count alone, 250
+/// files go by in well under a millisecond on an SSD, and a post for each flooded the UI
+/// thread with about a thousand updates a second that no one can read. The final count is
+/// posted by the walk's end, whatever this says.
+/// </summary>
+internal sealed class ProgressThrottle
+{
+    /// <summary>The least time between two progress posts.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(150);
+
+    private readonly int _files;
+    private readonly TimeProvider _time;
+    private int _lastCount;
+    private long _lastTimestamp;
+
+    public ProgressThrottle(int files, TimeProvider? time = null)
+    {
+        _files = files;
+        _time = time ?? TimeProvider.System;
+        _lastTimestamp = _time.GetTimestamp();
+    }
+
+    /// <summary>Whether to post now that <paramref name="processed"/> files have gone by; true starts the next wait.</summary>
+    public bool ShouldReport(int processed)
+    {
+        if (processed - _lastCount < _files || _time.GetElapsedTime(_lastTimestamp) < Interval)
+        {
+            return false;
+        }
+
+        _lastCount = processed;
+        _lastTimestamp = _time.GetTimestamp();
+        return true;
     }
 }

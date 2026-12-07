@@ -474,6 +474,71 @@ public sealed class BoxProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task ANotReadyAnswerIsWaitedOutAndNeverSavedAsTheFile()
+    {
+        var payload = Encoding.UTF8.GetBytes("the real file");
+        _tree["0"] = [new Node("11", "file", "a.txt", payload.Length)];
+        var calls = 0;
+        _http.On(HttpMethod.Get, "/2.0/files/11/content", (_, _) =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                var pending = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent("placeholder") };
+                pending.Headers.TryAddWithoutValidation("Retry-After", "2.5");
+                return pending;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) };
+        });
+        ServeTree();
+        using var provider = Provider();
+        var delays = RecordDelays(provider.ApiClient!);
+        var target = Path.Combine(_temp, "a.txt");
+        await File.WriteAllTextAsync(target, "old");
+
+        await provider.DownloadFileAsync("/a.txt", target);
+
+        Assert.Equal(payload, await File.ReadAllBytesAsync(target));
+        Assert.Equal(2, calls);
+        Assert.Equal([TimeSpan.FromSeconds(2.5)], delays);
+    }
+
+    [Fact]
+    public async Task ADownloadThatNeverGetsReadyFailsAndLeavesTheOldFile()
+    {
+        _tree["0"] = [new Node("11", "file", "a.txt", 3)];
+        _http.On(HttpMethod.Get, "/2.0/files/11/content", (_, _) =>
+            new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent("placeholder") });
+        ServeTree();
+        using var provider = Provider();
+        var delays = RecordDelays(provider.ApiClient!);
+        var target = Path.Combine(_temp, "a.txt");
+        await File.WriteAllTextAsync(target, "old");
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.DownloadFileAsync("/a.txt", target));
+
+        Assert.Equal(CloudErrorKind.ServerError, error.Kind);
+        Assert.Equal(202, error.StatusCode);
+        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Empty(Directory.GetFiles(_temp, "*.fileflusspart"));
+        Assert.Equal(BoxApiClient.DownloadAttempts, _http.Requests.Count(r => r.Uri.AbsolutePath.EndsWith("/files/11/content", StringComparison.Ordinal)));
+        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(1), BoxApiClient.DownloadAttempts - 1), delays);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("", 1)]
+    [InlineData("soon", 1)]
+    [InlineData("Wed, 21 Oct 2026 07:28:00 GMT", 1)]
+    [InlineData("3", 3)]
+    [InlineData(" 0.5 ", 0.5)]
+    [InlineData("-4", 0)]
+    [InlineData("120", 10)]
+    [InlineData("NaN", 1)]
+    public void TheDownloadRetryWaitFollowsRetryAfterWithinTenSeconds(string? header, double seconds)
+        => Assert.Equal(TimeSpan.FromSeconds(seconds), BoxApiClient.DownloadRetryDelay(header));
+
+    [Fact]
     public async Task SmallUploadIsMultipartWithAttributesFirst()
     {
         _tree["0"] = [Folder("100", "Docs")];

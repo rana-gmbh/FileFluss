@@ -73,6 +73,20 @@ public sealed class DuplicatesWindow : Window
     private DuplicateScanResult? _result;
     private IReadOnlyList<DuplicateGroup> _groups = [];
 
+    /// <summary>Changes whenever <see cref="Groups"/> does: the key of <see cref="_visibleMemo"/>.</summary>
+    private int _groupsVersion;
+    private readonly DuplicateDetector.VisibleGroupsMemo _visibleMemo = new();
+
+    private IReadOnlyList<DuplicateGroup> Groups
+    {
+        get => _groups;
+        set
+        {
+            _groups = value;
+            _groupsVersion++;
+        }
+    }
+
     private DuplicatesWindow(MainViewModel vm, Window? owner)
     {
         _vm = vm;
@@ -512,7 +526,7 @@ public sealed class DuplicatesWindow : Window
         _scan = scan;
         _progress = progress;
         _result = null;
-        _groups = [];
+        Groups = [];
         SetSourcesEnabled(false);
         _ticker.Start();
         Refresh();
@@ -520,7 +534,7 @@ public sealed class DuplicatesWindow : Window
         {
             var verify = _verify.IsChecked == true;
             _result = await Task.Run(() => DuplicateScanner.ScanAsync(sources, verify, progress, scan.Token), CancellationToken.None);
-            _groups = _result.Groups;
+            Groups = _result.Groups;
         }
         catch (Exception e)
         {
@@ -564,7 +578,7 @@ public sealed class DuplicatesWindow : Window
             return;
         }
 
-        if (_result.FailedSources.Count > 0 && _result.FailedSources.Count >= ChosenSources().Count && _groups.Count == 0)
+        if (_result.FailedSources.Count > 0 && _result.FailedSources.Count >= ChosenSources().Count && Groups.Count == 0)
         {
             ShowMessage(L("None of the chosen places could be read."));
             return;
@@ -616,11 +630,12 @@ public sealed class DuplicatesWindow : Window
         _ => p.Current.Length == 0 ? L("{0} files found", p.FilesSeen) : L("{0} files found · {1}", p.FilesSeen, p.Current),
     };
 
+    /// <summary>The groups the filters let through, in the chosen order: worked out once per change of the groups or the filters.</summary>
     private IReadOnlyList<DuplicateGroup> VisibleGroups()
     {
         var order = (_sortPicker.SelectedItem as Option<DuplicateSortOrder>)?.Value ?? DuplicateSortOrder.LargestFirst;
         var minimum = (_thresholdPicker.SelectedItem as Option<long>)?.Value ?? 0;
-        return DuplicateDetector.Visible(_groups, minimum, _showLikely.IsChecked == true, order);
+        return _visibleMemo.Groups(Groups, _groupsVersion, minimum, _showLikely.IsChecked == true, order);
     }
 
     /// <param name="keepScroll">
@@ -638,7 +653,7 @@ public sealed class DuplicatesWindow : Window
         var groups = VisibleGroups();
         if (groups.Count == 0)
         {
-            ShowMessage(_groups.Count == 0 ? L("No duplicates found.") : L("No duplicates match these filters."));
+            ShowMessage(Groups.Count == 0 ? L("No duplicates found.") : L("No duplicates match these filters."));
             return;
         }
 
@@ -833,7 +848,7 @@ public sealed class DuplicatesWindow : Window
                 AppServices.Current.Tags.RemoveSubtree(scope, entry.Path);
             }
 
-            _groups = DuplicateScanner.Without(_groups, entry);
+            Groups = DuplicateScanner.Without(Groups, entry);
         }
         catch (RecycleRefusedException e) when (e.Refusal.Kind == RecycleRefusalKind.Declined)
         {

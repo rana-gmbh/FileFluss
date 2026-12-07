@@ -248,6 +248,33 @@ public class DuplicateDetectionTests
         Assert.Equal(5_000_000, DuplicateDetector.Visible(all, 0, true, DuplicateSortOrder.MostWasted)[0].Size);
     }
 
+    [Fact]
+    public void VisibleGroupsAreWorkedOutOncePerChangeOfWhatTheyDependOn()
+    {
+        var memo = new DuplicateDetector.VisibleGroupsMemo();
+        var big = new DuplicateGroup(5_000, DuplicateConfidence.Identical, [Local("/a/big", 5_000), Local("/b/big", 5_000)]);
+        var small = new DuplicateGroup(10, DuplicateConfidence.Identical, [Local("/a/small", 10), Local("/b/small", 10)]);
+        var maybe = new DuplicateGroup(900, DuplicateConfidence.Likely, [Local("/a/maybe", 900), Local("/b/maybe", 900)]);
+        DuplicateGroup[] groups = [big, small, maybe];
+
+        var first = memo.Groups(groups, 1, 0, true, DuplicateSortOrder.LargestFirst);
+        var again = memo.Groups(groups, 1, 0, true, DuplicateSortOrder.LargestFirst);
+        Assert.Equal(1, memo.Computations);
+        Assert.Same(first, again);
+        Assert.Equal(["big", "maybe", "small"], first.Select(g => g.Name));
+
+        var filtered = memo.Groups(groups, 1, 100, false, DuplicateSortOrder.LargestFirst);
+        Assert.Equal(2, memo.Computations);
+        Assert.Equal(["big"], filtered.Select(g => g.Name));
+
+        Assert.Equal(["small", "maybe", "big"], memo.Groups(groups, 1, 0, true, DuplicateSortOrder.SmallestFirst).Select(g => g.Name));
+        Assert.Equal(3, memo.Computations);
+
+        var changed = memo.Groups([new DuplicateGroup(1, DuplicateConfidence.Identical, [Local("/a/new", 1), Local("/b/new", 1)])], 2, 0, true, DuplicateSortOrder.SmallestFirst);
+        Assert.Equal(4, memo.Computations);
+        Assert.Equal(["new"], changed.Select(g => g.Name));
+    }
+
     // MARK: - Scanning
 
     [Fact]

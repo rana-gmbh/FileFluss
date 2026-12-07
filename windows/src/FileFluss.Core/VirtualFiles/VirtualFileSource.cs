@@ -286,8 +286,7 @@ public sealed class VirtualFileSource : IDisposable
 
         if (ended is not null)
         {
-            ended.Finish();
-            SessionEnded?.Invoke(ended.Progress);
+            EndSession(ended);
         }
 
         if (reschedule)
@@ -322,9 +321,63 @@ public sealed class VirtualFileSource : IDisposable
         if (session is not null)
         {
             session.CancelDownloads();
-            session.Finish();
-            SessionEnded?.Invoke(session.Progress);
+            EndSession(session);
         }
+    }
+
+    /// <summary>Finishes <paramref name="session"/>; <see cref="SessionEnded"/> follows once its staged files are gone (in the background).</summary>
+    private void EndSession(Session session)
+    {
+        session.FinishAsync().ContinueWith(
+            _ => SessionEnded?.Invoke(session.Progress),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    // MARK: - Staging clean-up
+
+    private static readonly Lock CleanupGate = new();
+    private static readonly HashSet<Task> PendingCleanups = [];
+
+    private static Task TrackCleanup(Task cleanup)
+    {
+        lock (CleanupGate)
+        {
+            PendingCleanups.Add(cleanup);
+        }
+
+        cleanup.ContinueWith(
+            done =>
+            {
+                lock (CleanupGate)
+                {
+                    PendingCleanups.Remove(done);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return cleanup;
+    }
+
+    /// <summary>
+    /// For quitting: waits up to <paramref name="timeout"/> for staged files still being
+    /// deleted in the background, so they don't outlive FileFluss. True when none are left.
+    /// </summary>
+    public static bool WaitForPendingCleanup(TimeSpan timeout)
+    {
+        Task[] pending;
+        lock (CleanupGate)
+        {
+            pending = [.. PendingCleanups];
+        }
+
+        return pending.Length == 0 || Task.WhenAll(pending).ContinueWith(
+            _ => { },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default).Wait(timeout);
     }
 
     /// <summary>One burst of downloads: its progress, staging folder and per-entry downloads. Guarded by the source's lock.</summary>
@@ -451,29 +504,46 @@ public sealed class VirtualFileSource : IDisposable
 
         public void CancelDownloads() => _cancellation.Cancel();
 
-        /// <summary>Completes the progress and deletes the staged files (open handles keep their data readable).</summary>
-        public void Finish()
+        /// <summary>
+        /// Completes the progress, then deletes the staged files in the background: the caller
+        /// is often the UI thread (a drag ending, the clipboard moving on, Explorer's
+        /// EndOperation), and a folder of large files takes a while to go. The deletion first
+        /// waits for every download still writing into the folder — a disposed source has just
+        /// cancelled them — and open handles keep their data readable.
+        /// </summary>
+        public Task FinishAsync()
         {
             Progress.Complete();
             string? directory;
+            Task[] downloads;
             lock (_owner._gate)
             {
                 directory = _directory;
+                downloads = [.. _downloads.Values];
             }
 
             if (directory is null)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            try
+            return TrackCleanup(Task.Run(async () =>
             {
-                System.IO.Directory.Delete(directory, recursive: true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                SupportLogger.Shared.Log($"Couldn't remove staged files: {e.Message}", LogCategory, LogLevel.Notice);
-            }
+                // Failures were reported when they happened; here only their end counts.
+                await Task.WhenAll(downloads).ContinueWith(
+                    t => _ = t.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default).ConfigureAwait(false);
+                try
+                {
+                    System.IO.Directory.Delete(directory, recursive: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    SupportLogger.Shared.Log($"Couldn't remove staged files: {e.Message}", LogCategory, LogLevel.Notice);
+                }
+            }));
         }
     }
 }
