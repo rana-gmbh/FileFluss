@@ -386,4 +386,44 @@ struct CloudToCloudPipelineTests {
         #expect(progress.succeededNames == ["a.txt"])
         #expect(!leftovers)
     }
+
+    @Test("⌘X/⌘V of files between accounts goes through the same pipeline, staged where Settings says")
+    func pasteUsesPipeline() async throws {
+        let prefix = "c2c-paste-\(UUID().uuidString)"
+        let savedPrefix = CloudToCloudTransfer.stagingPrefix
+        CloudToCloudTransfer.stagingPrefix = prefix
+        defer { CloudToCloudTransfer.stagingPrefix = savedPrefix }
+
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.put("/a.txt", "aaa")
+        source.put("/b.txt", "bbbb")
+        let stagedInSettingsFolder = EventLog()
+        source.beforeDownload = { _ in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path)) ?? []
+            if names.contains(where: { $0.hasPrefix(prefix) }) { stagedInSettingsFolder.add("yes") }
+        }
+
+        try await withAccount(source) { sourceId in
+            try await withAccount(target) { targetId in
+                let state = AppState()
+                await state.runCloudToCloudPaste(
+                    sourceAccountId: sourceId, destAccountId: targetId, destPath: "/",
+                    sourceItems: [("/a.txt", "a.txt"), ("/b.txt", "b.txt")],
+                    isCut: true, destPanel: .right
+                )
+                let progress = try #require(state.rightTransfers.first)
+                await progress.task?.value
+                #expect(progress.succeededNames == ["a.txt", "b.txt"])
+                #expect(progress.isComplete && progress.completedCleanly)
+                #expect(progress.uploadBytes == 7)
+            }
+        }
+        #expect(target.text("/a.txt") == "aaa")
+        #expect(target.text("/b.txt") == "bbbb")
+        #expect(source.allPaths.isEmpty, "a cut removes the sources that arrived")
+        #expect(stagedInSettingsFolder.all.count == 2)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path)) ?? []
+        #expect(!names.contains { $0.hasPrefix(prefix) })
+    }
 }

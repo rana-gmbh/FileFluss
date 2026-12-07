@@ -730,8 +730,12 @@ public actor SearchIndex {
     }
 
     /// Full-text search of indexed files. If `sourceIds` is non-nil, only
-    /// those sources are queried; otherwise all sources are searched.
+    /// those sources are queried (none, for an empty list); otherwise all
+    /// sources are searched.
     public func searchIndexed(query: String, sourceIds: [String]? = nil, limit: Int = 500) -> [IndexedFile] {
+        // An empty list asks for no sources, not for every one: read as "no
+        // filter", it brought mounted drives back as offline duplicates.
+        if let sourceIds, sourceIds.isEmpty { return [] }
         guard let db = handle() else { return [] }
         let fts = Self.makeFTSQuery(from: query)
         guard !fts.isEmpty else { return [] }
@@ -742,7 +746,7 @@ public actor SearchIndex {
             JOIN indexed_files_fts fts ON i.path = fts.path AND i.source_id = fts.source_id
             WHERE fts.name MATCH ?
         """
-        if let ids = sourceIds, !ids.isEmpty {
+        if let ids = sourceIds {
             let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
             sql += " AND i.source_id IN (\(placeholders))"
         }
@@ -781,7 +785,9 @@ public actor SearchIndex {
     /// accounts. Used by SearchCoordinator when "show offline results" is on
     /// and a cloud account is not currently connected.
     public func searchCloudCached(query: String, accountIds: [UUID], limit: Int = 500) -> [IndexedCloudFile] {
-        guard let db, !accountIds.isEmpty else { return [] }
+        // `handle()` opens the index if nothing else has yet; reading `db`
+        // directly gave no offline results until something else had.
+        guard !accountIds.isEmpty, let db = handle() else { return [] }
         let fts = Self.makeFTSQuery(from: query)
         guard !fts.isEmpty else { return [] }
 

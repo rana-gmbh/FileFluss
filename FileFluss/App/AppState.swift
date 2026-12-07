@@ -1346,12 +1346,8 @@ final class AppState {
                     }
                 }
             }
-            // Cloud-to-cloud paste — uses raw provider methods so the
-            // single TransferProgress is the only place item counts /
-            // bytes are recorded. Going through the VM `downloadItems` +
-            // `uploadFiles` would double-write item results (the screen
-            // bug where the same filename appeared twice and progress
-            // showed 50% after completion).
+            // Cloud-to-cloud paste — one TransferProgress per source
+            // account, filled in by the cloud-to-cloud pipeline alone.
             if !cloudURLs.isEmpty {
                 var byAccount: [UUID: [(remotePath: String, name: String)]] = [:]
                 for url in cloudURLs {
@@ -1459,14 +1455,11 @@ final class AppState {
         }
     }
 
-    /// Performs a robust cloud→cloud transfer for one source account.
-    /// Routes through the VM methods (`downloadItems` + `uploadFiles`) with
-    /// a pre-flight conflict check so the "already exists" dialog appears
-    /// (matching the drag-and-drop UX). `downloadItems` skips recordSuccess
-    /// in cloud-to-cloud mode so each file is recorded exactly once
-    /// (during upload). On cut, source items are removed only after their
-    /// upload landed cleanly so a partial failure never silently destroys
-    /// data.
+    /// Performs a ⌘C/⌘V cloud→cloud transfer for one source account through
+    /// `CloudToCloudTransfer`, the same pipeline a drag between panels uses:
+    /// the "already exists" dialog comes first, and on cut, source items are
+    /// removed only after their upload landed cleanly so a partial failure
+    /// never silently destroys data.
     @MainActor
     /// Also called from `AppState+Transfer`, which is why this is not private.
     func runCloudToCloudPaste(
@@ -1477,8 +1470,8 @@ final class AppState {
         isCut: Bool,
         destPanel: PanelSide
     ) async {
-        guard let sourceProvider = await SyncEngine.shared.provider(for: sourceAccountId),
-              let destProvider = await SyncEngine.shared.provider(for: destAccountId) else {
+        guard await SyncEngine.shared.provider(for: sourceAccountId) != nil,
+              await SyncEngine.shared.provider(for: destAccountId) != nil else {
             return
         }
         let sourceVM = cloudFileManager(for: sourceAccountId, side: destPanel)
@@ -1505,242 +1498,23 @@ final class AppState {
         }
         guard let cloudItems = await resolvedCloudItems(clipboardItems, accountId: sourceAccountId, transfer: transfer) else { return }
 
-        // The raw transfer below handles single files. A folder needs its
-        // contents walked, which the panel-to-panel path already does.
-        if cloudItems.contains(where: \.isDirectory) {
-            transfer.task = Task {
-                await CloudFileListView.cloudToCloudTransfer(
-                    items: cloudItems, from: sourceVM, to: destVM,
-                    targetSubfolderPath: destPath, progress: transfer, deleteFromSource: isCut
-                )
-                await destVM.refresh()
-            }
-            return
-        }
-
-        // List the destination directory if it differs from the VM's
-        // current path — `preFlightConflictCheck` compares against
-        // `destVM.items` by default, which is only the active folder.
-        let targetExistingItems: [CloudFileItem]
-        if destPath == destVM.currentPath {
-            targetExistingItems = destVM.items
-        } else {
-            do {
-                targetExistingItems = try await destProvider.listDirectory(at: destPath)
-            } catch {
-                // Not knowing what's there isn't the same as nothing being
-                // there: going on would overwrite without asking.
-                transfer.failAll(cloudItems.map(\.name), error: L10n.format("Couldn't check the destination for items with the same name: %@", error.localizedDescription))
-                return
-            }
-        }
-
-        // Show the "already exists" dialog for any colliding names. This
-        // is the same primitive the drag-and-drop path uses, so the UX
-        // matches between drop-paste and ⌘C / ⌘V paste.
-        let resolutions = await destVM.preFlightConflictCheck(
-            sourceItems: cloudItems,
-            against: targetExistingItems
-        )
-        let resolutionByName = Dictionary(
-            resolutions.map { ($0.0.name, $0.1) },
-            uniquingKeysWith: { _, last in last }
-        )
-        let toTransfer = resolutions.filter { $0.1 != .skip }.map(\.0)
-        guard !toTransfer.isEmpty else {
-            // All items were skipped — mark the transfer complete so the
-            // entry doesn't sit at 0% forever.
-            for (item, _) in resolutions {
-                transfer.recordSkip(item.name)
-            }
-            transfer.isComplete = true
-            transfer.endTime = Date()
-            return
-        }
-        let expectedTotal = toTransfer.reduce(Int64(0)) { $0 + $1.size }
-
-        transfer.totalFiles = toTransfer.count
-        transfer.expectedBytesDownload = expectedTotal
-        transfer.expectedBytesUpload = expectedTotal
-
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("filefluss-paste-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        let existingNames = Set(targetExistingItems.map(\.name))
-
-        let task = Task.detached(priority: .userInitiated) {
-            await MainActor.run {
-                transfer.currentPhase = .downloading
-                transfer.downloadStartTime = Date()
-            }
-
-            var successfulSources: [(path: String, name: String)] = []
-            for item in toTransfer {
-                if Task.isCancelled { break }
-                await MainActor.run { transfer.beginFile(item.name, size: item.size) }
-
-                guard let tempURL = try? SafeLocalPath.destination(for: item.name, in: tempDir) else {
-                    await MainActor.run {
-                        transfer.recordFailure(item.name, error: L10n.text("Unsafe file name from the server — transfer refused."))
-                        transfer.completedItems += 1
-                    }
-                    continue
-                }
-                try? FileManager.default.removeItem(at: tempURL)
-
-                // --- Download phase
-                let bytesBeforeDownload = await MainActor.run { transfer.downloadBytes }
-                do {
-                    try await sourceProvider.downloadFile(
-                        remotePath: item.path,
-                        to: tempURL,
-                        onBytes: { bytes in
-                            Task { @MainActor in transfer.addDownloadBytes(bytes) }
-                        }
-                    )
-                    // Stamp the staged temp file with the source's
-                    // modification date. Some providers (e.g. NextCloud
-                    // via X-OC-Mtime) preserve the local file's mtime at
-                    // upload time — so propagating it here keeps the
-                    // source's "Date Modified" through the round-trip.
-                    try? FileManager.default.setAttributes(
-                        [.modificationDate: item.modificationDate],
-                        ofItemAtPath: tempURL.path
-                    )
-                    // The item's tags ride on the staged file, and are
-                    // read off it again once it has been uploaded.
-                    await TagTransfer.downloaded(
-                        fromAccount: sourceAccountId,
-                        providerType: sourceProvider.providerType,
-                        remotePath: item.path,
-                        to: tempURL
-                    )
-                } catch {
-                    await MainActor.run {
-                        transfer.recordFailure(item.name, error: L10n.format("Download failed: %@", error.localizedDescription))
-                        transfer.completedItems += 1
-                    }
-                    continue
-                }
-                await MainActor.run {
-                    let streamed = transfer.downloadBytes - bytesBeforeDownload
-                    if streamed < item.size {
-                        transfer.addDownloadBytes(item.size - streamed)
-                    }
-                    transfer.totalBytes += item.size
-                }
-
-                // --- Upload phase
-                await MainActor.run {
-                    transfer.currentPhase = .uploading
-                    if transfer.uploadStartTime == nil { transfer.uploadStartTime = Date() }
-                }
-                // For .keepBoth, mint a non-clashing destination name.
-                let destName: String
-                if resolutionByName[item.name] == .keepBoth {
-                    destName = await MainActor.run {
-                        CloudFileManagerViewModel.uniqueCloudName(
-                            for: item.name,
-                            existing: existingNames
-                        )
-                    }
-                } else {
-                    destName = item.name
-                }
-                let dstPath: String = {
-                    let root = destPath.hasSuffix("/") ? String(destPath.dropLast()) : destPath
-                    if root.isEmpty { return "/" + destName }
-                    return root + "/" + destName
-                }()
-                let bytesBeforeUpload = await MainActor.run { transfer.uploadBytes }
-                // .replace goes through `replacingItem`, so the existing item
-                // stays until this upload has finished.
-                let existingToReplace = resolutionByName[item.name] == .replace
-                    ? targetExistingItems.first(where: { $0.name == item.name })
-                    : nil
-                do {
-                    let upload: (String) async throws -> Void = { path in
-                        try await destProvider.uploadFile(
-                            from: tempURL,
-                            to: path,
-                            onBytes: { bytes in
-                                Task { @MainActor in transfer.addUploadBytes(bytes) }
-                            }
-                        )
-                        // Preserve the source's modification date on the
-                        // destination so Finder-style mtime semantics hold:
-                        // a copy/move shouldn't change "Date Modified" — only
-                        // a content edit should. Best-effort; unsupported
-                        // providers no-op via the protocol default.
-                        try? await destProvider.setModificationDate(
-                            at: path,
-                            to: item.modificationDate
-                        )
-                    }
-                    if let existingToReplace {
-                        try await destProvider.replacingItem(at: existingToReplace.path, using: upload)
-                    } else {
-                        try await upload(dstPath)
-                    }
-                    await TagTransfer.uploaded(
-                        from: tempURL,
-                        toAccount: destAccountId,
-                        providerType: destProvider.providerType,
-                        remotePath: dstPath
-                    )
-                    await MainActor.run {
-                        let streamed = transfer.uploadBytes - bytesBeforeUpload
-                        if streamed < item.size {
-                            transfer.addUploadBytes(item.size - streamed)
-                        }
-                        transfer.recordSuccess(item.name)
-                        transfer.transferredFileNames.append(item.name)
-                        transfer.completedItems += 1
-                    }
-                    successfulSources.append((item.path, item.name))
-                } catch {
-                    await MainActor.run {
-                        transfer.recordFailure(item.name, error: L10n.format("Upload failed: %@", error.localizedDescription))
-                        transfer.completedItems += 1
-                    }
-                }
-                try? FileManager.default.removeItem(at: tempURL)
-
-                await MainActor.run { transfer.currentPhase = .downloading }
-            }
-
-            try? FileManager.default.removeItem(at: tempDir)
-
-            // --- Delete originals (cut only, only the ones that uploaded)
-            if isCut && !successfulSources.isEmpty {
-                let items = successfulSources.map { src in
-                    CloudFileItem(
-                        id: src.path,
-                        name: src.name,
-                        path: src.path,
-                        isDirectory: false,
-                        size: 0,
-                        modificationDate: Date(),
-                        checksum: nil
-                    )
-                }
-                await sourceVM.deleteItems(items)
-            }
-
-            await MainActor.run {
-                transfer.downloadEndTime = transfer.downloadEndTime ?? Date()
-                transfer.uploadEndTime = Date()
-                transfer.isComplete = true
-                transfer.endTime = Date()
-            }
-
+        // Files and folders alike go the way a drag between panels does:
+        // one pipeline that settles conflicts first, stages in the folder
+        // chosen in Settings → Storage, overlaps downloads with uploads, and
+        // posts its byte counts to the transfer's inbox rather than hopping
+        // to the main actor for every network chunk. On a cut it deletes
+        // only the sources that arrived.
+        let subfolder: String? = destPath == destVM.currentPath ? nil : destPath
+        transfer.task = Task {
+            await CloudToCloudTransfer.run(
+                items: cloudItems, from: sourceVM, to: destVM,
+                targetSubfolderPath: subfolder, progress: transfer, deleteFromSource: isCut
+            )
             await self.refreshCloudPanels(forAccount: sourceAccountId)
             if destAccountId != sourceAccountId {
                 await self.refreshCloudPanels(forAccount: destAccountId)
             }
         }
-        transfer.task = task
     }
 
     // MARK: - Go to Folder
@@ -2212,8 +1986,9 @@ final class TransferProgress: Identifiable {
     /// done (e.g. provider unavailable). For per-item failures during the
     /// loop, use `itemResults` instead.
     var errorMessage: String?
-    /// Per-item outcomes (one entry per top-level item attempted).
-    var itemResults: [TransferItemResult] = []
+    /// Per-item outcomes (one entry per top-level item attempted). Only
+    /// the `record…` methods add to it, so the counts below stay in step.
+    private(set) var itemResults: [TransferItemResult] = []
     var transferredFileNames: [String] = []
     var totalBytes: Int64 = 0
     let startTime = Date()
@@ -2221,19 +1996,24 @@ final class TransferProgress: Identifiable {
 
     func recordSuccess(_ name: String) {
         itemResults.append(TransferItemResult(name: name, status: .succeeded, errorMessage: nil))
+        successCount += 1
     }
 
     func recordFailure(_ name: String, error: String) {
         itemResults.append(TransferItemResult(name: name, status: .failed, errorMessage: error))
+        failureCount += 1
     }
 
     func recordSkip(_ name: String) {
         itemResults.append(TransferItemResult(name: name, status: .skipped, errorMessage: nil))
+        skippedCount += 1
     }
 
-    var successCount: Int { itemResults.lazy.filter { $0.status == .succeeded }.count }
-    var failureCount: Int { itemResults.lazy.filter { $0.status == .failed }.count }
-    var skippedCount: Int { itemResults.lazy.filter { $0.status == .skipped }.count }
+    // Kept as running counts: the transfer views read them several times per
+    // redraw, and a sync can record tens of thousands of results.
+    private(set) var successCount = 0
+    private(set) var failureCount = 0
+    private(set) var skippedCount = 0
 
     /// True when the transfer ended with at least one item failing. Reflects
     /// both fatal `errorMessage` failures and per-item failures recorded via

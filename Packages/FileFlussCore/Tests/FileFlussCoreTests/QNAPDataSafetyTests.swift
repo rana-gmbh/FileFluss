@@ -187,4 +187,28 @@ struct QNAPDataSafetyTests {
         #expect(rename.query("source_name") == "x.txt")
         #expect(rename.query("dest_name") == "y.txt")
     }
+
+    // MARK: - Upload
+
+    @Test("An upload's body is built in the staging folder, not the system temp folder")
+    func uploadBodyInStaging() async throws {
+        let host = StubHTTP.uniqueHost("qnap-up")
+        let client = Self.client(host: host) { _ in
+            // While the body is on its way, it sits where Settings → Storage says.
+            let staged = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path))?
+                .contains { $0.hasPrefix("ul-") && $0.hasSuffix(".multipart") } ?? false
+            return staged ? Self.ok : .json("{}", status: 500)
+        }
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("qnap-\(UUID().uuidString)")
+        try Data("payload".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+
+        try await client.uploadFile(from: source, to: "/Public/my \"x\".txt", onBytes: nil)
+
+        let upload = try #require(StubHTTP.requests(host: host).first { $0.query("func") == "upload" })
+        let body = upload.bodyText
+        #expect(body.contains("Content-Disposition: form-data; name=\"fileName\"\r\n\r\nmy \"x\".txt\r\n"))
+        #expect(body.contains("Content-Disposition: form-data; name=\"file\"; filename=\"my %22x%22.txt\"\r\nContent-Type: application/octet-stream\r\n\r\npayload\r\n--"))
+        #expect(body.hasSuffix("--\r\n"))
+    }
 }

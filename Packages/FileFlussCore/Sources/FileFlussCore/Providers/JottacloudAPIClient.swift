@@ -350,8 +350,10 @@ public actor JottacloudAPIClient {
         var putReq = try await authedRequest(uploadURL, method: "POST")
         putReq.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         putReq.timeoutInterval = 3600
-        let body = try Data(contentsOf: localURL, options: .mappedIfSafe)
-        let (_, putResp) = try await session.uploadReportingProgress(for: putReq, body: body, onBytes: onBytes)
+        // Streamed from the file: a memory-mapped body crashes the app
+        // (SIGBUS) if the file is truncated mid-upload, and URLSession may
+        // copy a Data body whole.
+        let (_, putResp) = try await session.uploadReportingProgress(for: putReq, fromFile: localURL, onBytes: onBytes)
         guard let putHTTP = putResp as? HTTPURLResponse, (200...299).contains(putHTTP.statusCode) else {
             let status = (putResp as? HTTPURLResponse)?.statusCode ?? 0
             if let sizeErr = CloudProviderError.sizeLimitError(forStatus: status, localFile: localURL) { throw sizeErr }

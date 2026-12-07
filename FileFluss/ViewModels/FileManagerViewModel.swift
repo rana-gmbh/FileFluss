@@ -973,6 +973,7 @@ final class FileManagerViewModel {
             let destination = try await Self.unpack(
                 archive: item.url, named: item.name, format: format, into: directory,
                 isTaken: { FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path) },
+                listed: tree,
                 onBytes: { inbox?.addDownload($0) }
             )
             progress?.recordSuccess(destination.lastPathComponent)
@@ -1001,13 +1002,15 @@ final class FileManagerViewModel {
     /// behind, and the move is a same-volume rename that costs nothing.
     /// `isTaken` decides whether a name in `directory` is in use, which lets
     /// a caller that will upload the result check against a cloud folder
-    /// rather than the disk.
+    /// rather than the disk. `listed` is the archive's listing when the
+    /// caller already has one, so it isn't read a second time.
     nonisolated static func unpack(
         archive: URL,
         named archiveName: String,
         format: ArchiveFormat,
         into directory: URL,
         isTaken: @escaping @Sendable (String) -> Bool,
+        listed: ArchiveTree? = nil,
         onBytes: (@Sendable (Int64) -> Void)? = nil
     ) async throws -> URL {
         let fm = FileManager.default
@@ -1017,7 +1020,7 @@ final class FileManagerViewModel {
         do {
             try fm.createDirectory(at: work, withIntermediateDirectories: true)
             try await ArchiveService.extractAll(
-                from: archive, format: format, into: work, onBytes: onBytes
+                from: archive, format: format, into: work, listed: listed, onBytes: onBytes
             )
             let roots = try fm.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)
             let preferred = roots.count == 1
@@ -1068,7 +1071,7 @@ final class FileManagerViewModel {
             progress?.expectedBytesUpload = tree.totalSize
             let inbox = progress?.byteInbox
             try await ArchiveService.extractAll(
-                from: item.url, format: format, into: staging,
+                from: item.url, format: format, into: staging, listed: tree,
                 onBytes: { inbox?.addDownload($0) }
             )
             let contents = try FileManager.default.contentsOfDirectory(

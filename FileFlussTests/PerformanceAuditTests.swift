@@ -251,3 +251,216 @@ struct StorageScanSupersedeTests {
         #expect(scanner.report?.wasCancelled == false)
     }
 }
+
+// MARK: - Archive listing reused for extraction (H9)
+
+@Suite("Extraction reuses the caller's listing")
+struct ArchiveListingReuseTests {
+
+    /// A tar.gz holding `sample/a.txt` and `sample/sub/b.txt`.
+    private func makeTarball(in root: URL) throws -> URL {
+        let sample = root.appendingPathComponent("sample/sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sample, withIntermediateDirectories: true)
+        try Data("aaa".utf8).write(to: root.appendingPathComponent("sample/a.txt"))
+        try Data("bbbb".utf8).write(to: root.appendingPathComponent("sample/sub/b.txt"))
+        let tar = Process()
+        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        tar.arguments = ["czf", "sample.tar.gz", "sample"]
+        tar.currentDirectoryURL = root
+        try tar.run()
+        tar.waitUntilExit()
+        return root.appendingPathComponent("sample.tar.gz")
+    }
+
+    private func entry(_ path: String, encrypted: Bool = false) -> ArchiveEntry {
+        ArchiveEntry(path: path, isDirectory: false, isSymlink: false, size: 3,
+                     modificationDate: Date(timeIntervalSince1970: 1_700_000_000), isEncrypted: encrypted)
+    }
+
+    @Test("extractAll works from the listing it's handed, without reading one of its own")
+    func extractAllUsesListing() async throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = try makeTarball(in: root)
+        // Only one of the two files: had extractAll listed the archive again,
+        // both would come out.
+        let listed = ArchiveTree(rawEntries: [entry("sample/a.txt")])
+        let destination = root.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        try await ArchiveService.extractAll(from: archive, format: .tarGzip, into: destination, listed: listed)
+
+        #expect(read(destination.appendingPathComponent("sample/a.txt")) == "aaa")
+        #expect(!FileManager.default.fileExists(atPath: destination.appendingPathComponent("sample/sub/b.txt").path))
+    }
+
+    @Test("Without a listing, extractAll still reads its own and unpacks everything")
+    func extractAllListsWhenNeeded() async throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = try makeTarball(in: root)
+        let destination = root.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        try await ArchiveService.extractAll(from: archive, format: .tarGzip, into: destination)
+
+        #expect(read(destination.appendingPathComponent("sample/a.txt")) == "aaa")
+        #expect(read(destination.appendingPathComponent("sample/sub/b.txt")) == "bbbb")
+    }
+
+    @Test("unpack passes the listing on, encryption check included")
+    func unpackUsesListing() async throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = try makeTarball(in: root)
+        let target = root.appendingPathComponent("target", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+
+        let full = try await ArchiveService.list(archive, format: .tarGzip)
+        let landed = try await FileManagerViewModel.unpack(
+            archive: archive, named: "sample.tar.gz", format: .tarGzip, into: target,
+            isTaken: { _ in false }, listed: full
+        )
+        #expect(landed.lastPathComponent == "sample")
+        #expect(read(landed.appendingPathComponent("sub/b.txt")) == "bbbb")
+
+        // A listing that says "encrypted" is believed: nothing is unpacked.
+        let locked = ArchiveTree(rawEntries: [entry("sample/a.txt", encrypted: true)])
+        let other = root.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        await #expect(throws: ArchiveError.self) {
+            _ = try await FileManagerViewModel.unpack(
+                archive: archive, named: "sample.tar.gz", format: .tarGzip, into: other,
+                isTaken: { _ in false }, listed: locked
+            )
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: other.path).isEmpty)
+    }
+}
+
+// MARK: - Transfer result counts (M9)
+
+@Suite("Transfer result counts")
+@MainActor
+struct TransferResultCountTests {
+
+    @Test("Counts follow what is recorded, failAll included")
+    func runningCounts() {
+        let transfer = TransferProgress(operation: "Copying", totalItems: 10)
+        transfer.recordSuccess("a")
+        transfer.recordSuccess("b")
+        transfer.recordSkip("c")
+        transfer.recordFailure("d", error: "x")
+        transfer.failAll(["e", "f"], error: "y")
+        #expect(transfer.successCount == 2)
+        #expect(transfer.failureCount == 3)
+        #expect(transfer.skippedCount == 1)
+        #expect(transfer.itemResults.count == 6)
+        #expect(transfer.succeededNames == ["a", "b"])
+        #expect(transfer.hasErrors)
+        #expect(!transfer.completedCleanly)
+    }
+}
+
+// MARK: - Sync folder creation (M2)
+
+@Suite("Sync creates each destination folder once")
+@MainActor
+struct SyncFolderCreationTests {
+
+    private func plan(_ operations: [SyncOperation]) -> SyncPlan {
+        SyncPlan(mode: .mirror, direction: .leftToRight, operations: operations,
+                 filesToAdd: 0, filesToReplace: 0, filesToDelete: 0, foldersToAdd: 0, foldersToDelete: 0,
+                 downloadBytes: 0, uploadBytes: 0, totalBytes: 0, netDestinationDelta: 0,
+                 sourceEntryCount: 0, destinationEntryCount: 0)
+    }
+
+    private func mkdirs(_ log: EventLog) -> [String] {
+        log.all.filter { $0.hasPrefix("mkdir:") }
+    }
+
+    @Test("A folder the plan creates isn't created again before each of its files")
+    func plannedFolder() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["a", "b", "c"] { try write(name, to: folder.appendingPathComponent("sub/\(name).txt")) }
+        let provider = FakeProvider()
+        provider.addFolder("/backup")
+        let log = EventLog()
+        provider.log = log
+
+        try await withAccount(provider) { accountId in
+            let progress = TransferProgress(operation: "Syncing", totalItems: 4)
+            await SyncExecutor.execute(
+                plan: plan([.add(relativePath: "sub", isDirectory: true, bytes: 0),
+                            .add(relativePath: "sub/a.txt", isDirectory: false, bytes: 1),
+                            .add(relativePath: "sub/b.txt", isDirectory: false, bytes: 1),
+                            .add(relativePath: "sub/c.txt", isDirectory: false, bytes: 1)]),
+                source: .local(folder),
+                destination: .cloud(accountId: accountId, rootPath: "/backup"),
+                progress: progress
+            )
+            #expect(progress.failureCount == 0)
+        }
+        #expect(mkdirs(log) == ["mkdir:/backup/sub"])
+        #expect(provider.text("/backup/sub/c.txt") == "c")
+    }
+
+    @Test("Without a folder op, a file's parent is created once for all its siblings")
+    func implicitFolder() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["a", "b", "c"] { try write(name, to: folder.appendingPathComponent("sub/\(name).txt")) }
+        let provider = FakeProvider()
+        provider.addFolder("/backup")
+        let log = EventLog()
+        provider.log = log
+
+        try await withAccount(provider) { accountId in
+            let progress = TransferProgress(operation: "Syncing", totalItems: 3)
+            await SyncExecutor.execute(
+                plan: plan(["a", "b", "c"].map { .add(relativePath: "sub/\($0).txt", isDirectory: false, bytes: 1) }),
+                source: .local(folder),
+                destination: .cloud(accountId: accountId, rootPath: "/backup"),
+                progress: progress
+            )
+            #expect(progress.failureCount == 0)
+        }
+        #expect(mkdirs(log) == ["mkdir:/backup/sub"])
+        #expect(provider.allPaths == ["/backup", "/backup/sub", "/backup/sub/a.txt", "/backup/sub/b.txt", "/backup/sub/c.txt"])
+    }
+
+    @Test("A deleted folder is forgotten, with everything under it")
+    func forgottenAfterDelete() {
+        let folders = SyncKnownFolders()
+        folders.insert("/backup/sub")
+        folders.insert("/backup/sub/deeper")
+        folders.insert("/backup/subway")
+        folders.forget("/backup/sub")
+        #expect(!folders.contains("/backup/sub"))
+        #expect(!folders.contains("/backup/sub/deeper"))
+        #expect(folders.contains("/backup/subway"))
+    }
+
+    @Test("Local destinations get their nested folders too")
+    func localDestination() async throws {
+        let source = try temporaryFolder()
+        let destination = try temporaryFolder()
+        defer {
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: destination)
+        }
+        for name in ["a", "b"] { try write(name, to: source.appendingPathComponent("x/y/\(name).txt")) }
+
+        let progress = TransferProgress(operation: "Syncing", totalItems: 2)
+        await SyncExecutor.execute(
+            plan: plan(["a", "b"].map { .add(relativePath: "x/y/\($0).txt", isDirectory: false, bytes: 1) }),
+            source: .local(source),
+            destination: .local(destination),
+            progress: progress
+        )
+        #expect(progress.failureCount == 0)
+        #expect(read(destination.appendingPathComponent("x/y/a.txt")) == "a")
+        #expect(read(destination.appendingPathComponent("x/y/b.txt")) == "b")
+    }
+}

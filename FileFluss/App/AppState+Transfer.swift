@@ -154,9 +154,8 @@ extension AppState {
             }
         }
 
-        // Cloud-to-cloud uses raw provider calls so one TransferProgress is
-        // the only place items and bytes are recorded; going through the
-        // view model's download + upload double-counts them.
+        // Cloud-to-cloud goes through the same pipeline as a drag between
+        // panels, one TransferProgress per source account.
         guard !cloudURLs.isEmpty else { return }
         for (sourceAccountId, sourceItems) in Self.groupCloudURLsByAccount(cloudURLs) {
             await runCloudToCloudPaste(

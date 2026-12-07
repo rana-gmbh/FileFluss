@@ -117,17 +117,28 @@ enum ArchiveService {
     }
 
     /// Unpacks the whole archive into `destination`, which must already exist.
+    ///
+    /// `listed` is the archive's listing when the caller already has one.
+    /// For a tar, 7z or rar listing is a full pass through the file (for a
+    /// compressed tar, a full decompression), so listing it again here would
+    /// cost as much as the extraction itself.
     static func extractAll(
         from url: URL,
         format: ArchiveFormat,
         into destination: URL,
+        listed: ArchiveTree? = nil,
         onBytes: (@Sendable (Int64) -> Void)? = nil
     ) async throws {
         // Listed first, whichever tool unpacks it: an encrypted archive has
         // to be reported as one. ditto's own failure on a locked zip says
         // nothing about a password, and that is the one failure a user can
         // actually do something about.
-        let tree = try await list(url, format: format)
+        let tree: ArchiveTree
+        if let listed {
+            tree = listed
+        } else {
+            tree = try await list(url, format: format)
+        }
         guard !tree.containsEncryptedEntries else { throw ArchiveError.encrypted }
 
         // A zip then goes through ditto, because a zip made on a Mac carries

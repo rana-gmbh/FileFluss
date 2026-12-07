@@ -47,13 +47,17 @@ enum SyncExecutor {
             return
         }
 
+        // Destination folders this run has created or seen to exist, so a
+        // file's parent folder is created once per run, not once per file.
+        let folders = SyncKnownFolders()
+
         for op in plan.operations {
             if progress.isCancelled || Task.isCancelled { break }
             let opName = displayName(for: op)
             progress.beginFile(opName)
             do {
                 try await perform(op, modificationDates: plan.sourceModificationDates,
-                                  source: source, destination: destination,
+                                  source: source, destination: destination, folders: folders,
                                   onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
                 progress.completedItems += 1
                 if case .add(_, let isDir, _, _) = op, !isDir {
@@ -94,30 +98,32 @@ enum SyncExecutor {
                                 modificationDates: [String: Date],
                                 source: SyncEndpoint,
                                 destination: SyncEndpoint,
+                                folders: SyncKnownFolders,
                                 onDownloadBytes: @escaping @Sendable (Int64) -> Void,
                                 onUploadBytes: @escaping @Sendable (Int64) -> Void) async throws {
         switch op {
         case .add(let rel, let isDir, _, let destRel):
             if isDir {
-                try await createDirectory(at: destRel ?? rel, on: destination)
+                try await createDirectory(at: destRel ?? rel, on: destination, folders: folders)
             } else {
                 try await copyFile(sourceRelative: rel, destRelative: destRel ?? rel,
                                    modificationDate: modificationDates[rel],
-                                   source: source, destination: destination,
+                                   source: source, destination: destination, folders: folders,
                                    onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
             }
         case .replace(let rel, _, let destRel):
             try await replaceFile(sourceRelative: rel, at: destRel ?? rel, modificationDate: modificationDates[rel],
-                                  source: source, destination: destination,
+                                  source: source, destination: destination, folders: folders,
                                   onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
         case .addRenamed(let srcRel, let destRel, _):
             try await copyFile(sourceRelative: srcRel, destRelative: destRel,
                                modificationDate: modificationDates[srcRel],
-                               source: source, destination: destination,
+                               source: source, destination: destination, folders: folders,
                                onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
         case .delete(let rel, let isDir, _):
             if isDir {
                 try await deleteDirectory(at: rel, on: destination)
+                folders.forget(destinationKey(for: rel, on: destination))
             } else {
                 try await deleteFile(at: rel, on: destination)
             }
@@ -139,6 +145,7 @@ enum SyncExecutor {
                                     modificationDate: Date?,
                                     source: SyncEndpoint,
                                     destination: SyncEndpoint,
+                                    folders: SyncKnownFolders,
                                     onDownloadBytes: @escaping @Sendable (Int64) -> Void,
                                     onUploadBytes: @escaping @Sendable (Int64) -> Void) async throws {
         /// `rel`, in the same folder but under another name.
@@ -154,7 +161,7 @@ enum SyncExecutor {
             do {
                 try await copyFile(sourceRelative: sourceRelative, destRelative: temporaryRel,
                                    modificationDate: modificationDate,
-                                   source: source, destination: destination,
+                                   source: source, destination: destination, folders: folders,
                                    onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
                 let temporary = try SafeLocalPath.destination(forRelativePath: temporaryRel, in: root)
                 try await FileSystemService.shared.installReplacement(temporary, at: target)
@@ -170,7 +177,7 @@ enum SyncExecutor {
                 try await copyFile(sourceRelative: sourceRelative,
                                    destRelative: sibling(named: (temporaryPath as NSString).lastPathComponent),
                                    modificationDate: modificationDate,
-                                   source: source, destination: destination,
+                                   source: source, destination: destination, folders: folders,
                                    onDownloadBytes: onDownloadBytes, onUploadBytes: onUploadBytes)
             }
         case .offlineIndexed:
@@ -178,16 +185,19 @@ enum SyncExecutor {
         }
     }
 
-    private static func createDirectory(at rel: String, on endpoint: SyncEndpoint) async throws {
+    private static func createDirectory(at rel: String, on endpoint: SyncEndpoint, folders: SyncKnownFolders) async throws {
         switch endpoint {
         case .local(let root):
             let url = try SafeLocalPath.destination(forRelativePath: rel, in: root)
             try await FileSystemService.shared.createDirectory(at: url)
+            folders.insert(url.path)
         case .cloud(let accountId, let rootPath):
             guard let provider = await SyncEngine.shared.provider(for: accountId) else {
                 throw SyncPlannerError.providerUnavailable
             }
-            try await provider.createDirectory(at: cloudJoin(rootPath, rel))
+            let path = cloudJoin(rootPath, rel)
+            try await provider.createDirectory(at: path)
+            folders.insert(path)
         case .offlineIndexed:
             throw SyncPlannerError.offlineEndpointNotWritable
         }
@@ -228,13 +238,14 @@ enum SyncExecutor {
                                  modificationDate: Date?,
                                  source: SyncEndpoint,
                                  destination: SyncEndpoint,
+                                 folders: SyncKnownFolders,
                                  onDownloadBytes: @escaping @Sendable (Int64) -> Void,
                                  onUploadBytes: @escaping @Sendable (Int64) -> Void) async throws {
         switch (source, destination) {
         case let (.local(srcRoot), .local(dstRoot)):
             let src = try SafeLocalPath.destination(forRelativePath: sourceRelative, in: srcRoot)
             let dst = try SafeLocalPath.destination(forRelativePath: destRelative, in: dstRoot)
-            try await ensureParentDirectory(for: dst)
+            try await ensureParentDirectory(for: dst, folders: folders)
             try await FileSystemService.shared.copyItem(from: src, to: dst)
             // Local-to-local has no byte stream; emit full size once as progress.
             let size = (try? FileManager.default.attributesOfItem(atPath: dst.path)[.size] as? Int64) ?? 0
@@ -246,9 +257,12 @@ enum SyncExecutor {
             }
             let src = try SafeLocalPath.destination(forRelativePath: sourceRelative, in: srcRoot)
             let destPath = cloudJoin(rootPath, destRelative)
-            try await ensureCloudParentDirectory(for: destPath, on: provider)
+            let ensuredParent = await ensureCloudParentDirectory(for: destPath, on: provider, folders: folders)
             try await CloudProviderError.enforceUploadSizeLimit(src, provider: provider)
             try await provider.uploadFile(from: src, to: destPath, onBytes: onUploadBytes)
+            // The upload landed, so its folder exists even if creating it
+            // answered with an error (many providers refuse an existing one).
+            if let ensuredParent { folders.insert(ensuredParent) }
             if let modificationDate {
                 try? await provider.setModificationDate(at: destPath, to: modificationDate)
             }
@@ -260,7 +274,7 @@ enum SyncExecutor {
                 throw SyncPlannerError.providerUnavailable
             }
             let dst = try SafeLocalPath.destination(forRelativePath: destRelative, in: dstRoot)
-            try await ensureParentDirectory(for: dst)
+            try await ensureParentDirectory(for: dst, folders: folders)
             try await provider.downloadFile(remotePath: cloudJoin(rootPath, sourceRelative), to: dst, onBytes: onDownloadBytes)
             if let modificationDate {
                 try? FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: dst.path)
@@ -283,9 +297,10 @@ enum SyncExecutor {
                 try? FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: tempURL.path)
             }
             let dstPath = cloudJoin(dstRoot, destRelative)
-            try await ensureCloudParentDirectory(for: dstPath, on: dstProvider)
+            let ensuredParent = await ensureCloudParentDirectory(for: dstPath, on: dstProvider, folders: folders)
             try await CloudProviderError.enforceUploadSizeLimit(tempURL, provider: dstProvider)
             try await dstProvider.uploadFile(from: tempURL, to: dstPath, onBytes: onUploadBytes)
+            if let ensuredParent { folders.insert(ensuredParent) }
             if let modificationDate {
                 try? await dstProvider.setModificationDate(at: dstPath, to: modificationDate)
             }
@@ -296,19 +311,44 @@ enum SyncExecutor {
         }
     }
 
-    private static func ensureParentDirectory(for url: URL) async throws {
+    private static func ensureParentDirectory(for url: URL, folders: SyncKnownFolders) async throws {
         let parent = url.deletingLastPathComponent()
+        if folders.contains(parent.path) { return }
         let exists = await FileSystemService.shared.itemExists(at: parent)
         if !exists {
             try await FileSystemService.shared.createDirectory(at: parent)
         }
+        folders.insert(parent.path)
     }
 
-    private static func ensureCloudParentDirectory(for path: String, on provider: any CloudProvider) async throws {
+    /// Creates `path`'s parent folder unless this run already knows it
+    /// exists. Returns the parent when creating it failed (often because it
+    /// exists already), so the caller can record it once a file has landed
+    /// in it; nil when there's nothing left to record.
+    private static func ensureCloudParentDirectory(for path: String, on provider: any CloudProvider,
+                                                   folders: SyncKnownFolders) async -> String? {
         let parent = (path as NSString).deletingLastPathComponent
-        if parent.isEmpty || parent == "/" { return }
+        if parent.isEmpty || parent == "/" || folders.contains(parent) { return nil }
         // Best-effort: provider's createDirectory already handles existing-dir in most implementations.
-        try? await provider.createDirectory(at: parent)
+        do {
+            try await provider.createDirectory(at: parent)
+            folders.insert(parent)
+            return nil
+        } catch {
+            return parent
+        }
+    }
+
+    /// The key `SyncKnownFolders` holds for `rel` on the destination.
+    private static func destinationKey(for rel: String, on endpoint: SyncEndpoint) -> String {
+        switch endpoint {
+        case .local(let root):
+            return (try? SafeLocalPath.destination(forRelativePath: rel, in: root).path) ?? rel
+        case .cloud(_, let rootPath):
+            return cloudJoin(rootPath, rel)
+        case .offlineIndexed:
+            return rel
+        }
     }
 
     private static func cloudJoin(_ root: String, _ rel: String) -> String {
@@ -320,3 +360,21 @@ enum SyncExecutor {
     }
 }
 
+/// Destination folders one sync run has created or seen to exist (local
+/// paths or cloud paths, whichever the destination is). Lets the executor
+/// create each file's parent once per run instead of before every file.
+@MainActor
+final class SyncKnownFolders {
+    private var known: Set<String> = []
+
+    func contains(_ path: String) -> Bool { known.contains(path) }
+
+    func insert(_ path: String) { known.insert(path) }
+
+    /// A folder was deleted: it and everything under it may be gone.
+    func forget(_ path: String) {
+        guard !known.isEmpty else { return }
+        let prefix = path.hasSuffix("/") ? path : path + "/"
+        known = known.filter { $0 != path && !$0.hasPrefix(prefix) }
+    }
+}
