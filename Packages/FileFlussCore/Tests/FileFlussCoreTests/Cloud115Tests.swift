@@ -70,11 +70,51 @@ struct Cloud115Tests {
 
     @Test("The k_ec token is 48 bytes with its CRC at the end")
     func ecToken() throws {
-        let token = try #require(Data(base64Encoded: Cloud115Crypto.ecToken(timestamp: 1_796_304_134_000)))
+        let token = try #require(Data(base64Encoded: Cloud115Crypto.ecToken(timestamp: 1_796_304_134)))
         let bytes = [UInt8](token)
         #expect(bytes.count == 48)
+        // The time, in seconds, little-endian in bytes 20…23, masked with byte 15.
+        let mask = bytes[15]
+        let time = (0..<4).reduce(UInt32(0)) { $0 | UInt32(bytes[20 + $1] ^ mask) << (8 * $1) }
+        #expect(time == 1_796_304_134)
         let crc = Cloud115Crypto.crc32(Array("^j>WD3Kr?J2gLFjD4W2y@".utf8) + Array(bytes[0..<44]))
         #expect(bytes[44..<48].elementsEqual([UInt8(crc & 0xff), UInt8((crc >> 8) & 0xff), UInt8((crc >> 16) & 0xff), UInt8(crc >> 24)]))
+    }
+
+    @Test("The upload token carries the client version it is told")
+    func uploadToken() {
+        let fileID = "3F786850E387550FDAB836ED7E6DC881DE23001B"
+        func token(_ signKey: String, _ signValue: String, _ version: String) -> String {
+            Cloud115Crypto.uploadToken(
+                userID: "103708085", fileID: fileID, fileSize: "12", signKey: signKey, signValue: signValue,
+                timestamp: "1796304134000", appVersion: version)
+        }
+        // Golden values worked out apart from this code.
+        #expect(token("", "", "36.0.1") == "a22d6cfe59fff8198fd2dcec2fbf8c51")
+        #expect(token("2BC2FE51", "ABCDEF", "36.0.1") == "d5332deae1c79d1b0224672292ae4791")
+        #expect(token("", "", "27.0.5.7") != token("", "", "36.0.1"))
+    }
+
+    @Test("The upload start is laid out as 115's own clients send it")
+    func cookieInitForm() {
+        func form(_ signKey: String, _ signValue: String) -> [(String, String)] {
+            Cloud115APIClient.cookieInitForm(
+                userID: "103708085", userKey: "key", name: "a b.txt", size: 12,
+                fileID: "3F786850E387550FDAB836ED7E6DC881DE23001B", target: "U_1_42",
+                signKey: signKey, signValue: signValue, timestamp: "1796304134")
+        }
+        let first = form("", "")
+        // 115 refuses an appid, and a layout other than its clients'.
+        #expect(first.map(\.0) == ["appversion", "fileid", "filename", "filesize", "sig", "t", "target", "token", "topupload", "userid", "userkey"])
+        let values = Dictionary(uniqueKeysWithValues: first)
+        #expect(values["appversion"] == Cloud115Crypto.uploadAppVersion)
+        #expect(values["userkey"] == "key")
+        #expect(values["token"] == Cloud115Crypto.uploadToken(
+            userID: "103708085", fileID: "3F786850E387550FDAB836ED7E6DC881DE23001B", fileSize: "12",
+            signKey: "", signValue: "", timestamp: "1796304134", appVersion: Cloud115Crypto.uploadAppVersion))
+        #expect(form("2BC2FE51", "ABCDEF").map(\.0).contains("sign_key"))
+        #expect(form("2BC2FE51", "ABCDEF").map(\.0) == form("2BC2FE51", "ABCDEF").map(\.0).sorted())
+        #expect(Cloud115APIClient.uploadUserAgent.contains("115disk/\(Cloud115Crypto.uploadAppVersion)"))
     }
 
     @Test("OSS V1 signatures sort the x-oss headers")

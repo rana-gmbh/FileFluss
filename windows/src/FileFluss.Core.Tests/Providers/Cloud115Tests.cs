@@ -81,8 +81,17 @@ public sealed class Cloud115Tests
     [Fact]
     public void TheKecTokenIs48BytesWithItsCrcAtTheEnd()
     {
-        var token = Convert.FromBase64String(Cloud115Crypto.EcToken(1_796_304_134_000));
+        var token = Convert.FromBase64String(Cloud115Crypto.EcToken(1_796_304_134));
         Assert.Equal(48, token.Length);
+        // The time, in seconds, little-endian in bytes 20…23, masked with byte 15.
+        var mask = token[15];
+        var time = 0u;
+        for (var i = 0; i < 4; i++)
+        {
+            time |= (uint)(token[20 + i] ^ mask) << (8 * i);
+        }
+
+        Assert.Equal(1_796_304_134u, time);
         var crc = Cloud115Crypto.Crc32([.. "^j>WD3Kr?J2gLFjD4W2y@"u8, .. token.AsSpan(0, 44)]);
         Assert.Equal(new[] { (byte)crc, (byte)(crc >> 8), (byte)(crc >> 16), (byte)(crc >> 24) }, token[44..]);
     }
@@ -111,7 +120,42 @@ public sealed class Cloud115Tests
         var inner = Cloud115Crypto.Sha1Hex(Encoding.UTF8.GetBytes("42" + "ABC" + "U_1_0" + "0"));
         Assert.Equal(Cloud115Crypto.Sha1Hex(Encoding.UTF8.GetBytes("key" + inner + "000000")).ToUpperInvariant(),
             Cloud115Crypto.UploadSignature("42", "key", "ABC", "U_1_0"));
-        Assert.Equal(32, Cloud115Crypto.UploadToken("42", "ABC", "10", string.Empty, string.Empty, "1").Length);
+        Assert.Equal(32, Cloud115Crypto.UploadToken("42", "ABC", "10", string.Empty, string.Empty, "1", "36.0.1").Length);
+    }
+
+    [Theory]
+    [InlineData("", "", "36.0.1", "a22d6cfe59fff8198fd2dcec2fbf8c51")]
+    [InlineData("2BC2FE51", "ABCDEF", "36.0.1", "d5332deae1c79d1b0224672292ae4791")]
+    public void TheUploadTokenCarriesTheClientVersionItIsTold(string signKey, string signValue, string version, string expected)
+    {
+        // Golden values worked out apart from this code; the Mac checks the same.
+        const string fileId = "3F786850E387550FDAB836ED7E6DC881DE23001B";
+        Assert.Equal(expected, Cloud115Crypto.UploadToken("103708085", fileId, "12", signKey, signValue, "1796304134000", version));
+        Assert.NotEqual(expected, Cloud115Crypto.UploadToken("103708085", fileId, "12", signKey, signValue, "1796304134000", "27.0.5.7"));
+    }
+
+    [Fact]
+    public void TheUploadStartIsLaidOutAs115sOwnClientsSendIt()
+    {
+        const string fileId = "3F786850E387550FDAB836ED7E6DC881DE23001B";
+        List<(string, string)> Form(string signKey, string signValue)
+            => Cloud115ApiClient.CookieInitForm("103708085", "key", "a b.txt", "12", fileId, "U_1_42", signKey, signValue, "1796304134");
+
+        var first = Form(string.Empty, string.Empty);
+        // 115 refuses an appid, and a layout other than its clients'.
+        Assert.Equal(
+            ["appversion", "fileid", "filename", "filesize", "sig", "t", "target", "token", "topupload", "userid", "userkey"],
+            first.Select(field => field.Item1));
+        var values = first.ToDictionary(field => field.Item1, field => field.Item2);
+        Assert.Equal(Cloud115Crypto.UploadAppVersion, values["appversion"]);
+        Assert.Equal("key", values["userkey"]);
+        Assert.Equal(
+            Cloud115Crypto.UploadToken("103708085", fileId, "12", string.Empty, string.Empty, "1796304134", Cloud115Crypto.UploadAppVersion),
+            values["token"]);
+        var second = Form("2BC2FE51", "ABCDEF").Select(field => field.Item1).ToList();
+        Assert.Contains("sign_key", second);
+        Assert.Equal(second.Order(StringComparer.Ordinal), second);
+        Assert.Contains("115disk/" + Cloud115Crypto.UploadAppVersion, Cloud115ApiClient.UploadUserAgent, StringComparison.Ordinal);
     }
 
     // MARK: - QR code

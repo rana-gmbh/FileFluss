@@ -260,7 +260,10 @@ enum Cloud115Crypto {
 
     // MARK: - Upload signatures (cookie sign-in)
 
-    static let uploadAppVersion = "27.0.5.7"
+    /// The version of 115's own app that uploads claim to be, as 115's
+    /// current clients send it. With an older one, or a request laid out
+    /// otherwise than theirs, 115 answers "token invalid".
+    static let uploadAppVersion = "36.2.28"
     private static let uploadMD5Salt = "Qclm8MGWUv59TnrR0XPg"
 
     static func uploadSignature(userID: String, userKey: String, fileID: String, target: String) -> String {
@@ -269,10 +272,11 @@ enum Cloud115Crypto {
     }
 
     static func uploadToken(
-        userID: String, fileID: String, fileSize: String, signKey: String, signValue: String, timestamp: String
+        userID: String, fileID: String, fileSize: String, signKey: String, signValue: String, timestamp: String,
+        appVersion: String
     ) -> String {
         let userHash = md5Hex(Array(userID.utf8))
-        let raw = uploadMD5Salt + fileID + fileSize + signKey + signValue + userID + timestamp + userHash + uploadAppVersion
+        let raw = uploadMD5Salt + fileID + fileSize + signKey + signValue + userID + timestamp + userHash + appVersion
         return md5Hex(Array(raw.utf8))
     }
 
