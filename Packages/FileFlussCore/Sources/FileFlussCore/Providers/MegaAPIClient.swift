@@ -398,11 +398,23 @@ public actor MegaAPIClient {
             throw CloudProviderError.invalidResponse
         }
 
-        let data = try Data(contentsOf: tempURL)
-
-        // Decrypt the downloaded file using the node key
-        let decryptedData = try decryptFileData(data, handle: handle)
-        try decryptedData.write(to: localURL, options: .atomic)
+        guard let fullKey = nodeKeys[handle] else {
+            // This used to hand back the still-encrypted bytes, which were
+            // then written as the download and reported as a success.
+            megaLog.error("[Mega] No key for a file; refusing to write its encrypted bytes")
+            throw CloudProviderError.invalidResponse
+        }
+        // Decrypted a piece at a time into a staging file of its own (it
+        // used to be read, decrypted and written whole, two to three times
+        // the file's size in memory), then moved into place.
+        let plainURL = StagingLocation.downloadStagingFile()
+        do {
+            try await Self.decryptDownload(from: tempURL, to: plainURL, fullKey: fullKey)
+            try FileSystemService.placeDownload(from: plainURL, at: localURL)
+        } catch {
+            try? FileManager.default.removeItem(at: plainURL)
+            throw error
+        }
     }
 
     public func uploadFile(from localURL: URL, toFolder folderPath: String, fileName: String) async throws {
@@ -413,8 +425,7 @@ public actor MegaAPIClient {
         try await ensureNodes()
 
         let parentHandle = try resolveHandle(for: folderPath)
-        let fileData = try Data(contentsOf: localURL)
-        let fileSize = fileData.count
+        let fileSize = try FileChunkReader.size(of: localURL)
 
         // Step 1: Request upload URL
         let uploadResult = try await apiCall([["a": "u", "s": fileSize]])
@@ -431,18 +442,29 @@ public actor MegaAPIClient {
             throw CloudProviderError.invalidResponse
         }
 
-        // Step 2: Generate random file key and encrypt the file
+        // Step 2: Generate random file key and encrypt the file — a piece
+        // at a time into a staging file, so the upload holds one piece in
+        // memory rather than the file and its ciphertext.
         let fileKey = generateRandomKey()
         let iv = generateRandomIV()
-        let encryptedData = try encryptAESCTR(data: fileData, key: fileKey, iv: iv)
+        let encryptedURL = try await Self.stageEncryptedUpload(localURL, expectedSize: fileSize, key: fileKey, nonce: iv)
+        defer { StagingLocation.removeInBackground(encryptedURL) }
 
-        // Step 3: Upload encrypted data
+        // Step 3: Upload encrypted data, streamed from the staging file. A
+        // dropped connection or a 5xx/429 sends it again; progress counts
+        // each byte once however often it goes.
         var request = URLRequest(url: uploadURL)
         request.httpMethod = "POST"
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
 
-        let (responseData, uploadResponse) = try await session.uploadReportingProgress(for: request, body: encryptedData, onBytes: onBytes)
-        guard let http = uploadResponse as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        let progress = HighWaterProgress(onBytes)
+        let session = self.session
+        let (responseData, http) = try await ChunkRetry.send { _ in
+            let (data, response) = try await session.uploadReportingProgress(for: request, fromFile: encryptedURL, onBytes: progress.nextAttempt())
+            guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
+            return (data, http)
+        }
+        guard (200...299).contains(http.statusCode) else {
             throw CloudProviderError.invalidResponse
         }
 
@@ -485,7 +507,7 @@ public actor MegaAPIClient {
                 nodes[handle] = node
                 newHandles.append(handle)
                 // Cache the decryption key in MEGA's XOR-obfuscated form so
-                // decryptFileData (which un-XORs words 0..3 with 4..7 to
+                // decryptDownload (which un-XORs words 0..3 with 4..7 to
                 // recover the content key) produces the original fileKey.
                 if type == 0 {
                     nodeKeys[handle] = [
@@ -1158,18 +1180,9 @@ public actor MegaAPIClient {
         return credentials.masterKey
     }
 
-    private func decryptFileData(_ data: Data, handle: String) throws -> Data {
-        guard let fullKey = nodeKeys[handle] else {
-            // This used to hand back the still-encrypted bytes, which were
-            // then written as the download and reported as a success.
-            megaLog.error("[Mega] No key for a file; refusing to write its encrypted bytes")
-            throw CloudProviderError.invalidResponse
-        }
-        return try Self.decryptFile(data, fullKey: fullKey)
-    }
-
     /// A file's content decrypted with its 8-word node key, checked against
-    /// the MAC the key carries.
+    /// the MAC the key carries. Whole-buffer; downloads use the streaming
+    /// `decryptDownload`, which this pins.
     static func decryptFile(_ data: Data, fullKey: [UInt32]) throws -> Data {
         guard fullKey.count >= 8 else { throw CloudProviderError.invalidResponse }
 
@@ -1259,7 +1272,7 @@ public actor MegaAPIClient {
         // nonce+MAC halves: [k0^n0, k1^n1, k2^m0, k3^m1, n0, n1, m0, m1].
         // MAC is left as zero here; MEGA still accepts the upload, and the
         // download path reconstructs the content key by XORing words 0..3
-        // with 4..7 (see decryptFileData / decryptNodeName).
+        // with 4..7 (see decryptDownload / decryptNodeName).
         let compositeKey: [UInt32] = [
             fileKey[0] ^ iv[0], fileKey[1] ^ iv[1],
             fileKey[2], fileKey[3],
@@ -1288,10 +1301,6 @@ public actor MegaAPIClient {
             iv[i] = UInt32.random(in: 0...UInt32.max)
         }
         return iv
-    }
-
-    private func encryptAESCTR(data: Data, key: [UInt32], iv: [UInt32]) throws -> Data {
-        try Self.aesCTR(data: data, key: key, iv: iv)
     }
 
     private static func mapError(code: Int) -> CloudProviderError {
@@ -1357,7 +1366,7 @@ enum MegaFileMAC {
         return [words[0] ^ words[1], words[2] ^ words[3]]
     }
 
-    private static func ecbEncryptBlock(_ block: [UInt8], key: [UInt8]) throws -> [UInt8] {
+    static func ecbEncryptBlock(_ block: [UInt8], key: [UInt8]) throws -> [UInt8] {
         var out = [UInt8](repeating: 0, count: 16)
         var moved = 0
         let status = CCCrypt(
@@ -1366,6 +1375,154 @@ enum MegaFileMAC {
         )
         guard status == kCCSuccess, moved == 16 else { throw CloudProviderError.invalidResponse }
         return out
+    }
+}
+
+/// `MegaFileMAC.metaMAC` fed a piece at a time, so a file can be checked
+/// without holding it. Pieces may be any length; they're cut into MEGA's
+/// MAC chunks here.
+///
+/// Used by one task at a time; not `Sendable`.
+final class MegaMACStream {
+    private let keyBytes: [UInt8]
+    private let chunkIV: [UInt8]
+    private let cbc: CCCryptorRef
+    private var fileMac = [UInt8](repeating: 0, count: 16)
+    /// The CBC chain's last output block: the chunk's MAC once it ends.
+    private var lastBlock = [UInt8](repeating: 0, count: 16)
+    /// The start of a block that hasn't filled up yet.
+    private var pending: [UInt8] = []
+    private var chunkIndex = 0
+    private var chunkLeft = MegaFileMAC.chunkSize(0)
+    private var chunkHasData = false
+    private var scratch: [UInt8] = []
+
+    init(key: [UInt32], nonce: [UInt32]) throws {
+        keyBytes = uint32ArrayToBytes(key)
+        chunkIV = uint32ArrayToBytes([nonce[0], nonce[1], nonce[0], nonce[1]])
+        var made: CCCryptorRef?
+        let status = CCCryptorCreate(
+            CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES128), 0, // CBC, no padding
+            keyBytes, keyBytes.count, chunkIV, &made
+        )
+        guard status == kCCSuccess, let made else { throw CloudProviderError.invalidResponse }
+        cbc = made
+    }
+
+    deinit { CCCryptorRelease(cbc) }
+
+    func update(_ data: Data) throws {
+        try data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            var offset = 0
+            while offset < raw.count {
+                let take = min(chunkLeft, raw.count - offset)
+                try feed(UnsafeRawBufferPointer(rebasing: raw[offset..<(offset + take)]))
+                offset += take
+                chunkLeft -= take
+                if chunkLeft == 0 { try endChunk() }
+            }
+        }
+    }
+
+    /// The 2-word meta-MAC of everything fed in.
+    func finish() throws -> [UInt32] {
+        if chunkHasData { try endChunk() }
+        let words = bytesToUInt32Array(fileMac)
+        return [words[0] ^ words[1], words[2] ^ words[3]]
+    }
+
+    private func feed(_ bytes: UnsafeRawBufferPointer) throws {
+        guard bytes.count > 0 else { return }
+        chunkHasData = true
+        var offset = 0
+        if !pending.isEmpty {
+            let fill = min(16 - pending.count, bytes.count)
+            pending.append(contentsOf: bytes[0..<fill])
+            offset = fill
+            guard pending.count == 16 else { return }
+            let block = pending
+            pending.removeAll(keepingCapacity: true)
+            try block.withUnsafeBytes { try encrypt($0) }
+        }
+        let aligned = (bytes.count - offset) / 16 * 16
+        if aligned > 0 {
+            try encrypt(UnsafeRawBufferPointer(rebasing: bytes[offset..<(offset + aligned)]))
+            offset += aligned
+        }
+        pending.append(contentsOf: bytes[offset...])
+    }
+
+    private func encrypt(_ blocks: UnsafeRawBufferPointer) throws {
+        if scratch.count < blocks.count { scratch = [UInt8](repeating: 0, count: blocks.count) }
+        var moved = 0
+        let status = scratch.withUnsafeMutableBytes { out in
+            CCCryptorUpdate(cbc, blocks.baseAddress, blocks.count, out.baseAddress, out.count, &moved)
+        }
+        guard status == kCCSuccess, moved == blocks.count else { throw CloudProviderError.invalidResponse }
+        lastBlock = Array(scratch[(moved - 16)..<moved])
+    }
+
+    private func endChunk() throws {
+        if !pending.isEmpty {
+            // The chunk's last block, zero-padded as in `metaMAC`.
+            let block = pending + [UInt8](repeating: 0, count: 16 - pending.count)
+            pending.removeAll(keepingCapacity: true)
+            try block.withUnsafeBytes { try encrypt($0) }
+        }
+        let folded = (0..<16).map { fileMac[$0] ^ lastBlock[$0] }
+        fileMac = try MegaFileMAC.ecbEncryptBlock(folded, key: keyBytes)
+        guard CCCryptorReset(cbc, chunkIV) == kCCSuccess else { throw CloudProviderError.invalidResponse }
+        chunkIndex += 1
+        chunkLeft = MegaFileMAC.chunkSize(chunkIndex)
+        chunkHasData = false
+    }
+}
+
+// MARK: - Streaming file content
+
+extension MegaAPIClient {
+    /// The 16-byte CTR counter block MEGA starts a file at: the nonce, then
+    /// a zero block counter.
+    static func counterBlock(_ nonce: [UInt32]) -> [UInt8] {
+        uint32ArrayToBytes([nonce[0], nonce[1], 0, 0])
+    }
+
+    /// Encrypts `source` into a staging file a piece at a time, exactly as
+    /// `aesCTR` would have encrypted all of it, and returns that file. It
+    /// must hold `expectedSize` bytes — the size the upload slot was asked
+    /// for. Runs off the actor.
+    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: [UInt32], nonce: [UInt32]) async throws -> URL {
+        let staged = FilePieces.uploadStagingFile()
+        let ctr = try AESCTRStream(key: uint32ArrayToBytes(key), counter: counterBlock(nonce))
+        let read = try FilePieces.transform(from: source, to: staged) { try ctr.process($0) }
+        guard read == Int64(expectedSize) else {
+            try? FileManager.default.removeItem(at: staged)
+            throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
+        }
+        return staged
+    }
+
+    /// Decrypts a downloaded file into `destination` a piece at a time and,
+    /// when its node key carries a MAC, checks it as `decryptFile` does.
+    /// Runs off the actor.
+    static func decryptDownload(from encrypted: URL, to destination: URL, fullKey: [UInt32]) async throws {
+        guard fullKey.count >= 8 else { throw CloudProviderError.invalidResponse }
+        let fileKey = attributeKey(of: fullKey)
+        let nonce = [fullKey[4], fullKey[5]]
+        let ctr = try AESCTRStream(key: uint32ArrayToBytes(fileKey), counter: counterBlock(nonce))
+        // Files FileFluss for Mac uploaded carry an all-zero MAC (it never
+        // computed one), so only a real one is checked — as on Windows.
+        let mac = fullKey[6] != 0 || fullKey[7] != 0 ? try MegaMACStream(key: fileKey, nonce: nonce) : nil
+        try FilePieces.transform(from: encrypted, to: destination) { piece in
+            let plain = try ctr.process(piece)
+            try mac?.update(plain)
+            return plain
+        }
+        if let mac, try mac.finish() != [fullKey[6], fullKey[7]] {
+            try? FileManager.default.removeItem(at: destination)
+            megaLog.error("[Mega] Downloaded file failed the MAC check")
+            throw CloudProviderError.commandFailed(L10n.text("The downloaded file is corrupted: its MEGA integrity check (MAC) does not match."))
+        }
     }
 }
 

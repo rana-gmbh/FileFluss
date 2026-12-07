@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import os
 
 private let internxtLog = Logger(subsystem: "com.rana.FileFluss", category: "internxt")
@@ -245,24 +246,42 @@ public actor InternxtAPIClient {
         }
         let iv = index.prefix(16)
 
-        // 2. Pull every shard (in order) and concatenate the ciphertext.
-        var ciphertext = Data()
-        for shard in info.shards.sorted(by: { $0.index < $1.index }) {
-            guard let url = URL(string: shard.url) else { throw CloudProviderError.invalidResponse }
-            let (data, resp) = try await session.data(from: url)
-            guard (resp as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else {
-                throw CloudProviderError.serverError((resp as? HTTPURLResponse)?.statusCode ?? 0)
+        // 2. Pull every shard (in order) to disk and decrypt it (AES-256-CTR,
+        // one keystream across all shards) a piece at a time onto the end
+        // of a staging file. The ciphertext used to be collected whole and
+        // then decrypted whole: about twice the file's size in memory.
+        let plainURL = StagingLocation.downloadStagingFile()
+        do {
+            let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
+            guard FileManager.default.createFile(atPath: plainURL.path, contents: nil) else {
+                throw CocoaError(.fileWriteUnknown)
             }
-            ciphertext.append(data)
-            onBytes?(Int64(data.count))
+            for shard in info.shards.sorted(by: { $0.index < $1.index }) {
+                guard let url = URL(string: shard.url) else { throw CloudProviderError.invalidResponse }
+                let (shardURL, resp) = try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes)
+                defer { try? FileManager.default.removeItem(at: shardURL) }
+                guard (resp as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else {
+                    throw CloudProviderError.serverError((resp as? HTTPURLResponse)?.statusCode ?? 0)
+                }
+                try await Self.appendDecrypted(shardURL, to: plainURL, ctr: ctr)
+            }
+            // 3. Move it into place.
+            try FileSystemService.placeDownload(from: plainURL, at: localURL)
+        } catch {
+            try? FileManager.default.removeItem(at: plainURL)
+            throw error
         }
+    }
 
-        // 3. Decrypt (AES-256-CTR) and write out.
-        guard let plaintext = InternxtCrypto.aesCTR(ciphertext, key: Data(key), iv: Data(iv)) else {
-            throw CloudProviderError.invalidResponse
+    /// Decrypts `encrypted` a piece at a time onto the end of `destination`,
+    /// continuing `ctr`'s keystream. Runs off the actor.
+    private static func appendDecrypted(_ encrypted: URL, to destination: URL, ctr: AESCTRStream) async throws {
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        try output.seekToEnd()
+        try FilePieces.read(encrypted) { piece in
+            try output.write(contentsOf: ctr.process(piece))
         }
-        try? FileManager.default.removeItem(at: localURL)
-        try plaintext.write(to: localURL, options: .atomic)
     }
 
     // MARK: - Upload
@@ -270,7 +289,7 @@ public actor InternxtAPIClient {
     /// Encrypt locally (AES-256-CTR) and push through the 3-step network flow,
     /// then register the file in Drive. Replaces any existing file at the path.
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
-        let plaintext = try Data(contentsOf: localURL)
+        let fileSize = try FileChunkReader.size(of: localURL)
         let parentPath = (remotePath as NSString).deletingLastPathComponent
         let fileName = (remotePath as NSString).lastPathComponent
         let parent = try await resolve(parentPath.isEmpty ? "/" : parentPath)
@@ -292,17 +311,21 @@ public actor InternxtAPIClient {
         var index = Data(count: 32)
         index.withUnsafeMutableBytes { _ = SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let iv = index.prefix(16)
-        guard let key = InternxtCrypto.generateFileKey(mnemonic: credentials.mnemonic, bucketIdHex: bucket, index: index),
-              let ciphertext = InternxtCrypto.aesCTR(plaintext, key: Data(key), iv: Data(iv)) else {
+        guard let key = InternxtCrypto.generateFileKey(mnemonic: credentials.mnemonic, bucketIdHex: bucket, index: index) else {
             throw CloudProviderError.invalidResponse
         }
+        // Encrypted a piece at a time into a staging file, hashing as it
+        // goes: the upload holds one piece in memory, not the file and its
+        // ciphertext.
+        let staged = try await Self.stageEncryptedUpload(localURL, expectedSize: fileSize, key: Data(key), iv: Data(iv))
+        defer { StagingLocation.removeInBackground(staged.url) }
 
         // 2. Reserve an upload slot (CTR ciphertext is the same length as plaintext).
         // These transfer steps are idempotent (re-reserving a slot / re-PUTting
         // the same bytes / finishing the same shard hash is safe), so retry
         // through Internxt's occasional transient gateway errors (HTTP 502/503).
         struct StartResp: Decodable { let uploads: [Upload]; struct Upload: Decodable { let url: String?; let uuid: String } }
-        let startBody = try JSONSerialization.data(withJSONObject: ["uploads": [["index": 0, "size": plaintext.count]]])
+        let startBody = try JSONSerialization.data(withJSONObject: ["uploads": [["index": 0, "size": fileSize]]])
         let startData = try await retryingTransient {
             try await self.networkRequest("/v2/buckets/\(bucket)/files/start?multiparts=1", method: "POST", body: startBody)
         }
@@ -310,8 +333,8 @@ public actor InternxtAPIClient {
         guard let upload = start.uploads.first, let url = upload.url else { throw CloudProviderError.invalidResponse }
 
         // 3. PUT the ciphertext to the presigned URL; the shard hash is hash160 of it.
-        try await retryingTransient { try await self.put(ciphertext, to: url, onBytes: onBytes) }
-        let hash = InternxtCrypto.shardHashHex(ciphertext)
+        try await put(fileAt: staged.url, to: url, onBytes: onBytes)
+        let hash = staged.shardHash
 
         // 4. Finish → network file id.
         struct FinishResp: Decodable { let id: String }
@@ -336,7 +359,7 @@ public actor InternxtAPIClient {
         let registeredName = ext.isEmpty ? registeredBase : "\(registeredBase).\(ext)"
         let registeredPath = Self.childPath(registeredName, in: parentPath)
         var entry: [String: Any] = [
-            "plainName": registeredBase, "type": ext, "size": plaintext.count,
+            "plainName": registeredBase, "type": ext, "size": fileSize,
             "folderUuid": parent.uuid, "fileId": finish.id, "bucket": bucket,
             "encryptVersion": "03-aes",
         ]
@@ -391,7 +414,7 @@ public actor InternxtAPIClient {
         }
 
         if let createdUuid {
-            nodeCache[remotePath] = Node(uuid: createdUuid, isFolder: false, fileId: finish.id, bucket: bucket, size: Int64(plaintext.count), type: ext)
+            nodeCache[remotePath] = Node(uuid: createdUuid, isFolder: false, fileId: finish.id, bucket: bucket, size: Int64(fileSize), type: ext)
         }
     }
 
@@ -522,16 +545,46 @@ public actor InternxtAPIClient {
         }
     }
 
-    private func put(_ data: Data, to urlString: String, onBytes: ByteProgressHandler?) async throws {
+    /// PUTs a staged file, streamed from disk. Re-PUTting the same bytes to
+    /// the same slot is safe, so a dropped connection, a 5xx or a 429 sends
+    /// it again; progress counts each byte once however often it goes.
+    private func put(fileAt fileURL: URL, to urlString: String, onBytes: ByteProgressHandler?) async throws {
         guard let url = URL(string: urlString) else { throw CloudProviderError.invalidResponse }
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let (_, resp) = try await session.upload(for: request, from: data)
-        guard (resp as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else {
-            throw CloudProviderError.serverError((resp as? HTTPURLResponse)?.statusCode ?? 0)
+        let progress = HighWaterProgress(onBytes)
+        let session = self.session
+        let (_, http) = try await ChunkRetry.send { _ in
+            let (data, response) = try await session.uploadReportingProgress(for: request, fromFile: fileURL, onBytes: progress.nextAttempt())
+            guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
+            return (data, http)
         }
-        onBytes?(Int64(data.count))
+        guard (200...299).contains(http.statusCode) else {
+            throw CloudProviderError.serverError(http.statusCode)
+        }
+    }
+
+    /// Encrypts `source` (AES-256-CTR) into a staging file a piece at a
+    /// time and works out the shard hash — hash160 of the ciphertext — on
+    /// the way, exactly as `aesCTR` and `shardHashHex` over the whole file
+    /// did. The file must hold `expectedSize` bytes, the size the upload
+    /// slot was asked for. Runs off the actor.
+    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: Data, iv: Data) async throws -> (url: URL, shardHash: String) {
+        let staged = FilePieces.uploadStagingFile()
+        let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
+        var sha = SHA256()
+        let read = try FilePieces.transform(from: source, to: staged) { piece in
+            let encrypted = try ctr.process(piece)
+            sha.update(data: encrypted)
+            return encrypted
+        }
+        guard read == Int64(expectedSize) else {
+            try? FileManager.default.removeItem(at: staged)
+            throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
+        }
+        let hash = InternxtCrypto.hexEncode(InternxtCrypto.ripemd160(Data(sha.finalize())))
+        return (staged, hash)
     }
 
     // MARK: - Mutations

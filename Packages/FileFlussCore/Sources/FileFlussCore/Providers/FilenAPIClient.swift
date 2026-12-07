@@ -484,12 +484,9 @@ public actor FilenAPIClient {
         let name = (remotePath as NSString).lastPathComponent
         let parentUuid = try await resolveUuid(forPath: parentPath.isEmpty ? "/" : parentPath)
 
-        // Read whole file into memory. Filen's plaintext chunk size is 1 MiB
-        // and even modest cloud uploads tend to be smaller than the user's
-        // RAM; for now we accept that tradeoff to keep this code path
-        // straightforward. A streaming variant can come later when we have
-        // a known-good baseline.
-        let plaintext = try Data(contentsOf: localURL)
+        // The file is read a 1 MiB chunk at a time as it goes up, so the
+        // upload never holds more than one chunk and its ciphertext.
+        let fileSize = try FileChunkReader.size(of: localURL)
         let attrs = try? FileManager.default.attributesOfItem(atPath: localURL.path)
         let mtime: Date = (attrs?[.modificationDate] as? Date) ?? Date()
         let mime = Self.guessMimeType(for: name)
@@ -516,7 +513,7 @@ public actor FilenAPIClient {
         // Pre-flight encryption of the four envelopes we hand to /v3/upload/done.
         let metadataJson: [String: Any] = [
             "name": name,
-            "size": plaintext.count,
+            "size": fileSize,
             "mime": mime,
             "key": fileKeyAscii,
             "lastModified": Int64(mtime.timeIntervalSince1970),
@@ -525,13 +522,13 @@ public actor FilenAPIClient {
         let encryptedMetadata = try FilenCrypto.encryptMetadata(metadataPlain, aesKey: masterAes)
         let encryptedName = try FilenCrypto.encryptMetadata(name, aesKey: fileMetaAes)
         let encryptedMime = try FilenCrypto.encryptMetadata(mime, aesKey: fileMetaAes)
-        let encryptedSize = try FilenCrypto.encryptMetadata(String(plaintext.count), aesKey: fileMetaAes)
+        let encryptedSize = try FilenCrypto.encryptMetadata(String(fileSize), aesKey: fileMetaAes)
         let nameHashed = FilenCrypto.v2HashName(name)
 
         // Empty file: /v3/upload/empty short-circuits the chunk loop. The
         // server still wants the encrypted envelopes so it has metadata
         // to store, but no chunks fly.
-        if plaintext.isEmpty {
+        if fileSize == 0 {
             let emptyBody: [String: Any] = [
                 "uuid": fileUuid,
                 "name": encryptedName,
@@ -550,14 +547,11 @@ public actor FilenAPIClient {
         // Filen's per-chunk POST is to {ingest}/v3/upload?uuid=&index=&parent=&uploadKey=&hash=
         // with the encrypted chunk bytes as the raw body and the chunk's
         // SHA-512(hex) passed in the URL.
-        let chunkCount = (plaintext.count + Self.plaintextChunkSize - 1) / Self.plaintextChunkSize
-        var streamed: Int64 = 0
+        let chunkCount = Self.chunkCount(fileSize: fileSize)
+        let reader = try FileChunkReader(url: localURL)
         for idx in 0..<chunkCount {
-            let start = idx * Self.plaintextChunkSize
-            let end = min(start + Self.plaintextChunkSize, plaintext.count)
-            let plainChunk = plaintext.subdata(in: start..<end)
-            let encrypted = try FilenCrypto.encryptFileChunk(plainChunk, aesKey: fileKeyAes)
-            let chunkSha512 = Data(SHA512.hash(data: encrypted)).map { String(format: "%02x", $0) }.joined()
+            try Task.checkCancellation()
+            let (plainCount, encrypted, chunkSha512) = try Self.sealedChunk(idx, of: reader, fileSize: fileSize, key: fileKeyAes)
             try await uploadChunkRaw(
                 uuid: fileUuid,
                 parent: parentUuid,
@@ -566,8 +560,7 @@ public actor FilenAPIClient {
                 hashHex: chunkSha512,
                 body: encrypted
             )
-            streamed += Int64(plainChunk.count)
-            onBytes?(Int64(plainChunk.count))
+            onBytes?(Int64(plainCount))
         }
 
         // Finalize the upload. /v3/upload/done is regular gateway POST.
@@ -589,6 +582,30 @@ public actor FilenAPIClient {
 
     private static let ingestURL = "https://ingest.filen.io"
 
+    static func chunkCount(fileSize: Int) -> Int {
+        (fileSize + plaintextChunkSize - 1) / plaintextChunkSize
+    }
+
+    /// Chunk `index` of the file `reader` reads, sealed for upload: its
+    /// plaintext length, the sealed bytes, and their SHA-512 in hex — the
+    /// `hash` the ingest server checks. `nonce` is random unless a test
+    /// pins it.
+    static func sealedChunk(
+        _ index: Int,
+        of reader: FileChunkReader,
+        fileSize: Int,
+        key: SymmetricKey,
+        nonce: [UInt8]? = nil
+    ) throws -> (plainCount: Int, body: Data, hash: String) {
+        let start = index * plaintextChunkSize
+        let end = min(start + plaintextChunkSize, fileSize)
+        let plainChunk = try reader.read(offset: start, length: end - start)
+        let encrypted = try nonce.map { try FilenCrypto.encryptFileChunk(plainChunk, aesKey: key, nonce: $0) }
+            ?? FilenCrypto.encryptFileChunk(plainChunk, aesKey: key)
+        let chunkSha512 = Data(SHA512.hash(data: encrypted)).map { String(format: "%02x", $0) }.joined()
+        return (plainChunk.count, encrypted, chunkSha512)
+    }
+
     private func uploadChunkRaw(
         uuid: String,
         parent: String,
@@ -607,11 +624,20 @@ public actor FilenAPIClient {
         request.httpMethod = "POST"
         request.setValue("Bearer \(credentials.apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await session.upload(for: request, from: body)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        // A chunk is stored by its index, so sending it again after a
+        // dropped connection, a 5xx or a 429 is safe — and much cheaper than
+        // failing the whole upload.
+        let session = self.session
+        let (data, http) = try await ChunkRetry.send { attempt in
+            if attempt > 1 { filenLog.info("[Filen] upload chunk \(chunkIdx): attempt \(attempt)") }
+            let (data, response) = try await session.upload(for: request, from: body)
+            guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
+            return (data, http)
+        }
+        guard (200...299).contains(http.statusCode) else {
             let preview = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
-            filenLog.error("[Filen] upload chunk \(chunkIdx) failed: HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0): \(preview, privacy: .public)")
-            throw CloudProviderError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+            filenLog.error("[Filen] upload chunk \(chunkIdx) failed: HTTP \(http.statusCode): \(preview, privacy: .public)")
+            throw CloudProviderError.serverError(http.statusCode)
         }
     }
 
