@@ -822,6 +822,57 @@ public sealed class GoogleDriveProviderTests : IDisposable
         Assert.Empty(_delays);
     }
 
+    [Theory]
+    [InlineData("rateLimitExceeded")]
+    [InlineData("userRateLimitExceeded")]
+    public async Task AChunkRefusedWithGooglesRateLimit403IsSentAgain(string reason)
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        var limited = false;
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (!range.HasRange)
+            {
+                return Resume();
+            }
+
+            if (range.From == 0 && !limited)
+            {
+                limited = true;
+                return FakeHttpHandler.Json(
+                    $$$"""{"error":{"code":403,"errors":[{"domain":"usageLimits","reason":"{{{reason}}}"}],"message":"Rate Limit Exceeded"}}""",
+                    HttpStatusCode.Forbidden);
+            }
+
+            return range.To == ResumableSize - 1 ? FakeHttpHandler.Json(UploadedJson) : Resume(0, range.To!.Value);
+        });
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal(
+            ["bytes 0-10485759/12582912", "bytes */12582912", "bytes 0-10485759/12582912", "bytes 10485760-12582911/12582912"],
+            SessionPuts().Select(p => p.Headers["Content-Range"]));
+        Assert.Single(_delays);
+    }
+
+    [Fact]
+    public async Task AFullDriveIsNotRetried()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (_, _) => FakeHttpHandler.Json(
+            """{"error":{"code":403,"errors":[{"domain":"usageLimits","reason":"storageQuotaExceeded"}]}}""", HttpStatusCode.Forbidden));
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+
+        Assert.Single(SessionPuts());
+        Assert.Empty(_delays);
+    }
+
     [Fact]
     public async Task AChunkThatKeepsFailingGivesUpAfterThreeAttempts()
     {

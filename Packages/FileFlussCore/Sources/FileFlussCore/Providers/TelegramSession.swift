@@ -412,19 +412,28 @@ actor TelegramSession {
     func markInitialized() { isInitialized = true }
 
     /// Sends a serialized request and returns the serialized `result` of its
-    /// rpc_result, or throws the server's rpc_error.
+    /// rpc_result, or throws the server's rpc_error. Cancelling the calling
+    /// task ends the wait at once with a CancellationError; a late answer to
+    /// the request is then ignored.
     func invoke(_ body: Data, timeout: TimeInterval = 60) async throws -> Data {
         guard !isClosed else { throw TelegramError.connectionClosed }
+        try Task.checkCancellation()
         let token = UUID()
         let timeoutTask = Task {
             try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
             if !Task.isCancelled { await self.fail(token, with: TelegramError.timeout) }
         }
         defer { timeoutTask.cancel() }
-        return try await withCheckedThrowingContinuation { continuation in
-            requests[token] = Request(body: body, continuation: continuation)
-            let messageID = sendEncrypted(body, contentRelated: true)
-            messageToRequest[messageID] = token
+        // The request is registered before the actor is free again, so the
+        // cancel below always finds it (or finds it already answered).
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                requests[token] = Request(body: body, continuation: continuation)
+                let messageID = sendEncrypted(body, contentRelated: true)
+                messageToRequest[messageID] = token
+            }
+        } onCancel: {
+            Task { await self.fail(token, with: CancellationError()) }
         }
     }
 

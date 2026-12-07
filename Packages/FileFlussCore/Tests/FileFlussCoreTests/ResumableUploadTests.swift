@@ -10,6 +10,8 @@ final class ResumableSessionServer: @unchecked Sendable {
     enum Fault {
         /// Answer with this status, keeping nothing.
         case status(Int, retryAfter: String? = nil)
+        /// Answer with this status and body, keeping nothing.
+        case reply(Int, body: String)
         /// Keep the bytes, then drop the connection before answering.
         case dropAfterStoring
         /// Drop the connection before keeping anything.
@@ -71,6 +73,8 @@ final class ResumableSessionServer: @unchecked Sendable {
                 var reply = StubHTTP.Reply.json("{}", status: status)
                 if let retryAfter { reply.headers["Retry-After"] = retryAfter }
                 return reply
+            case .reply(let status, let body):
+                return .json(body, status: status)
             case .dropBeforeStoring:
                 return .dropped
             default:
@@ -96,7 +100,7 @@ struct ResumableUploadTests {
     /// (The stub server can't report upload progress — URLSession only
     /// does for real sockets — so progress across resends is covered by
     /// `HighWaterProgressTests`.)
-    private func run(_ server: ResumableSessionServer, data: Data) async throws {
+    private func run(_ server: ResumableSessionServer, data: Data, fileArrived: Bool = false) async throws {
         let host = StubHTTP.uniqueHost("resumable")
         let session = StubHTTP.session(host: host) { server.reply($0) }
         let url = URL(string: "https://\(host)/session/1")!
@@ -112,9 +116,48 @@ struct ResumableUploadTests {
                 try await OneDriveResumableUpload.send(
                     session: session, to: url, fileSize: data.count, chunkSize: Self.chunk,
                     readChunk: { data.subdata(in: $0..<($0 + $1)) }, onBytes: nil,
-                    mapError: { CloudProviderError.serverError($0) })
+                    mapError: { CloudProviderError.serverError($0) },
+                    sessionGone: { fileArrived })
             }
         }
+    }
+
+    static let rateLimited = #"{"error":{"code":403,"errors":[{"domain":"usageLimits","reason":"userRateLimitExceeded"}]}}"#
+    static let driveFull = #"{"error":{"code":403,"errors":[{"domain":"usageLimits","reason":"storageQuotaExceeded"}]}}"#
+
+    @Test("Google: a chunk refused with the rate-limit 403 is sent again")
+    func googleRateLimit403IsRetried() async throws {
+        let data = StreamingCryptoReference.bytes(count: 2500, seed: 47)
+        let server = ResumableSessionServer(.google, total: data.count, faults: [2: .reply(403, body: Self.rateLimited)])
+        try await run(server, data: data)
+        #expect(server.stored == data)
+        #expect(server.log == ["PUT 0-999", "PUT 1000-1999", "ASK", "PUT 1000-1999", "PUT 2000-2499"])
+    }
+
+    @Test("Google: any other 403, such as a full Drive, ends the upload at once")
+    func googleOther403IsNotRetried() async throws {
+        let data = StreamingCryptoReference.bytes(count: 2500, seed: 48)
+        let server = ResumableSessionServer(.google, total: data.count, faults: [2: .reply(403, body: Self.driveFull)])
+        await expectServerError(403) { try await run(server, data: data) }
+        #expect(server.log == ["PUT 0-999", "PUT 1000-1999"])
+        #expect(GoogleResumableUpload.isRateLimited(Data(Self.rateLimited.utf8)))
+        #expect(!GoogleResumableUpload.isRateLimited(Data(Self.driveFull.utf8)))
+    }
+
+    @Test("OneDrive: when the last chunk's answer is lost, a file that arrived counts as uploaded")
+    func oneDriveLostLastAnswerWithTheFileInPlace() async throws {
+        let data = StreamingCryptoReference.bytes(count: 2500, seed: 49)
+        let server = ResumableSessionServer(.oneDrive, total: data.count, faults: [3: .dropAfterStoring])
+        try await run(server, data: data, fileArrived: true)
+        #expect(server.stored == data)
+        #expect(server.log == ["PUT 0-999", "PUT 1000-1999", "PUT 2000-2499", "ASK"])
+    }
+
+    @Test("OneDrive: a session that's gone without the file in place still fails the upload")
+    func oneDriveGoneSessionWithoutTheFile() async throws {
+        let data = StreamingCryptoReference.bytes(count: 2500, seed: 50)
+        let server = ResumableSessionServer(.oneDrive, total: data.count, faults: [3: .dropAfterStoring])
+        await expectServerError(404) { try await run(server, data: data, fileArrived: false) }
     }
 
     @Test("A chunk that fails once (503) is sent again after asking the server", arguments: [ResumableSessionServer.Flavor.google, .oneDrive])
@@ -263,5 +306,44 @@ struct ResumableClientTests {
         }
         #expect(server.stored == data)
         #expect(server.log == ["PUT 0-10485759", "ASK", "PUT 10485760-11534335"])
+    }
+
+    @Test("OneDrive: a lost last answer over an older file is recognised by the file's new eTag",
+          arguments: [true, false])
+    func oneDriveLostLastAnswer(replacedFileIsNew: Bool) async throws {
+        let host = StubHTTP.uniqueHost("onedrive-lost")
+        let data = StreamingCryptoReference.bytes(count: 11 * 1024 * 1024, seed: 53)
+        let server = ResumableSessionServer(.oneDrive, total: data.count, faults: [2: .dropAfterStoring])
+        let session = StubHTTP.session(host: host) { request in
+            if request.url.path == "/upload/session/1" { return server.reply(request) }
+            if request.url.path.hasSuffix(":/createUploadSession") {
+                return .json(#"{"uploadUrl":"https://\#(host)/upload/session/1"}"#)
+            }
+            if request.url.path.hasSuffix("root:/big.bin:") {
+                // Before: an older file of the same size. After: the upload, if it landed.
+                let landed = replacedFileIsNew && server.stored.count == data.count
+                return .json(#"{"eTag":"\#(landed ? "new" : "old")","size":\#(data.count)}"#)
+            }
+            return .json("{}")
+        }
+        let client = OneDriveAPIClient(
+            credentials: OneDriveCredentials(accessToken: "token", refreshToken: "refresh",
+                                             expiresAt: Date().addingTimeInterval(3600), userEmail: "u@example.com"),
+            session: session, graphHost: host)
+        let file = try StreamingCryptoReference.file(data)
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        let upload = {
+            try await ChunkRetry.$policy.withValue(Self.fast) {
+                try await client.uploadFile(from: file, to: "/big.bin", onBytes: nil)
+            }
+        }
+        if replacedFileIsNew {
+            try await upload()
+        } else {
+            // The same eTag as before: the old file is still there, so the upload failed.
+            await #expect(throws: (any Error).self) { try await upload() }
+        }
+        #expect(server.log == ["PUT 0-10485759", "PUT 10485760-11534335", "ASK"])
     }
 }

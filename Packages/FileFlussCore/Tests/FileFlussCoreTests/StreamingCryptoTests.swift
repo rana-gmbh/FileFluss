@@ -78,16 +78,17 @@ struct StreamingCryptoMatchTests {
         #expect(pieces256 == InternxtCrypto.aesCTR(data, key: Ref.internxtKey, iv: Ref.internxtIV))
     }
 
-    @Test("Mega: the staged upload is the recorded ciphertext", arguments: Ref.megaSizes)
+    @Test("Mega: the staged upload is the recorded ciphertext, with the recorded meta-MAC", arguments: Ref.megaSizes)
     func megaStagedUpload(size: Int) async throws {
         let data = Ref.bytes(count: size, seed: UInt64(size))
         let source = try Ref.file(data)
         defer { try? FileManager.default.removeItem(at: source) }
         let staged = try await MegaAPIClient.stageEncryptedUpload(source, expectedSize: size, key: Ref.megaKey, nonce: Ref.megaNonce)
-        defer { try? FileManager.default.removeItem(at: staged) }
-        let cipher = try Data(contentsOf: staged)
+        defer { try? FileManager.default.removeItem(at: staged.file) }
+        let cipher = try Data(contentsOf: staged.file)
         #expect(Ref.sha256Hex(cipher) == Golden.mega[size]?.cipherSHA256)
         #expect(cipher == (try MegaAPIClient.aesCTR(data: data, key: Ref.megaKey, iv: Ref.megaNonce)))
+        #expect(staged.metaMAC == Golden.mega[size]?.metaMAC)
     }
 
     @Test("Mega: the streamed MAC is the recorded meta-MAC, however the pieces fall", arguments: Ref.megaSizes)

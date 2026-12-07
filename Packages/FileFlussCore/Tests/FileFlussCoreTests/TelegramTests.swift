@@ -313,3 +313,43 @@ struct TelegramIndexTests {
         #expect(TelegramProvider.premiumUploadLimit == 4_194_304_000)
     }
 }
+
+/// A server that takes every packet and never answers.
+private final class SilentTelegramTransport: TelegramTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var sent = 0
+    var packetsSent: Int { lock.withLock { sent } }
+    func send(_ packet: Data) { lock.withLock { sent += 1 } }
+    func receive() async throws -> Data {
+        try await Task.sleep(nanoseconds: 3_600_000_000_000)
+        throw TelegramError.connectionClosed
+    }
+    func close() {}
+}
+
+@Suite("Telegram: cancelling a request")
+struct TelegramCancellationTests {
+    @Test func cancellingEndsTheWaitAtOnce() async throws {
+        let transport = SilentTelegramTransport()
+        let session = TelegramSession(dcID: 2, transport: transport, authKey: Data(repeating: 7, count: 256),
+                                      serverSalt: 1, timeOffset: 0)
+        let request = Task { try await session.invoke(Data(repeating: 0, count: 8), timeout: 120) }
+        while transport.packetsSent == 0 { await Task.yield() }
+        let started = Date()
+        request.cancel()
+        await #expect(throws: CancellationError.self) { try await request.value }
+        #expect(Date().timeIntervalSince(started) < 5)
+    }
+
+    @Test func aCancelledTaskSendsNothing() async throws {
+        let transport = SilentTelegramTransport()
+        let session = TelegramSession(dcID: 2, transport: transport, authKey: Data(repeating: 7, count: 256),
+                                      serverSalt: 1, timeOffset: 0)
+        let request = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await session.invoke(Data(repeating: 0, count: 8))
+        }
+        await #expect(throws: CancellationError.self) { try await request.value }
+        #expect(transport.packetsSent == 0)
+    }
+}

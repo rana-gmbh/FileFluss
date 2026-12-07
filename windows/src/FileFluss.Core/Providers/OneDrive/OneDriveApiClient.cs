@@ -505,6 +505,9 @@ internal sealed class OneDriveApiClient
 
     private async Task LargeFileUploadAsync(string localPath, long size, string remotePath, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
+        // The file this upload replaces, if any, so a lost answer to the last chunk can be told
+        // from "nothing arrived" afterwards.
+        var before = await DestinationVersionAsync(remotePath, cancellationToken).ConfigureAwait(false);
         var body = new Dictionary<string, object>
         {
             ["item"] = new Dictionary<string, string> { ["@microsoft.graph.conflictBehavior"] = "replace" },
@@ -522,6 +525,16 @@ internal sealed class OneDriveApiClient
         // own nextExpectedRanges rather than from where this loop thought it was.
         var progress = new WebDav.HighWaterProgress(onBytes);
         long offset = 0;
+
+        // A session that completed is gone, so asking it after the last chunk's answer was lost
+        // gets a 404. The upload landed then if the destination holds a file of this size that
+        // isn't the one there before (eTag changes with every write).
+        async Task<bool> SessionGone()
+        {
+            var after = await DestinationVersionAsync(remotePath, cancellationToken).ConfigureAwait(false);
+            return after is { } now && now.Size == size && now.ETag != before?.ETag;
+        }
+
         while (offset < size)
         {
             var from = offset;
@@ -530,7 +543,7 @@ internal sealed class OneDriveApiClient
                 {
                     if (attempt > 1)
                     {
-                        from = await NextExpectedOffsetAsync(uploadUrl, size, remotePath, cancellationToken).ConfigureAwait(false);
+                        from = await NextExpectedOffsetAsync(uploadUrl, size, remotePath, SessionGone, cancellationToken).ConfigureAwait(false);
                         if (from >= size)
                         {
                             return size;
@@ -545,6 +558,35 @@ internal sealed class OneDriveApiClient
                 cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// What's at <paramref name="remotePath"/>: its eTag, which changes with every write, and its
+    /// size. Null when there's nothing there or asking fails; asked quietly, since a 404 is the
+    /// normal case for a new file.
+    /// </summary>
+    private async Task<(string ETag, long Size)?> DestinationVersionAsync(string remotePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = GraphUri($"{ItemEndpoint(remotePath)}?$select=eTag,size");
+            using var response = await SendAsync(() => Build(HttpMethod.Get, uri, null), false, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var version = await response.ReadJsonAsync<DestinationVersion>(cancellationToken).ConfigureAwait(false);
+            return version is { ETag: { } eTag } ? (eTag, version.Size) : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or CloudProviderException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record DestinationVersion(
+        [property: System.Text.Json.Serialization.JsonPropertyName("eTag")] string? ETag,
+        [property: System.Text.Json.Serialization.JsonPropertyName("size")] long Size);
 
     /// <summary>PUTs the chunk starting at <paramref name="from"/>; returns the offset to go on from (the size once complete).</summary>
     private async Task<long> SendSessionChunkAsync(
@@ -593,10 +635,17 @@ internal sealed class OneDriveApiClient
     /// GETs the upload session (pre-authenticated, so no Authorization header) for the first
     /// byte it still expects. A session that expects nothing more has everything.
     /// </summary>
-    private async Task<long> NextExpectedOffsetAsync(Uri uploadUrl, long size, string remotePath, CancellationToken cancellationToken)
+    private async Task<long> NextExpectedOffsetAsync(
+        Uri uploadUrl, long size, string remotePath, Func<Task<bool>> sessionGone, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, uploadUrl);
         using var response = await _http.SendApiAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound && await sessionGone().ConfigureAwait(false))
+        {
+            SupportLogger.Shared.Log("[OneDrive] The upload session is gone and the file is in place: its last answer was lost", Category);
+            return size;
+        }
+
         if (!response.IsSuccessStatusCode)
         {
             var error = await GraphErrorAsync(response, "GET upload session", remotePath, cancellationToken).ConfigureAwait(false);

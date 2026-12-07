@@ -124,15 +124,8 @@ public final class KDriveProvider: CloudProvider, @unchecked Sendable {
 
     public func listDirectory(at path: String) async throws -> [CloudFileItem] {
         guard let client = apiClient else { throw CloudProviderError.notAuthenticated }
-        let items = try await client.listFolder(path: path)
-        // Cache all returned items' paths
-        for item in items {
-            let fileIdStr = item.id.replacingOccurrences(of: "d", with: "").replacingOccurrences(of: "f", with: "")
-            if let fileId = Int(fileIdStr) {
-                await client.cachePath(item.path, fileId: fileId)
-            }
-        }
-        return items
+        // The client caches every listed item's id and forgets the ones gone.
+        return try await client.listFolder(path: path)
     }
 
     public func downloadFile(remotePath: String, to localURL: URL) async throws {

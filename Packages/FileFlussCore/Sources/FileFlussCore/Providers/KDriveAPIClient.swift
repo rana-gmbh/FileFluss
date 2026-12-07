@@ -22,9 +22,13 @@ public actor KDriveAPIClient {
     private var categoryIdsByFile: [Int: [Int]] = [:]
 
     public init(credentials: KDriveCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// Tests hand in a session of their own.
+    init(credentials: KDriveCredentials, session: URLSession) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
         // Root folder ID is typically the drive's root
         pathToId["/"] = credentials.driveId > 0 ? 0 : 0
     }
@@ -98,8 +102,14 @@ public actor KDriveAPIClient {
 
     public func listFolder(path: String) async throws -> [CloudFileItem] {
         let fileId = try await resolvePathToId(path)
-        let items = try await listFolder(fileId: fileId)
-        return items.map { $0.toCloudFileItem(parentPath: path) }
+        let entries = try await listFolder(fileId: fileId)
+        let items = entries.map { $0.toCloudFileItem(parentPath: path) }
+        for (entry, item) in zip(entries, items) { pathToId[item.path] = entry.id }
+        // The listing (every page of it) is the truth for this level: a
+        // folder deleted elsewhere leaves the cache with its subtree, so an
+        // upload or createFolder can't reach it through a dead id.
+        pathToId.retainPathChildren(of: path, named: Set(entries.map(\.name)))
+        return items
     }
 
     public func createFolder(parentId: Int, name: String) async throws {
