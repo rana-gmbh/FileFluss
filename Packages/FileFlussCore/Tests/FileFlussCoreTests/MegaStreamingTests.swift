@@ -70,7 +70,7 @@ struct MegaStreamingTests {
         return words(out)
     }
 
-    @Test("An upload goes up encrypted as before (no MAC), a failed POST is sent again, and it downloads back intact",
+    @Test("An upload goes up encrypted as before with its MAC, a failed POST is sent again, and it downloads back intact",
           arguments: [0, 1, 4_718_593])
     func roundTrip(size: Int) async throws {
         let host = StubHTTP.uniqueHost("mega-stream")
@@ -107,18 +107,20 @@ struct MegaStreamingTests {
         })
         #expect((((try JSONSerialization.jsonObject(with: slot.body)) as? [[String: Any]])?.first?["s"] as? Int) == size)
 
-        // [k0^n0, k1^n1, k2, k3, n0, n1, 0, 0]: the content key, the nonce,
-        // and the zero MAC FileFluss for Mac has always sent.
+        // [k0^n0, k1^n1, k2^m0, k3^m1, n0, n1, m0, m1]: the content key, the
+        // nonce and the file's meta-MAC, as MEGA's own apps send them.
         let put = try #require(requests.first {
             ((try? JSONSerialization.jsonObject(with: $0.body)) as? [[String: Any]])?.first?["a"] as? String == "p"
         })
         let composite = try Self.nodeKey(in: put.body)
         #expect(composite.count == 8)
-        #expect(composite[6] == 0 && composite[7] == 0)
-        let key = [composite[0] ^ composite[4], composite[1] ^ composite[5], composite[2], composite[3]]
+        let key = [composite[0] ^ composite[4], composite[1] ^ composite[5], composite[2] ^ composite[6], composite[3] ^ composite[7]]
         let nonce = [composite[4], composite[5]]
         #expect(sent == (try MegaAPIClient.aesCTR(data: data, key: key, iv: nonce)))
+        #expect([composite[6], composite[7]] == (try MegaFileMAC.metaMAC(of: data, key: key, nonce: nonce)))
+        if size > 0 { #expect(composite[6] != 0 || composite[7] != 0) }
 
+        // The download checks the MAC now that there is one.
         try await client.downloadFile(remotePath: "/big.bin", to: back, onBytes: nil)
         #expect(try Data(contentsOf: back) == data)
     }

@@ -447,7 +447,7 @@ public actor MegaAPIClient {
         // memory rather than the file and its ciphertext.
         let fileKey = generateRandomKey()
         let iv = generateRandomIV()
-        let encryptedURL = try await Self.stageEncryptedUpload(localURL, expectedSize: fileSize, key: fileKey, nonce: iv)
+        let (encryptedURL, mac) = try await Self.stageEncryptedUpload(localURL, expectedSize: fileSize, key: fileKey, nonce: iv)
         defer { StagingLocation.removeInBackground(encryptedURL) }
 
         // Step 3: Upload encrypted data, streamed from the staging file. A
@@ -475,7 +475,8 @@ public actor MegaAPIClient {
 
         // Step 4: Complete upload by creating the file node
         let encryptedAttrs = encryptAttributes(name: fileName, key: fileKey)
-        let nodeKey = encryptNodeKey(fileKey: fileKey, iv: iv, masterKey: credentials.masterKey)
+        let composite = Self.compositeNodeKey(fileKey: fileKey, nonce: iv, metaMAC: mac)
+        let nodeKey = Data(uint32ArrayToBytes(encryptECB(data: composite, key: credentials.masterKey))).base64MegaEncode()
 
         let putResult = try await apiCall([[
             "a": "p",
@@ -506,16 +507,11 @@ public actor MegaAPIClient {
                 )
                 nodes[handle] = node
                 newHandles.append(handle)
-                // Cache the decryption key in MEGA's XOR-obfuscated form so
+                // Cache the key in the form MEGA stores it, so
                 // decryptDownload (which un-XORs words 0..3 with 4..7 to
-                // recover the content key) produces the original fileKey.
-                if type == 0 {
-                    nodeKeys[handle] = [
-                        fileKey[0] ^ iv[0], fileKey[1] ^ iv[1],
-                        fileKey[2], fileKey[3],
-                        iv[0], iv[1], 0, 0
-                    ]
-                }
+                // recover the content key) gets the original fileKey and
+                // can check the MAC.
+                if type == 0 { nodeKeys[handle] = composite }
             }
         }
 
@@ -1170,8 +1166,8 @@ public actor MegaAPIClient {
         // CTR decryption = encryption (XOR with keystream)
         let decrypted = try aesCTR(data: data, key: fileKey, iv: iv)
 
-        // Files FileFluss for Mac uploaded carry an all-zero MAC (it never
-        // computed one), so only a real one is checked — as on Windows.
+        // Files older Mac versions of FileFluss uploaded carry an all-zero MAC
+        // (they never computed one), so only a real one is checked — as on Windows.
         if fullKey[6] != 0 || fullKey[7] != 0 {
             let mac = try MegaFileMAC.metaMAC(of: decrypted, key: fileKey, nonce: iv)
             guard mac == [fullKey[6], fullKey[7]] else {
@@ -1241,19 +1237,18 @@ public actor MegaAPIClient {
         return Data(encrypted).base64MegaEncode()
     }
 
-    private func encryptNodeKey(fileKey: [UInt32], iv: [UInt32], masterKey: [UInt32]) -> String {
-        // MEGA stores file node keys as the XOR of the content key with the
-        // nonce+MAC halves: [k0^n0, k1^n1, k2^m0, k3^m1, n0, n1, m0, m1].
-        // MAC is left as zero here; MEGA still accepts the upload, and the
-        // download path reconstructs the content key by XORing words 0..3
-        // with 4..7 (see decryptDownload / decryptNodeName).
-        let compositeKey: [UInt32] = [
-            fileKey[0] ^ iv[0], fileKey[1] ^ iv[1],
-            fileKey[2], fileKey[3],
-            iv[0], iv[1], 0, 0
+    /// MEGA's file node key: the content key XORed with the nonce and the
+    /// meta-MAC, followed by both — `[k0^n0, k1^n1, k2^m0, k3^m1, n0, n1,
+    /// m0, m1]`. The download path gets the content key back by XORing
+    /// words 0..3 with 4..7, and checks the file against m0, m1. FileFluss
+    /// for Mac used to send an all-zero MAC; it now sends the real one, as
+    /// MEGA's own apps and FileFluss for Windows do.
+    static func compositeNodeKey(fileKey: [UInt32], nonce: [UInt32], metaMAC: [UInt32]) -> [UInt32] {
+        [
+            fileKey[0] ^ nonce[0], fileKey[1] ^ nonce[1],
+            fileKey[2] ^ metaMAC[0], fileKey[3] ^ metaMAC[1],
+            nonce[0], nonce[1], metaMAC[0], metaMAC[1],
         ]
-        let encrypted = encryptECB(data: compositeKey, key: masterKey)
-        return Data(uint32ArrayToBytes(encrypted)).base64MegaEncode()
     }
 
     private func encryptNodeKeyFolder(folderKey: [UInt32], masterKey: [UInt32]) -> String {
@@ -1462,19 +1457,24 @@ extension MegaAPIClient {
     }
 
     /// Encrypts `source` into a staging file a piece at a time, exactly as
-    /// `aesCTR` would have encrypted all of it, and returns that file. It
-    /// must hold `expectedSize` bytes — the size the upload slot was asked
-    /// for. Runs on a thread of its own.
+    /// `aesCTR` would have encrypted all of it, and returns that file with
+    /// the plaintext's 2-word meta-MAC, worked out on the same pass. The
+    /// file must hold `expectedSize` bytes — the size the upload slot was
+    /// asked for. Runs on a thread of its own.
     static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: [UInt32], nonce: [UInt32],
-                                     stagingFile staged: URL = FilePieces.uploadStagingFile()) async throws -> URL {
+                                     stagingFile staged: URL = FilePieces.uploadStagingFile()) async throws -> (file: URL, metaMAC: [UInt32]) {
         try await FilePieces.runBlocking { cancel in
             let ctr = try AESCTRStream(key: uint32ArrayToBytes(key), counter: counterBlock(nonce))
-            let read = try FilePieces.transform(from: source, to: staged, cancel: cancel) { try ctr.process($0) }
+            let mac = try MegaMACStream(key: key, nonce: nonce)
+            let read = try FilePieces.transform(from: source, to: staged, cancel: cancel) { piece in
+                try mac.update(piece)
+                return try ctr.process(piece)
+            }
             guard read == Int64(expectedSize) else {
                 try? FileManager.default.removeItem(at: staged)
                 throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
             }
-            return staged
+            return (staged, try mac.finish())
         }
     }
 
@@ -1487,8 +1487,8 @@ extension MegaAPIClient {
             let fileKey = attributeKey(of: fullKey)
             let nonce = [fullKey[4], fullKey[5]]
             let ctr = try AESCTRStream(key: uint32ArrayToBytes(fileKey), counter: counterBlock(nonce))
-            // Files FileFluss for Mac uploaded carry an all-zero MAC (it never
-            // computed one), so only a real one is checked — as on Windows.
+            // Files older Mac versions of FileFluss uploaded carry an all-zero MAC
+            // (they never computed one), so only a real one is checked — as on Windows.
             let mac = fullKey[6] != 0 || fullKey[7] != 0 ? try MegaMACStream(key: fileKey, nonce: nonce) : nil
             try FilePieces.transform(from: encrypted, to: destination, cancel: cancel) { piece in
                 let plain = try ctr.process(piece)
