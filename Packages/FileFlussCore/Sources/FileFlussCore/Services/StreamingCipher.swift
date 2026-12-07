@@ -1,5 +1,6 @@
 import Foundation
 import CommonCrypto
+import os
 
 /// AES-CTR applied a piece at a time. The keystream carries on from one
 /// piece to the next whatever their lengths, so the output is the same as
@@ -47,14 +48,33 @@ enum FilePieces {
     /// One MiB: a whole number of AES blocks and of MEGA's MAC chunks.
     static let pieceSize = 1 << 20
 
+    /// Runs blocking file work on a thread of its own rather than one of
+    /// the few the async runtime shares: encrypting a big file takes
+    /// seconds, and holding a shared thread that long stalls other tasks.
+    /// Cancelling the calling task sets `cancel`, which the work checks
+    /// between pieces.
+    static func runBlocking<T: Sendable>(_ work: @escaping @Sendable (_ cancel: CancellationFlag) throws -> T) async throws -> T {
+        let flag = CancellationFlag()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(with: Result { try work(flag) })
+                }
+            }
+        } onCancel: {
+            flag.cancel()
+        }
+    }
+
     /// Transforms `source` into `destination` (created, or emptied first)
-    /// and returns how many bytes were read. Stops when the task is
-    /// cancelled; `destination` is removed on any failure.
+    /// and returns how many bytes were read. Stops once `cancel` is set;
+    /// `destination` is removed on any failure.
     @discardableResult
     static func transform(
         from source: URL,
         to destination: URL,
         pieceSize: Int = pieceSize,
+        cancel: CancellationFlag? = nil,
         _ transform: (Data) throws -> Data
     ) throws -> Int64 {
         let input = try FileHandle(forReadingFrom: source)
@@ -67,6 +87,7 @@ enum FilePieces {
             defer { try? output.close() }
             var total: Int64 = 0
             while true {
+                try cancel?.check()
                 try Task.checkCancellation()
                 let piece = try autoreleasepool { () throws -> Data? in
                     guard let read = try input.read(upToCount: pieceSize), !read.isEmpty else { return nil }
@@ -86,11 +107,13 @@ enum FilePieces {
     /// Reads `source` a piece at a time and hands each piece to `body`.
     /// Returns how many bytes were read.
     @discardableResult
-    static func read(_ source: URL, pieceSize: Int = pieceSize, _ body: (Data) throws -> Void) throws -> Int64 {
+    static func read(_ source: URL, pieceSize: Int = pieceSize, cancel: CancellationFlag? = nil,
+                     _ body: (Data) throws -> Void) throws -> Int64 {
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
         var total: Int64 = 0
         while true {
+            try cancel?.check()
             try Task.checkCancellation()
             let count = try autoreleasepool { () throws -> Int in
                 guard let read = try input.read(upToCount: pieceSize), !read.isEmpty else { return 0 }
@@ -105,6 +128,19 @@ enum FilePieces {
 
     /// A fresh path in the staging folder for an upload's encrypted copy.
     static func uploadStagingFile() -> URL {
-        StagingLocation.base().appendingPathComponent("ul-\(UUID().uuidString)")
+        StagingLocation.base().appendingPathComponent("enc-\(UUID().uuidString)")
+    }
+}
+
+/// Set when the task that started some blocking work is cancelled.
+final class CancellationFlag: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: false)
+
+    func cancel() { state.withLock { $0 = true } }
+
+    var isCancelled: Bool { state.withLock { $0 } }
+
+    func check() throws {
+        if isCancelled { throw CancellationError() }
     }
 }

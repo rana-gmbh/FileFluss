@@ -1490,38 +1490,42 @@ extension MegaAPIClient {
     /// Encrypts `source` into a staging file a piece at a time, exactly as
     /// `aesCTR` would have encrypted all of it, and returns that file. It
     /// must hold `expectedSize` bytes — the size the upload slot was asked
-    /// for. Runs off the actor.
-    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: [UInt32], nonce: [UInt32]) async throws -> URL {
-        let staged = FilePieces.uploadStagingFile()
-        let ctr = try AESCTRStream(key: uint32ArrayToBytes(key), counter: counterBlock(nonce))
-        let read = try FilePieces.transform(from: source, to: staged) { try ctr.process($0) }
-        guard read == Int64(expectedSize) else {
-            try? FileManager.default.removeItem(at: staged)
-            throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
+    /// for. Runs on a thread of its own.
+    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: [UInt32], nonce: [UInt32],
+                                     stagingFile staged: URL = FilePieces.uploadStagingFile()) async throws -> URL {
+        try await FilePieces.runBlocking { cancel in
+            let ctr = try AESCTRStream(key: uint32ArrayToBytes(key), counter: counterBlock(nonce))
+            let read = try FilePieces.transform(from: source, to: staged, cancel: cancel) { try ctr.process($0) }
+            guard read == Int64(expectedSize) else {
+                try? FileManager.default.removeItem(at: staged)
+                throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
+            }
+            return staged
         }
-        return staged
     }
 
     /// Decrypts a downloaded file into `destination` a piece at a time and,
     /// when its node key carries a MAC, checks it as `decryptFile` does.
-    /// Runs off the actor.
+    /// Runs on a thread of its own.
     static func decryptDownload(from encrypted: URL, to destination: URL, fullKey: [UInt32]) async throws {
         guard fullKey.count >= 8 else { throw CloudProviderError.invalidResponse }
-        let fileKey = attributeKey(of: fullKey)
-        let nonce = [fullKey[4], fullKey[5]]
-        let ctr = try AESCTRStream(key: uint32ArrayToBytes(fileKey), counter: counterBlock(nonce))
-        // Files FileFluss for Mac uploaded carry an all-zero MAC (it never
-        // computed one), so only a real one is checked — as on Windows.
-        let mac = fullKey[6] != 0 || fullKey[7] != 0 ? try MegaMACStream(key: fileKey, nonce: nonce) : nil
-        try FilePieces.transform(from: encrypted, to: destination) { piece in
-            let plain = try ctr.process(piece)
-            try mac?.update(plain)
-            return plain
-        }
-        if let mac, try mac.finish() != [fullKey[6], fullKey[7]] {
-            try? FileManager.default.removeItem(at: destination)
-            megaLog.error("[Mega] Downloaded file failed the MAC check")
-            throw CloudProviderError.commandFailed(L10n.text("The downloaded file is corrupted: its MEGA integrity check (MAC) does not match."))
+        try await FilePieces.runBlocking { cancel in
+            let fileKey = attributeKey(of: fullKey)
+            let nonce = [fullKey[4], fullKey[5]]
+            let ctr = try AESCTRStream(key: uint32ArrayToBytes(fileKey), counter: counterBlock(nonce))
+            // Files FileFluss for Mac uploaded carry an all-zero MAC (it never
+            // computed one), so only a real one is checked — as on Windows.
+            let mac = fullKey[6] != 0 || fullKey[7] != 0 ? try MegaMACStream(key: fileKey, nonce: nonce) : nil
+            try FilePieces.transform(from: encrypted, to: destination, cancel: cancel) { piece in
+                let plain = try ctr.process(piece)
+                try mac?.update(plain)
+                return plain
+            }
+            if let mac, try mac.finish() != [fullKey[6], fullKey[7]] {
+                try? FileManager.default.removeItem(at: destination)
+                megaLog.error("[Mega] Downloaded file failed the MAC check")
+                throw CloudProviderError.commandFailed(L10n.text("The downloaded file is corrupted: its MEGA integrity check (MAC) does not match."))
+            }
         }
     }
 }

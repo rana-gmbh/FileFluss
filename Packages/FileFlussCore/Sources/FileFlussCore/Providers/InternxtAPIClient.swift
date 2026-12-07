@@ -250,21 +250,19 @@ public actor InternxtAPIClient {
         // one keystream across all shards) a piece at a time onto the end
         // of a staging file. The ciphertext used to be collected whole and
         // then decrypted whole: about twice the file's size in memory.
+        var shardURLs: [URL] = []
         let plainURL = StagingLocation.downloadStagingFile()
+        defer { for url in shardURLs { try? FileManager.default.removeItem(at: url) } }
         do {
-            let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
-            guard FileManager.default.createFile(atPath: plainURL.path, contents: nil) else {
-                throw CocoaError(.fileWriteUnknown)
-            }
             for shard in info.shards.sorted(by: { $0.index < $1.index }) {
                 guard let url = URL(string: shard.url) else { throw CloudProviderError.invalidResponse }
                 let (shardURL, resp) = try await session.downloadReportingProgress(for: URLRequest(url: url), onBytes: onBytes)
-                defer { try? FileManager.default.removeItem(at: shardURL) }
+                shardURLs.append(shardURL)
                 guard (resp as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else {
                     throw CloudProviderError.serverError((resp as? HTTPURLResponse)?.statusCode ?? 0)
                 }
-                try await Self.appendDecrypted(shardURL, to: plainURL, ctr: ctr)
             }
+            try await Self.decryptShards(shardURLs, to: plainURL, key: Data(key), iv: Data(iv))
             // 3. Move it into place.
             try FileSystemService.placeDownload(from: plainURL, at: localURL)
         } catch {
@@ -273,14 +271,21 @@ public actor InternxtAPIClient {
         }
     }
 
-    /// Decrypts `encrypted` a piece at a time onto the end of `destination`,
-    /// continuing `ctr`'s keystream. Runs off the actor.
-    private static func appendDecrypted(_ encrypted: URL, to destination: URL, ctr: AESCTRStream) async throws {
-        let output = try FileHandle(forWritingTo: destination)
-        defer { try? output.close() }
-        try output.seekToEnd()
-        try FilePieces.read(encrypted) { piece in
-            try output.write(contentsOf: ctr.process(piece))
+    /// Decrypts the shards, in order and as one keystream, a piece at a
+    /// time into `destination`. Runs on a thread of its own.
+    static func decryptShards(_ shards: [URL], to destination: URL, key: Data, iv: Data) async throws {
+        try await FilePieces.runBlocking { cancel in
+            let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
+            guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            let output = try FileHandle(forWritingTo: destination)
+            defer { try? output.close() }
+            for shard in shards {
+                try FilePieces.read(shard, cancel: cancel) { piece in
+                    try output.write(contentsOf: ctr.process(piece))
+                }
+            }
         }
     }
 
@@ -569,22 +574,24 @@ public actor InternxtAPIClient {
     /// time and works out the shard hash — hash160 of the ciphertext — on
     /// the way, exactly as `aesCTR` and `shardHashHex` over the whole file
     /// did. The file must hold `expectedSize` bytes, the size the upload
-    /// slot was asked for. Runs off the actor.
-    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: Data, iv: Data) async throws -> (url: URL, shardHash: String) {
-        let staged = FilePieces.uploadStagingFile()
-        let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
-        var sha = SHA256()
-        let read = try FilePieces.transform(from: source, to: staged) { piece in
-            let encrypted = try ctr.process(piece)
-            sha.update(data: encrypted)
-            return encrypted
+    /// slot was asked for. Runs on a thread of its own.
+    static func stageEncryptedUpload(_ source: URL, expectedSize: Int, key: Data, iv: Data,
+                                     stagingFile staged: URL = FilePieces.uploadStagingFile()) async throws -> (url: URL, shardHash: String) {
+        try await FilePieces.runBlocking { cancel in
+            let ctr = try AESCTRStream(key: [UInt8](key), counter: [UInt8](iv))
+            var sha = SHA256()
+            let read = try FilePieces.transform(from: source, to: staged, cancel: cancel) { piece in
+                let encrypted = try ctr.process(piece)
+                sha.update(data: encrypted)
+                return encrypted
+            }
+            guard read == Int64(expectedSize) else {
+                try? FileManager.default.removeItem(at: staged)
+                throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
+            }
+            let hash = InternxtCrypto.hexEncode(InternxtCrypto.ripemd160(Data(sha.finalize())))
+            return (staged, hash)
         }
-        guard read == Int64(expectedSize) else {
-            try? FileManager.default.removeItem(at: staged)
-            throw CloudProviderError.commandFailed(L10n.text("The file changed while it was being uploaded."))
-        }
-        let hash = InternxtCrypto.hexEncode(InternxtCrypto.ripemd160(Data(sha.finalize())))
-        return (staged, hash)
     }
 
     // MARK: - Mutations

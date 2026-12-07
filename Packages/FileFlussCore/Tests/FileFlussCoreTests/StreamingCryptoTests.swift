@@ -7,7 +7,7 @@ import CryptoKit
 /// produce exactly the bytes and checksums the services have always been
 /// sent. These tests pin the whole-file results recorded before the
 /// uploads were made to stream.
-@Suite("Encrypted uploads: pinned ciphertext")
+@Suite("Encrypted uploads: pinned ciphertext", .serialized)
 struct StreamingCryptoTests {
     typealias Ref = StreamingCryptoReference
     typealias Golden = StreamingCryptoGolden
@@ -42,7 +42,7 @@ struct StreamingCryptoTests {
 
 /// The streaming code against the pinned values and the whole-file
 /// reference, with pieces cut at awkward places.
-@Suite("Encrypted uploads: streaming matches whole-file")
+@Suite("Encrypted uploads: streaming matches whole-file", .serialized)
 struct StreamingCryptoMatchTests {
     typealias Ref = StreamingCryptoReference
     typealias Golden = StreamingCryptoGolden
@@ -178,6 +178,30 @@ struct StreamingCryptoMatchTests {
         #expect(Ref.sha256Hex(cipher) == golden.cipherSHA256)
         #expect(staged.shardHash == golden.shardHash)
         #expect(staged.shardHash == InternxtCrypto.shardHashHex(cipher))
+    }
+
+    @Test("Cancelling the upload stops the encryption and leaves no staging file")
+    func cancelledStaging() async throws {
+        let size = 3 * 1024 * 1024
+        let source = try Ref.file(Ref.bytes(count: size, seed: 2))
+        defer { try? FileManager.default.removeItem(at: source) }
+        let megaStaging = FilePieces.uploadStagingFile()
+        let mega = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await MegaAPIClient.stageEncryptedUpload(source, expectedSize: size, key: Ref.megaKey, nonce: Ref.megaNonce,
+                                                                stagingFile: megaStaging)
+        }
+        await #expect(throws: CancellationError.self) { try await mega.value }
+        #expect(!FileManager.default.fileExists(atPath: megaStaging.path))
+
+        let internxtStaging = FilePieces.uploadStagingFile()
+        let internxt = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await InternxtAPIClient.stageEncryptedUpload(source, expectedSize: size, key: Ref.internxtKey, iv: Ref.internxtIV,
+                                                                    stagingFile: internxtStaging)
+        }
+        await #expect(throws: CancellationError.self) { try await internxt.value }
+        #expect(!FileManager.default.fileExists(atPath: internxtStaging.path))
     }
 
     @Test("A file that isn't the size the upload slot was asked for is refused")
