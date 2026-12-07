@@ -44,6 +44,13 @@ public enum TelegramError: LocalizedError, Equatable {
         return nil
     }
 
+    /// A failure on Telegram's side (RPC 500, or -503 "Timeout") that a
+    /// second try may not meet.
+    var isServerFailure: Bool {
+        guard case .rpc(let code, _) = self else { return false }
+        return code >= 500 || code == -503
+    }
+
     /// The data center in a PHONE_MIGRATE_X / USER_MIGRATE_X / NETWORK_MIGRATE_X / FILE_MIGRATE_X error.
     var migrateDC: Int? {
         guard case .rpc(_, let message) = self else { return nil }
