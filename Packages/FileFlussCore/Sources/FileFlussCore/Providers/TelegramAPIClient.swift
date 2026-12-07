@@ -701,10 +701,8 @@ actor TelegramAPIClient {
                     ? TLObject("upload.saveBigFilePart", ["file_id": .long(fileID), "file_part": .int(Int32(part)),
                                                           "file_total_parts": .int(Int32(parts)), "bytes": .bytes(data)])
                     : TLObject("upload.saveFilePart", ["file_id": .long(fileID), "file_part": .int(Int32(part)), "bytes": .bytes(data)])
-                group.addTask {
-                    guard try await self.call(request).bool == true else { throw TelegramError.malformed }
-                    return data.count
-                }
+                let length = data.count
+                group.addTask { try await self.savePart(request, length: length) }
                 inFlight += 1
             }
             for try await done in group { onBytes?(Int64(done)) }
@@ -730,6 +728,25 @@ actor TelegramAPIClient {
             files.append(file)
         }
         return file
+    }
+
+    /// Saves one part. `call` already waits out flood waits and reconnects
+    /// after a lost connection; a server-side failure (RPC 500, or -503
+    /// "Timeout") is retried here, since saving the same part again simply
+    /// replaces it.
+    private func savePart(_ request: TLObject, length: Int) async throws -> Int {
+        let policy = ChunkRetry.policy
+        var attempt = 1
+        while true {
+            try Task.checkCancellation()
+            do {
+                guard try await call(request).bool == true else { throw TelegramError.malformed }
+                return length
+            } catch let error as TelegramError where attempt < policy.attempts && error.isServerFailure {
+                try await ChunkRetry.pause(ChunkRetry.delay(afterFailures: attempt, policy: policy))
+                attempt += 1
+            }
+        }
     }
 
     // MARK: - Download

@@ -192,9 +192,12 @@ public sealed class TransferEngineRobustnessTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(folder, "sub", "b.txt"), "b");
         var cloud = new MemoryCloudProvider();
         var late = Path.Combine(folder, "sub", "saved-meanwhile.txt");
+        var written = 0;
         cloud.OnUpload = _ =>
         {
-            if (!File.Exists(late))
+            // Files upload side by side, so only the first upload may write it: two writers
+            // at once trip over each other's open handle on Windows.
+            if (Interlocked.Exchange(ref written, 1) == 0)
             {
                 File.WriteAllText(late, "unsaved work");
             }

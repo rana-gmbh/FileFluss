@@ -45,6 +45,9 @@ internal sealed class GoogleDriveUploader
 
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>The wait between attempts at a resumable chunk; tests pass one that doesn't sleep.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
+
     /// <summary>
     /// Creates <paramref name="fileName"/> in <paramref name="parentId"/>, or replaces the
     /// content of <paramref name="existingId"/>. A new file gets the timestamps in its
@@ -85,11 +88,10 @@ internal sealed class GoogleDriveUploader
         string localPath, string fileName, string parentId, string? existingId, DateTimeOffset? modified, DateTimeOffset? created, ByteProgress? onBytes, CancellationToken cancellationToken)
     {
         var (method, url, metadata) = Endpoint("multipart", fileName, parentId, existingId, modified, created);
-        var progress = new HighWaterProgress(onBytes);
+        var progress = new WebDav.HighWaterProgress(onBytes);
 
         for (var attempt = 0; ; attempt++)
         {
-            progress.Restart();
             var accessToken = await _accessToken(cancellationToken).ConfigureAwait(false);
             var boundary = Guid.NewGuid().ToString().ToUpperInvariant();
             using var request = new HttpRequestMessage(method, url);
@@ -98,7 +100,7 @@ internal sealed class GoogleDriveUploader
             var content = new MultipartContent("related", boundary)
             {
                 new StringContent(metadata, Encoding.UTF8, "application/json"),
-                ProgressStreamContent.FromFile(localPath, progress.Callback),
+                ProgressStreamContent.FromFile(localPath, progress.NextAttempt()),
             };
 
             // MultipartContent quotes the boundary; send it bare, exactly as macOS does.
@@ -155,33 +157,123 @@ internal sealed class GoogleDriveUploader
         }
 
         // Step 2: the bytes, chunk by chunk. Earlier chunks are answered 308 Resume
-        // Incomplete; the final chunk's 200/201 carries the file JSON.
+        // Incomplete with the range the server kept; the final chunk's 200/201 carries the
+        // file JSON. A chunk that fails (a dropped connection, 429, 5xx) is sent again from
+        // wherever the server says it got to: re-sending blindly would repeat what it has, or
+        // skip what it doesn't.
+        var progress = new WebDav.HighWaterProgress(onBytes);
+        long offset = 0;
         string? finalBody = null;
-        for (long offset = 0; offset < size;)
+        while (finalBody is null)
         {
-            var end = Math.Min(offset + ChunkSize, size);
-            using var put = new HttpRequestMessage(HttpMethod.Put, sessionUri);
-            var chunk = new ProgressStreamContent(new FileSliceStream(localPath, offset, end - offset), onBytes);
-            chunk.Headers.ContentRange = new ContentRangeHeaderValue(offset, end - 1, size);
-            put.Content = chunk;
+            var from = offset;
+            (offset, finalBody) = await ChunkRetry.RunAsync(
+                async attempt =>
+                {
+                    if (attempt > 1)
+                    {
+                        var (committed, done) = await QueryCommittedAsync(sessionUri, size, cancellationToken).ConfigureAwait(false);
+                        if (done is not null)
+                        {
+                            return (size, done);
+                        }
 
-            using var response = await _http.SendTransferAsync(put, cancellationToken).ConfigureAwait(false);
-            var status = (int)response.StatusCode;
-            if (response.IsSuccessStatusCode)
-            {
-                finalBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            }
-            else if (status != 308)
-            {
-                var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
-                SupportLogger.Shared.Log($"Resumable chunk {offset}-{end - 1} failed: HTTP {status}: {body}", _logCategory, LogLevel.Error);
-                throw _mapError(status, body);
-            }
+                        from = committed;
+                    }
 
-            offset = end;
+                    return await SendChunkAsync(sessionUri, localPath, from, size, progress, cancellationToken).ConfigureAwait(false);
+                },
+                Delay,
+                $"Resumable chunk @{offset}",
+                _logCategory,
+                cancellationToken).ConfigureAwait(false);
         }
 
-        return Decode(finalBody ?? throw CloudProviderException.InvalidResponse());
+        return Decode(finalBody);
+    }
+
+    /// <summary>
+    /// PUTs the chunk starting at <paramref name="from"/>: the offset to go on from and, once
+    /// the upload is complete, the file JSON.
+    /// </summary>
+    private async Task<(long Next, string? Done)> SendChunkAsync(
+        Uri sessionUri, string localPath, long from, long size, WebDav.HighWaterProgress progress, CancellationToken cancellationToken)
+    {
+        var end = Math.Min(from + ChunkSize, size);
+        using var put = new HttpRequestMessage(HttpMethod.Put, sessionUri);
+        var chunk = new ProgressStreamContent(new FileSliceStream(localPath, from, end - from), progress.NextAttempt(from));
+        chunk.Headers.ContentRange = new ContentRangeHeaderValue(from, end - 1, size);
+        put.Content = chunk;
+
+        using var response = await _http.SendTransferAsync(put, cancellationToken).ConfigureAwait(false);
+        var status = (int)response.StatusCode;
+        if (response.IsSuccessStatusCode)
+        {
+            return (size, await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        if (status == 308)
+        {
+            // Range says how much the server kept, which can be less than was sent.
+            var committed = CommittedBytes(response, size);
+            if (committed <= from)
+            {
+                SupportLogger.Shared.Log($"Resumable chunk {from}-{end - 1}: the server kept none of it", _logCategory, LogLevel.Error);
+                throw ChunkRetry.Transient(CloudProviderException.InvalidResponse());
+            }
+
+            return (committed, null);
+        }
+
+        var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"Resumable chunk {from}-{end - 1} failed: HTTP {status}: {body}", _logCategory, LogLevel.Error);
+        throw ChunkRetry.FromResponse(_mapError(status, body), response);
+    }
+
+    /// <summary>
+    /// Asks the session how far it got: an empty PUT with <c>Content-Range: bytes */size</c>.
+    /// 308 carries the committed range (none without a Range header); 200/201 means the upload
+    /// already completed and carries the file JSON; 404/410 means the session has expired.
+    /// </summary>
+    private async Task<(long Committed, string? Done)> QueryCommittedAsync(Uri sessionUri, long size, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, sessionUri) { Content = new ByteArrayContent([]) };
+        request.Content.Headers.ContentRange = new ContentRangeHeaderValue(size);
+        using var response = await _http.SendApiAsync(request, cancellationToken).ConfigureAwait(false);
+        var status = (int)response.StatusCode;
+        if (response.IsSuccessStatusCode)
+        {
+            return (size, await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        if (status == 308)
+        {
+            var committed = CommittedBytes(response, size);
+            SupportLogger.Shared.Log($"Resumable upload: the server holds {committed} of {size} bytes", _logCategory);
+            return (committed, null);
+        }
+
+        var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"Resumable upload status failed: HTTP {status}: {body}", _logCategory, LogLevel.Error);
+        throw ChunkRetry.FromResponse(_mapError(status, body), response);
+    }
+
+    /// <summary>
+    /// The bytes a 308 says the server holds: <c>Range: bytes=0-N</c> is N + 1; no Range header
+    /// is none. An incomplete upload holds less than <paramref name="size"/>, or the answer is wrong.
+    /// </summary>
+    internal static long CommittedBytes(HttpResponseMessage response, long size)
+    {
+        if (!response.Headers.NonValidated.TryGetValues("Range", out var values))
+        {
+            return 0;
+        }
+
+        var range = values.FirstOrDefault() ?? string.Empty;
+        var dash = range.LastIndexOf('-');
+        return dash >= 0 && long.TryParse(range.AsSpan(dash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var last) && last + 1 < size
+            ? last + 1
+            : throw CloudProviderException.InvalidResponse();
     }
 
     private static GoogleDriveFile Decode(string body)

@@ -86,8 +86,8 @@ struct TransferLiveProgressTests {
 
     @Test("A transfer that reports no bytes shows no invented figures")
     func noByteReportingShowsNothing() {
-        // A local copy: FileManager has nothing to report.
-        let transfer = TransferProgress(operation: "Copying", totalItems: 3)
+        // A move on one volume: a rename has no bytes to report.
+        let transfer = TransferProgress(operation: "Moving", totalItems: 3)
         transfer.beginFile("Documents", size: 0)
 
         #expect(!transfer.hasByteReporting)

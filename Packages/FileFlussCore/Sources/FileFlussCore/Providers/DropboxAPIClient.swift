@@ -32,7 +32,17 @@ public actor DropboxAPIClient {
     private var inflightRefresh: Task<DropboxCredentials, Error>?
 
     private static let rpcURL = "https://api.dropboxapi.com/2"
-    private static let contentURL = "https://content.dropboxapi.com/2"
+    private let contentURL: String
+
+    /// Up to this size a file goes up in one request; above it, through an
+    /// upload session.
+    private let simpleUploadLimit: Int
+
+    /// Each session chunk is read into memory to send it, so keep it small:
+    /// 32 MiB (a multiple of the 4 MiB Dropbox asks for) instead of 150 MB,
+    /// which held up to 150 MB per upload, several at once in a
+    /// cloud-to-cloud transfer.
+    private let sessionChunkSize: Int
 
     /// Space-separated OAuth scopes requested at authorize time. These
     /// must all be enabled in the Dropbox app console (Permissions tab) —
@@ -59,9 +69,23 @@ public actor DropboxAPIClient {
     static let oauthScopes = "account_info.read files.metadata.read files.content.read files.content.write sharing.write sharing.read"
 
     public init(credentials: DropboxCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// The session, content host and upload sizes are injectable so tests
+    /// can answer requests from a script.
+    init(
+        credentials: DropboxCredentials,
+        session: URLSession,
+        contentHost: String = "content.dropboxapi.com",
+        simpleUploadLimit: Int = 150_000_000,
+        sessionChunkSize: Int = 32 * 1024 * 1024
+    ) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
+        self.contentURL = "https://\(contentHost)/2"
+        self.simpleUploadLimit = simpleUploadLimit
+        self.sessionChunkSize = sessionChunkSize
     }
 
     // MARK: - OAuth2 (PKCE)
@@ -341,7 +365,7 @@ public actor DropboxAPIClient {
         let argString = Self.escapeNonASCII(String(data: argData, encoding: .utf8) ?? "")
 
         let creds = try await refreshTokenIfNeeded()
-        let url = URL(string: "\(Self.contentURL)/files/download")!
+        let url = URL(string: "\(contentURL)/files/download")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer \(creds.accessToken)", forHTTPHeaderField: "Authorization")
@@ -453,7 +477,7 @@ public actor DropboxAPIClient {
         let argString = try Self.thumbnailArgument(
             path: dropboxPath(path), fileName: fileName, maxPixelSize: maxPixelSize
         )
-        let url = URL(string: "\(Self.contentURL)/files/get_thumbnail_v2")!
+        let url = URL(string: "\(contentURL)/files/get_thumbnail_v2")!
 
         func send(accessToken: String) async throws -> (Data, HTTPURLResponse) {
             // POST, not GET: Dropbox's GET responses carry an ETag that let
@@ -496,7 +520,7 @@ public actor DropboxAPIClient {
 
         // Up to `/files/upload`'s 150 MB limit the file goes in one request,
         // streamed from disk; above it, through an upload session.
-        if fileSize <= 150_000_000 {
+        if fileSize <= simpleUploadLimit {
             try await simpleUpload(from: localURL, path: dbPath, clientModified: modDate, onBytes: onBytes)
         } else {
             try await sessionUpload(from: localURL, fileSize: fileSize, path: dbPath, clientModified: modDate, onBytes: onBytes)
@@ -517,7 +541,7 @@ public actor DropboxAPIClient {
         let argString = Self.escapeNonASCII(String(data: argData, encoding: .utf8) ?? "")
 
         let creds = try await refreshTokenIfNeeded()
-        let url = URL(string: "\(Self.contentURL)/files/upload")!
+        let url = URL(string: "\(contentURL)/files/upload")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer \(creds.accessToken)", forHTTPHeaderField: "Authorization")
@@ -553,11 +577,7 @@ public actor DropboxAPIClient {
     }
 
     private func sessionUpload(from localURL: URL, fileSize: Int, path: String, clientModified: Date?, onBytes: ByteProgressHandler? = nil) async throws {
-        // Each chunk is read into memory to send it, so keep it small: 32 MiB
-        // (a multiple of the 4 MiB Dropbox asks for) instead of 150 MB, which
-        // held up to 150 MB per upload, several at once in a cloud-to-cloud
-        // transfer.
-        let chunkSize = 32 * 1024 * 1024
+        let chunkSize = sessionChunkSize
         let reader = try FileChunkReader(url: localURL)
 
         // Step 1: Start session
@@ -569,7 +589,7 @@ public actor DropboxAPIClient {
         let startArgString = Self.escapeNonASCII(String(data: startArgData, encoding: .utf8) ?? "")
 
         let creds = try await refreshTokenIfNeeded()
-        let startURL = URL(string: "\(Self.contentURL)/files/upload_session/start")!
+        let startURL = URL(string: "\(contentURL)/files/upload_session/start")!
         var startRequest = URLRequest(url: startURL)
         startRequest.httpMethod = "POST"
         startRequest.setValue("Bearer \(creds.accessToken)", forHTTPHeaderField: "Authorization")
@@ -589,86 +609,113 @@ public actor DropboxAPIClient {
         let sessionResult = try JSONDecoder().decode(SessionStartResult.self, from: startData)
         let sessionId = sessionResult.session_id
 
-        // Step 2: Append chunks
+        // Step 2: Append chunks, then finish with the last one. A chunk that
+        // fails with a dropped connection, a 5xx or a 429 is sent again (the
+        // 429 after the Retry-After Dropbox asks for). When Dropbox says the
+        // session is at another offset than the one sent — the previous try
+        // landed and only its answer was lost — the upload goes on from
+        // where Dropbox is.
+        struct SessionCursor: Encodable {
+            let session_id: String
+            let offset: Int
+        }
+        struct AppendArg: Encodable {
+            let cursor: SessionCursor
+            let close: Bool
+        }
+        struct CommitInfo: Encodable {
+            let path: String
+            let mode: String
+            let autorename: Bool
+            let mute: Bool
+            let client_modified: String?
+        }
+        struct FinishArg: Encodable {
+            let cursor: SessionCursor
+            let commit: CommitInfo
+        }
+
+        let policy = ChunkRetry.policy
+        let progress = HighWaterProgress(onBytes)
         var offset = 0
-        while offset < fileSize {
+        var failures = 0
+        while true {
+            try Task.checkCancellation()
             let end = min(offset + chunkSize, fileSize)
-            let chunk = try reader.read(offset: offset, length: end - offset)
+            let chunk = end > offset ? try reader.read(offset: offset, length: end - offset) : Data()
             let isLast = end >= fileSize
 
-            if isLast {
-                // Step 3: Finish
-                struct FinishArg: Encodable {
-                    let cursor: SessionCursor
-                    let commit: CommitInfo
-                }
-                struct SessionCursor: Encodable {
-                    let session_id: String
-                    let offset: Int
-                }
-                struct CommitInfo: Encodable {
-                    let path: String
-                    let mode: String
-                    let autorename: Bool
-                    let mute: Bool
-                    let client_modified: String?
-                }
+            let cursor = SessionCursor(session_id: sessionId, offset: offset)
+            let argData = isLast
+                ? try JSONEncoder().encode(FinishArg(
+                    cursor: cursor,
+                    commit: CommitInfo(path: path, mode: "add", autorename: false, mute: false, client_modified: Self.dropboxDateString(clientModified))))
+                : try JSONEncoder().encode(AppendArg(cursor: cursor, close: false))
+            let argString = Self.escapeNonASCII(String(data: argData, encoding: .utf8) ?? "")
 
-                let finishArg = FinishArg(
-                    cursor: SessionCursor(session_id: sessionId, offset: offset),
-                    commit: CommitInfo(path: path, mode: "add", autorename: false, mute: false, client_modified: Self.dropboxDateString(clientModified))
-                )
-                let finishArgData = try JSONEncoder().encode(finishArg)
-                let finishArgString = Self.escapeNonASCII(String(data: finishArgData, encoding: .utf8) ?? "")
+            let chunkCreds = try await refreshTokenIfNeeded()
+            let endpoint = isLast ? "finish" : "append_v2"
+            var request = URLRequest(url: URL(string: "\(contentURL)/files/upload_session/\(endpoint)")!)
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(chunkCreds.accessToken)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            request.setValue(argString, forHTTPHeaderField: "Dropbox-API-Arg")
 
-                let finishCreds = try await refreshTokenIfNeeded()
-                let finishURL = URL(string: "\(Self.contentURL)/files/upload_session/finish")!
-                var finishRequest = URLRequest(url: finishURL)
-                finishRequest.httpMethod = "POST"
-                finishRequest.setValue("Bearer \(finishCreds.accessToken)", forHTTPHeaderField: "Authorization")
-                finishRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                finishRequest.setValue(finishArgString, forHTTPHeaderField: "Dropbox-API-Arg")
-
-                let (finishData, finishResponse) = try await session.uploadReportingProgress(for: finishRequest, body: chunk, onBytes: onBytes)
-                guard let finishHttp = finishResponse as? HTTPURLResponse, (200...299).contains(finishHttp.statusCode) else {
-                    let finishHttp = finishResponse as? HTTPURLResponse
-                    throw Self.mapHTTPError(statusCode: finishHttp?.statusCode ?? 0, responseBody: finishData)
+            var status: Int?
+            var retryAfter: String?
+            var transportError: Error?
+            do {
+                let (data, response) = try await session.uploadReportingProgress(
+                    for: request, body: chunk, onBytes: progress.nextAttempt(from: Int64(offset)))
+                guard let http = response as? HTTPURLResponse else { throw CloudProviderError.invalidResponse }
+                if (200...299).contains(http.statusCode) {
+                    if isLast { return }
+                    offset = end
+                    failures = 0
+                    continue
                 }
-            } else {
-                // Append
-                struct AppendArg: Encodable {
-                    let cursor: SessionCursor
-                    let close: Bool
+                if http.statusCode == 409, let correct = Self.correctOffset(in: data),
+                   correct != offset, (0...fileSize).contains(correct) {
+                    dropboxLog.info("[Dropbox] session is at \(correct), not \(offset); going on from there")
+                    if correct > offset {
+                        failures = 0
+                    } else {
+                        // Further back than sent: count it, so a session
+                        // that never gets anywhere still ends.
+                        failures += 1
+                        guard failures < policy.attempts else {
+                            throw Self.mapHTTPError(statusCode: http.statusCode, responseBody: data)
+                        }
+                    }
+                    offset = correct
+                    continue
                 }
-                struct SessionCursor: Encodable {
-                    let session_id: String
-                    let offset: Int
+                guard ChunkRetry.isTransient(status: http.statusCode), failures + 1 < policy.attempts else {
+                    let bodyStr = String(data: data, encoding: .utf8) ?? ""
+                    dropboxLog.error("[Dropbox] upload session \(endpoint) failed: HTTP \(http.statusCode): \(bodyStr.prefix(300))")
+                    throw Self.mapHTTPError(statusCode: http.statusCode, responseBody: data)
                 }
-
-                let appendArg = AppendArg(
-                    cursor: SessionCursor(session_id: sessionId, offset: offset),
-                    close: false
-                )
-                let appendArgData = try JSONEncoder().encode(appendArg)
-                let appendArgString = Self.escapeNonASCII(String(data: appendArgData, encoding: .utf8) ?? "")
-
-                let appendCreds = try await refreshTokenIfNeeded()
-                let appendURL = URL(string: "\(Self.contentURL)/files/upload_session/append_v2")!
-                var appendRequest = URLRequest(url: appendURL)
-                appendRequest.httpMethod = "POST"
-                appendRequest.setValue("Bearer \(appendCreds.accessToken)", forHTTPHeaderField: "Authorization")
-                appendRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                appendRequest.setValue(appendArgString, forHTTPHeaderField: "Dropbox-API-Arg")
-
-                let (appendData, appendResponse) = try await session.uploadReportingProgress(for: appendRequest, body: chunk, onBytes: onBytes)
-                guard let appendHttp = appendResponse as? HTTPURLResponse, (200...299).contains(appendHttp.statusCode) else {
-                    let appendHttp = appendResponse as? HTTPURLResponse
-                    throw Self.mapHTTPError(statusCode: appendHttp?.statusCode ?? 0, responseBody: appendData)
-                }
+                status = http.statusCode
+                retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+            } catch where ChunkRetry.isTransient(error) && failures + 1 < policy.attempts
+                && !(error is CloudProviderError) {
+                transportError = error
             }
-
-            offset = end
+            failures += 1
+            dropboxLog.info("[Dropbox] upload session \(endpoint) at \(offset) failed (\(status ?? 0), \(transportError.map { String(describing: $0) } ?? "-")); trying again")
+            try await ChunkRetry.pause(ChunkRetry.delay(afterFailures: failures, status: status, retryAfter: retryAfter, policy: policy))
         }
+    }
+
+    /// The offset Dropbox says an upload session is really at, from a 409
+    /// `incorrect_offset` answer (directly, or under `lookup_failed` for a
+    /// finish).
+    static func correctOffset(in body: Data) -> Int? {
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let error = json["error"] as? [String: Any] else { return nil }
+        let lookup = (error["lookup_failed"] as? [String: Any]) ?? error
+        guard lookup[".tag"] as? String == "incorrect_offset" else { return nil }
+        return (lookup["correct_offset"] as? NSNumber)?.intValue
     }
 
     public func deleteItem(at path: String) async throws {

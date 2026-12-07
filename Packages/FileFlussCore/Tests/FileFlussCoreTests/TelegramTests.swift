@@ -181,6 +181,14 @@ struct TelegramTLTests {
         #expect(throws: TelegramError.self) { try schema.encode(TLObject("auth.sendCode", ["phone_number": .string("1")])) }
     }
 
+    @Test func onlyServerFailuresAreSavedAgain() {
+        #expect(TelegramError.rpc(code: 500, message: "INTERNAL").isServerFailure)
+        #expect(TelegramError.rpc(code: -503, message: "Timeout").isServerFailure)
+        #expect(!TelegramError.rpc(code: 400, message: "FILE_PART_INVALID").isServerFailure)
+        #expect(!TelegramError.rpc(code: 420, message: "FLOOD_WAIT_3").isServerFailure)
+        #expect(!TelegramError.connectionClosed.isServerFailure)
+    }
+
     @Test func ownChannelsAreRecognised() {
         let own = TLObject("channel", ["creator": .bool(true), "broadcast": .bool(true), "id": .long(9),
                                        "access_hash": .long(3), "title": .string("Fotos")])

@@ -37,8 +37,18 @@ public sealed class OneDriveProviderTests : IDisposable
     private OneDriveProvider Provider(DateTimeOffset? expiresAt = null, string refreshToken = "refresh-1")
     {
         _store.Save(Key, new OneDriveCredentials("access-1", refreshToken, expiresAt ?? DateTimeOffset.UtcNow.AddHours(1), "Robert Rudolph"));
-        return new OneDriveProvider(_accountId, _store, _http);
+        return new OneDriveProvider(_accountId, _store, _http)
+        {
+            Delay = (wait, _) =>
+            {
+                _delays.Add(wait);
+                return Task.CompletedTask;
+            },
+        };
     }
+
+    /// <summary>Every wait before an upload-session chunk was sent again.</summary>
+    private readonly List<TimeSpan> _delays = [];
 
     private OneDriveCredentials? Stored() => _store.Load<OneDriveCredentials>(Key);
 
@@ -429,6 +439,146 @@ public sealed class OneDriveProviderTests : IDisposable
 
         Assert.Equal(CloudErrorKind.QuotaExceeded, error.Kind);
         Assert.DoesNotContain(_http.Requests, r => r.Method == Patch);
+        Assert.Single(_http.Requests, r => r.Method == HttpMethod.Put);
+        Assert.Empty(_delays);
+    }
+
+    // MARK: - Upload sessions: retry and resume offset
+
+    private const string UploadSessionUrl = "https://upload.onedrive.test/up/abc";
+
+    private static readonly int SessionSize = OneDriveApiClient.UploadChunkSize + 12_345;
+
+    private List<FakeHttpHandler.RecordedRequest> SessionRequests()
+        => _http.Requests.Where(r => r.Uri.Host == "upload.onedrive.test").ToList();
+
+    private static string Ranges(params string[] ranges) => JsonSerializer.Serialize(new { nextExpectedRanges = ranges });
+
+    private void OpenUploadSession()
+    {
+        _http.OnJson(HttpMethod.Post, "createUploadSession", $$"""{ "uploadUrl": "{{UploadSessionUrl}}" }""");
+        _http.OnJson(Patch, "root:/big.bin:", "{}");
+    }
+
+    [Fact]
+    public async Task AChunkThatFailsOnceResumesFromTheSessionsNextExpectedRange()
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        var failed = false;
+        _http.On(HttpMethod.Put, "upload.onedrive.test", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (range.From == 0 && !failed)
+            {
+                failed = true;
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
+            return range.To == SessionSize - 1
+                ? FakeHttpHandler.Json("""{ "id": "N", "name": "big.bin" }""", HttpStatusCode.Created)
+                : FakeHttpHandler.Json(Ranges($"{range.To + 1}-"), HttpStatusCode.Accepted);
+        });
+
+        // Asked after the failure: the session kept the first 5 MiB of the chunk.
+        _http.OnJson(HttpMethod.Get, "upload.onedrive.test", Ranges("5242880-"));
+        using var provider = Provider();
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => Interlocked.Add(ref reported, delta));
+
+        var requests = SessionRequests();
+        Assert.Equal(
+            [$"PUT bytes 0-10485759/{SessionSize}", "GET ", $"PUT bytes 5242880-{SessionSize - 1}/{SessionSize}"],
+            requests.Select(r => $"{r.Method} {r.Headers.GetValueOrDefault("Content-Range")}"));
+        Assert.All(requests, r => Assert.False(r.Headers.ContainsKey("Authorization")));
+        Assert.Equal(SessionSize, reported);
+        var wait = Assert.Single(_delays);
+        Assert.InRange(wait, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1.5));
+    }
+
+    [Fact]
+    public async Task AChunkTheSessionKeptOnlyPartOfIsResentFromItsNextExpectedRange()
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        _http.On(HttpMethod.Put, "upload.onedrive.test", (request, _) => request.Content!.Headers.ContentRange!.From == 0
+            ? FakeHttpHandler.Json(Ranges("4194304-"), HttpStatusCode.Accepted)
+            : FakeHttpHandler.Json("""{ "id": "N", "name": "big.bin" }""", HttpStatusCode.Created));
+        using var provider = Provider();
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => Interlocked.Add(ref reported, delta));
+
+        var chunks = SessionRequests();
+        Assert.Equal(
+            [$"bytes 0-10485759/{SessionSize}", $"bytes 4194304-{SessionSize - 1}/{SessionSize}"],
+            chunks.Select(c => c.Headers["Content-Range"]));
+        Assert.Equal(SessionSize - 4194304, chunks[1].Body!.Length);
+        Assert.Equal(SessionSize, reported);
+        Assert.Empty(_delays);
+    }
+
+    [Fact]
+    public async Task ARangeTheSessionAlreadyHasIsFollowedByAskingWhereToGoOn()
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        _http.On(HttpMethod.Put, "upload.onedrive.test", (request, _) => request.Content!.Headers.ContentRange!.From == 0
+            ? new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable)
+            : FakeHttpHandler.Json("""{ "id": "N", "name": "big.bin" }""", HttpStatusCode.Created));
+        _http.OnJson(HttpMethod.Get, "upload.onedrive.test", Ranges("10485760-"));
+        using var provider = Provider();
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal(
+            [$"PUT bytes 0-10485759/{SessionSize}", "GET ", $"PUT bytes 10485760-{SessionSize - 1}/{SessionSize}"],
+            SessionRequests().Select(r => $"{r.Method} {r.Headers.GetValueOrDefault("Content-Range")}"));
+        Assert.Equal([TimeSpan.Zero], _delays);
+    }
+
+    [Fact]
+    public async Task ARejectedChunkIsNotRetried()
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        _http.OnJson(HttpMethod.Put, "upload.onedrive.test", """{ "error": { "code": "accessDenied", "message": "Access denied" } }""", HttpStatusCode.Forbidden);
+        using var provider = Provider();
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+
+        Assert.Single(SessionRequests());
+        Assert.Empty(_delays);
+    }
+
+    [Fact]
+    public async Task ARateLimitedChunkWaitsAsLongAsRetryAfterSays()
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        var throttled = false;
+        _http.On(HttpMethod.Put, "upload.onedrive.test", (request, _) =>
+        {
+            if (!throttled)
+            {
+                throttled = true;
+                var response = FakeHttpHandler.Json("""{ "error": { "code": "activityLimitReached" } }""", HttpStatusCode.TooManyRequests);
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(12));
+                return response;
+            }
+
+            return request.Content!.Headers.ContentRange!.To == SessionSize - 1
+                ? FakeHttpHandler.Json("""{ "id": "N", "name": "big.bin" }""", HttpStatusCode.Created)
+                : FakeHttpHandler.Json(Ranges("10485760-"), HttpStatusCode.Accepted);
+        });
+        _http.OnJson(HttpMethod.Get, "upload.onedrive.test", Ranges("0-"));
+        using var provider = Provider();
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal([TimeSpan.FromSeconds(12)], _delays);
+        Assert.Equal(3, SessionRequests().Count(r => r.Method == HttpMethod.Put));
     }
 
     // MARK: - Changes

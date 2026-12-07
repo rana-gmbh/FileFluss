@@ -97,6 +97,9 @@ public sealed class MemoryCloudProvider : CloudProvider
     /// <summary>Runs before each download, e.g. to hold one back until something else happened.</summary>
     public Func<string, CancellationToken, Task>? BeforeDownload { get; set; }
 
+    /// <summary>Runs before each upload with the target path, e.g. to hold uploads back and count them.</summary>
+    public Func<string, CancellationToken, Task>? BeforeUpload { get; set; }
+
     /// <summary>Runs before each listing with the folder's path, e.g. to make listings slow.</summary>
     public Func<string, CancellationToken, Task>? BeforeList { get; set; }
 
@@ -149,8 +152,11 @@ public sealed class MemoryCloudProvider : CloudProvider
         }
     }
 
+    /// <summary>Sizes the listings claim for these paths instead of the content's, to stand in for big files cheaply.</summary>
+    public ConcurrentDictionary<string, long> ListedSizes { get; } = new(StringComparer.Ordinal);
+
     private CloudFileItem ToItem(string path, Node node)
-        => new(path, CloudPath.Name(path), path, node.IsDirectory, node.Content.Length, node.Modified);
+        => new(path, CloudPath.Name(path), path, node.IsDirectory, ListedSizes.TryGetValue(path, out var size) ? size : node.Content.Length, node.Modified);
 
     // MARK: - Contract
 
@@ -210,6 +216,11 @@ public sealed class MemoryCloudProvider : CloudProvider
     public override async Task UploadFileAsync(string localPath, string remotePath, ByteProgress? onBytes = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (BeforeUpload is { } before)
+        {
+            await before(remotePath, cancellationToken);
+        }
+
         if (FailingUploads.Contains(CloudPath.Name(remotePath)))
         {
             throw CloudProviderException.ServerError(500);

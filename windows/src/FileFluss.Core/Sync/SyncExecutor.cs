@@ -286,6 +286,7 @@ public static class SyncExecutor
     {
         private int _files;
         private string _currentName = string.Empty;
+        private TransferFile? _file;
 
         public long DownloadForwarded { get; private set; }
 
@@ -297,21 +298,28 @@ public static class SyncExecutor
             if (name.Length > 0 && name != _currentName)
             {
                 _currentName = name;
-                overall.BeginFile(byName.TryGetValue(name, out var op) ? op.DisplayName : name, batch.CurrentFileSize);
+                _file = overall.BeginFile(byName.TryGetValue(name, out var op) ? op.DisplayName : name, batch.CurrentFileSize);
             }
 
+            // The batch moves several files at once: the totals are forwarded as totals, and
+            // the file shown takes its own count from the batch, not everyone's bytes.
             var down = batch.DownloadBytes;
             if (down > DownloadForwarded)
             {
-                overall.AddDownloadBytes(down - DownloadForwarded);
+                overall.AddTransferBytes(upload: false, down - DownloadForwarded);
                 DownloadForwarded = down;
             }
 
             var up = batch.UploadBytes;
             if (up > UploadForwarded)
             {
-                overall.AddUploadBytes(up - UploadForwarded);
+                overall.AddTransferBytes(upload: true, up - UploadForwarded);
                 UploadForwarded = up;
+            }
+
+            if (_file is not null && batch.CurrentFileName == _currentName)
+            {
+                _file.Mirror(batch.CurrentFileBytes);
             }
 
             CreditFiles(batch.CompletedFiles);

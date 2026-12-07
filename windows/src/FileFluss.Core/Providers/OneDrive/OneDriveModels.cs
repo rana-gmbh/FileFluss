@@ -131,6 +131,9 @@ internal sealed record GraphDriveQuota([property: JsonPropertyName("quota")] Gra
 
 internal sealed record GraphUploadSession([property: JsonPropertyName("uploadUrl")] string? UploadUrl);
 
+/// <summary>An upload session's progress: the ranges it still wants, e.g. <c>["10485760-"]</c>.</summary>
+internal sealed record GraphUploadStatus([property: JsonPropertyName("nextExpectedRanges")] IReadOnlyList<string>? NextExpectedRanges);
+
 internal sealed record GraphSharingLink(
     [property: JsonPropertyName("webUrl")] string? WebUrl,
     [property: JsonPropertyName("type")] string? Type,

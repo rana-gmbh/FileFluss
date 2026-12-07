@@ -9,10 +9,15 @@ final class StubHTTP: URLProtocol, @unchecked Sendable {
         var status: Int = 200
         var headers: [String: String] = ["Content-Type": "application/json"]
         var body = Data()
+        /// Set to fail the request as the network would, with no answer.
+        var failure: URLError.Code?
 
         static func json(_ text: String, status: Int = 200) -> Reply {
             Reply(status: status, body: Data(text.utf8))
         }
+
+        /// The connection drops before an answer arrives.
+        static let dropped = Reply(failure: .networkConnectionLost)
     }
 
     /// A request as the server saw it, body included.
@@ -20,6 +25,11 @@ final class StubHTTP: URLProtocol, @unchecked Sendable {
         let method: String
         let url: URL
         let body: Data
+        var headers: [String: String] = [:]
+
+        func header(_ name: String) -> String? {
+            headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+        }
 
         /// The path plus the raw (still percent-encoded) query.
         var target: String {
@@ -82,7 +92,8 @@ final class StubHTTP: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        let recorded = Recorded(method: request.httpMethod ?? "GET", url: url, body: Self.body(of: request))
+        let recorded = Recorded(method: request.httpMethod ?? "GET", url: url, body: Self.body(of: request),
+                                headers: request.allHTTPHeaderFields ?? [:])
         let host = url.host ?? ""
         let handler: Handler? = Self.lock.withLock {
             Self.logs[host, default: []].append(recorded)
@@ -93,6 +104,10 @@ final class StubHTTP: URLProtocol, @unchecked Sendable {
             return
         }
         let reply = handler(recorded)
+        if let failure = reply.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+            return
+        }
         var headers = reply.headers
         headers["Content-Length"] = String(reply.body.count)
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: headers)!

@@ -308,87 +308,30 @@ public static class TransferEngine
         // Between two accounts the downloads run ahead of the uploads, so one file goes up
         // while the next ones come down.
         Staging? staging = progress.IsCloudToCloud ? StartStaging(request, plans, progress, ct) : null;
+
+        // Between a cloud and this PC a few files travel at once: a folder of small files is
+        // otherwise bound by two round trips per file. One limit for the files of all items;
+        // the items themselves are taken up a few at a time, in order.
+        var fileSlots = MovesFilesConcurrently(request) ? new TransferSlots(ConcurrentFileTransfers) : null;
+        var items = new Lanes(fileSlots is null ? null : new TransferSlots(ConcurrentFileTransfers));
         try
         {
-            foreach (var plan in plans)
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                var targetPath = destination.CombinePath(request.DestinationPath, plan.TargetName);
-                try
+                foreach (var plan in plans)
                 {
-                    if (plan.WalkFailure is { } unreadableFolder)
-                    {
-                        progress.RecordFailure(plan.Item.Name, unreadableFolder);
-                        continue;
-                    }
-
-                    if (UsesServerSide(request, plan) && await TryServerSideAsync(request, plan, targetPath, ct).ConfigureAwait(false))
-                    {
-                        CarryTagsServerSide(request, plan, targetPath);
-                        progress.RecordSuccess(plan.Item.Name);
-                        continue;
-                    }
-
-                    if (plan.Tree is null && plan.Item.IsDirectory)
-                    {
-                        // Server-side failed over to a byte copy; the tree wasn't walked yet.
-                        plan.Tree = await WalkAsync(source, plan.Item, plan.Unreadable, ct).ConfigureAwait(false);
-                    }
-
-                    // What couldn't be read is reported now, whatever becomes of the rest.
-                    RecordUnreadable(request, progress, plan);
-
-                    if (progress.IsCloudToCloud || (!source.IsLocal && !destination.IsLocal))
-                    {
-                        staging ??= new Staging(StagingLocation.StagingDirectory("transfer"));
-                    }
-
-                    var outcome = await CopyItemAsync(request, plan, targetPath, staging, progress, ct).ConfigureAwait(false);
-                    var failures = outcome.Failures;
-                    if (failures.Count > 0)
-                    {
-                        var message = failures.Count == 1 && plan.Tree is null
-                            ? failures[0]
-                            : L("{0} of {1} files failed: {2}", failures.Count, Math.Max(1, plan.Tree?.Count(e => !e.Item.IsDirectory) ?? 1), failures[0]);
-                        progress.RecordFailure(plan.Item.Name, message);
-                        continue;
-                    }
-
-                    await LearnSourceLabelsAsync(request, plan, ct).ConfigureAwait(false);
-                    CarryTags(request, plan, targetPath, outcome.Arrivals);
-                    if (request.IsMove)
-                    {
-                        // The source goes only once the copy is confirmed whole at the
-                        // destination: a provider that reported success for a truncated upload
-                        // must not cost the user the only complete copy.
-                        if (await VerifyArrivalsAsync(request, outcome.Arrivals, ct).ConfigureAwait(false) is { } incomplete)
-                        {
-                            progress.RecordFailure(plan.Item.Name, L("\"{0}\" didn't arrive complete, so the original was kept.", incomplete));
-                            SupportLogger.Shared.Log($"Move of {plan.Item.Name}: {incomplete} failed verification, source kept", "Transfer", LogLevel.Error);
-                            continue;
-                        }
-
-                        await DeleteSourceAsync(source, plan, outcome.Arrivals, ct).ConfigureAwait(false);
-                        ForgetMovedSourceTags(request, plan, outcome.Arrivals);
-                    }
-
-                    progress.RecordSuccess(plan.Item.Name);
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    progress.RecordFailure(plan.Item.Name, Describe(e));
-                    SupportLogger.Shared.Log($"Transfer of {plan.Item.Name} failed: {e.Message}", "Transfer", LogLevel.Error);
-                }
-                finally
-                {
-                    // Whatever of this item is still coming down is no longer wanted.
-                    staging?.Done(plan);
+                    ct.ThrowIfCancellationRequested();
+                    await items.RunAsync(() => TransferPlanAsync(plan), 1, ct).ConfigureAwait(false);
                 }
             }
+            catch
+            {
+                // Cancelled: nothing still in flight may outlive the transfer.
+                await items.SettleAsync().ConfigureAwait(false);
+                throw;
+            }
+
+            await items.AllAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -400,6 +343,260 @@ public static class TransferEngine
                 }
 
                 TryDeleteDirectory(staging.Directory);
+            }
+        }
+
+        // One item, start to finish: copied, checked, its tags carried and, for a move, its source removed.
+        async Task TransferPlanAsync(ItemPlan plan)
+        {
+            var targetPath = destination.CombinePath(request.DestinationPath, plan.TargetName);
+            try
+            {
+                if (plan.WalkFailure is { } unreadableFolder)
+                {
+                    progress.RecordFailure(plan.Item.Name, unreadableFolder);
+                    return;
+                }
+
+                if (UsesServerSide(request, plan) && await TryServerSideAsync(request, plan, targetPath, ct).ConfigureAwait(false))
+                {
+                    CarryTagsServerSide(request, plan, targetPath);
+                    progress.RecordSuccess(plan.Item.Name);
+                    return;
+                }
+
+                if (plan.Tree is null && plan.Item.IsDirectory)
+                {
+                    // Server-side failed over to a byte copy; the tree wasn't walked yet.
+                    plan.Tree = await WalkAsync(source, plan.Item, plan.Unreadable, ct).ConfigureAwait(false);
+                }
+
+                // What couldn't be read is reported now, whatever becomes of the rest.
+                RecordUnreadable(request, progress, plan);
+
+                if (progress.IsCloudToCloud || (!source.IsLocal && !destination.IsLocal))
+                {
+                    staging ??= new Staging(StagingLocation.StagingDirectory("transfer"));
+                }
+
+                var outcome = await CopyItemAsync(request, plan, targetPath, staging, fileSlots, progress, ct).ConfigureAwait(false);
+                var failures = outcome.Failures;
+                if (failures.Count > 0)
+                {
+                    var message = failures.Count == 1 && plan.Tree is null
+                        ? failures[0]
+                        : L("{0} of {1} files failed: {2}", failures.Count, Math.Max(1, plan.Tree?.Count(e => !e.Item.IsDirectory) ?? 1), failures[0]);
+                    progress.RecordFailure(plan.Item.Name, message);
+                    return;
+                }
+
+                await LearnSourceLabelsAsync(request, plan, ct).ConfigureAwait(false);
+                CarryTags(request, plan, targetPath, outcome.Arrivals);
+                if (request.IsMove)
+                {
+                    // The source goes only once the copy is confirmed whole at the
+                    // destination: a provider that reported success for a truncated upload
+                    // must not cost the user the only complete copy.
+                    if (await VerifyArrivalsAsync(request, outcome.Arrivals, ct).ConfigureAwait(false) is { } incomplete)
+                    {
+                        progress.RecordFailure(plan.Item.Name, L("\"{0}\" didn't arrive complete, so the original was kept.", incomplete));
+                        SupportLogger.Shared.Log($"Move of {plan.Item.Name}: {incomplete} failed verification, source kept", "Transfer", LogLevel.Error);
+                        return;
+                    }
+
+                    await DeleteSourceAsync(source, plan, outcome.Arrivals, ct).ConfigureAwait(false);
+                    ForgetMovedSourceTags(request, plan, outcome.Arrivals);
+                }
+
+                progress.RecordSuccess(plan.Item.Name);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                progress.RecordFailure(plan.Item.Name, Describe(e));
+                SupportLogger.Shared.Log($"Transfer of {plan.Item.Name} failed: {e.Message}", "Transfer", LogLevel.Error);
+            }
+            finally
+            {
+                // Whatever of this item is still coming down is no longer wanted.
+                staging?.Done(plan);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Files moved at once between a cloud and this PC (the macOS app uses the same number).
+    /// Thousands of small files are bound by round trips, not bandwidth; a few in flight hide
+    /// most of them without tripping the services' rate limits.
+    /// </summary>
+    public const int ConcurrentFileTransfers = 4;
+
+    /// <summary>
+    /// A file this big takes every place and travels alone (the macOS app's threshold): it is
+    /// bound by bandwidth, not round trips, and sharing the line would only slow it down while
+    /// several partial uploads competed for the same connection.
+    /// </summary>
+    public const long LargeFileBytes = 64L * 1024 * 1024;
+
+    /// <summary>How many of the places a file takes: all of them when it is large.</summary>
+    private static int SlotsFor(CloudFileItem file) => file.Size >= LargeFileBytes ? ConcurrentFileTransfers : 1;
+
+    /// <summary>
+    /// Whether files travel several at once: between a cloud account and this PC. Between two
+    /// accounts the downloads already run ahead of the uploads, and a copy on this PC goes
+    /// through the shell's copy one file at a time, as Explorer's does.
+    /// </summary>
+    private static bool MovesFilesConcurrently(TransferRequest request)
+        => request.Source.IsLocal != request.Destination.IsLocal &&
+           (request.Source is CloudProvider || request.Destination is CloudProvider);
+
+    /// <summary>
+    /// The places a transfer's requests share. A file normally takes one and a large one takes
+    /// them all; a folder listed or created on the way takes one too, so a tree of many small
+    /// folders can't add requests beyond the limit. Places are handed out first come, first
+    /// served: a large file waiting for the line to clear isn't overtaken by small ones
+    /// forever. A waiter takes all its places at once, so two large files can never each hold
+    /// half and wait for the other.
+    /// </summary>
+    internal sealed class TransferSlots(int capacity)
+    {
+        private readonly Lock _gate = new();
+        private readonly LinkedList<(int Weight, TaskCompletionSource Ready)> _waiting = new();
+        private readonly int _capacity = capacity;
+        private int _free = capacity;
+
+        public Task WaitAsync(int weight, CancellationToken ct)
+        {
+            weight = Math.Clamp(weight, 1, _capacity);
+            LinkedListNode<(int Weight, TaskCompletionSource Ready)> node;
+            lock (_gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (_waiting.Count == 0 && _free >= weight)
+                {
+                    _free -= weight;
+                    return Task.CompletedTask;
+                }
+
+                node = _waiting.AddLast((weight, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)));
+            }
+
+            return WaitInLineAsync(node, ct);
+        }
+
+        private async Task WaitInLineAsync(LinkedListNode<(int Weight, TaskCompletionSource Ready)> node, CancellationToken ct)
+        {
+            using (ct.Register(() => GiveUp(node, ct)))
+            {
+                await node.Value.Ready.Task.ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>A cancelled waiter leaves the line, unless its places were already handed over.</summary>
+        private void GiveUp(LinkedListNode<(int Weight, TaskCompletionSource Ready)> node, CancellationToken ct)
+        {
+            lock (_gate)
+            {
+                if (node.List is null)
+                {
+                    return;
+                }
+
+                _waiting.Remove(node);
+                node.Value.Ready.TrySetCanceled(ct);
+                HandOutLocked();
+            }
+        }
+
+        public void Release(int weight)
+        {
+            lock (_gate)
+            {
+                _free += Math.Clamp(weight, 1, _capacity);
+                HandOutLocked();
+            }
+        }
+
+        private void HandOutLocked()
+        {
+            while (_waiting.First is { } first && first.Value.Weight <= _free)
+            {
+                _free -= first.Value.Weight;
+                _waiting.RemoveFirst();
+                first.Value.Ready.TrySetResult();
+            }
+        }
+
+        /// <summary>Runs <paramref name="request"/> in one place: a folder listed or created on the way.</summary>
+        public async Task<T> RunAsync<T>(Func<Task<T>> request, CancellationToken ct)
+        {
+            await WaitAsync(1, ct).ConfigureAwait(false);
+            try
+            {
+                return await request().ConfigureAwait(false);
+            }
+            finally
+            {
+                Release(1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Work started under a limit shared with others, and awaited together: nothing a scope
+    /// starts outlives it. Without a limit each piece runs inline, one after the other.
+    /// Only the flow that owns it starts work, so the list needs no lock.
+    /// </summary>
+    private sealed class Lanes(TransferSlots? slots)
+    {
+        private readonly List<Task> _running = [];
+
+        /// <summary>Waits for <paramref name="weight"/> free places, then starts <paramref name="work"/> beside what is running.</summary>
+        public async Task RunAsync(Func<Task> work, int weight, CancellationToken ct)
+        {
+            if (slots is null)
+            {
+                await work().ConfigureAwait(false);
+                return;
+            }
+
+            await slots.WaitAsync(weight, ct).ConfigureAwait(false);
+            if (_running.Count >= 64)
+            {
+                // Finished work holds nothing worth keeping; a failure is kept to be reported.
+                _running.RemoveAll(t => t.IsCompletedSuccessfully);
+            }
+
+            _running.Add(Task.Run(
+                async () =>
+                {
+                    try
+                    {
+                        await work().ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        slots.Release(weight);
+                    }
+                },
+                CancellationToken.None));
+        }
+
+        /// <summary>Everything started has finished; the first failure, or the cancellation, is rethrown.</summary>
+        public Task AllAsync() => Task.WhenAll(_running);
+
+        /// <summary>Everything started has finished, however it ended: the caller is already on its way out with a reason.</summary>
+        public async Task SettleAsync()
+        {
+            try
+            {
+                await Task.WhenAll(_running).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
             }
         }
     }
@@ -967,18 +1164,43 @@ public static class TransferEngine
     /// <summary>A file this transfer wrote, for verifying a move before its source goes.</summary>
     private sealed record Arrival(string SourcePath, string DestinationPath, long ExpectedSize);
 
+    /// <summary>
+    /// What a copy wrote and what failed. Files of one folder finish in any order, so they
+    /// report through <see cref="AddFailure"/> and <see cref="AddArrival"/>; the lists are read
+    /// once everything has finished.
+    /// </summary>
     private sealed class CopyOutcome
     {
+        private readonly Lock _gate = new();
+
         public List<string> Failures { get; } = [];
 
         public List<Arrival> Arrivals { get; } = [];
+
+        public void AddFailure(string failure)
+        {
+            lock (_gate)
+            {
+                Failures.Add(failure);
+            }
+        }
+
+        public void AddArrival(Arrival arrival)
+        {
+            lock (_gate)
+            {
+                Arrivals.Add(arrival);
+            }
+        }
     }
 
+    /// <param name="fileSlots">The limit on files in flight when several travel at once; null copies one at a time.</param>
     private static async Task<CopyOutcome> CopyItemAsync(
         TransferRequest request,
         ItemPlan plan,
         string targetPath,
         Staging? staging,
+        TransferSlots? fileSlots,
         TransferProgress progress,
         CancellationToken ct)
     {
@@ -987,6 +1209,12 @@ public static class TransferEngine
 
         if (!plan.Item.IsDirectory)
         {
+            var weight = SlotsFor(plan.Item);
+            if (fileSlots is not null)
+            {
+                await fileSlots.WaitAsync(weight, ct).ConfigureAwait(false);
+            }
+
             try
             {
                 if (plan.Replace && plan.Existing is { } existing && (existing.IsDirectory || !destination.IsLocal))
@@ -1023,6 +1251,10 @@ public static class TransferEngine
             {
                 outcome.Failures.Add(Describe(e));
             }
+            finally
+            {
+                fileSlots?.Release(weight);
+            }
 
             return outcome;
         }
@@ -1039,7 +1271,7 @@ public static class TransferEngine
                     var final = await ReplaceAsync(destination, fileInTheWay.Path, plan.TargetName, async temporary =>
                     {
                         built = temporary;
-                        await CopyTreeAsync(request, plan, temporary, staging, progress, outcome, ct).ConfigureAwait(false);
+                        await CopyTreeAsync(request, plan, temporary, staging, fileSlots, progress, outcome, ct).ConfigureAwait(false);
                         if (outcome.Failures.Count > 0)
                         {
                             throw CloudProviderException.CommandFailed(outcome.Failures[0]);
@@ -1076,7 +1308,7 @@ public static class TransferEngine
             await DeleteExistingAsync(destination, fileInTheWay.Path, ct).ConfigureAwait(false);
         }
 
-        await CopyTreeAsync(request, plan, targetPath, staging, progress, outcome, ct).ConfigureAwait(false);
+        await CopyTreeAsync(request, plan, targetPath, staging, fileSlots, progress, outcome, ct).ConfigureAwait(false);
         return outcome;
     }
 
@@ -1092,20 +1324,35 @@ public static class TransferEngine
     /// <summary>
     /// Copies a top-level folder's tree to <paramref name="targetPath"/>, recording what arrived
     /// and what failed on <paramref name="outcome"/>.
+    ///
+    /// <para>The tree is gone through in order, and every folder is created on the way, before
+    /// anything inside it. With <paramref name="fileSlots"/> the files then travel several at a
+    /// time (a large one alone), and each folder listed or created here takes a place too;
+    /// names are settled here, in order, so a file's place never depends on which of its
+    /// neighbours finished first. Nothing started outlives this call.</para>
     /// </summary>
     private static async Task CopyTreeAsync(
         TransferRequest request,
         ItemPlan plan,
         string targetPath,
         Staging? staging,
+        TransferSlots? fileSlots,
         TransferProgress progress,
         CopyOutcome outcome,
         CancellationToken ct)
     {
         var destination = request.Destination;
 
+        // A folder listed or created takes one of the places the files share.
+        Task<T> Request<T>(Func<Task<T>> request) => fileSlots is null ? request() : fileSlots.RunAsync(request, ct);
+        Task CreateFolderAsync(string path) => Request(async () =>
+        {
+            await destination.CreateDirectoryAsync(path, ct).ConfigureAwait(false);
+            return true;
+        });
+
         // Folders merge into an existing folder of the same name, as Explorer does.
-        await destination.CreateDirectoryAsync(targetPath, ct).ConfigureAwait(false);
+        await CreateFolderAsync(targetPath).ConfigureAwait(false);
         var createdFolders = new Dictionary<string, string>(StringComparer.Ordinal) { [string.Empty] = targetPath };
 
         // Per destination folder: what was there before (listed lazily, and only for folders
@@ -1119,113 +1366,155 @@ public static class TransferEngine
 
         var existingIn = new Dictionary<string, Dictionary<string, CloudFileItem>>(StringComparer.Ordinal);
         var placedIn = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var files = new Lanes(fileSlots);
 
-        foreach (var entry in plan.Tree ?? [])
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            if (!createdFolders.TryGetValue(entry.ParentKey, out var parentPath))
+            foreach (var entry in plan.Tree ?? [])
             {
-                outcome.Failures.Add(L("Item not found: {0}", entry.ParentKey));
-                continue;
-            }
-
-            try
-            {
-                if (!existingIn.TryGetValue(parentPath, out var before))
+                ct.ThrowIfCancellationRequested();
+                if (!createdFolders.TryGetValue(entry.ParentKey, out var parentPath))
                 {
-                    before = new Dictionary<string, CloudFileItem>(matcher);
-                    if (!fresh.Contains(parentPath))
-                    {
-                        foreach (var child in await ListOrEmptyAsync(destination, parentPath, ct).ConfigureAwait(false))
-                        {
-                            before.TryAdd(child.Name, child);
-                        }
-                    }
-
-                    existingIn[parentPath] = before;
-                }
-
-                if (!placedIn.TryGetValue(parentPath, out var placed))
-                {
-                    placed = new HashSet<string>(matcher);
-                    placedIn[parentPath] = placed;
-                }
-
-                var name = NeedsLocalName(request) ? SafeLocalPath.FileName(entry.Item.Name) : entry.Item.Name;
-                if (!destination.IsLocal && CloudPath.IsTraversalName(name))
-                {
-                    // Its children are skipped too: their parent key never gets a created folder.
-                    outcome.Failures.Add($"{entry.Item.Name}: {SafeLocalPath.UnsafeName(name).Message}");
+                    outcome.AddFailure(L("Item not found: {0}", entry.ParentKey));
                     continue;
                 }
 
+                string name, path;
                 CloudFileItem? clash = null;
-                if (placed.Contains(name))
+                try
                 {
-                    // Another entry of this folder already landed on this name (case folding,
-                    // Unicode form, or characters Windows can't hold): number this one.
-                    var taken = new HashSet<string>(placed, matcher);
-                    taken.UnionWith(before.Keys);
-                    name = UniqueName(name, taken);
-                }
-                else if (before.TryGetValue(name, out clash) && clash.IsDirectory == entry.Item.IsDirectory)
-                {
-                    // Merging: land on the existing item's own spelling (see the top level).
-                    name = clash.Name;
-                }
-
-                placed.Add(name);
-                var path = destination.CombinePath(parentPath, name);
-                if (entry.Item.IsDirectory)
-                {
-                    await destination.CreateDirectoryAsync(path, ct).ConfigureAwait(false);
-                    createdFolders[entry.Key] = path;
-                    if (clash is null)
+                    if (!existingIn.TryGetValue(parentPath, out var before))
                     {
-                        fresh.Add(path);
+                        before = new Dictionary<string, CloudFileItem>(matcher);
+                        if (!fresh.Contains(parentPath))
+                        {
+                            foreach (var child in await Request(() => ListOrEmptyAsync(destination, parentPath, ct)).ConfigureAwait(false))
+                            {
+                                before.TryAdd(child.Name, child);
+                            }
+                        }
+
+                        existingIn[parentPath] = before;
                     }
 
-                    continue;
-                }
-
-                if (clash is { IsDirectory: false } && !destination.IsLocal)
-                {
-                    // Merging into an existing cloud folder: providers that keep duplicates
-                    // would end up with two, so the new copy is written beside the old one
-                    // and swapped in once complete.
-                    if (destination.CanVerifyArrivals)
+                    if (!placedIn.TryGetValue(parentPath, out var placed))
                     {
-                        Arrival? written = null;
-                        var final = await ReplaceAsync(destination, clash.Path, name, async temporary =>
-                        {
-                            written = await CopyFileAsync(request, entry.Item, temporary, staging, progress, ct).ConfigureAwait(false);
-                            return written.DestinationPath;
-                        }, ct).ConfigureAwait(false);
-                        outcome.Arrivals.Add(written! with { DestinationPath = final });
-                        await RestampAfterRenameAsync(request, entry.Item, final, ct).ConfigureAwait(false);
+                        placed = new HashSet<string>(matcher);
+                        placedIn[parentPath] = placed;
+                    }
+
+                    name = NeedsLocalName(request) ? SafeLocalPath.FileName(entry.Item.Name) : entry.Item.Name;
+                    if (!destination.IsLocal && CloudPath.IsTraversalName(name))
+                    {
+                        // Its children are skipped too: their parent key never gets a created folder.
+                        outcome.AddFailure($"{entry.Item.Name}: {SafeLocalPath.UnsafeName(name).Message}");
                         continue;
                     }
 
-                    await DeleteExistingAsync(destination, clash.Path, ct).ConfigureAwait(false);
+                    if (placed.Contains(name))
+                    {
+                        // Another entry of this folder already landed on this name (case folding,
+                        // Unicode form, or characters Windows can't hold): number this one.
+                        var taken = new HashSet<string>(placed, matcher);
+                        taken.UnionWith(before.Keys);
+                        name = UniqueName(name, taken);
+                    }
+                    else if (before.TryGetValue(name, out clash) && clash.IsDirectory == entry.Item.IsDirectory)
+                    {
+                        // Merging: land on the existing item's own spelling (see the top level).
+                        name = clash.Name;
+                    }
+
+                    placed.Add(name);
+                    path = destination.CombinePath(parentPath, name);
+                    if (entry.Item.IsDirectory)
+                    {
+                        await CreateFolderAsync(path).ConfigureAwait(false);
+                        createdFolders[entry.Key] = path;
+                        if (clash is null)
+                        {
+                            fresh.Add(path);
+                        }
+
+                        continue;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    // A folder that couldn't be created never enters createdFolders, so its
+                    // children fail with "not found" rather than landing somewhere else.
+                    outcome.AddFailure($"{entry.Item.Name}: {Describe(e)}");
+                    continue;
                 }
 
-                outcome.Arrivals.Add(await CopyFileAsync(request, entry.Item, path, staging, progress, ct).ConfigureAwait(false));
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                // A folder that couldn't be created never enters createdFolders, so its
-                // children fail with "not found" rather than landing somewhere else.
-                outcome.Failures.Add($"{entry.Item.Name}: {Describe(e)}");
+                var (file, fileName, filePath, inTheWay) = (entry.Item, name, path, clash);
+                await files.RunAsync(() => CopyTreeFileAsync(request, file, fileName, filePath, inTheWay, staging, progress, outcome, ct), SlotsFor(file), ct).ConfigureAwait(false);
             }
         }
+        catch
+        {
+            await files.SettleAsync().ConfigureAwait(false);
+            throw;
+        }
 
+        await files.AllAsync().ConfigureAwait(false);
+
+        // Last, once nothing more is written into it.
         if (request.PreserveModificationDates && plan.Item.HasKnownModificationDate)
         {
             await TryStampAsync(destination, targetPath, plan.Item.ModificationDate, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>One file of a folder's tree, to the name and place <see cref="CopyTreeAsync"/> settled for it.</summary>
+    private static async Task CopyTreeFileAsync(
+        TransferRequest request,
+        CloudFileItem item,
+        string name,
+        string path,
+        CloudFileItem? clash,
+        Staging? staging,
+        TransferProgress progress,
+        CopyOutcome outcome,
+        CancellationToken ct)
+    {
+        var destination = request.Destination;
+        try
+        {
+            if (clash is { IsDirectory: false } && !destination.IsLocal)
+            {
+                // Merging into an existing cloud folder: providers that keep duplicates
+                // would end up with two, so the new copy is written beside the old one
+                // and swapped in once complete.
+                if (destination.CanVerifyArrivals)
+                {
+                    Arrival? written = null;
+                    var final = await ReplaceAsync(destination, clash.Path, name, async temporary =>
+                    {
+                        written = await CopyFileAsync(request, item, temporary, staging, progress, ct).ConfigureAwait(false);
+                        return written.DestinationPath;
+                    }, ct).ConfigureAwait(false);
+                    outcome.AddArrival(written! with { DestinationPath = final });
+                    await RestampAfterRenameAsync(request, item, final, ct).ConfigureAwait(false);
+                    return;
+                }
+
+                await DeleteExistingAsync(destination, clash.Path, ct).ConfigureAwait(false);
+            }
+
+            outcome.AddArrival(await CopyFileAsync(request, item, path, staging, progress, ct).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            outcome.AddFailure($"{item.Name}: {Describe(e)}");
         }
     }
 
@@ -1250,10 +1539,34 @@ public static class TransferEngine
         TransferProgress progress,
         CancellationToken ct)
     {
+        // Other files may be on their way beside this one: it keeps its own byte count, and
+        // leaves the list of files in flight however it ends.
+        var file = progress.StartFile(item.Name, item.Size);
+        var completed = false;
+        try
+        {
+            var arrival = await CopyFileBytesAsync(request, item, targetPath, staging, progress, file, ct).ConfigureAwait(false);
+            completed = true;
+            return arrival;
+        }
+        finally
+        {
+            progress.FinishFile(file, completed);
+        }
+    }
+
+    private static async Task<Arrival> CopyFileBytesAsync(
+        TransferRequest request,
+        CloudFileItem item,
+        string targetPath,
+        Staging? staging,
+        TransferProgress progress,
+        TransferFile file,
+        CancellationToken ct)
+    {
         var source = request.Source;
         var destination = request.Destination;
         var expectedSize = item.Size;
-        progress.BeginFile(item.Name, item.Size);
 
         if (destination is CloudProvider cloud && source.IsLocal)
         {
@@ -1263,17 +1576,17 @@ public static class TransferEngine
         long reported = 0;
         if (source.IsLocal && destination.IsLocal)
         {
-            await LocalFileProvider.CopyFileHandler(item.Path, targetPath, d => { reported += d; progress.AddDownloadBytes(d); }, ct).ConfigureAwait(false);
+            await LocalFileProvider.CopyFileHandler(item.Path, targetPath, d => { reported += d; progress.AddDownloadBytes(file, d); }, ct).ConfigureAwait(false);
             progress.TopUp(upload: false, reported, item.Size);
         }
         else if (source.IsLocal)
         {
-            await destination.UploadFileAsync(item.Path, targetPath, d => { Interlocked.Add(ref reported, d); progress.AddUploadBytes(d); }, ct).ConfigureAwait(false);
+            await destination.UploadFileAsync(item.Path, targetPath, d => { Interlocked.Add(ref reported, d); progress.AddUploadBytes(file, d); }, ct).ConfigureAwait(false);
             progress.TopUp(upload: true, reported, item.Size);
         }
         else if (destination.IsLocal)
         {
-            await source.DownloadFileAsync(item.Path, targetPath, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(d); }, ct).ConfigureAwait(false);
+            await source.DownloadFileAsync(item.Path, targetPath, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(file, d); }, ct).ConfigureAwait(false);
             progress.TopUp(upload: false, reported, item.Size);
 
             // An exported Google document lands as "<name>.docx"; stamp that file.
@@ -1317,7 +1630,7 @@ public static class TransferEngine
                 }
                 else
                 {
-                    await source.DownloadFileAsync(item.Path, requested, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(d); }, ct).ConfigureAwait(false);
+                    await source.DownloadFileAsync(item.Path, requested, d => { Interlocked.Add(ref reported, d); progress.AddDownloadBytes(file, d); }, ct).ConfigureAwait(false);
                     progress.TopUp(upload: false, reported, item.Size);
                     staged = DownloadedFile.Locate(requested);
                 }
@@ -1346,7 +1659,7 @@ public static class TransferEngine
 
                 progress.SetPhase(TransferPhase.Uploading);
                 long uploaded = 0;
-                await destination.UploadFileAsync(staged, targetPath, d => { Interlocked.Add(ref uploaded, d); progress.AddUploadBytes(d); }, ct).ConfigureAwait(false);
+                await destination.UploadFileAsync(staged, targetPath, d => { Interlocked.Add(ref uploaded, d); progress.AddUploadBytes(file, d); }, ct).ConfigureAwait(false);
                 progress.TopUp(upload: true, uploaded, item.Size);
             }
             finally
@@ -1367,7 +1680,6 @@ public static class TransferEngine
             await TryStampAsync(destination, targetPath, item.ModificationDate, ct).ConfigureAwait(false);
         }
 
-        progress.FileFinished();
         return new Arrival(item.Path, targetPath, expectedSize);
     }
 

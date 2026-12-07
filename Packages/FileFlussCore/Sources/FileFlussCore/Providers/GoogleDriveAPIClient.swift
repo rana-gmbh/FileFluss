@@ -931,40 +931,19 @@ public actor GoogleDriveAPIClient {
             throw Self.mapHTTPError(statusCode: initHttp?.statusCode ?? 0)
         }
 
-        // Step 2: Upload in 10MB chunks. The final chunk's 200/201 response
-        // contains the file JSON; earlier chunks return 308 Resume Incomplete.
-        let chunkSize = 10 * 1024 * 1024
+        // Step 2: Upload in 10MB chunks, read from disk one at a time. Each
+        // goes on from where Drive says it has data up to; a chunk that
+        // fails (dropped connection, 5xx, 429) is resumed from what Drive
+        // kept. The final chunk's 200/201 response contains the file JSON.
         let reader = try FileChunkReader(url: localURL)
-        var offset = 0
-        var finalResponseData: Data?
-
-        while offset < fileSize {
-            let end = min(offset + chunkSize, fileSize)
-            let chunk = try reader.read(offset: offset, length: end - offset)
-
-            var chunkRequest = URLRequest(url: uploadURL)
-            chunkRequest.httpMethod = "PUT"
-            chunkRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            chunkRequest.setValue("bytes \(offset)-\(end - 1)/\(fileSize)", forHTTPHeaderField: "Content-Range")
-            chunkRequest.setValue("\(chunk.count)", forHTTPHeaderField: "Content-Length")
-
-            let (chunkData, chunkResponse) = try await session.uploadReportingProgress(for: chunkRequest, body: chunk, onBytes: onBytes)
-            guard let chunkHttp = chunkResponse as? HTTPURLResponse,
-                  (200...299).contains(chunkHttp.statusCode) || chunkHttp.statusCode == 308 else {
-                let chunkHttp = chunkResponse as? HTTPURLResponse
-                throw Self.mapHTTPError(statusCode: chunkHttp?.statusCode ?? 0)
-            }
-
-            if (200...299).contains(chunkHttp.statusCode) {
-                finalResponseData = chunkData
-            }
-
-            offset = end
-        }
-
-        guard let finalResponseData else {
-            throw CloudProviderError.invalidResponse
-        }
+        let finalResponseData = try await GoogleResumableUpload.send(
+            session: session,
+            to: uploadURL,
+            fileSize: fileSize,
+            readChunk: { try reader.read(offset: $0, length: $1) },
+            onBytes: onBytes,
+            mapError: { Self.mapHTTPError(statusCode: $0) }
+        )
         return try JSONDecoder().decode(GoogleDriveFile.self, from: finalResponseData)
     }
 

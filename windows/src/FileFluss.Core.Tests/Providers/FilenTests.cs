@@ -247,14 +247,26 @@ internal sealed class FilenHarness : IDisposable
     {
         Server = new FilenTestServer();
         Fake = Server.CreateHandler();
-        Capture = new RawCaptureHandler(Fake);
+        Faults = new FaultHandler(Fake);
+        Capture = new RawCaptureHandler(Faults);
         Store = new MemoryCredentialStore();
         var id = Guid.NewGuid();
         Store.Save($"filen.{id}", Server.Credentials());
         Provider = new FilenProvider(id, Store, Capture);
+        Provider.Client!.Delay = (wait, _) =>
+        {
+            Delays.Add(wait);
+            return Task.CompletedTask;
+        };
     }
 
     public FilenTestServer Server { get; }
+
+    /// <summary>Fails chosen requests before the scripted server sees them.</summary>
+    public FaultHandler Faults { get; }
+
+    /// <summary>Every wait before an upload chunk was posted again.</summary>
+    public List<TimeSpan> Delays { get; } = [];
 
     public FakeHttpHandler Fake { get; }
 
@@ -573,6 +585,57 @@ public class FilenProviderTests
 
         Assert.Equal(content, plain.ToArray());
         Assert.Equal(1024 * 1024 + 28, chunks[0].Body.Length);
+    }
+
+    private static bool IsChunk(HttpRequestMessage request)
+        => request.Method == HttpMethod.Post && request.RequestUri!.ToString().Contains("ingest.filen.io/v3/upload?", StringComparison.Ordinal);
+
+    private static string ChunkIndex(RawCaptureHandler.Captured chunk) => HttpUtility.ParseQueryString(chunk.Uri.Query)["index"]!;
+
+    [Fact]
+    public async Task AChunkThatFailsOnceIsPostedAgainWithTheSameCiphertext()
+    {
+        using var h = new FilenHarness();
+        using var temp = new TempDirectory();
+        var content = Bytes((2 * 1024 * 1024) + 100, 21);
+        var local = temp.File("a.bin", content);
+        h.Faults.Matches = IsChunk;
+        h.Faults.Fault = (request, seen) => seen switch
+        {
+            // The second chunk is dropped once, then rate limited once.
+            1 => throw new HttpRequestException("connection reset"),
+            2 => new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(4)) } },
+            _ => null,
+        };
+        long reported = 0;
+
+        await h.Provider.UploadFileAsync(local, "/Photos/a.bin", delta => reported += delta);
+
+        var chunks = h.Capture.Matching(HttpMethod.Post, "ingest.filen.io/v3/upload").ToList();
+        Assert.Equal(["0", "1", "1", "1", "2"], chunks.Select(ChunkIndex));
+        Assert.Equal(chunks[1].Body, chunks[2].Body);
+        Assert.Equal(chunks[1].Body, chunks[3].Body);
+        Assert.Equal(chunks[1].Uri, chunks[3].Uri);
+        Assert.Equal(3, (int)h.Server.CallsTo("/v3/upload/done").Single()["chunks"]!);
+        Assert.Equal(content.Length, reported);
+        Assert.Equal(2, h.Delays.Count);
+        Assert.Equal(TimeSpan.FromSeconds(4), h.Delays[1]);
+    }
+
+    [Fact]
+    public async Task ARefusedChunkIsNotRetried()
+    {
+        using var h = new FilenHarness();
+        using var temp = new TempDirectory();
+        var local = temp.File("a.bin", Bytes(100, 22));
+        h.Faults.Matches = IsChunk;
+        h.Faults.Fault = (_, _) => Status(HttpStatusCode.BadRequest, """{"status":false,"message":"Invalid upload key"}""");
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.UploadFileAsync(local, "/Photos/a.bin"));
+
+        Assert.Single(h.Capture.Matching(HttpMethod.Post, "ingest.filen.io/v3/upload"));
+        Assert.Empty(h.Server.CallsTo("/v3/upload/done"));
+        Assert.Empty(h.Delays);
     }
 
     [Fact]
