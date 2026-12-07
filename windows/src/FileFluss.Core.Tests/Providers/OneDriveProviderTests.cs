@@ -538,6 +538,50 @@ public sealed class OneDriveProviderTests : IDisposable
         Assert.Equal([TimeSpan.Zero], _delays);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALostAnswerToTheLastChunkIsRecognisedByTheFilesNewETag(bool landed)
+    {
+        var local = TempFile(SessionSize);
+        OpenUploadSession();
+        var lastSent = false;
+        _http.On(HttpMethod.Put, "upload.onedrive.test", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (range.To != SessionSize - 1)
+            {
+                return FakeHttpHandler.Json(Ranges($"{range.To + 1}-"), HttpStatusCode.Accepted);
+            }
+
+            // The session commits the file, then the connection drops before the answer.
+            lastSent = true;
+            throw new HttpRequestException("connection reset");
+        });
+
+        // A completed session is gone.
+        _http.OnText(HttpMethod.Get, "upload.onedrive.test", string.Empty, HttpStatusCode.NotFound);
+
+        // Before: an older file of the same size. After: the upload, if it landed.
+        _http.On(HttpMethod.Get, "root:/big.bin:", (_, _) => FakeHttpHandler.Json(
+            $$"""{ "eTag": "{{(landed && lastSent ? "new" : "old")}}", "size": {{SessionSize}} }"""));
+        using var provider = Provider();
+
+        if (landed)
+        {
+            await provider.UploadFileAsync(local, "/big.bin");
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+            Assert.Equal(CloudErrorKind.NotFound, error.Kind);
+        }
+
+        Assert.Equal(
+            [$"PUT bytes 0-10485759/{SessionSize}", $"PUT bytes 10485760-{SessionSize - 1}/{SessionSize}", "GET "],
+            SessionRequests().Select(r => $"{r.Method} {r.Headers.GetValueOrDefault("Content-Range")}"));
+    }
+
     [Fact]
     public async Task ARejectedChunkIsNotRetried()
     {

@@ -154,9 +154,20 @@ enum GoogleResumableUpload {
             return .committed(committedOffset(range: http.value(forHTTPHeaderField: "Range")))
         case let status where ChunkRetry.isTransient(status: status):
             return .transient(status: status, retryAfter: http.value(forHTTPHeaderField: "Retry-After"), error: nil)
+        case 403 where isRateLimited(data):
+            // Google's "slow down" comes as a 403; it's retried like a 429.
+            return .transient(status: 403, retryAfter: http.value(forHTTPHeaderField: "Retry-After"), error: nil)
         default:
             throw mapError(http.statusCode)
         }
+    }
+
+    /// Whether a 403's body names one of Google's rate-limit reasons. Every
+    /// other 403 — no permission, a full Drive, a daily quota — is a real
+    /// failure.
+    static func isRateLimited(_ body: Data) -> Bool {
+        let text = String(decoding: body, as: UTF8.self)
+        return text.contains("\"rateLimitExceeded\"") || text.contains("\"userRateLimitExceeded\"")
     }
 
     /// Drive's `Range: bytes=0-N` means it has the first N+1 bytes; no
@@ -172,6 +183,11 @@ enum GoogleResumableUpload {
 /// `nextExpectedRanges` the session wants next, the last one 200/201 with
 /// the item. After a failure the session is asked with a GET on its upload
 /// URL.
+///
+/// A session that completed is gone: asking it then gets a 404. That
+/// happens when the answer to the last chunk was lost, so `sessionGone`
+/// is asked whether the file arrived after all; if it says no, the 404
+/// fails the upload as before.
 enum OneDriveResumableUpload {
     static let chunkSize = 10 * 1024 * 1024
 
@@ -183,7 +199,8 @@ enum OneDriveResumableUpload {
         chunkSize: Int = chunkSize,
         readChunk: (_ offset: Int, _ length: Int) throws -> Data,
         onBytes: ByteProgressHandler?,
-        mapError: (_ status: Int) -> Error
+        mapError: (_ status: Int) -> Error,
+        sessionGone: () async throws -> Bool = { false }
     ) async throws {
         _ = try await runResumableSession(
             service: "OneDrive", session: session, uploadURL: uploadURL, fileSize: fileSize, chunkSize: chunkSize,
@@ -215,6 +232,10 @@ enum OneDriveResumableUpload {
                 if (200...299).contains(http.statusCode), let next = nextExpected(in: sent.0) { return .committed(next) }
                 if ChunkRetry.isTransient(status: http.statusCode) || (200...299).contains(http.statusCode) {
                     return .transient(status: http.statusCode, retryAfter: http.value(forHTTPHeaderField: "Retry-After"), error: nil)
+                }
+                if http.statusCode == 404, try await sessionGone() {
+                    resumableLog.info("[OneDrive] the upload session is gone and the file is in place: its last answer was lost")
+                    return .finished(Data())
                 }
                 throw mapError(http.statusCode)
             }

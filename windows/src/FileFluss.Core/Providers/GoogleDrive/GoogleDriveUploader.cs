@@ -227,8 +227,24 @@ internal sealed class GoogleDriveUploader
 
         var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
         SupportLogger.Shared.Log($"Resumable chunk {from}-{end - 1} failed: HTTP {status}: {body}", _logCategory, LogLevel.Error);
-        throw ChunkRetry.FromResponse(_mapError(status, body), response);
+        throw Failure(status, body, response);
     }
+
+    /// <summary>
+    /// The error for a failed session request. Google answers "slow down" with a 403 whose reason
+    /// is rateLimitExceeded or userRateLimitExceeded; that one is retried like a 429, while every
+    /// other 403 (no permission, a full Drive, a daily quota) stays a real failure.
+    /// </summary>
+    private CloudProviderException Failure(int status, string body, HttpResponseMessage response)
+    {
+        var error = ChunkRetry.FromResponse(_mapError(status, body), response);
+        return status == 403 && IsRateLimited(body) ? ChunkRetry.Transient(error, TransientRetryHandler.RetryAfter(response)) : error;
+    }
+
+    /// <summary>Whether a 403's body names one of Google's rate-limit reasons. A snippet is enough: the reason comes early.</summary>
+    internal static bool IsRateLimited(string body) =>
+        body.Contains("\"rateLimitExceeded\"", StringComparison.Ordinal) ||
+        body.Contains("\"userRateLimitExceeded\"", StringComparison.Ordinal);
 
     /// <summary>
     /// Asks the session how far it got: an empty PUT with <c>Content-Range: bytes */size</c>.
@@ -255,7 +271,7 @@ internal sealed class GoogleDriveUploader
 
         var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
         SupportLogger.Shared.Log($"Resumable upload status failed: HTTP {status}: {body}", _logCategory, LogLevel.Error);
-        throw ChunkRetry.FromResponse(_mapError(status, body), response);
+        throw Failure(status, body, response);
     }
 
     /// <summary>

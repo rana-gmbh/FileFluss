@@ -361,6 +361,10 @@ public actor OneDriveAPIClient {
     }
 
     private func largeFileUpload(from localURL: URL, fileSize: Int, remotePath: String, modDate: Date?, createdDate: Date?, onBytes: ByteProgressHandler?) async throws {
+        // The file this upload replaces, if any, so a lost answer to the
+        // last chunk can be told from "nothing arrived" afterwards.
+        let before = await destinationVersion(at: remotePath)
+
         // Create upload session
         let endpoint = "/me/drive/root:\(remotePath):/createUploadSession"
         let url = URL(string: "\(graphURL)\(endpoint)")!
@@ -409,8 +413,34 @@ public actor OneDriveAPIClient {
             fileSize: fileSize,
             readChunk: { try reader.read(offset: $0, length: $1) },
             onBytes: onBytes,
-            mapError: { Self.mapHTTPError(statusCode: $0) }
+            mapError: { Self.mapHTTPError(statusCode: $0) },
+            sessionGone: {
+                // The answer to the last chunk was lost: the upload landed if
+                // the destination now holds a file of this size that isn't
+                // the one that was there before.
+                guard let after = await self.destinationVersion(at: remotePath) else { return false }
+                return after.size == Int64(fileSize) && after.eTag != before?.eTag
+            }
         )
+    }
+
+    /// What's at an (already percent-encoded) path: its eTag, which changes
+    /// with every write, and its size. Nil when there's nothing there, or
+    /// when asking fails.
+    private func destinationVersion(at encodedPath: String) async -> (eTag: String, size: Int64)? {
+        struct Version: Decodable {
+            let eTag: String
+            let size: Int64
+        }
+        // Asked quietly: a 404 here is the normal case for a new file.
+        guard let url = URL(string: "\(graphURL)/me/drive/root:\(encodedPath):?$select=eTag,size"),
+              let creds = try? await refreshTokenIfNeeded() else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(creds.accessToken)", forHTTPHeaderField: "Authorization")
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let version = try? JSONDecoder().decode(Version.self, from: data) else { return nil }
+        return (version.eTag, version.size)
     }
 
     public func deleteItem(at path: String) async throws {
