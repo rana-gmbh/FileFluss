@@ -279,10 +279,27 @@ public final class FileSystemService: Sendable {
         return "sudo chown \"$(id -u)\" \(quoted) && sudo chmod u+rwx \(quoted)"
     }
 
-    public func moveItem(from source: URL, to destination: URL) async throws {
-        try await Self.perform {
+    /// Moves an item. On one volume that is a rename, as it always was. To
+    /// another volume it is a copy, which is the part that takes time and can
+    /// fail: it goes through `copyItem`'s staging, so it reports its bytes,
+    /// stops when the task is cancelled, and never leaves a half-copied item
+    /// under the real name. The source goes only once the copy is in place.
+    public func moveItem(from source: URL, to destination: URL, onBytes: CopyProgress? = nil) async throws {
+        try await moveItem(from: source, to: destination, onBytes: onBytes, allowClone: true)
+    }
+
+    func moveItem(from source: URL, to destination: URL, onBytes: CopyProgress?, allowClone: Bool) async throws {
+        let context = CopyContext(onBytes: onBytes)
+        try await Self.cancellable(context) {
             do {
-                try Foundation.FileManager.default.moveItem(at: source, to: destination)
+                if Self.isOnSameVolume(source, asFolderOf: destination) {
+                    try Foundation.FileManager.default.moveItem(at: source, to: destination)
+                } else {
+                    try Self.stagedCopy(of: source, to: destination, context: context, allowClone: allowClone) { temporary in
+                        try Self.placeNew(temporary, at: destination)
+                    }
+                    try Self.removeSourceAfterMove(source)
+                }
                 SupportLogger.shared.log("moveItem: \(source.path) → \(destination.path)", category: "fs")
             } catch {
                 SupportLogger.shared.log("moveItem FAILED: \(source.path) → \(destination.path) — \(error.localizedDescription)", category: "fs", level: .error)
@@ -291,10 +308,30 @@ public final class FileSystemService: Sendable {
         }
     }
 
-    public func copyItem(from source: URL, to destination: URL) async throws {
-        try await Self.perform {
+    /// Copies an item to `destination`, which must not exist yet.
+    ///
+    /// The copy is made with `copyfile(3)`, as `FileManager` does: metadata,
+    /// extended attributes, ACLs and resource forks go along, and on APFS
+    /// files are cloned rather than copied. It is made beside the
+    /// destination under a temporary name and renamed into place only when
+    /// complete, so a cancel or a failure (disk full, an unreadable file)
+    /// leaves nothing behind — a folder used to stay half-copied under its
+    /// real name, looking complete. `onBytes` is told how many bytes moved,
+    /// per chunk, from the copying thread. Cancelling the calling task stops
+    /// the copy mid-file.
+    public func copyItem(from source: URL, to destination: URL, onBytes: CopyProgress? = nil) async throws {
+        try await copyItem(from: source, to: destination, onBytes: onBytes, allowClone: true)
+    }
+
+    /// `allowClone: false` forces a byte-by-byte copy even on APFS, where a
+    /// clone would finish before a test could cancel it.
+    func copyItem(from source: URL, to destination: URL, onBytes: CopyProgress?, allowClone: Bool) async throws {
+        let context = CopyContext(onBytes: onBytes)
+        try await Self.cancellable(context) {
             do {
-                try Foundation.FileManager.default.copyItem(at: source, to: destination)
+                try Self.stagedCopy(of: source, to: destination, context: context, allowClone: allowClone) { temporary in
+                    try Self.placeNew(temporary, at: destination)
+                }
                 SupportLogger.shared.log("copyItem: \(source.path) → \(destination.path)", category: "fs")
             } catch {
                 SupportLogger.shared.log("copyItem FAILED: \(source.path) → \(destination.path) — \(error.localizedDescription)", category: "fs", level: .error)
@@ -320,12 +357,25 @@ public final class FileSystemService: Sendable {
 
     /// Replaces `destination` with `source`, removing `source`. The old item
     /// stays until the new one is ready, so a failure loses neither.
-    public func replaceItem(at destination: URL, withMoved source: URL) async throws {
-        try await Self.perform {
-            let temporary = Self.temporarySibling(of: destination)
+    public func replaceItem(at destination: URL, withMoved source: URL, onBytes: CopyProgress? = nil) async throws {
+        try await replaceItem(at: destination, withMoved: source, onBytes: onBytes, allowClone: true)
+    }
+
+    func replaceItem(at destination: URL, withMoved source: URL, onBytes: CopyProgress?, allowClone: Bool) async throws {
+        let context = CopyContext(onBytes: onBytes)
+        try await Self.cancellable(context) {
             let fm = Foundation.FileManager.default
-            // A move across volumes is a copy, which is the slow part that can
-            // fail. Doing it first leaves the swap as a single rename.
+            guard Self.isOnSameVolume(source, asFolderOf: destination) else {
+                // A move across volumes is a copy, which is the slow part
+                // that can fail. Doing it first leaves the swap as a single
+                // rename, and the source goes only once the new copy is in.
+                try Self.stagedCopy(of: source, to: destination, context: context, allowClone: allowClone) { temporary in
+                    try Self.install(temporary, at: destination)
+                }
+                try Self.removeSourceAfterMove(source)
+                return
+            }
+            let temporary = Self.temporarySibling(of: destination)
             try fm.moveItem(at: source, to: temporary)
             do {
                 try Self.install(temporary, at: destination)
@@ -337,9 +387,19 @@ public final class FileSystemService: Sendable {
     }
 
     /// Replaces `destination` with a copy of `source`. As above: the old item
-    /// stays until the copy is complete.
-    public func replaceItem(at destination: URL, withCopyOf source: URL) async throws {
-        try await Self.perform { try Self.placeCopy(of: source, at: destination) }
+    /// stays until the copy is complete, and a cancelled or failed copy
+    /// leaves it untouched. Bytes and cancelling work as in `copyItem`.
+    public func replaceItem(at destination: URL, withCopyOf source: URL, onBytes: CopyProgress? = nil) async throws {
+        try await replaceItem(at: destination, withCopyOf: source, onBytes: onBytes, allowClone: true)
+    }
+
+    func replaceItem(at destination: URL, withCopyOf source: URL, onBytes: CopyProgress?, allowClone: Bool) async throws {
+        let context = CopyContext(onBytes: onBytes)
+        try await Self.cancellable(context) {
+            try Self.stagedCopy(of: source, to: destination, context: context, allowClone: allowClone) { temporary in
+                try Self.install(temporary, at: destination)
+            }
+        }
     }
 
     /// Synchronous form of `replaceItem(at:withCopyOf:)`, for callers that are
@@ -399,6 +459,215 @@ public final class FileSystemService: Sendable {
 
     private static func temporarySibling(of url: URL) -> URL {
         url.deletingLastPathComponent().appendingPathComponent(temporaryReplacementName(for: url.lastPathComponent))
+    }
+
+    // MARK: - Copying with copyfile
+
+    /// Told how many bytes a copy has just moved. Called on the copying
+    /// thread, once per chunk, so it has to be cheap and may not touch actor
+    /// state: post to a lock-protected counter such as a transfer's inbox.
+    public typealias CopyProgress = @Sendable (Int64) -> Void
+
+    /// What one copy shares between copyfile's callback, which runs on the
+    /// copying thread, and the task that may cancel it. Everything that
+    /// changes is behind the lock.
+    final class CopyContext: Sendable {
+        struct State: Sendable {
+            var cancelled = false
+            /// Bytes reported so far for the file being copied now.
+            var fileReported: Int64 = 0
+            /// The error copyfile reported from inside the copy, if any.
+            var failure: Int32 = 0
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
+        private let onBytes: CopyProgress?
+
+        init(onBytes: CopyProgress?) {
+            self.onBytes = onBytes
+        }
+
+        var isCancelled: Bool { state.withLock { $0.cancelled } }
+        var failure: Int32 { state.withLock { $0.failure } }
+
+        func cancel() { state.withLock { $0.cancelled = true } }
+
+        func startFile() { state.withLock { $0.fileReported = 0 } }
+
+        func fail(_ code: Int32) {
+            state.withLock { if $0.failure == 0 { $0.failure = code } }
+        }
+
+        /// Brings the current file's count up to `total`, reporting the
+        /// difference. Called with copyfile's running count, and with the
+        /// file's size once it's done — a clone reports no data at all.
+        func reportFile(upTo total: Int64) {
+            let delta = state.withLock { state -> Int64 in
+                let delta = total - state.fileReported
+                if delta > 0 { state.fileReported = total }
+                return delta
+            }
+            if delta > 0 { onBytes?(delta) }
+        }
+    }
+
+    /// Runs a copy off the main thread and turns cancelling the calling task
+    /// into a flag the copy checks between chunks.
+    private static func cancellable(_ context: CopyContext, _ work: @escaping @Sendable () throws -> Void) async throws {
+        try await withTaskCancellationHandler {
+            try await perform(work)
+        } onCancel: {
+            context.cancel()
+        }
+    }
+
+    /// Copies `source` beside `destination` under a temporary name, then
+    /// lets `place` put it where it belongs. Whatever goes wrong — a cancel,
+    /// a full disk, an unreadable file inside a folder — the temporary copy
+    /// goes, and nothing else is touched: it is the only thing this created.
+    static func stagedCopy(
+        of source: URL,
+        to destination: URL,
+        context: CopyContext,
+        allowClone: Bool,
+        place: (_ temporary: URL) throws -> Void
+    ) throws {
+        let temporary = temporarySibling(of: destination)
+        do {
+            try copyWithCopyfile(source, to: temporary, context: context, allowClone: allowClone)
+            if context.isCancelled { throw CancellationError() }
+            try place(temporary)
+        } catch {
+            removeLeftover(temporary)
+            throw error
+        }
+    }
+
+    /// One `copyfile(3)` call, with a status callback for bytes and cancel.
+    ///
+    /// `COPYFILE_ALL` carries data, metadata, extended attributes, ACLs and
+    /// resource forks, as `FileManager.copyItem` does; `COPYFILE_CLONE`
+    /// clones on APFS and falls back to copying elsewhere. A folder is
+    /// copied with `COPYFILE_RECURSIVE`; a symbolic link is copied as a link.
+    static func copyWithCopyfile(_ source: URL, to destination: URL, context: CopyContext, allowClone: Bool) throws {
+        if context.isCancelled { throw CancellationError() }
+        var info = stat()
+        guard lstat(source.path, &info) == 0 else { throw fileError(errno, at: source) }
+        let kind = info.st_mode & S_IFMT
+        var flags = copyfile_flags_t(COPYFILE_ALL) | copyfile_flags_t(COPYFILE_NOFOLLOW_SRC) | copyfile_flags_t(COPYFILE_EXCL)
+        if kind == S_IFDIR { flags |= copyfile_flags_t(COPYFILE_RECURSIVE) }
+        if allowClone { flags |= copyfile_flags_t(COPYFILE_CLONE) }
+
+        // Runs on this thread, inside copyfile. It reaches the context only
+        // through the pointer handed over below, and the context keeps all
+        // of its state behind a lock.
+        let callback: copyfile_callback_t = { what, stage, state, source, _, rawContext in
+            guard let rawContext else { return COPYFILE_CONTINUE }
+            let context = Unmanaged<CopyContext>.fromOpaque(rawContext).takeUnretainedValue()
+            if stage == COPYFILE_ERR || what == COPYFILE_RECURSE_ERROR {
+                // Stop, as FileManager does: half a folder is no copy.
+                context.fail(errno)
+                return COPYFILE_QUIT
+            }
+            switch (what, stage) {
+            case (COPYFILE_RECURSE_FILE, COPYFILE_START):
+                context.startFile()
+            case (COPYFILE_COPY_DATA, COPYFILE_PROGRESS):
+                var copied: off_t = 0
+                if let state, copyfile_state_get(state, UInt32(COPYFILE_STATE_COPIED), &copied) == 0 {
+                    context.reportFile(upTo: Int64(copied))
+                }
+            case (COPYFILE_RECURSE_FILE, COPYFILE_FINISH):
+                // A cloned file moves no data; it counts once it is there.
+                var fileInfo = stat()
+                if let source, lstat(source, &fileInfo) == 0, fileInfo.st_mode & S_IFMT == S_IFREG {
+                    context.reportFile(upTo: Int64(fileInfo.st_size))
+                }
+            default:
+                break
+            }
+            return context.isCancelled ? COPYFILE_QUIT : COPYFILE_CONTINUE
+        }
+
+        guard let state = copyfile_state_alloc() else { throw fileError(ENOMEM, at: source) }
+        defer { copyfile_state_free(state) }
+        // Retained for the length of the call, so the callback's pointer can't dangle.
+        let retained = Unmanaged.passRetained(context)
+        defer { retained.release() }
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CB), unsafeBitCast(callback, to: UnsafeRawPointer.self))
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CTX), retained.toOpaque())
+
+        context.startFile()
+        let result = copyfile(source.path, destination.path, state, flags)
+        let code = errno
+        if context.isCancelled { throw CancellationError() }
+        if result != 0 {
+            let failure = context.failure
+            throw fileError(failure != 0 ? failure : code, at: source)
+        }
+        // A single file reports no start or finish of its own, and a clone
+        // no data: it counts in full once it is there.
+        if kind == S_IFREG { context.reportFile(upTo: Int64(info.st_size)) }
+    }
+
+    /// Renames a finished copy to its real name, which must still be free:
+    /// something that appeared there meanwhile is never replaced.
+    static func placeNew(_ temporary: URL, at destination: URL) throws {
+        if renamex_np(temporary.path, destination.path, UInt32(RENAME_EXCL)) == 0 { return }
+        let code = errno
+        guard code == ENOTSUP || code == EINVAL else { throw fileError(code, at: destination) }
+        // A file system without exclusive rename. FileManager refuses an
+        // existing destination too, only without the atomic check.
+        try Foundation.FileManager.default.moveItem(at: temporary, to: destination)
+    }
+
+    /// The last step of a move to another volume, once the copy is in place.
+    private static func removeSourceAfterMove(_ source: URL) throws {
+        do {
+            try Foundation.FileManager.default.removeItem(at: source)
+        } catch {
+            SupportLogger.shared.log("move: copied, but the original couldn't be removed: \(source.path) — \(error.localizedDescription)", category: "fs", level: .error)
+            throw error
+        }
+    }
+
+    private static func removeLeftover(_ temporary: URL) {
+        let fm = Foundation.FileManager.default
+        var info = stat()
+        guard lstat(temporary.path, &info) == 0 else { return }
+        do {
+            try fm.removeItem(at: temporary)
+        } catch {
+            SupportLogger.shared.log("couldn't remove the unfinished copy \(temporary.path): \(error.localizedDescription)", category: "fs", level: .error)
+        }
+    }
+
+    /// Whether `source` and the folder `destination` goes into are on one
+    /// volume, which makes a move a rename. When either can't be read, the
+    /// rename is tried and reports the problem.
+    public static func isOnSameVolume(_ source: URL, asFolderOf destination: URL) -> Bool {
+        var sourceInfo = stat()
+        var folderInfo = stat()
+        guard lstat(source.path, &sourceInfo) == 0,
+              stat(destination.deletingLastPathComponent().path, &folderInfo) == 0 else { return true }
+        return sourceInfo.st_dev == folderInfo.st_dev
+    }
+
+    /// A POSIX error from a copy, as the Cocoa error FileManager would have
+    /// thrown, so messages and `isPermissionError` read the same as before.
+    static func fileError(_ code: Int32, at url: URL) -> Error {
+        let posix = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+        let cocoa: CocoaError.Code
+        switch code {
+        case ENOSPC, EDQUOT: cocoa = .fileWriteOutOfSpace
+        case EACCES, EPERM: cocoa = .fileWriteNoPermission
+        case ENOENT: cocoa = .fileNoSuchFile
+        case EEXIST: cocoa = .fileWriteFileExists
+        case EROFS: cocoa = .fileWriteVolumeReadOnly
+        case ENAMETOOLONG: cocoa = .fileWriteInvalidFileName
+        default: cocoa = .fileWriteUnknown
+        }
+        return CocoaError(cocoa, userInfo: [NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: posix])
     }
 
     public func itemExists(at url: URL) async -> Bool {

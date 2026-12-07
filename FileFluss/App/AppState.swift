@@ -2186,9 +2186,9 @@ final class TransferProgress: Identifiable {
     /// moving now?".
     var liveBytesPerSecond: Double?
 
-    /// True once any byte has been reported. A local copy reports none —
-    /// `FileManager.copyItem` has nothing to report — so speed and per-file
-    /// progress stay hidden there rather than showing a bar that can't move.
+    /// True once any byte has been reported. A path that reports none — a
+    /// move on one volume, which is only a rename — keeps speed and per-file
+    /// progress hidden rather than showing a bar that can't move.
     var hasByteReporting: Bool { downloadBytes + uploadBytes > 0 }
 
     private struct ByteSample {
