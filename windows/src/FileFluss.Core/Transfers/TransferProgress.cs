@@ -40,6 +40,27 @@ public enum TransferItemStatus
 public sealed record TransferItemResult(string Name, TransferItemStatus Status, string? ErrorMessage);
 
 /// <summary>
+/// One file on its way, with the bytes moved for it alone. Several can be in flight at once
+/// (a transfer between a cloud and this PC moves a few files together); each keeps its own
+/// count, so the bar of the file shown never fills with another file's bytes.
+/// </summary>
+public sealed class TransferFile(string name, long size)
+{
+    private long _bytes;
+
+    public string Name { get; } = name;
+
+    public long Size { get; } = size;
+
+    public long Bytes => Interlocked.Read(ref _bytes);
+
+    internal void Add(long delta) => Interlocked.Add(ref _bytes, delta);
+
+    /// <summary>Takes over another progress's count for the same file (sync forwarding a batch).</summary>
+    internal void Mirror(long bytes) => Interlocked.Exchange(ref _bytes, bytes);
+}
+
+/// <summary>
 /// One running or finished transfer — the macOS <c>TransferProgress</c>, made thread-safe.
 ///
 /// <para>The engine reports from worker threads through the <c>Begin…</c>/<c>Add…</c>/
@@ -66,7 +87,10 @@ public sealed class TransferProgress : INotifyPropertyChanged
     private readonly CancellationTokenSource _cancellation = new();
     private long _downloadBytes;
     private long _uploadBytes;
-    private long _currentFileBytes;
+
+    // The file the details show, and the files started with StartFile that haven't finished.
+    private TransferFile? _currentFile;
+    private readonly List<TransferFile> _filesInFlight = [];
 
     public TransferProgress(TransferOperation operation, int totalItems, PanelSide panel)
     {
@@ -118,11 +142,11 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
     public long ExpectedBytes { get; private set; }
 
-    public string CurrentFileName { get; private set; } = string.Empty;
+    public string CurrentFileName => Volatile.Read(ref _currentFile)?.Name ?? string.Empty;
 
-    public long CurrentFileSize { get; private set; }
+    public long CurrentFileSize => Volatile.Read(ref _currentFile)?.Size ?? 0;
 
-    public long CurrentFileBytes => Interlocked.Read(ref _currentFileBytes);
+    public long CurrentFileBytes => Volatile.Read(ref _currentFile)?.Bytes ?? 0;
 
     public long DownloadBytes => Interlocked.Read(ref _downloadBytes);
 
@@ -166,11 +190,51 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
     public void SetPhase(TransferPhase phase) => Phase = phase;
 
-    public void BeginFile(string name, long size)
+    /// <summary>
+    /// The next file of a transfer that moves one file at a time: it becomes the current file,
+    /// and <see cref="AddDownloadBytes(long)"/> / <see cref="AddUploadBytes(long)"/> count for it.
+    /// </summary>
+    public TransferFile BeginFile(string name, long size)
     {
-        CurrentFileName = name;
-        CurrentFileSize = size;
-        Interlocked.Exchange(ref _currentFileBytes, 0);
+        var file = new TransferFile(name, size);
+        Volatile.Write(ref _currentFile, file);
+        return file;
+    }
+
+    /// <summary>
+    /// A file that travels beside others: it is shown until it finishes, then the most recently
+    /// started one still running is. Its bytes go through the overloads that name it, and
+    /// <see cref="FinishFile"/> must follow, however the file ends.
+    /// </summary>
+    public TransferFile StartFile(string name, long size)
+    {
+        var file = new TransferFile(name, size);
+        lock (_gate)
+        {
+            _filesInFlight.Add(file);
+            _currentFile = file;
+        }
+
+        return file;
+    }
+
+    /// <summary>Ends a file begun with <see cref="StartFile"/>; it counts as done only when <paramref name="completed"/>.</summary>
+    public void FinishFile(TransferFile file, bool completed)
+    {
+        lock (_gate)
+        {
+            _filesInFlight.Remove(file);
+            if (completed)
+            {
+                CompletedFiles++;
+            }
+
+            // Another file is still on its way: show that one rather than one that is done.
+            if (ReferenceEquals(_currentFile, file) && _filesInFlight.Count > 0)
+            {
+                _currentFile = _filesInFlight[^1];
+            }
+        }
     }
 
     public void AddDownloadBytes(long delta)
@@ -181,16 +245,39 @@ public sealed class TransferProgress : INotifyPropertyChanged
         }
 
         Interlocked.Add(ref _downloadBytes, delta);
-        Interlocked.Add(ref _currentFileBytes, delta);
+        Volatile.Read(ref _currentFile)?.Add(delta);
+    }
+
+    public void AddDownloadBytes(TransferFile file, long delta)
+    {
+        if (delta <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _downloadBytes, delta);
+        file.Add(delta);
     }
 
     /// <summary>
     /// Bytes of a file downloaded ahead of its upload, between two accounts: they count for the
     /// transfer, not for the file being uploaded meanwhile, whose own bar they'd otherwise fill.
     /// </summary>
-    public void AddPrefetchedDownloadBytes(long delta)
+    public void AddPrefetchedDownloadBytes(long delta) => AddTransferBytes(upload: false, delta);
+
+    /// <summary>Bytes that count for the transfer as a whole and for no file's own bar.</summary>
+    internal void AddTransferBytes(bool upload, long delta)
     {
-        if (delta > 0)
+        if (delta <= 0)
+        {
+            return;
+        }
+
+        if (upload)
+        {
+            Interlocked.Add(ref _uploadBytes, delta);
+        }
+        else
         {
             Interlocked.Add(ref _downloadBytes, delta);
         }
@@ -204,7 +291,18 @@ public sealed class TransferProgress : INotifyPropertyChanged
         }
 
         Interlocked.Add(ref _uploadBytes, delta);
-        Interlocked.Add(ref _currentFileBytes, delta);
+        Volatile.Read(ref _currentFile)?.Add(delta);
+    }
+
+    public void AddUploadBytes(TransferFile file, long delta)
+    {
+        if (delta <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _uploadBytes, delta);
+        file.Add(delta);
     }
 
     /// <summary>Credits bytes a provider didn't stream-report (or under-reported) once a file is done.</summary>
@@ -286,7 +384,7 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
             IsComplete = true;
             EndTime = DateTimeOffset.Now;
-            CurrentFileName = string.Empty;
+            _currentFile = null;
             LiveBytesPerSecond = null;
         }
 
@@ -393,7 +491,7 @@ public sealed class TransferProgress : INotifyPropertyChanged
     }
 
     public double? CurrentFileFraction
-        => CurrentFileSize > 0 && CurrentFileBytes > 0 ? Math.Min(1, (double)CurrentFileBytes / CurrentFileSize) : null;
+        => Volatile.Read(ref _currentFile) is { Size: > 0 } file && file.Bytes > 0 ? Math.Min(1, (double)file.Bytes / file.Size) : null;
 
     public bool HasByteReporting => MovedBytes > 0;
 
