@@ -116,6 +116,11 @@ public actor Cloud115APIClient {
     /// 115 hands out download links only to clients that look like its own,
     /// and binds each link to the User-Agent that asked for it.
     static let userAgent = "Mozilla/5.0 115Browser/\(Cloud115Crypto.uploadAppVersion)"
+    /// What 115's own clients send when they start an upload.
+    static let uploadUserAgent = {
+        let version = Cloud115Crypto.uploadAppVersion
+        return "Mozilla/5.0 115disk/\(version) 115Browser/\(version) 115wangpan_android/\(version)"
+    }()
 
     /// Which of 115's own app sessions the QR sign-in takes over. A sign-in
     /// ends that app's earlier session on the same account, so it's one
@@ -721,18 +726,12 @@ public actor Cloud115APIClient {
             return data
         case .cookie:
             let identity = try await cookieUploadIdentity()
-            let timestamp = "\(Int64(Date().timeIntervalSince1970 * 1000))"
-            var form = [
-                ("appid", "0"), ("appversion", Cloud115Crypto.uploadAppVersion),
-                ("userid", identity.userID), ("filename", name), ("filesize", "\(digest.size)"),
-                ("fileid", digest.sha1), ("target", target),
-                ("sig", Cloud115Crypto.uploadSignature(userID: identity.userID, userKey: identity.userKey, fileID: digest.sha1, target: target)),
-                ("topupload", "true"), ("t", timestamp),
-                ("token", Cloud115Crypto.uploadToken(
-                    userID: identity.userID, fileID: digest.sha1, fileSize: "\(digest.size)",
-                    signKey: signKey, signValue: signValue, timestamp: timestamp)),
-            ]
-            if !signKey.isEmpty { form += [("sign_key", signKey), ("sign_val", signValue)] }
+            let appVersion = Cloud115Crypto.uploadAppVersion
+            // In seconds: k_ec holds it in four bytes, and 115 checks it.
+            let timestamp = "\(Int64(Date().timeIntervalSince1970))"
+            let form = Self.cookieInitForm(
+                userID: identity.userID, userKey: identity.userKey, name: name, size: digest.size,
+                fileID: digest.sha1, target: target, signKey: signKey, signValue: signValue, timestamp: timestamp)
             let body = try Cloud115Crypto.ecEncrypt([UInt8](Self.formEncode(form)))
             var components = URLComponents(string: "https://uplb.115.com/4.0/initupload.php")!
             components.percentEncodedQueryItems = [
@@ -742,7 +741,7 @@ public actor Cloud115APIClient {
             request.httpMethod = "POST"
             request.httpBody = Data(body)
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue(Self.uploadUserAgent, forHTTPHeaderField: "User-Agent")
             request.setValue(credentials.cookie, forHTTPHeaderField: "Cookie")
             try await pace()
             let (data, response) = try await session.data(for: request)
@@ -753,6 +752,9 @@ public actor Cloud115APIClient {
                 throw CloudProviderError.invalidResponse
             }
             let code = Self.int64(json["statuscode"]) ?? 0
+            let round = signKey.isEmpty ? "first" : "range check"
+            let answerStatus = Self.int64(json["status"]) ?? -1
+            cloud115Log.info("[115] initupload \(round, privacy: .public) as \(appVersion, privacy: .public): status \(answerStatus), code \(code), fields \(json.keys.sorted().joined(separator: ","), privacy: .public)")
             if code != 0 && code != 701 {
                 let message = Self.string(json["statusmsg"]) ?? ""
                 cloud115Log.error("[115] initupload \(code): \(message, privacy: .public)")
@@ -760,6 +762,27 @@ public actor Cloud115APIClient {
             }
             return json
         }
+    }
+
+    /// The cookie sign-in's upload start, laid out as 115's own clients send
+    /// it: no appid, the userkey along, the fields sorted by name. Laid out
+    /// otherwise, 115 answers "token invalid".
+    static func cookieInitForm(
+        userID: String, userKey: String, name: String, size: Int64, fileID: String, target: String,
+        signKey: String, signValue: String, timestamp: String
+    ) -> [(String, String)] {
+        let appVersion = Cloud115Crypto.uploadAppVersion
+        var form = [
+            ("appversion", appVersion), ("userid", userID), ("userkey", userKey),
+            ("filename", name), ("filesize", "\(size)"), ("fileid", fileID), ("target", target),
+            ("sig", Cloud115Crypto.uploadSignature(userID: userID, userKey: userKey, fileID: fileID, target: target)),
+            ("topupload", "true"), ("t", timestamp),
+            ("token", Cloud115Crypto.uploadToken(
+                userID: userID, fileID: fileID, fileSize: "\(size)",
+                signKey: signKey, signValue: signValue, timestamp: timestamp, appVersion: appVersion)),
+        ]
+        if !signKey.isEmpty { form += [("sign_key", signKey), ("sign_val", signValue)] }
+        return form.sorted { $0.0 < $1.0 }
     }
 
     private func cookieUploadIdentity() async throws -> (userID: String, userKey: String) {

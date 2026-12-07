@@ -121,6 +121,10 @@ internal sealed class Cloud115ApiClient
     /// <summary>115 hands out download links only to clients that look like its own, and binds each link to the User-Agent that asked for it.</summary>
     internal const string UserAgent = "Mozilla/5.0 115Browser/" + Cloud115Crypto.UploadAppVersion;
 
+    /// <summary>What 115's own clients send when they start an upload.</summary>
+    internal const string UploadUserAgent = "Mozilla/5.0 115disk/" + Cloud115Crypto.UploadAppVersion
+        + " 115Browser/" + Cloud115Crypto.UploadAppVersion + " 115wangpan_android/" + Cloud115Crypto.UploadAppVersion;
+
     /// <summary>
     /// Which of 115's own app sessions the QR sign-in takes over. A sign-in ends that app's
     /// earlier session on the same account, so it's one people rarely use: the Alipay mini program.
@@ -930,22 +934,9 @@ internal sealed class Cloud115ApiClient
         }
 
         var identity = await CookieUploadIdentityAsync(cancellationToken).ConfigureAwait(false);
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-        var fields = new List<(string, string)>
-        {
-            ("appid", "0"), ("appversion", Cloud115Crypto.UploadAppVersion),
-            ("userid", identity.UserId), ("filename", name), ("filesize", size),
-            ("fileid", digest.Sha1), ("target", target),
-            ("sig", Cloud115Crypto.UploadSignature(identity.UserId, identity.UserKey, digest.Sha1, target)),
-            ("topupload", "true"), ("t", timestamp),
-            ("token", Cloud115Crypto.UploadToken(identity.UserId, digest.Sha1, size, signKey, signValue, timestamp)),
-        };
-        if (signKey.Length > 0)
-        {
-            fields.Add(("sign_key", signKey));
-            fields.Add(("sign_val", signValue));
-        }
-
+        // In seconds: k_ec holds it in four bytes, and 115 checks it.
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var fields = CookieInitForm(identity.UserId, identity.UserKey, name, size, digest.Sha1, target, signKey, signValue, timestamp);
         var body = Cloud115Crypto.EcEncrypt(Encoding.UTF8.GetBytes(FormEncode(fields)));
         var url = $"https://uplb.115.com/4.0/initupload.php?k_ec={Uri.EscapeDataString(Cloud115Crypto.EcToken(long.Parse(timestamp, CultureInfo.InvariantCulture)))}";
         var cookie = Credentials.Cookie;
@@ -955,7 +946,7 @@ internal sealed class Cloud115ApiClient
                 var content = new ByteArrayContent(body);
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
                 var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
-                request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+                request.Headers.TryAddWithoutValidation("User-Agent", UploadUserAgent);
                 request.Headers.TryAddWithoutValidation("Cookie", cookie);
                 return request;
             },
@@ -988,6 +979,34 @@ internal sealed class Cloud115ApiClient
 
         _uploadIdentity = (userId, userKey);
         return (userId, userKey);
+    }
+
+    /// <summary>
+    /// The cookie sign-in's upload start, laid out as 115's own clients send
+    /// it: no appid, the userkey along, the fields sorted by name. Laid out
+    /// otherwise, 115 answers "token invalid".
+    /// </summary>
+    internal static List<(string, string)> CookieInitForm(
+        string userId, string userKey, string name, string size, string fileId, string target,
+        string signKey, string signValue, string timestamp)
+    {
+        const string appVersion = Cloud115Crypto.UploadAppVersion;
+        var fields = new List<(string, string)>
+        {
+            ("appversion", appVersion), ("userid", userId), ("userkey", userKey),
+            ("filename", name), ("filesize", size), ("fileid", fileId), ("target", target),
+            ("sig", Cloud115Crypto.UploadSignature(userId, userKey, fileId, target)),
+            ("topupload", "true"), ("t", timestamp),
+            ("token", Cloud115Crypto.UploadToken(userId, fileId, size, signKey, signValue, timestamp, appVersion)),
+        };
+        if (signKey.Length > 0)
+        {
+            fields.Add(("sign_key", signKey));
+            fields.Add(("sign_val", signValue));
+        }
+
+        fields.Sort((a, b) => string.CompareOrdinal(a.Item1, b.Item1));
+        return fields;
     }
 
     private sealed record OssToken(string EndpointHost, string AccessKeyId, string AccessKeySecret, string SecurityToken, DateTimeOffset FetchedAt)

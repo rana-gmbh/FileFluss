@@ -350,7 +350,12 @@ internal static class Cloud115Crypto
 
     // MARK: - Upload signatures (cookie sign-in)
 
-    public const string UploadAppVersion = "27.0.5.7";
+    /// <summary>
+    /// The version of 115's own app that uploads claim to be, as 115's current
+    /// clients send it. With an older one, or a request laid out otherwise than
+    /// theirs, 115 answers "token invalid".
+    /// </summary>
+    public const string UploadAppVersion = "36.2.28";
     private const string UploadMd5Salt = "Qclm8MGWUv59TnrR0XPg";
 
     public static string UploadSignature(string userId, string userKey, string fileId, string target)
@@ -359,10 +364,10 @@ internal static class Cloud115Crypto
         return Sha1Hex(Encoding.UTF8.GetBytes(userKey + inner + "000000")).ToUpperInvariant();
     }
 
-    public static string UploadToken(string userId, string fileId, string fileSize, string signKey, string signValue, string timestamp)
+    public static string UploadToken(string userId, string fileId, string fileSize, string signKey, string signValue, string timestamp, string appVersion)
     {
         var userHash = Md5Hex(Encoding.UTF8.GetBytes(userId));
-        var raw = UploadMd5Salt + fileId + fileSize + signKey + signValue + userId + timestamp + userHash + UploadAppVersion;
+        var raw = UploadMd5Salt + fileId + fileSize + signKey + signValue + userId + timestamp + userHash + appVersion;
         return Md5Hex(Encoding.UTF8.GetBytes(raw));
     }
 
