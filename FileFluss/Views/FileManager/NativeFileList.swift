@@ -1236,13 +1236,12 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         // there — so one mechanism covers the other panel, Finder, and any
         // app that takes files, with nothing extracted unless the drag is
         // actually completed.
-        archivePromiseDelegate.plan = plan
         let fileType = item.isDirectory
             ? UTType.folder.identifier
             : (item.contentType?.identifier ?? UTType.data.identifier)
         let provider = NSFilePromiseProvider(fileType: fileType, delegate: archivePromiseDelegate)
         provider.userInfo = ArchiveEntryPromise(
-            entryPath: plan.entryPath(forName: item.name), name: item.name
+            entryPath: plan.entryPath(forName: item.name), name: item.name, plan: plan
         )
         return provider
     }

@@ -84,9 +84,13 @@ public actor BoxAPIClient {
     private var inflightRefresh: Task<BoxCredentials, Error>?
 
     public init(credentials: BoxCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// For tests: a session whose answers are canned.
+    init(credentials: BoxCredentials, session: URLSession) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
     }
 
     // MARK: - OAuth2
@@ -578,14 +582,43 @@ public actor BoxAPIClient {
         // On redirect to a different host, URLSession strips the
         // Authorization header by default, which is what we want — the
         // signed URL embeds its own credentials.
-        let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        //
+        // A 202 means the file isn't ready yet (Box is still processing it).
+        // Its body is a placeholder, never the file: wait as long as
+        // Retry-After asks and try again.
+        for attempt in 1...Self.downloadAttempts {
+            let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
             let http = response as? HTTPURLResponse
-            let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
-            boxLog.error("[Box] Download failed: HTTP \(http?.statusCode ?? 0)")
-            throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0, responseBody: errorData)
+            let status = http?.statusCode ?? 0
+            if status == 202 {
+                try? FileManager.default.removeItem(at: tempURL)
+                guard attempt < Self.downloadAttempts else { break }
+                let retryAfter = http?.value(forHTTPHeaderField: "Retry-After")
+                try await Task.sleep(nanoseconds: Self.retryDelayNanos(retryAfter: retryAfter))
+                continue
+            }
+            guard (200...299).contains(status) else {
+                let errorData = (try? Data(contentsOf: tempURL)) ?? Data()
+                try? FileManager.default.removeItem(at: tempURL)
+                boxLog.error("[Box] Download failed: HTTP \(status)")
+                throw Self.mapHTTPError(statusCode: status, responseBody: errorData)
+            }
+            try FileSystemService.placeDownload(from: tempURL, at: localURL)
+            return
         }
-        try FileSystemService.placeDownload(from: tempURL, at: localURL)
+        boxLog.error("[Box] Download still not ready after \(Self.downloadAttempts) attempts")
+        throw CloudProviderError.serverError(202)
+    }
+
+    /// How often a download answered with 202 ("not ready yet") is tried.
+    static let downloadAttempts = 10
+
+    /// Box's Retry-After in seconds, clamped to 0–10 s; 1 s when it is
+    /// missing or unreadable.
+    static func retryDelayNanos(retryAfter: String?) -> UInt64 {
+        let parsed = retryAfter.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard let seconds = parsed, seconds.isFinite else { return 1_000_000_000 }
+        return UInt64(min(max(seconds, 0), 10) * 1_000_000_000)
     }
 
     // MARK: - Thumbnails

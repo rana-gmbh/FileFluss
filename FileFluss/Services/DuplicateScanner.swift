@@ -74,7 +74,10 @@ final class DuplicateScanCounters: Sendable {
 final class DuplicateScanner {
     private(set) var isScanning = false
     private(set) var progress = DuplicateScanCounters.Snapshot()
-    private(set) var groups: [DuplicateGroup] = []
+    private(set) var groups: [DuplicateGroup] = [] { didSet { groupsVersion &+= 1 } }
+    /// Changes whenever `groups` does, so what is derived from them can be
+    /// kept until they change without comparing the whole list.
+    private(set) var groupsVersion = 0
     private(set) var hasResult = false
     private(set) var wasCancelled = false
     /// Sources whose top folder couldn't be read at all.

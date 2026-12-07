@@ -281,6 +281,7 @@ public actor OneDriveAPIClient {
         // URLSession follows the redirect to the file itself, so a 3xx here
         // means there's no file, only a page to save in its place.
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             let http = response as? HTTPURLResponse
             throw Self.mapHTTPError(statusCode: http?.statusCode ?? 0)
         }

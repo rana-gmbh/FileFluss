@@ -585,6 +585,33 @@ struct MoveTests {
         #expect(read(folder.appendingPathComponent("keepboth.txt")) == "local")
     }
 
+    /// Keep Both used to copy the file into staging under its new name, on
+    /// the main thread, and left the copy there when the upload failed. The
+    /// original is now uploaded under the new name directly.
+    @Test("Keep Both on an upload sends the original under a new name")
+    func keepBothUpload() async throws {
+        let provider = FakeProvider()
+        provider.addFolder("/docs")
+        provider.put("/docs/keepup.txt", "cloud")
+        let folder = try temporaryFolder()
+        let local = folder.appendingPathComponent("keepup.txt")
+        try write("local", to: local)
+
+        try await withAccount(provider) { accountId in
+            let vm = CloudFileManagerViewModel(accountId: accountId)
+            async let upload: Void = vm.uploadFiles(from: [local], toPath: "/docs")
+            await answer(.keepBoth, about: "keepup.txt")
+            await upload
+        }
+        let uploaded = provider.allPaths.filter { $0.hasPrefix("/docs/") && $0 != "/docs/keepup.txt" }
+        #expect(uploaded.count == 1)
+        #expect(uploaded.first.flatMap(provider.text) == "local")
+        #expect(provider.text("/docs/keepup.txt") == "cloud")
+        #expect(read(local) == "local")
+        let staged = (try? FileManager.default.contentsOfDirectory(atPath: StagingLocation.base().path)) ?? []
+        #expect(!staged.contains { uploaded.first.map { ($0 as NSString).lastPathComponent } == $0 })
+    }
+
     @Test("A failed download doesn't cost the file it was replacing")
     func failedReplaceDownload() async throws {
         let provider = FakeProvider()

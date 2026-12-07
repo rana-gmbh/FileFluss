@@ -382,12 +382,12 @@ public actor MegaAPIClient {
         var request = URLRequest(url: downloadURL)
         request.httpMethod = "GET"
         let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw CloudProviderError.invalidResponse
         }
 
         let data = try Data(contentsOf: tempURL)
-        try? FileManager.default.removeItem(at: tempURL)
 
         // Decrypt the downloaded file using the node key
         let decryptedData = try decryptFileData(data, handle: handle)

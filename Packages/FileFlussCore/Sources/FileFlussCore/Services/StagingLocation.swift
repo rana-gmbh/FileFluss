@@ -57,4 +57,22 @@ public enum StagingLocation {
     public static func cacheScanRoots() -> [URL] {
         [base(), FileManager.default.temporaryDirectory]
     }
+
+    /// Deletes a staging file or folder off the calling thread, and returns
+    /// once it is gone. A staging folder can hold a whole downloaded
+    /// selection, and deleting that on the main thread froze the app for
+    /// seconds.
+    public static func remove(_ url: URL) async {
+        await Task.detached(priority: .utility) {
+            try? FileManager.default.removeItem(at: url)
+        }.value
+    }
+
+    /// Deletes a staging file or folder in the background without waiting,
+    /// for callers that can't wait: a `defer`, a `deinit`.
+    public static func removeInBackground(_ url: URL) {
+        Task.detached(priority: .utility) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
 }

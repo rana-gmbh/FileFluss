@@ -745,6 +745,8 @@ final class CloudFileManagerViewModel {
         }
 
         var applyToAllChoice: ConflictChoice?
+        // Listed at the first conflict, for the "remaining" count.
+        var takenNames: Set<String>?
         var downloadedCount = 0
         var landed: [String: LandedDownload] = [:]
         // Asked once: every name below lands on the same volume.
@@ -772,7 +774,11 @@ final class CloudFileManagerViewModel {
                 progress?.recordFailure(item.name, error: msg)
                 continue
             }
-            let existingURL = Self.findExistingFile(base: base, convertedExtensions: exportExtensions)
+            // Stats off the main thread, where a slow volume would freeze
+            // the app.
+            let existingURL = await Task.detached(priority: .userInitiated) {
+                Self.findExistingFile(base: base, convertedExtensions: exportExtensions)
+            }.value
             let exists = existingURL != nil
             var keepBoth = false
 
@@ -781,11 +787,16 @@ final class CloudFileManagerViewModel {
                 if let saved = applyToAllChoice {
                     choice = saved
                 } else {
+                    // One listing for the count, not a stat per remaining
+                    // item at every prompt.
+                    if takenNames == nil { takenNames = await FileManagerViewModel.takenNames(in: localDirectory) }
+                    let taken = takenNames ?? []
                     let remaining = items[(index + 1)...].filter { nextItem in
-                        let nextBase = localDirectory.appendingPathComponent(nextItem.name)
-                        return Self.findExistingFile(base: nextBase, convertedExtensions: Self.exportExtensions(for: nextItem, providerType: providerType)) != nil
+                        let names = [nextItem.name] + Self.exportExtensions(for: nextItem, providerType: providerType)
+                            .map { (nextItem.name as NSString).appendingPathExtension($0) ?? nextItem.name }
+                        return FileManagerViewModel.conflictCount(of: names, in: taken) > 0
                     }.count
-                    let destInfo = FileManagerViewModel.localFileInfo(at: existingURL!)
+                    let destInfo = await FileManagerViewModel.localFileInfoOffMain(at: existingURL!)
                     let resolution = await ConflictPrompter.shared.ask(PendingConflict(
                         source: ConflictFileInfo(name: item.name, date: item.modificationDate, size: item.size, fileExtension: (item.name as NSString).pathExtension, localURL: nil),
                         destination: destInfo,
@@ -834,7 +845,7 @@ final class CloudFileManagerViewModel {
                         // unrelated files.
                         for ext in exportExtensions {
                             let converted = base.appendingPathExtension(ext)
-                            if FileManager.default.fileExists(atPath: converted.path) {
+                            if await FileSystemService.shared.itemExists(at: converted) {
                                 try? await FileSystemService.shared.trashItem(at: converted)
                             }
                         }
@@ -890,24 +901,48 @@ final class CloudFileManagerViewModel {
         caseSensitive: Bool,
         downloadedCount: inout Int
     ) async throws -> URL {
-        let fm = FileManager.default
         let staging = localDirectory.appendingPathComponent(".filefluss-download-\(UUID().uuidString)", isDirectory: true)
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
+        try await Self.createDirectoryOffMain(staging)
 
-        try await downloadRecursively(item: item, localName: localName, to: staging, provider: provider, progress: progress, caseSensitive: caseSensitive, downloadedCount: &downloadedCount)
+        let arrived: URL
+        do {
+            try await downloadRecursively(item: item, localName: localName, to: staging, provider: provider, progress: progress, caseSensitive: caseSensitive, downloadedCount: &downloadedCount)
 
-        // The name can differ from `item.name`: Google Docs gain an extension.
-        guard let arrived = try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil).first else {
-            throw CloudProviderError.notFound(item.path)
+            // The name can differ from `item.name`: Google Docs gain an extension.
+            let listed = try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil).first
+            }.value
+            guard let listed else {
+                throw CloudProviderError.notFound(item.path)
+            }
+            arrived = listed
+        } catch {
+            // Off the main thread: after a failure it can hold a whole
+            // folder, and deleting that on main froze the app.
+            await StagingLocation.remove(staging)
+            throw error
         }
         let target = localDirectory.appendingPathComponent(arrived.lastPathComponent)
         if keepBoth {
-            let unique = FileManagerViewModel.uniqueDestination(for: target)
-            try await FileSystemService.shared.moveItem(from: arrived, to: unique)
+            let unique = await Task.detached(priority: .userInitiated) {
+                FileManagerViewModel.uniqueDestination(for: target)
+            }.value
+            do {
+                try await FileSystemService.shared.moveItem(from: arrived, to: unique)
+            } catch {
+                await StagingLocation.remove(staging)
+                throw error
+            }
+            await StagingLocation.remove(staging)
             return unique
         }
-        try await FileSystemService.shared.replaceItem(at: target, withMoved: arrived)
+        do {
+            try await FileSystemService.shared.replaceItem(at: target, withMoved: arrived)
+        } catch {
+            await StagingLocation.remove(staging)
+            throw error
+        }
+        await StagingLocation.remove(staging)
         // What was found under another name goes too — but only when it is
         // this same item's earlier export (`Doc.pdf` replaced by the
         // `Doc.docx` that just arrived), and to the Trash rather than for
@@ -928,6 +963,14 @@ final class CloudFileManagerViewModel {
         progress?.isCancelled == true || Task.isCancelled
     }
 
+    /// `createDirectory`, off the main thread, where a slow volume would
+    /// stall the app once per folder downloaded.
+    nonisolated private static func createDirectoryOffMain(_ url: URL) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        }.value
+    }
+
     /// `localName` is the name the item takes on this disk, which differs
     /// from its own when a sibling already claimed that name (see
     /// `LocalNameClaims`). Returns where the item landed — for a Google
@@ -939,7 +982,7 @@ final class CloudFileManagerViewModel {
         if Self.wasCancelled(progress) { throw CancellationError() }
         if item.isDirectory {
             let folderURL = try SafeLocalPath.destination(for: localName ?? item.name, in: localDirectory)
-            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+            try await Self.createDirectoryOffMain(folderURL)
             await TagTransfer.downloaded(fromAccount: accountId, providerType: providerType, remotePath: item.path, to: folderURL, known: knownTags)
             let contents = try await provider.listDirectory(at: item.path)
             // A case-sensitive server can hold README.md and Readme.md side
@@ -983,14 +1026,21 @@ final class CloudFileManagerViewModel {
             // A Google Workspace document lands under its exported name;
             // for anything else a `Name.pdf` beside it is a sibling, which
             // must not be stamped, marked or tagged in its place.
-            let finalURL = Self.exportExtensions(for: item, providerType: provider.providerType)
-                .lazy.map { localURL.appendingPathExtension($0) }
-                .first { FileManager.default.fileExists(atPath: $0.path) } ?? localURL
-            try? FileManager.default.setAttributes(
-                [.modificationDate: item.modificationDate],
-                ofItemAtPath: finalURL.path
-            )
-            Quarantine.mark(finalURL)
+            // Off the main thread: three file-system calls per file add up
+            // over a large folder, and a slow volume stalls each of them.
+            let exportExtensions = Self.exportExtensions(for: item, providerType: provider.providerType)
+            let modificationDate = item.modificationDate
+            let finalURL = await Task.detached(priority: .userInitiated) {
+                let finalURL = exportExtensions
+                    .lazy.map { localURL.appendingPathExtension($0) }
+                    .first { FileManager.default.fileExists(atPath: $0.path) } ?? localURL
+                try? FileManager.default.setAttributes(
+                    [.modificationDate: modificationDate],
+                    ofItemAtPath: finalURL.path
+                )
+                Quarantine.mark(finalURL)
+                return finalURL
+            }.value
             // The item's tags come down with it, as Finder tags on the file.
             await TagTransfer.downloaded(fromAccount: accountId, providerType: providerType, remotePath: item.path, to: finalURL, known: knownTags)
             progress?.totalBytes += item.size
@@ -1528,8 +1578,9 @@ final class CloudFileManagerViewModel {
                 }
                 return
             }
-            var uploadURL = url
             let name = url.lastPathComponent
+            // The name the item gets on the account; "Keep Both" changes it.
+            var uploadName = name
             var itemToReplace = replacing[name]
             if let existing = existingByName[name], !skipConflictCheck {
                 let choice: ConflictChoice
@@ -1555,47 +1606,39 @@ final class CloudFileManagerViewModel {
                     if !(progress?.isCloudToCloud ?? false) { progress?.endTime = Date(); progress?.isComplete = true }
                     await loadDirectory(); return
                 case .keepBoth:
-                    let uniqueName = Self.uniqueCloudName(for: name, existing: Set(existingByName.keys))
-                    let tempCopy = StagingLocation.base().appendingPathComponent(uniqueName)
-                    try? FileManager.default.removeItem(at: tempCopy)
-                    do {
-                        try FileManager.default.copyItem(at: url, to: tempCopy)
-                    } catch {
-                        // `break` here would only leave the switch and then
-                        // upload under the ORIGINAL name — overwriting the
-                        // very file the user asked to keep. Skip the item
-                        // and say so instead.
-                        let msg = L10n.format("Couldn't stage a copy for \"Keep Both\": %@", error.localizedDescription)
-                        self.actionError = msg
-                        progress?.recordFailure(name, error: msg)
-                        continue
-                    }
-                    uploadURL = tempCopy
+                    // Uploaded straight from the original under the new
+                    // name. A renamed copy in staging used to be made first,
+                    // on the main actor, which froze the app for the whole
+                    // copy of a large file and left the copy behind whenever
+                    // the upload failed.
+                    uploadName = Self.uniqueCloudName(for: name, existing: Set(existingByName.keys))
                 case .replace:
                     itemToReplace = existing
                 }
             }
 
+            let uploadPath = remoteBase == "/" ? "/\(uploadName)" : "\(remoteBase)/\(uploadName)"
             do {
                 if let itemToReplace {
-                    let source = uploadURL
-                    try await provider.replacingItem(at: itemToReplace.path, finalName: source.lastPathComponent) { temporaryPath in
-                        try await uploadRecursively(urls: [source], toRemotePath: remoteBase, remoteItemPath: temporaryPath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+                    try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
+                        try await uploadRecursively(urls: [url], toRemotePath: remoteBase, remoteItemPath: temporaryPath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
                     }
                 } else {
-                    try await uploadRecursively(urls: [uploadURL], toRemotePath: remoteBase, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+                    try await uploadRecursively(
+                        urls: [url], toRemotePath: remoteBase,
+                        remoteItemPath: uploadName == name ? nil : uploadPath,
+                        provider: provider, progress: progress, uploadedCount: &uploadedCount
+                    )
                 }
                 // The Finder tags of what was uploaded become the tags of
                 // the items on the account. Read from the original, under
                 // the name the upload ended up with.
-                let uploadedName = uploadURL.lastPathComponent
                 await TagTransfer.uploaded(
                     from: url,
                     toAccount: accountId,
                     providerType: providerType,
-                    remotePath: remoteBase == "/" ? "/\(uploadedName)" : "\(remoteBase)/\(uploadedName)"
+                    remotePath: uploadPath
                 )
-                if uploadURL != url { try? FileManager.default.removeItem(at: uploadURL) }
                 progress?.recordSuccess(name)
             } catch {
                 if Self.wasCancelled(progress) {
@@ -1747,7 +1790,7 @@ final class CloudFileManagerViewModel {
         }
 
         let tempDir = StagingLocation.stagingDirectory(prefix: "intra-cloud")
-        defer { try? FileManager.default.removeItem(at: tempDir) }
+        defer { StagingLocation.removeInBackground(tempDir) }
 
         if let progress {
             progress.isCloudToCloud = true
@@ -2085,7 +2128,7 @@ final class CloudFileManagerViewModel {
         }
     }
 
-    static func findExistingFile(base: URL, convertedExtensions: [String]) -> URL? {
+    nonisolated static func findExistingFile(base: URL, convertedExtensions: [String]) -> URL? {
         if FileManager.default.fileExists(atPath: base.path) { return base }
         for ext in convertedExtensions {
             let converted = base.appendingPathExtension(ext)

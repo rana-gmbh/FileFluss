@@ -4,9 +4,26 @@ import FileFlussCore
 @Observable @MainActor
 final class SearchViewModel {
     var searchText: String = ""
-    var results: [SearchResultItem] = []
+    var results: [SearchResultItem] = [] {
+        didSet { _filteredCache = nil; _groupedCache = nil; _sourcesCache = nil }
+    }
     var status: SearchStatus = .idle
-    var sourceFilter: SourceFilter = .all
+    var sourceFilter: SourceFilter = .all {
+        didSet { _filteredCache = nil; _groupedCache = nil }
+    }
+
+    /// Memoised `filteredResults`, `groupedResults` and `availableSources`.
+    /// The popup reads them several times per redraw, and it redraws for
+    /// every batch while results stream in: recomputed each time, that was
+    /// a pass over every result so far, several times a batch. Invalidated
+    /// by the `didSet`s above; `@ObservationIgnored` so filling them never
+    /// triggers a redraw of its own.
+    @ObservationIgnored private var _filteredCache: [SearchResultItem]?
+    @ObservationIgnored private var _groupedCache: [ResultGroup]?
+    @ObservationIgnored private var _sourcesCache: [SourceOption]?
+
+    typealias ResultGroup = (source: String, icon: String?, providerType: CloudProviderType?, items: [SearchResultItem])
+    typealias SourceOption = (label: String, filter: SourceFilter, providerType: CloudProviderType?)
     /// When on, search also queries the offline index for unmounted drives
     /// and disconnected cloud accounts. Persisted across launches.
     var includeOffline: Bool = UserDefaults.standard.object(forKey: "search.includeOffline") as? Bool ?? false {
@@ -22,18 +39,34 @@ final class SearchViewModel {
     }
 
     var filteredResults: [SearchResultItem] {
+        // Read first, so a view that only ever gets the cached value still
+        // depends on the inputs.
+        let results = results
+        let sourceFilter = sourceFilter
+        if let cached = _filteredCache { return cached }
+        let filtered: [SearchResultItem]
         switch sourceFilter {
         case .all:
-            return results
+            filtered = results
         case .local:
-            return results.filter { $0.localFileItem != nil }
+            filtered = results.filter { $0.localFileItem != nil }
         case .cloud(let accountId):
-            return results.filter { $0.cloudAccountId == accountId }
+            filtered = results.filter { $0.cloudAccountId == accountId }
         }
+        _filteredCache = filtered
+        return filtered
     }
 
     /// Groups results by source for display
-    var groupedResults: [(source: String, icon: String?, providerType: CloudProviderType?, items: [SearchResultItem])] {
+    var groupedResults: [ResultGroup] {
+        let filteredResults = filteredResults
+        if let cached = _groupedCache { return cached }
+        let groups = Self.group(filteredResults)
+        _groupedCache = groups
+        return groups
+    }
+
+    private static func group(_ filteredResults: [SearchResultItem]) -> [ResultGroup] {
         var localItems: [SearchResultItem] = []
         var cloudGroups: [UUID: (name: String, providerType: CloudProviderType?, items: [SearchResultItem])] = [:]
         var offlineGroups: [String: (name: String, items: [SearchResultItem])] = [:]
@@ -67,8 +100,16 @@ final class SearchViewModel {
     }
 
     /// Available filter options based on current results
-    var availableSources: [(label: String, filter: SourceFilter, providerType: CloudProviderType?)] {
-        var sources: [(label: String, filter: SourceFilter, providerType: CloudProviderType?)] = []
+    var availableSources: [SourceOption] {
+        let results = results
+        if let cached = _sourcesCache { return cached }
+        let sources = Self.sources(in: results)
+        _sourcesCache = sources
+        return sources
+    }
+
+    private static func sources(in results: [SearchResultItem]) -> [SourceOption] {
+        var sources: [SourceOption] = []
         sources.append((L10n.text("All"), .all, nil))
 
         let hasLocal = results.contains { $0.localFileItem != nil }

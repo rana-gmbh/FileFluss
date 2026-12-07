@@ -306,6 +306,7 @@ public actor JottacloudAPIClient {
         req.timeoutInterval = 3600
         let (tempURL, response) = try await session.downloadReportingProgress(for: req, onBytes: onBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             throw Self.mapError((response as? HTTPURLResponse)?.statusCode ?? 0, path: remotePath)
         }
         try FileSystemService.placeDownload(from: tempURL, at: localURL)

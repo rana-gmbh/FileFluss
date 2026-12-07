@@ -152,8 +152,9 @@ public final class ICloudProvider: CloudProvider, @unchecked Sendable {
     public func downloadFile(remotePath: String, to localURL: URL, onBytes: ByteProgressHandler?) async throws {
         let source = url(forRemotePath: remotePath)
         try await materialise(source)
-        try? FileManager.default.removeItem(at: localURL)
-        try FileManager.default.copyItem(at: source, to: localURL)
+        // Copied beside the old file first: removing it up front lost it
+        // whenever the copy then failed.
+        try FileSystemService.placeCopy(of: source, at: localURL)
         if let onBytes,
            let size = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {
             onBytes(Int64(size))
@@ -167,10 +168,9 @@ public final class ICloudProvider: CloudProvider, @unchecked Sendable {
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
         let dest = url(forRemotePath: remotePath)
         try ensureParentDirectory(for: dest)
-        if FileManager.default.fileExists(atPath: dest.path) {
-            try FileManager.default.removeItem(at: dest)
-        }
-        try FileManager.default.copyItem(at: localURL, to: dest)
+        // The old file stays until the copy is complete. Removing it first
+        // lost it on every device when the copy failed.
+        try FileSystemService.placeCopy(of: localURL, at: dest)
         if let onBytes,
            let size = try? localURL.resourceValues(forKeys: [.fileSizeKey]).fileSize {
             onBytes(Int64(size))

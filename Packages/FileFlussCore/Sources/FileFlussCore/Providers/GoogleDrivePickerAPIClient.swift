@@ -482,10 +482,10 @@ public actor GoogleDrivePickerAPIClient {
         request.setValue("Bearer \(creds.accessToken)", forHTTPHeaderField: "Authorization")
         let (tempURL, response) = try await session.downloadReportingProgress(for: request, onBytes: onBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            try? FileManager.default.removeItem(at: tempURL)
             throw Self.mapHTTPError(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0, path: remotePath)
         }
-        try? FileManager.default.removeItem(at: dest)
-        try FileManager.default.moveItem(at: tempURL, to: dest)
+        try FileSystemService.placeDownload(from: tempURL, at: dest)
     }
 
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {

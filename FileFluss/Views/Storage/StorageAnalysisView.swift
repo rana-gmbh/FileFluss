@@ -46,6 +46,8 @@ struct StorageAnalysisView: View {
                 selectedSourceID = sources.first?.id
             }
         }
+        // A closed window has no one waiting for the walk.
+        .onDisappear { scanner.cancel() }
     }
 
     // MARK: - Header

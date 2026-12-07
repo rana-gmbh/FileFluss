@@ -59,15 +59,27 @@ final class StorageScanner {
     private(set) var scannedSource: StorageScanSource?
 
     private var task: Task<Void, Never>?
+    /// Counts up with every `scan`. A scan that has been superseded only
+    /// notices its cancel at its next check, and until then it must not
+    /// write its results over the new one's: the window showed source A's
+    /// report under source B.
+    private var generation = 0
 
     func cancel() {
         task?.cancel()
+    }
+
+    /// Whether the scan started as `generation` is still the one on screen.
+    private func isCurrent(_ generation: Int) -> Bool {
+        generation == self.generation
     }
 
     /// Runs an analysis. `forceRescan` skips the index and walks for real,
     /// which is what the "Rescan" button needs.
     func scan(_ source: StorageScanSource, forceRescan: Bool = false) {
         task?.cancel()
+        generation += 1
+        let generation = generation
         isScanning = true
         errorMessage = nil
         report = nil
@@ -84,12 +96,15 @@ final class StorageScanner {
                     accountId: accountId,
                     rootPath: rootPath,
                     displayName: displayName,
-                    forceRescan: forceRescan
+                    forceRescan: forceRescan,
+                    generation: generation
                 )
             case .local(let url):
-                await self.scanLocal(url: url)
+                await self.scanLocal(url: url, generation: generation)
             }
-            self.isScanning = false
+            if self.isCurrent(generation) {
+                self.isScanning = false
+            }
         }
     }
 
@@ -99,13 +114,15 @@ final class StorageScanner {
         accountId: UUID,
         rootPath: String,
         displayName: String,
-        forceRescan: Bool
+        forceRescan: Bool,
+        generation: Int
     ) async {
         if !forceRescan, let indexed = await indexedReport(
             accountId: accountId,
             rootPath: rootPath,
             displayName: displayName
         ) {
+            guard isCurrent(generation) else { return }
             report = indexed
             filesSeen = indexed.fileCount
             bytesSeen = indexed.totalBytes
@@ -113,7 +130,9 @@ final class StorageScanner {
         }
 
         guard let provider = await SyncEngine.shared.provider(for: accountId) else {
-            errorMessage = L10n.text("This account isn't connected.")
+            if isCurrent(generation) {
+                errorMessage = L10n.text("This account isn't connected.")
+            }
             return
         }
 
@@ -145,6 +164,9 @@ final class StorageScanner {
             // Feed the offline index while we're here: the walk costs the
             // same, and the next analysis of this account is then instant.
             await SearchIndex.shared.upsertItemsLogging(items, accountId: accountId, context: "storage analysis")
+            // Superseded while it waited: the counters below are the new
+            // scan's now.
+            guard isCurrent(generation) else { return }
 
             for item in items {
                 entries.append(StorageTreeBuilder.Entry(
@@ -185,6 +207,7 @@ final class StorageScanner {
             }
         }
 
+        guard isCurrent(generation) else { return }
         filesSeen = processed
         report = makeReport(
             entries: entries,
@@ -232,7 +255,7 @@ final class StorageScanner {
 
     // MARK: - Local
 
-    private func scanLocal(url: URL) async {
+    private func scanLocal(url: URL, generation: Int) async {
         let root = url
         let stream = Task.detached(priority: .utility) { () -> [StorageTreeBuilder.Entry] in
             var entries: [StorageTreeBuilder.Entry] = []
@@ -262,8 +285,16 @@ final class StorageScanner {
             return entries
         }
 
-        let entries = await stream.value
+        // The walk is detached, so its `Task.isCancelled` is its own flag,
+        // which nothing set: Cancel left it walking the whole disk. The
+        // handler passes the cancel on.
+        let entries = await withTaskCancellationHandler {
+            await stream.value
+        } onCancel: {
+            stream.cancel()
+        }
         let cancelled = Task.isCancelled
+        guard isCurrent(generation) else { return }
         filesSeen = entries.filter { !$0.isDirectory }.count
         bytesSeen = entries.reduce(0) { $0 + ($1.isDirectory ? 0 : $1.size) }
         report = makeReport(
