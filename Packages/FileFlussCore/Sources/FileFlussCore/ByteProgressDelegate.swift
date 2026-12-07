@@ -66,8 +66,13 @@ final class HighWaterProgress: @unchecked Sendable {
 
     /// Starts an attempt; returns the handler to give its request, or nil
     /// when nobody is listening.
-    func nextAttempt() -> ByteProgressHandler? {
-        lock.withLock { current = 0 }
+    ///
+    /// For a body sent in pieces, `offset` is where this piece starts in
+    /// the whole: one tracker then covers the whole upload, and a piece
+    /// sent again from an earlier offset (a resumable session that kept
+    /// less than was sent) counts only what goes past the furthest point.
+    func nextAttempt(from offset: Int64 = 0) -> ByteProgressHandler? {
+        lock.withLock { current = offset }
         guard let onBytes else { return nil }
         return { [self] delta in
             let forward: Int64 = lock.withLock {
