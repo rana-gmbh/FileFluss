@@ -206,6 +206,20 @@ struct SearchResultGroupingTests {
 @Suite("Storage scan")
 struct StorageScanSupersedeTests {
 
+    @Test("A slow rebuild pushes the next one back by four times its duration")
+    func slowRebuildBacksOff() {
+        let builtAt = Date(timeIntervalSinceReferenceDate: 10)
+
+        // A quick build keeps the fixed interval, counted from when it finished.
+        #expect(StorageScanner.nextPartialDue(builtAt: builtAt, buildDuration: 0.1)
+            == Date(timeIntervalSinceReferenceDate: 10.75))
+
+        // A 2 s build (a big source) waits 8 s, not 0.75 s: the walk keeps
+        // four fifths of the time.
+        #expect(StorageScanner.nextPartialDue(builtAt: builtAt, buildDuration: 2)
+            == Date(timeIntervalSinceReferenceDate: 18))
+    }
+
     @Test("A scan that has been superseded doesn't overwrite the new one")
     func supersededScan() async throws {
         let base = FileManager.default.temporaryDirectory

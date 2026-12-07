@@ -2959,9 +2959,6 @@ RAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 día
   <data name="&quot;{0}&quot; is already in this folder." xml:space="preserve">
     <value>“{0}” ya está en esta carpeta.</value>
   </data>
-  <data name="Couldn&apos;t stage a copy for &quot;Keep Both&quot;: {0}" xml:space="preserve">
-    <value>No se ha podido preparar una copia para “Conservar ambos”: {0}</value>
-  </data>
   <data name="The server wouldn&apos;t move this item — try copying it and deleting the original." xml:space="preserve">
     <value>El servidor no ha permitido mover este ítem. Prueba a copiarlo y eliminar el original.</value>
   </data>

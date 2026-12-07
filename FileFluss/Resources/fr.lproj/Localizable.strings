@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "Impossible de déplacer %@ : %@";
 "Failed to copy %@: %@" = "Impossible de copier %@ : %@";
 "\"%@\" is already in this folder." = "« %@ » se trouve déjà dans ce dossier.";
-"Couldn't stage a copy for \"Keep Both\": %@" = "Impossible de préparer une copie pour « Conserver les deux » : %@";
 "The server wouldn't move this item — try copying it and deleting the original." = "Le serveur a refusé de déplacer cet élément — essayez de le copier, puis de supprimer l’original.";
 "The server wouldn't copy this item." = "Le serveur a refusé de copier cet élément.";
 "%@: %@ used" = "%@ : %@ utilisés";

@@ -305,6 +305,10 @@ public actor TeraBoxAPIClient {
         let dir = Self.normalize(path)
         var items: [CloudFileItem] = []
         var page = 1
+        // A server that ignores "page" would answer the first page for ever:
+        // a page is followed by the first entry it starts with, which no
+        // later page of a real listing repeats.
+        var firstEntries: Set<String> = []
         while true {
             let json = try await api("/api/list", query: [
                 ("dir", dir), ("page", String(page)), ("num", String(Self.pageSize)), ("order", "name"), ("desc", "0"),
@@ -313,10 +317,18 @@ public actor TeraBoxAPIClient {
             let entries = json["list"] as? [[String: Any]] ?? []
             items.append(contentsOf: entries.compactMap { Self.item($0, folder: dir) })
             if entries.count < Self.pageSize { break }
+            let first = Self.string(entries[0]["path"]) ?? Self.string(entries[0]["fs_id"]) ?? String(describing: entries[0])
+            guard firstEntries.insert(first).inserted, page < Self.maxListingPages else {
+                teraboxLog.error("[TeraBox] Listing stopped after \(page) pages: the server repeated a page or never ended")
+                throw CloudProviderError.invalidResponse
+            }
             page += 1
         }
         return items
     }
+
+    /// Far beyond any real folder (10 million entries at 100 per page).
+    static let maxListingPages = 100_000
 
     static func item(_ entry: [String: Any], folder: String) -> CloudFileItem? {
         guard let name = string(entry["server_filename"]), !name.isEmpty else { return nil }

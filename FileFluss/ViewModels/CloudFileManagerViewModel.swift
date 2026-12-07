@@ -1621,12 +1621,13 @@ final class CloudFileManagerViewModel {
             do {
                 if let itemToReplace {
                     try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
-                        try await uploadRecursively(urls: [url], toRemotePath: remoteBase, remoteItemPath: temporaryPath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
+                        try await uploadRecursively(urls: [url], toRemotePath: remoteBase, remoteItemPath: temporaryPath, shownName: uploadName, provider: provider, progress: progress, uploadedCount: &uploadedCount)
                     }
                 } else {
                     try await uploadRecursively(
                         urls: [url], toRemotePath: remoteBase,
                         remoteItemPath: uploadName == name ? nil : uploadPath,
+                        shownName: uploadName,
                         provider: provider, progress: progress, uploadedCount: &uploadedCount
                     )
                 }
@@ -1662,7 +1663,9 @@ final class CloudFileManagerViewModel {
 
     /// `remoteItemPath` puts a single item somewhere other than under its own
     /// name, for a replacement that's first written beside the original.
-    private func uploadRecursively(urls: [URL], toRemotePath remotePath: String, remoteItemPath: String? = nil, provider: CloudProvider, progress: TransferProgress?, uploadedCount: inout Int) async throws {
+    /// `shownName` is the name a file at the top shows in the progress row
+    /// when it differs from its own: the new name "Keep Both" gave it.
+    private func uploadRecursively(urls: [URL], toRemotePath remotePath: String, remoteItemPath: String? = nil, shownName: String? = nil, provider: CloudProvider, progress: TransferProgress?, uploadedCount: inout Int) async throws {
         for url in urls {
             if Self.wasCancelled(progress) { throw CancellationError() }
             // Stat and list off the main actor; see `inspectLocalUploadItem`.
@@ -1692,7 +1695,7 @@ final class CloudFileManagerViewModel {
                 try await uploadRecursively(urls: contents, toRemotePath: itemRemotePath, provider: provider, progress: progress, uploadedCount: &uploadedCount)
             } else {
                 let fileBytes = local.size
-                progress?.beginFile(url.lastPathComponent, size: fileBytes)
+                progress?.beginFile(shownName ?? url.lastPathComponent, size: fileBytes)
 
                 // Pre-flight: reject oversized files locally before sending
                 // any bytes. Saves the user from a multi-gigabyte upload that

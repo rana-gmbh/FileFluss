@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "無法移動 %1$@：%2$@";
 "Failed to copy %@: %@" = "無法複製 %1$@：%2$@";
 "\"%@\" is already in this folder." = "「%@」已在此檔案夾中。";
-"Couldn't stage a copy for \"Keep Both\": %@" = "無法為「兩者都保留」準備副本：%@";
 "The server wouldn't move this item — try copying it and deleting the original." = "伺服器拒絕移動此項目——請嘗試複製後刪除原項目。";
 "The server wouldn't copy this item." = "伺服器拒絕複製此項目。";
 "%@: %@ used" = "%1$@：已使用 %2$@";

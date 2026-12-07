@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "No se ha podido mover %@: %@";
 "Failed to copy %@: %@" = "No se ha podido copiar %@: %@";
 "\"%@\" is already in this folder." = "“%@” ya está en esta carpeta.";
-"Couldn't stage a copy for \"Keep Both\": %@" = "No se ha podido preparar una copia para “Conservar ambos”: %@";
 "The server wouldn't move this item — try copying it and deleting the original." = "El servidor no ha permitido mover este ítem. Prueba a copiarlo y eliminar el original.";
 "The server wouldn't copy this item." = "El servidor no ha permitido copiar este ítem.";
 "%@: %@ used" = "%@: %@ usados";

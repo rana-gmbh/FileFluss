@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import FileFlussCore
@@ -163,6 +164,48 @@ struct Cloud115Tests {
         #expect(digest.size == 10)
         #expect(digest.sha1 == digest.preID)
         #expect(digest.sha1 == "87ACEC17CD9DCD20A716CC2CF67417B71C8A7016")
+    }
+
+    @Test("A range past the end hashes what the file has, without reading the range in one piece")
+    func rangePastTheEnd() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("115-range-\(UUID().uuidString)")
+        try Data("0123456789".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        func hex(_ text: String) -> String {
+            Insecure.SHA1.hash(data: Data(text.utf8)).map { String(format: "%02X", $0) }.joined()
+        }
+
+        // "89": the file ends there, however far the server's range goes —
+        // even past anything that could be read in one piece.
+        #expect(try Cloud115APIClient.sha1(of: url, range: "8-20") == hex("89"))
+        #expect(try Cloud115APIClient.sha1(of: url, range: "8-\(Int64.max)") == hex("89"))
+
+        // Starting past the end: nothing to hash.
+        #expect(try Cloud115APIClient.sha1(of: url, range: "50-60") == hex(""))
+
+        // A backwards, negative or malformed range is an invalid answer.
+        for range in ["5-2", "-5-10", "-1-3", "1-2-3", "a-3", ""] {
+            #expect(throws: CloudProviderError.self) { try Cloud115APIClient.sha1(of: url, range: range) }
+        }
+    }
+
+    @Test("Hashing stops when the upload is cancelled")
+    func hashingIsCancellable() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("115-cancel-\(UUID().uuidString)")
+        try Data(count: 64 * 1024).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let digest = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try Cloud115APIClient.digest(of: url)
+        }
+        await #expect(throws: CancellationError.self) { try await digest.value }
+
+        let range = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try Cloud115APIClient.sha1(of: url, range: "0-1000")
+        }
+        await #expect(throws: CancellationError.self) { try await range.value }
     }
 
     @Test("Forms are encoded with only unreserved ASCII left as it is")

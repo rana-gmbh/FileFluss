@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "Failed to move %@: %@";
 "Failed to copy %@: %@" = "Failed to copy %@: %@";
 "\"%@\" is already in this folder." = "\"%@\" is already in this folder.";
-"Couldn't stage a copy for \"Keep Both\": %@" = "Couldn't stage a copy for \"Keep Both\": %@";
 "The server wouldn't move this item — try copying it and deleting the original." = "The server wouldn't move this item — try copying it and deleting the original.";
 "The server wouldn't copy this item." = "The server wouldn't copy this item.";
 "%@: %@ used" = "%@: %@ used";

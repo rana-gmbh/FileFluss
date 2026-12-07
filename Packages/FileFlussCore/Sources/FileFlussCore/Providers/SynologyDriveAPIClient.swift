@@ -409,6 +409,9 @@ public actor SynologyDriveAPIClient {
         try handle.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
         try handle.close()
 
+        // The body goes out again after a stale session (119); its bytes
+        // count once.
+        let progress = HighWaterProgress(onBytes)
         var attempt = 0
         while true {
             let sid = try await ensureSession()
@@ -425,7 +428,7 @@ public actor SynologyDriveAPIClient {
             request.httpMethod = "POST"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
-            let progressDelegate = onBytes.map { ByteProgressDelegate(onBytes: $0) }
+            let progressDelegate = progress.nextAttempt().map { ByteProgressDelegate(onBytes: $0) }
             let (data, response) = try await checked { try await session.upload(for: request, fromFile: bodyFile, delegate: progressDelegate) }
             try validateHTTP(response)
             let envelope = try JSONDecoder().decode(SynologyEnvelope<SynologyEmptyData>.self, from: data)

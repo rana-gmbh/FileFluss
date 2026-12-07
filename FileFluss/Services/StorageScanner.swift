@@ -69,6 +69,26 @@ final class StorageScanner {
         task?.cancel()
     }
 
+    /// Shortest gap between two partial reports of a cloud walk.
+    nonisolated static let partialInterval: TimeInterval = 0.75
+
+    /// The walk goes on for at least this many times as long as the last
+    /// rebuild took before the next one: once a build outgrows
+    /// `partialInterval`, rebuilding stays a fifth of the time instead of
+    /// following almost every folder.
+    nonisolated static let buildTimeFactor: Double = 4
+
+    /// When the next partial rebuild may start: `interval` after the last one
+    /// finished, or `factor` times its duration if that is longer.
+    nonisolated static func nextPartialDue(
+        builtAt: Date,
+        buildDuration: TimeInterval,
+        interval: TimeInterval = partialInterval,
+        factor: Double = buildTimeFactor
+    ) -> Date {
+        builtAt.addingTimeInterval(max(interval, buildDuration * factor))
+    }
+
     /// Whether the scan started as `generation` is still the one on screen.
     private func isCurrent(_ generation: Int) -> Bool {
         generation == self.generation
@@ -143,7 +163,7 @@ final class StorageScanner {
         var nextIndex = 0
         var processed = 0
         var lastReport = 0
-        var lastPartialReport = Date.distantPast
+        var nextPartialReport = Date.distantPast
         var cancelled = false
 
         while nextIndex < pending.count {
@@ -187,12 +207,12 @@ final class StorageScanner {
             // Rebuilding the tree is O(n log n) over everything seen so
             // far, so doing it every 100 files makes the whole scan
             // quadratic — and on the main actor, which is where the UI
-            // lives. Throttle by wall clock instead: the user cannot read
-            // updates faster than this anyway.
+            // lives. Throttle by wall clock instead, and back off as the
+            // builds get slower: a fixed interval goes quadratic too once a
+            // build takes longer than it.
             let now = Date()
-            if processed - lastReport >= 100, now.timeIntervalSince(lastPartialReport) >= 0.75 {
+            if processed - lastReport >= 100, now >= nextPartialReport {
                 lastReport = processed
-                lastPartialReport = now
                 filesSeen = processed
                 currentPath = path
                 // Hand the window something to look at while the walk runs.
@@ -204,6 +224,9 @@ final class StorageScanner {
                     indexedAt: nil,
                     wasCancelled: false
                 )
+                // Measured from the end of the build, scaled by how long it took.
+                let built = Date()
+                nextPartialReport = Self.nextPartialDue(builtAt: built, buildDuration: built.timeIntervalSince(now))
             }
         }
 

@@ -1055,7 +1055,6 @@
 "Failed to move %@: %@" = "无法移动 %1$@：%2$@";
 "Failed to copy %@: %@" = "无法复制 %1$@：%2$@";
 "\"%@\" is already in this folder." = "“%@”已在此文件夹中。";
-"Couldn't stage a copy for \"Keep Both\": %@" = "无法为“两者都保留”准备副本：%@";
 "The server wouldn't move this item — try copying it and deleting the original." = "服务器拒绝移动此项目——请尝试复制后删除原项目。";
 "The server wouldn't copy this item." = "服务器拒绝复制此项目。";
 "%@: %@ used" = "%1$@：已使用 %2$@";
