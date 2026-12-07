@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using FileFluss.Core.Models;
+using FileFluss.Core.Net;
 
 namespace FileFluss.Core.Providers.Telegram;
 
@@ -1072,7 +1073,11 @@ internal sealed class TelegramApiClient : IDisposable
                     {
                         var done = await Task.WhenAny(inFlight).ConfigureAwait(false);
                         inFlight.Remove(done);
-                        onBytes?.Invoke(await done.ConfigureAwait(false));
+
+                        // Awaited on its own line: inside onBytes?.Invoke(…) the await (and with
+                        // it a failed part) was skipped whenever nobody listened for progress.
+                        var sent = await done.ConfigureAwait(false);
+                        onBytes?.Invoke(sent);
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
@@ -1088,7 +1093,8 @@ internal sealed class TelegramApiClient : IDisposable
                 {
                     var done = await Task.WhenAny(inFlight).ConfigureAwait(false);
                     inFlight.Remove(done);
-                    onBytes?.Invoke(await done.ConfigureAwait(false));
+                    var sent = await done.ConfigureAwait(false);
+                    onBytes?.Invoke(sent);
                 }
             }
             catch
@@ -1131,15 +1137,31 @@ internal sealed class TelegramApiClient : IDisposable
         return file;
     }
 
-    private async Task<int> SavePartAsync(TLObject request, int length, CancellationToken cancellationToken)
-    {
-        if (await CallAsync(request, cancellationToken: cancellationToken).ConfigureAwait(false) is not true)
-        {
-            throw new TelegramException(TelegramErrorKind.Malformed);
-        }
+    /// <summary>
+    /// Saves one part. <see cref="CallAsync"/> already waits out flood waits and reconnects
+    /// after a lost connection; a server-side failure (RPC 500, or -503 "Timeout") is retried
+    /// here, since saving the same part again simply replaces it.
+    /// </summary>
+    private Task<int> SavePartAsync(TLObject request, int length, CancellationToken cancellationToken)
+        => ChunkRetry.RunAsync(
+            async _ =>
+            {
+                object result;
+                try
+                {
+                    result = await CallAsync(request, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+                catch (TelegramException e) when (e.Kind == TelegramErrorKind.Rpc && (e.Code >= 500 || e.Code == -503))
+                {
+                    throw ChunkRetry.Transient(e);
+                }
 
-        return length;
-    }
+                return result is true ? length : throw new TelegramException(TelegramErrorKind.Malformed);
+            },
+            Delay,
+            $"[Telegram] Upload part {request["file_part"]}",
+            "Telegram",
+            cancellationToken);
 
     // MARK: - Download
 

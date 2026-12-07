@@ -41,6 +41,9 @@ public sealed class OneDriveProvider : CloudProvider
     internal Func<Func<string, Uri>, CancellationToken, Task<OAuthCallback>> BrowserSignIn { get; set; }
         = (authorizeUrl, cancellationToken) => OAuthLoopback.AuthenticateAsync(authorizeUrl, cancellationToken);
 
+    /// <summary>Test seam: the wait before an upload-session chunk is sent again.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     public override CloudProviderType ProviderType => CloudProviderType.OneDrive;
 
     /// <summary>Names are case-insensitive here ("a.txt" and "A.txt" are one file).</summary>
@@ -178,7 +181,7 @@ public sealed class OneDriveProvider : CloudProvider
     private OneDriveApiClient Client => _client ?? throw CloudProviderException.NotAuthenticated();
 
     private OneDriveApiClient CreateClient(OneDriveCredentials credentials)
-        => new(_http, credentials, PersistRefreshed);
+        => new(_http, credentials, PersistRefreshed) { Delay = (wait, cancellationToken) => Delay(wait, cancellationToken) };
 
     /// <summary>
     /// Saves rotated tokens — unless the client that refreshed has since been replaced by a

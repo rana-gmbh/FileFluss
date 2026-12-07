@@ -79,6 +79,9 @@ internal sealed class DropboxApiClient
     /// <summary>Bytes per upload-session append (macOS: 150 MB).</summary>
     internal long SessionChunkSize { get; set; } = 150_000_000;
 
+    /// <summary>The wait before an upload-session chunk is sent again; tests set one that doesn't sleep.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     public DropboxCredentials Credentials
     {
         get
@@ -548,14 +551,13 @@ internal sealed class DropboxApiClient
         var arg = ApiArg(CommitInfo(path, clientModified));
 
         // A 401 retry sends the body again; report each byte once.
-        var progress = new HighWaterProgress(onBytes);
+        var progress = new WebDav.HighWaterProgress(onBytes);
         using var response = await SendAuthorizedAsync(
             token =>
             {
-                progress.BeginAttempt();
                 var request = new HttpRequestMessage(HttpMethod.Post, ContentUrl + "/files/upload")
                 {
-                    Content = ProgressStreamContent.FromFile(localPath, progress.Handler),
+                    Content = ProgressStreamContent.FromFile(localPath, progress.NextAttempt()),
                 };
                 request.Headers.Authorization = CloudHttp.Bearer(token);
                 request.Headers.TryAddWithoutValidation("Dropbox-API-Arg", arg);
@@ -599,32 +601,138 @@ internal sealed class DropboxApiClient
             sessionId = Deserialize<DropboxUploadSessionStart>(body).SessionId;
         }
 
+        // Each chunk is sent again after a passing failure (a dropped connection, 429
+        // too_many_write_operations, 5xx). When the session's idea of the offset differs from
+        // ours (a chunk that landed although its answer was lost), Dropbox says so with
+        // incorrect_offset and the correct one, and the upload goes on from there.
+        var progress = new WebDav.HighWaterProgress(onBytes);
         long offset = 0;
-        while (offset < fileSize)
+        var finished = false;
+        while (!finished)
         {
-            var end = Math.Min(offset + SessionChunkSize, fileSize);
-            var isLast = end >= fileSize;
-            var cursor = new JsonObject { ["session_id"] = sessionId, ["offset"] = offset };
-            var (endpoint, arg) = isLast
-                ? ("/files/upload_session/finish", ApiArg(new JsonObject { ["cursor"] = cursor, ["commit"] = CommitInfo(path, clientModified) }))
-                : ("/files/upload_session/append_v2", ApiArg(new JsonObject { ["cursor"] = cursor, ["close"] = false }));
+            var from = offset;
+            (offset, finished) = await ChunkRetry.RunAsync(
+                attempt => SendSessionChunkAsync(localPath, fileSize, path, clientModified, sessionId, () => from, value => from = value, attempt, progress, cancellationToken),
+                Delay,
+                $"[Dropbox] Session chunk @{offset}",
+                LogCategory,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
 
-            var credentials = await RefreshIfNeededAsync(cancellationToken).ConfigureAwait(false);
-            using var request = new HttpRequestMessage(HttpMethod.Post, ContentUrl + endpoint)
+    /// <summary>
+    /// Sends the chunk at the current offset — append_v2, or finish with the commit for the last
+    /// one — and returns where to go on and whether the file is committed. <paramref name="setOffset"/>
+    /// moves the offset back when the session reports it has less than we thought.
+    /// </summary>
+    private async Task<(long Next, bool Finished)> SendSessionChunkAsync(
+        string localPath,
+        long fileSize,
+        string path,
+        string clientModified,
+        string sessionId,
+        Func<long> getOffset,
+        Action<long> setOffset,
+        int attempt,
+        WebDav.HighWaterProgress progress,
+        CancellationToken cancellationToken)
+    {
+        var offset = getOffset();
+        var end = Math.Min(offset + SessionChunkSize, fileSize);
+        var isLast = end >= fileSize;
+        var cursor = new JsonObject { ["session_id"] = sessionId, ["offset"] = offset };
+        var (endpoint, arg) = isLast
+            ? ("/files/upload_session/finish", ApiArg(new JsonObject { ["cursor"] = cursor, ["commit"] = CommitInfo(path, clientModified) }))
+            : ("/files/upload_session/append_v2", ApiArg(new JsonObject { ["cursor"] = cursor, ["close"] = false }));
+
+        var credentials = await RefreshIfNeededAsync(cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, ContentUrl + endpoint)
+        {
+            Content = new ProgressStreamContent(new FileSliceStream(localPath, offset, end - offset), progress.NextAttempt(offset)),
+        };
+        request.Headers.Authorization = CloudHttp.Bearer(credentials.AccessToken);
+        request.Headers.TryAddWithoutValidation("Dropbox-API-Arg", arg);
+        using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return (end, isLast);
+        }
+
+        var status = (int)response.StatusCode;
+        var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
+        SupportLogger.Shared.Log($"[Dropbox] {endpoint} @{offset} failed: HTTP {status}: {body}", LogCategory, LogLevel.Error);
+        if (status == 409 && CorrectOffset(body) is { } correct && correct >= 0 && correct <= fileSize && correct != offset)
+        {
+            if (correct > offset)
             {
-                Content = new ProgressStreamContent(new FileSliceStream(localPath, offset, end - offset), onBytes),
-            };
-            request.Headers.Authorization = CloudHttp.Bearer(credentials.AccessToken);
-            request.Headers.TryAddWithoutValidation("Dropbox-API-Arg", arg);
-            using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                var body = await response.ReadBodySnippetAsync(cancellationToken).ConfigureAwait(false);
-                SupportLogger.Shared.Log($"[Dropbox] {endpoint} @{offset} failed: HTTP {(int)response.StatusCode}: {body}", LogCategory, LogLevel.Error);
-                throw MapHttpError((int)response.StatusCode, body, path);
+                // The session already has these bytes: go on after them.
+                SupportLogger.Shared.Log($"[Dropbox] The session already holds {correct} bytes; going on from there", LogCategory);
+                return (correct, false);
             }
 
-            offset = end;
+            // The session has less than we thought: send again from where it is.
+            setOffset(correct);
+            throw ChunkRetry.Transient(MapHttpError(status, body, path), TimeSpan.Zero);
+        }
+
+        if (isLast && attempt > 1 && status == 409 && body.Contains("lookup_failed/not_found", StringComparison.Ordinal) &&
+            await CommittedEarlierAsync(path, fileSize, cancellationToken).ConfigureAwait(false))
+        {
+            // An earlier finish went through and only its answer was lost; the session is gone with it.
+            return (fileSize, true);
+        }
+
+        throw ChunkRetry.FromResponse(MapHttpError(status, body, path), response);
+    }
+
+    /// <summary>The <c>correct_offset</c> anywhere in a Dropbox error body (incorrect_offset, or lookup_failed → incorrect_offset).</summary>
+    internal static long? CorrectOffset(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return Find(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        static long? Find(JsonElement element)
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            foreach (var property in element.EnumerateObject())
+            {
+                if (property.Name == "correct_offset" && property.Value.TryGetInt64(out var value))
+                {
+                    return value;
+                }
+
+                if (Find(property.Value) is { } nested)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Whether <paramref name="path"/> now holds a file of the uploaded size (the "add" commit refuses to overwrite).</summary>
+    private async Task<bool> CommittedEarlierAsync(string path, long fileSize, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var item = await GetMetadataAsync(path, cancellationToken).ConfigureAwait(false);
+            return !item.IsDirectory && item.Size == fileSize;
+        }
+        catch (CloudProviderException)
+        {
+            return false;
         }
     }
 
@@ -1126,41 +1234,4 @@ internal sealed class DropboxApiClient
         429 => CloudProviderException.RateLimited(),
         _ => CloudProviderException.ServerError(status),
     };
-}
-
-/// <summary>
-/// Forwards upload progress, but never reports the same bytes twice when a request is sent
-/// again (the 401 retry), so a transfer's total can't run past the file size.
-/// </summary>
-internal sealed class HighWaterProgress(ByteProgress? onBytes)
-{
-    private readonly Lock _gate = new();
-    private long _high;
-    private long _current;
-
-    public ByteProgress? Handler => onBytes is null ? null : Report;
-
-    public void BeginAttempt()
-    {
-        lock (_gate)
-        {
-            _current = 0;
-        }
-    }
-
-    private void Report(long delta)
-    {
-        long forward;
-        lock (_gate)
-        {
-            _current += delta;
-            forward = Math.Max(0, _current - _high);
-            _high = Math.Max(_high, _current);
-        }
-
-        if (forward > 0)
-        {
-            onBytes?.Invoke(forward);
-        }
-    }
 }

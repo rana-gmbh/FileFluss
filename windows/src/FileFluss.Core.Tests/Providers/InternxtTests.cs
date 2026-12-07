@@ -302,7 +302,15 @@ internal sealed class InternxtHarness : IDisposable
         Store.Save($"internxt.{id}", Server.Credentials());
         Provider = new InternxtProvider(id, Store, sharedRetryHandler ? new FileFluss.Core.Net.TransientRetryHandler(Capture, _ => TimeSpan.Zero) : Capture);
         Provider.Client!.RetryDelayUnit = TimeSpan.Zero;
+        Provider.Client.Delay = (wait, _) =>
+        {
+            Delays.Add(wait);
+            return Task.CompletedTask;
+        };
     }
+
+    /// <summary>Every wait before the shard PUT was sent again.</summary>
+    public List<TimeSpan> Delays { get; } = [];
 
     public InternxtTestServer Server { get; }
 
@@ -528,6 +536,36 @@ public class InternxtProviderTests
 
         Assert.Equal(5000, reported);
         Assert.Equal(2, h.Capture.Matching(HttpMethod.Put, "s3.example/put/1").Count());
+        Assert.Single(h.Delays);
+    }
+
+    [Fact]
+    public async Task APutWhoseConnectionDropsIsSentAgainWithTheSameCiphertext()
+    {
+        using var h = WithRoute(HttpMethod.Put, "s3.example/put/1", call => call == 1 ? throw new HttpRequestException("connection reset") : null);
+        using var temp = new TempDirectory();
+        long reported = 0;
+
+        await h.Provider.UploadFileAsync(temp.File("new.bin", Bytes(5000, 42)), "/new.bin", delta => reported += delta);
+
+        var puts = h.Capture.Matching(HttpMethod.Put, "s3.example/put/1").ToList();
+        Assert.Equal(2, puts.Count);
+        Assert.Equal(puts[0].Body, puts[1].Body);
+        Assert.Equal(5000, reported);
+        Assert.Single(h.Delays);
+    }
+
+    [Fact]
+    public async Task ARefusedPutIsNotRetried()
+    {
+        using var h = WithRoute(HttpMethod.Put, "s3.example/put/1", _ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+        using var temp = new TempDirectory();
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.UploadFileAsync(temp.File("new.bin", Bytes(5000, 43)), "/new.bin"));
+
+        Assert.Single(h.Capture.Matching(HttpMethod.Put, "s3.example/put/1"));
+        Assert.Empty(h.Delays);
+        Assert.Empty(h.Server.CallsTo(HttpMethod.Post, "/drive/files"));
     }
 
     [Fact]

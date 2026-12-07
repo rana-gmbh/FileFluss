@@ -396,6 +396,102 @@ public sealed class Cloud115Tests
         await Task.CompletedTask;
     }
 
+    // MARK: - OSS multipart: a failed part is sent again
+
+    /// <summary>A cookie session whose OSS uploads go in 4-byte parts, waiting without sleeping.</summary>
+    private static (Cloud115ApiClient Client, FakeHttpHandler Http, List<TimeSpan> Delays, string File) MultipartSession(string contents)
+    {
+        var (provider, http, _, _) = Connected(CookieSession);
+        var delays = new List<TimeSpan>();
+        var client = provider.Client!;
+        client.Delay = (wait, _) =>
+        {
+            delays.Add(wait);
+            return Task.CompletedTask;
+        };
+        client.MultipartThresholdBytes = 4;
+        client.MinimumPartBytes = 4;
+        http.OnJson(HttpMethod.Get, "uplb.115.com/3.0/gettoken.php", """{"AccessKeyId":"AK","AccessKeySecret":"SK","SecurityToken":"ST","endpoint":"https://oss-test.aliyuncs.com"}""");
+        http.OnText(HttpMethod.Post, "?uploads", "<InitiateMultipartUploadResult><UploadId>U1</UploadId></InitiateMultipartUploadResult>", mediaType: "application/xml");
+        http.OnJson(HttpMethod.Post, "?uploadId=U1", """{"state":true,"data":{"file_id":"F1"}}""");
+        http.OnText(HttpMethod.Delete, "?uploadId=U1", string.Empty);
+        var file = Path.Combine(Path.GetTempPath(), $"ff-115-{Guid.NewGuid():N}.bin");
+        File.WriteAllText(file, contents);
+        return (client, http, delays, file);
+    }
+
+    private static HttpResponseMessage Part(string etag)
+    {
+        var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+        response.Headers.TryAddWithoutValidation("ETag", etag);
+        return response;
+    }
+
+    private static int PartNumber(HttpRequestMessage request)
+        => int.Parse(System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["partNumber"]!, System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task AnOssPartThatFailsOnceIsSentAgain()
+    {
+        var (client, http, delays, file) = MultipartSession("0123456789");
+        var failed = false;
+        http.On(HttpMethod.Put, "partNumber=", (request, _) =>
+        {
+            var number = PartNumber(request);
+            if (number == 2 && !failed)
+            {
+                failed = true;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("<Error><Code>InternalError</Code></Error>") };
+            }
+
+            return Part($"\"e{number}\"");
+        });
+        long reported = 0;
+
+        try
+        {
+            await client.OssUploadAsync(file, 10, "bkt", "dir/f.bin", "{}", "{}", delta => reported += delta, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        var parts = http.Requests.Where(r => r.Method == HttpMethod.Put).Select(r => r.Body).ToList();
+        Assert.Equal(["0123", "4567", "4567", "89"], parts);
+        var complete = http.Requests.Single(r => r.Method == HttpMethod.Post && r.Uri.Query.Contains("uploadId=U1", StringComparison.Ordinal));
+        Assert.Contains("<Part><PartNumber>2</PartNumber><ETag>\"e2\"</ETag></Part>", complete.Body);
+        Assert.Equal(10, reported);
+        var wait = Assert.Single(delays);
+        Assert.InRange(wait, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1.5));
+        Assert.DoesNotContain(http.Requests, r => r.Method == HttpMethod.Delete);
+    }
+
+    [Fact]
+    public async Task ARefusedOssPartIsNotRetried()
+    {
+        var (client, http, delays, file) = MultipartSession("0123456789");
+        http.On(HttpMethod.Put, "partNumber=", (_, _) => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent("<Error><Code>AccessDenied</Code><Message>denied</Message></Error>"),
+        });
+
+        try
+        {
+            await Assert.ThrowsAsync<CloudProviderException>(() => client.OssUploadAsync(file, 10, "bkt", "dir/f.bin", "{}", "{}", null, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        Assert.Single(http.Requests, r => r.Method == HttpMethod.Put);
+        Assert.Empty(delays);
+
+        // The half-finished part set is aborted.
+        Assert.Single(http.Requests, r => r.Method == HttpMethod.Delete);
+    }
+
     [Fact]
     public void ItIsACloudStorageProviderWithLastingIds()
     {

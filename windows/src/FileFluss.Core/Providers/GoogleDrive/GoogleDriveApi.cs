@@ -480,35 +480,3 @@ internal sealed class GoogleAbout
         public string? Usage { get; init; }
     }
 }
-
-/// <summary>
-/// Forwards only bytes beyond the most ever reported, so re-sending a body (a retried
-/// upload) does not count its bytes twice.
-/// </summary>
-internal sealed class HighWaterProgress(ByteProgress? inner)
-{
-    private long _reportedHigh;
-    private long _attempt;
-
-    public ByteProgress? Callback => inner is null ? null : OnBytes;
-
-    /// <summary>Starts another attempt; its bytes count again only once they pass the previous high-water mark.</summary>
-    public void Restart() => Interlocked.Exchange(ref _attempt, 0);
-
-    private void OnBytes(long delta)
-    {
-        var position = Interlocked.Add(ref _attempt, delta);
-        long high;
-        do
-        {
-            high = Interlocked.Read(ref _reportedHigh);
-            if (position <= high)
-            {
-                return;
-            }
-        }
-        while (Interlocked.CompareExchange(ref _reportedHigh, position, high) != high);
-
-        inner!(position - high);
-    }
-}

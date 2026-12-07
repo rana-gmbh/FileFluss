@@ -64,6 +64,9 @@ internal sealed class FilenApiClient
         _folderUuids["/"] = credentials.RootFolderUuid;
     }
 
+    /// <summary>The wait before an upload chunk is posted again; tests set one that doesn't sleep.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     /// <summary>The folder UUIDs known by path; for tests.</summary>
     internal IReadOnlyDictionary<string, string> FolderUuidCache => _folderUuids;
 
@@ -421,20 +424,30 @@ internal sealed class FilenApiClient
     }
 
     /// <summary>The chunk body is the raw encrypted bytes; its SHA-512 (hex) goes in the URL, exactly as filen-sdk-rs builds it.</summary>
-    private async Task UploadChunkAsync(string uuid, string parent, string uploadKey, int index, string hashHex, byte[] encrypted, CancellationToken cancellationToken)
-    {
-        var url = $"{IngestUrl}/v3/upload?uuid={uuid}&index={index}&parent={parent}&uploadKey={uploadKey}&hash={hashHex}";
-        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(encrypted) };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        request.Headers.Authorization = CloudHttp.Bearer(Credentials.ApiKey);
-        using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            var preview = await response.ReadBodySnippetAsync(cancellationToken, 200).ConfigureAwait(false);
-            SupportLogger.Shared.Log($"[Filen] upload chunk {index} failed: HTTP {(int)response.StatusCode}: {preview}", "Filen", LogLevel.Error);
-            throw CloudHttp.StatusError(response.StatusCode);
-        }
-    }
+    /// <remarks>
+    /// A chunk posted again under the same index replaces the earlier one, so a passing failure
+    /// (a dropped connection, 429, 5xx) sends the same ciphertext again instead of failing the file.
+    /// </remarks>
+    private Task UploadChunkAsync(string uuid, string parent, string uploadKey, int index, string hashHex, byte[] encrypted, CancellationToken cancellationToken)
+        => ChunkRetry.RunAsync(
+            async _ =>
+            {
+                var url = $"{IngestUrl}/v3/upload?uuid={uuid}&index={index}&parent={parent}&uploadKey={uploadKey}&hash={hashHex}";
+                using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(encrypted) };
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                request.Headers.Authorization = CloudHttp.Bearer(Credentials.ApiKey);
+                using var response = await _http.SendTransferAsync(request, cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var preview = await response.ReadBodySnippetAsync(cancellationToken, 200).ConfigureAwait(false);
+                    SupportLogger.Shared.Log($"[Filen] upload chunk {index} failed: HTTP {(int)response.StatusCode}: {preview}", "Filen", LogLevel.Error);
+                    throw ChunkRetry.FromResponse(CloudHttp.StatusError(response.StatusCode), response);
+                }
+            },
+            Delay,
+            $"[Filen] Upload chunk {index}",
+            "Filen",
+            cancellationToken);
 
     // MARK: - Folders, trash, rename
 

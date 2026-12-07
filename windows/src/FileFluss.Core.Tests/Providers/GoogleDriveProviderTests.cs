@@ -60,8 +60,20 @@ public sealed class GoogleDriveProviderTests : IDisposable
                 ownClient ? OwnClientSecret : null));
         }
 
-        return new GoogleDriveProvider(_accountId, _store, _http) { RetryDelay = TimeSpan.Zero, FolderPollDelay = TimeSpan.Zero };
+        return new GoogleDriveProvider(_accountId, _store, _http)
+        {
+            RetryDelay = TimeSpan.Zero,
+            FolderPollDelay = TimeSpan.Zero,
+            Delay = (wait, _) =>
+            {
+                _delays.Add(wait);
+                return Task.CompletedTask;
+            },
+        };
     }
+
+    /// <summary>Every wait before a resumable chunk was sent again.</summary>
+    private readonly List<TimeSpan> _delays = [];
 
     private static NameValueCollection Query(Uri uri) => HttpUtility.ParseQueryString(uri.Query);
 
@@ -620,7 +632,7 @@ public sealed class GoogleDriveProviderTests : IDisposable
             return response;
         });
         _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) => request.Content!.Headers.ContentRange!.From == 0
-            ? new HttpResponseMessage((HttpStatusCode)308)
+            ? Resume(0, GoogleDriveUploader.ChunkSize - 1)
             : FakeHttpHandler.Json("""{"id":"big1","name":"big.bin","mimeType":"application/octet-stream"}"""));
         long bytes = 0;
 
@@ -643,6 +655,219 @@ public sealed class GoogleDriveProviderTests : IDisposable
 
         // The id was cached from the final chunk's response: no timestamp PATCH for a new file.
         Assert.DoesNotContain(_http.Requests, r => r.Method == HttpMethod.Patch);
+    }
+
+    // MARK: - Resumable chunks: retry and resume offset
+
+    private const long ResumableSize = 12 * 1024 * 1024;
+
+    /// <summary>308 Resume Incomplete, with the committed range when there is one.</summary>
+    private static HttpResponseMessage Resume(long? first = null, long? last = null)
+    {
+        var response = new HttpResponseMessage((HttpStatusCode)308);
+        if (first is { } from && last is { } to)
+        {
+            response.Headers.TryAddWithoutValidation("Range", $"bytes={from}-{to}");
+        }
+
+        return response;
+    }
+
+    private const string UploadedJson = """{"id":"big1","name":"big.bin","mimeType":"application/octet-stream"}""";
+
+    /// <summary>A 12 MiB file of letters, so a chunk's first character says where in the file it starts.</summary>
+    private string ResumableFile()
+    {
+        var local = Path.Combine(_temp, "big.bin");
+        var data = new byte[ResumableSize];
+        for (var i = 0; i < data.Length; i++)
+        {
+            data[i] = (byte)('a' + (i % 26));
+        }
+
+        File.WriteAllBytes(local, data);
+        return local;
+    }
+
+    private static char LetterAt(long offset) => (char)('a' + (offset % 26));
+
+    private void OpenResumableSession()
+    {
+        _http.OnJson(HttpMethod.Get, "googleapis.com/drive/v3/files?", """{"files":[]}""");
+        _http.On(HttpMethod.Post, "uploadType=resumable", (_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK);
+            response.Headers.Location = new Uri("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=XYZ");
+            return response;
+        });
+    }
+
+    private List<FakeHttpHandler.RecordedRequest> SessionPuts() => _http.Requests.Where(r => r.Method == HttpMethod.Put).ToList();
+
+    [Fact]
+    public async Task AChunkThatFailsOnceIsSentAgainFromTheOffsetTheServerHolds()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        var dropped = false;
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (!range.HasRange)
+            {
+                // The status query after the failure: the server kept the first MiB of the lost chunk.
+                return Resume(0, (1024 * 1024) - 1);
+            }
+
+            if (range.From == 0 && !dropped)
+            {
+                dropped = true;
+                throw new HttpRequestException("connection reset");
+            }
+
+            return range.To == ResumableSize - 1 ? FakeHttpHandler.Json(UploadedJson) : Resume(0, range.To!.Value);
+        });
+        long bytes = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => bytes += delta);
+
+        var puts = SessionPuts();
+        Assert.Equal(
+            ["bytes 0-10485759/12582912", "bytes */12582912", "bytes 1048576-11534335/12582912", "bytes 11534336-12582911/12582912"],
+            puts.Select(p => p.Headers["Content-Range"]));
+        Assert.Equal(LetterAt(1048576), puts[2].Body![0]);
+        Assert.Equal(LetterAt(11534336), puts[3].Body![0]);
+        Assert.Equal(string.Empty, puts[1].Body ?? string.Empty);
+
+        // The resent megabytes aren't counted twice, and the one wait was the first backoff.
+        Assert.Equal(ResumableSize, bytes);
+        var wait = Assert.Single(_delays);
+        Assert.InRange(wait, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1.5));
+    }
+
+    [Fact]
+    public async Task AChunkTheServerKeptOnlyPartOfResumesFromTheReportedOffset()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+
+            // The first 10 MiB chunk is answered 308, but the server committed only 4 MiB of it.
+            return range.From == 0 ? Resume(0, (4 * 1024 * 1024) - 1)
+                : range.To == ResumableSize - 1 ? FakeHttpHandler.Json(UploadedJson)
+                : throw new InvalidOperationException($"unexpected range {range}");
+        });
+        long bytes = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => bytes += delta);
+
+        var puts = SessionPuts();
+        Assert.Equal(["bytes 0-10485759/12582912", "bytes 4194304-12582911/12582912"], puts.Select(p => p.Headers["Content-Range"]));
+        Assert.Equal(LetterAt(4194304), puts[1].Body![0]);
+        Assert.Equal(8388608, puts[1].Body!.Length);
+        Assert.Equal(ResumableSize, bytes);
+        Assert.Empty(_delays);
+    }
+
+    [Fact]
+    public async Task ARateLimitedChunkWaitsAsLongAsRetryAfterSays()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        var limited = false;
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (!range.HasRange)
+            {
+                // Nothing of the refused chunk was kept: no Range header.
+                return Resume();
+            }
+
+            if (range.From == 0 && !limited)
+            {
+                limited = true;
+                var refused = FakeHttpHandler.Json("""{"error":{"code":429}}""", HttpStatusCode.TooManyRequests);
+                refused.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(7));
+                return refused;
+            }
+
+            return range.To == ResumableSize - 1 ? FakeHttpHandler.Json(UploadedJson) : Resume(0, range.To!.Value);
+        });
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal(
+            ["bytes 0-10485759/12582912", "bytes */12582912", "bytes 0-10485759/12582912", "bytes 10485760-12582911/12582912"],
+            SessionPuts().Select(p => p.Headers["Content-Range"]));
+        Assert.Equal([TimeSpan.FromSeconds(7)], _delays);
+    }
+
+    [Fact]
+    public async Task ARejectedChunkIsNotRetried()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (_, _) => FakeHttpHandler.Json("""{"error":{"code":403,"message":"forbidden"}}""", HttpStatusCode.Forbidden));
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+
+        Assert.Single(SessionPuts());
+        Assert.Empty(_delays);
+    }
+
+    [Fact]
+    public async Task AChunkThatKeepsFailingGivesUpAfterThreeAttempts()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) => request.Content!.Headers.ContentRange!.HasRange
+            ? new HttpResponseMessage(HttpStatusCode.BadGateway)
+            : Resume());
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+
+        Assert.Equal(502, error.StatusCode);
+        Assert.Equal(3, SessionPuts().Count(p => p.Headers["Content-Range"] == "bytes 0-10485759/12582912"));
+        Assert.Equal(2, _delays.Count);
+    }
+
+    [Fact]
+    public async Task AnUploadThatCompletedWhileItsAnswerWasLostIsNotSentAgain()
+    {
+        var provider = Provider();
+        var local = ResumableFile();
+        OpenResumableSession();
+        var lost = false;
+        _http.On(HttpMethod.Put, "upload_id=XYZ", (request, _) =>
+        {
+            var range = request.Content!.Headers.ContentRange!;
+            if (!range.HasRange)
+            {
+                return FakeHttpHandler.Json(UploadedJson, HttpStatusCode.Created);
+            }
+
+            if (range.To == ResumableSize - 1 && !lost)
+            {
+                lost = true;
+                throw new HttpRequestException("connection reset");
+            }
+
+            return Resume(0, range.To!.Value);
+        });
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal(
+            ["bytes 0-10485759/12582912", "bytes 10485760-12582911/12582912", "bytes */12582912"],
+            SessionPuts().Select(p => p.Headers["Content-Range"]));
     }
 
     [Fact]

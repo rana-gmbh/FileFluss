@@ -135,6 +135,9 @@ public sealed class GoogleDriveProvider : CloudProvider
     /// <summary>Test seam: base delay of the upload 404 retry and the new-folder poll.</summary>
     internal TimeSpan RetryDelay { get; set; } = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>Test seam: the wait before a resumable-upload chunk is sent again.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     internal TimeSpan FolderPollDelay { get; set; } = TimeSpan.FromMilliseconds(400);
 
     // MARK: - Connecting
@@ -705,6 +708,7 @@ public sealed class GoogleDriveProvider : CloudProvider
         {
             RetryNotFound = true,
             RetryDelay = RetryDelay,
+            Delay = Delay,
         };
         GoogleDriveFile uploaded;
         try

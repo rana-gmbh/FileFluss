@@ -328,6 +328,159 @@ public sealed class DropboxProviderTests : IDisposable
         Assert.Equal(10, reported);
     }
 
+    // MARK: - Upload sessions: retry and resume offset
+
+    private readonly List<TimeSpan> _delays = [];
+
+    /// <summary>A provider whose session uploads send "0123456789" in 4-byte chunks, waiting without sleeping.</summary>
+    private DropboxProvider SessionProvider()
+    {
+        var provider = Provider();
+        provider.ApiClient!.SimpleUploadLimit = 4;
+        provider.ApiClient.SessionChunkSize = 4;
+        provider.ApiClient.Delay = (wait, _) =>
+        {
+            _delays.Add(wait);
+            return Task.CompletedTask;
+        };
+        _http.OnJson(HttpMethod.Post, "/files/upload_session/start", """{"session_id":"S1"}""");
+        return provider;
+    }
+
+    /// <summary>Each session call as "endpoint@offset body".</summary>
+    private List<string> SessionCalls() => _http.Requests
+        .Where(r => r.Uri.AbsolutePath.Contains("upload_session/", StringComparison.Ordinal) && !r.Uri.AbsolutePath.EndsWith("/start", StringComparison.Ordinal))
+        .Select(r => $"{r.Uri.AbsolutePath.Split('/')[^1]}@{Json(r.Headers["Dropbox-API-Arg"]).GetProperty("cursor").GetProperty("offset").GetInt64()} {r.Body}")
+        .ToList();
+
+    private static long CursorOffset(HttpRequestMessage request)
+        => Json(request.Headers.GetValues("Dropbox-API-Arg").Single()).GetProperty("cursor").GetProperty("offset").GetInt64();
+
+    [Fact]
+    public async Task AThrottledSessionChunkIsSentAgainAfterRetryAfter()
+    {
+        var local = WriteFile("big.bin", "0123456789");
+        using var provider = SessionProvider();
+        var throttled = false;
+        _http.On(HttpMethod.Post, "/files/upload_session/append_v2", (request, _) =>
+        {
+            if (CursorOffset(request) == 4 && !throttled)
+            {
+                throttled = true;
+                var response = FakeHttpHandler.Json("""{"error_summary":"too_many_write_operations/..","error":{".tag":"too_many_write_operations"}}""", HttpStatusCode.TooManyRequests);
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(5));
+                return response;
+            }
+
+            return FakeHttpHandler.Json("null");
+        });
+        _http.OnJson(HttpMethod.Post, "/files/upload_session/finish", """{"name":"big.bin"}""");
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => Interlocked.Add(ref reported, delta));
+
+        Assert.Equal(["append_v2@0 0123", "append_v2@4 4567", "append_v2@4 4567", "finish@8 89"], SessionCalls());
+        Assert.Equal([TimeSpan.FromSeconds(5)], _delays);
+        Assert.Equal(10, reported);
+    }
+
+    [Fact]
+    public async Task AChunkThatLandedWhileItsAnswerWasLostIsNotSentTwice()
+    {
+        var local = WriteFile("big.bin", "0123456789");
+        using var provider = SessionProvider();
+        var dropped = false;
+        _http.On(HttpMethod.Post, "/files/upload_session/append_v2", (request, _) =>
+        {
+            if (CursorOffset(request) != 4)
+            {
+                return FakeHttpHandler.Json("null");
+            }
+
+            if (!dropped)
+            {
+                // The bytes reach Dropbox, the answer doesn't.
+                dropped = true;
+                throw new HttpRequestException("connection reset");
+            }
+
+            return FakeHttpHandler.Json("""{"error_summary":"incorrect_offset/..","error":{".tag":"incorrect_offset","correct_offset":8}}""", HttpStatusCode.Conflict);
+        });
+        _http.OnJson(HttpMethod.Post, "/files/upload_session/finish", """{"name":"big.bin"}""");
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => Interlocked.Add(ref reported, delta));
+
+        Assert.Equal(["append_v2@0 0123", "append_v2@4 4567", "append_v2@4 4567", "finish@8 89"], SessionCalls());
+        Assert.Equal(10, reported);
+        Assert.Single(_delays);
+    }
+
+    [Fact]
+    public async Task ASessionThatHasLessThanSentResumesFromItsCorrectOffset()
+    {
+        var local = WriteFile("big.bin", "0123456789");
+        using var provider = SessionProvider();
+        var rewound = false;
+        _http.On(HttpMethod.Post, "/files/upload_session/append_v2", (request, _) =>
+        {
+            if (CursorOffset(request) == 4 && !rewound)
+            {
+                // The session lost the end of the first chunk: it holds two bytes, not four.
+                rewound = true;
+                return FakeHttpHandler.Json("""{"error_summary":"incorrect_offset/..","error":{".tag":"incorrect_offset","correct_offset":2}}""", HttpStatusCode.Conflict);
+            }
+
+            return FakeHttpHandler.Json("null");
+        });
+        _http.OnJson(HttpMethod.Post, "/files/upload_session/finish", """{"name":"big.bin"}""");
+        long reported = 0;
+
+        await provider.UploadFileAsync(local, "/big.bin", delta => Interlocked.Add(ref reported, delta));
+
+        Assert.Equal(["append_v2@0 0123", "append_v2@4 4567", "append_v2@2 2345", "finish@6 6789"], SessionCalls());
+        Assert.Equal([TimeSpan.Zero], _delays);
+        Assert.Equal(10, reported);
+    }
+
+    [Fact]
+    public async Task AFinishWhoseAnswerWasLostIsRecognisedByTheCommittedFile()
+    {
+        var local = WriteFile("big.bin", "0123456789");
+        using var provider = SessionProvider();
+        _http.OnText(HttpMethod.Post, "/files/upload_session/append_v2", "null", mediaType: "application/json");
+        var lost = false;
+        _http.On(HttpMethod.Post, "/files/upload_session/finish", (_, _) =>
+        {
+            if (!lost)
+            {
+                lost = true;
+                throw new HttpRequestException("connection reset");
+            }
+
+            return FakeHttpHandler.Json("""{"error_summary":"lookup_failed/not_found/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"not_found"}}}""", HttpStatusCode.Conflict);
+        });
+        _http.OnJson(HttpMethod.Post, "/files/get_metadata", """{".tag":"file","name":"big.bin","path_display":"/big.bin","id":"id:B","size":10}""");
+
+        await provider.UploadFileAsync(local, "/big.bin");
+
+        Assert.Equal(["append_v2@0 0123", "append_v2@4 4567", "finish@8 89", "finish@8 89"], SessionCalls());
+        Assert.Equal("/big.bin", Json(_http.Single(HttpMethod.Post, "/files/get_metadata").Body).GetProperty("path").GetString());
+    }
+
+    [Fact]
+    public async Task ARejectedSessionChunkIsNotRetried()
+    {
+        var local = WriteFile("big.bin", "0123456789");
+        using var provider = SessionProvider();
+        _http.OnJson(HttpMethod.Post, "/files/upload_session/append_v2", """{"error_summary":"payload_too_large/.."}""", HttpStatusCode.BadRequest);
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.UploadFileAsync(local, "/big.bin"));
+
+        Assert.Equal(["append_v2@0 0123"], SessionCalls());
+        Assert.Empty(_delays);
+    }
+
     // MARK: - Errors and tokens
 
     [Theory]

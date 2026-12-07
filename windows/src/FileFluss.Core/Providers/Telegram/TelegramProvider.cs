@@ -48,6 +48,9 @@ public sealed class TelegramProvider : CloudProvider
     /// <summary>Opens a connection to a data center; tests swap in a fake.</summary>
     internal Func<string, int, CancellationToken, Task<ITelegramTransport>>? Connect { get; set; }
 
+    /// <summary>Waits out flood waits and pauses before an upload part is saved again; tests make it instant.</summary>
+    internal Func<TimeSpan, CancellationToken, Task>? Delay { get; set; }
+
     /// <summary>Authorization keys a new sign-in starts with; tests use them to skip the key exchange with their fake server.</summary>
     internal Dictionary<int, byte[]>? InitialAuthKeys { get; set; }
 
@@ -244,6 +247,8 @@ public sealed class TelegramProvider : CloudProvider
         var client = new TelegramApiClient(credentials);
         var connectDefault = client.Connect;
         client.Connect = (host, port, token) => (Connect ?? connectDefault)(host, port, token);
+        var delayDefault = client.Delay;
+        client.Delay = (wait, token) => (Delay ?? delayDefault)(wait, token);
 
         if (persist)
         {
