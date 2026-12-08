@@ -117,6 +117,18 @@ Right-click a file on a supported cloud account → **Share Link**. FileFluss as
 - Copy an existing link again, change its password or expiry, or stop sharing entirely.
 - Dropbox, Google Drive, OneDrive, Box, Drime, pCloud, kDrive, Koofr, Jottacloud, NextCloud, QNAP, Seafile, Synology C2, Synology Drive, WordPress, AWS S3 and S3-compatible storage.
 
+### Find Duplicates
+
+![Find Duplicates](Screenshots/FileFluss%20Find%20Duplicates.webp)
+
+**Tools → Find Duplicates…** finds the copies of your files across your cloud accounts and the folders on your computer.
+
+- Tick where to look: any connected account, the folders the panels show, and any folder you add. All of them are read at the same time.
+- **Identical** copies have matching checksums. FileFluss uses the checksums the services report and works out the same ones for local files, so a file on your computer and its copy in Google Drive or Dropbox are recognised even under another name.
+- **Likely** copies share name and size where nothing can compare the contents. Optionally FileFluss downloads just those and checks them byte for byte.
+- Sort by size, by the space the extra copies take or by the number of copies, and hide small files.
+- Reveal any copy in its panel, or delete it. FileFluss checks that it hasn't changed since the scan, and the last copy of a group is never offered for deletion.
+
 ### Storage Analysis
 
 ![Storage Analysis](Screenshots/FileFluss%20Storage%20Analysis.webp)

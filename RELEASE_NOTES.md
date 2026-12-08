@@ -1,9 +1,22 @@
 # FileFluss 1.8.0
 
-**Full access to your whole Google Drive is back, for everyone,** on the Mac and on Windows. **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **You can now pick single items from the keyboard,** the way Insert works in Total Commander. **Tools → Find Duplicates… finds the copies of your files** across your cloud services and folders. **And FileFluss now speaks French and Spanish.**
+**Tools → Find Duplicates… finds the copies of your files** across your cloud services and folders, on the Mac and on Windows. **Full access to your whole Google Drive is back, for everyone.** **There are four new cloud services: IDrive, 115, TeraBox and Telegram.** **You can now pick single items from the keyboard,** the way Insert works in Total Commander. **And FileFluss now speaks French and Spanish.**
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.8.0.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.8.0. Or download the installer or the portable version below.
+
+## Find duplicate files
+
+![Find Duplicates in FileFluss](https://github.com/rana-gmbh/FileFluss/raw/v1.8.0/Screenshots/FileFluss%20Find%20Duplicates.webp)
+
+**Tools → Find Duplicates…** finds files that are copies of each other, across your cloud accounts and the folders on your computer, on the Mac and on Windows.
+
+- **Tick where to look:** any of your connected accounts, the folder each panel shows, and any folder you add with **Add Folder…**. All of them are read at the same time, and you can cancel at any point and keep what was found.
+- **Copies are grouped, with how sure FileFluss is.** Only files of the same size can be copies. **Identical** means their checksums match: FileFluss compares the checksums the services report (MD5 from Google Drive, Koofr and Jottacloud, SHA-1 from Box and 115, Dropbox's content hash, the checksums Nextcloud keeps) and reads the files on your computer to work out the same checksum, so a local file and its copy in Google Drive or Dropbox are recognised even under another name.
+- **Likely** means the same name and size, but nothing could compare the contents, for example a file in Dropbox and one in Google Drive, or a service that reports no checksum. Turn on **Download files to confirm likely duplicates** and FileFluss downloads just the copies it can't otherwise compare, checks them byte for byte, and deletes the download again.
+- **Sort the groups** by size, largest or smallest first, by the space the extra copies take, or by the number of copies. **Show** hides groups below 1 MB, 10 MB, 100 MB or 1 GB, and **Show likely duplicates** can be turned off.
+- **For each copy:** Reveal in Panel opens its folder with the file selected; files on your computer can also be opened directly. **Delete…** asks first, and for a likely duplicate it reminds you that the contents weren't compared. A file on your computer goes to the Trash (the Recycle Bin on Windows); a file in a cloud account is deleted there. FileFluss checks first that the file hasn't changed since the scan, and the last copy of a group is never offered for deletion.
+- **Placeholders aren't downloaded.** Files that iCloud Drive or OneDrive keep only in the cloud are listed, but not read.
 
 ## Google Drive with your own Google client
 
@@ -81,17 +94,6 @@ Google lets an app it hasn't verified give full Drive access to no more than 100
 - **The key is fn-Return on the Mac:** the keypad's Enter, if your keyboard has one. **On Windows it's Ctrl+Space in Explorer Style,** as in Explorer, **and Insert in Commander Style,** as in Total Commander. Space stays Quick Look. You'll also find the command in Edit → Toggle Selection, and you can give it any key in Settings → Keyboard Map, under Selection.
 - **On the Mac,** the cursor is an outline around the row, or a border around the tile in the gallery. In the Keyboard Map, fn-Return and Insert (on a PC keyboard) can now be used for any command.
 - **On Windows,** the cursor is the row with keyboard focus, the one with the border. Ctrl and the arrow keys move it without selecting anything, so the first press of Toggle Selection starts there.
-
-## Find duplicate files
-
-**Tools → Find Duplicates…** finds files that are copies of each other, across your cloud accounts and the folders on your computer, on the Mac and on Windows.
-
-- **Tick where to look:** any of your connected accounts, the folder each panel shows, and any folder you add with **Add Folder…**. All of them are read at the same time, and you can cancel at any point and keep what was found.
-- **Copies are grouped, with how sure FileFluss is.** Only files of the same size can be copies. **Identical** means their checksums match: FileFluss compares the checksums the services report (MD5 from Google Drive, Koofr and Jottacloud, SHA-1 from Box and 115, Dropbox's content hash, the checksums Nextcloud keeps) and reads the files on your computer to work out the same checksum, so a local file and its copy in Google Drive or Dropbox are recognised even under another name.
-- **Likely** means the same name and size, but nothing could compare the contents, for example a file in Dropbox and one in Google Drive, or a service that reports no checksum. Turn on **Download files to confirm likely duplicates** and FileFluss downloads just the copies it can't otherwise compare, checks them byte for byte, and deletes the download again.
-- **Sort the groups** by size, largest or smallest first, by the space the extra copies take, or by the number of copies. **Show** hides groups below 1 MB, 10 MB, 100 MB or 1 GB, and **Show likely duplicates** can be turned off.
-- **For each copy:** Reveal in Panel opens its folder with the file selected; files on your computer can also be opened directly. **Delete…** asks first, and for a likely duplicate it reminds you that the contents weren't compared. A file on your computer goes to the Trash (the Recycle Bin on Windows); a file in a cloud account is deleted there. FileFluss checks first that the file hasn't changed since the scan, and the last copy of a group is never offered for deletion.
-- **Placeholders aren't downloaded.** Files that iCloud Drive or OneDrive keep only in the cloud are listed, but not read.
 
 ## French and Spanish
 
