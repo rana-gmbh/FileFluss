@@ -971,6 +971,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
             selection: contextItems.map { ($0.id, tags[$0.id] ?? []) },
             target: self, action: #selector(handleChangeTags(_:))
         ))
+        menu.addItem(SyncExclusionMenu.item(names: contextItems.map(\.name)))
         menu.addItem(.separator())
 
         // Rename — only for single selection

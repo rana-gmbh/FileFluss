@@ -1010,8 +1010,12 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
                 selection: contextItems.map { ($0.id, tags[$0.path] ?? []) },
                 target: self, action: #selector(handleChangeTags(_:))
             ))
-            menu.addItem(.separator())
         }
+        // Synthetic containers ("Shared drives") never take part in a sync.
+        if !containsImmovable {
+            menu.addItem(SyncExclusionMenu.item(names: contextItems.map(\.name)))
+        }
+        menu.addItem(.separator())
 
         // Rename — only for single, renamable selection (not on read-only devices)
         if contextItems.count == 1, contextItems[0].role == .normal, !isReadOnly {

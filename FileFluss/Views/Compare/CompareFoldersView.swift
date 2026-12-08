@@ -38,6 +38,9 @@ struct CompareFoldersView: View {
     /// The background recompute started by toggling "Compare Date".
     @State private var recomputeTask: Task<Void, Never>?
     @State private var isRecomputing = false
+    /// What the sync exclusions left out of this comparison, on either side.
+    @State private var excludedPaths: Set<String> = []
+    @Environment(\.openWindow) private var openWindow
 
     typealias Filter = CompareFilter
 
@@ -143,6 +146,18 @@ struct CompareFoldersView: View {
                         .controlSize(.small)
                 }
                 Spacer()
+                if !excludedPaths.isEmpty, !isCalculating {
+                    Label(L10n.format("%d item(s) left out by your sync exclusions.", excludedPaths.count),
+                          systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button(L10n.text("Edit Exclusions…")) {
+                        appState.requestedSettingsTab = .sync
+                        openWindow(id: "settings")
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                }
                 Button {
                     // Bump the trigger to re-snapshot from current panels
                     // and re-run the comparison. .task(id:) handles the rest.
@@ -259,15 +274,20 @@ struct CompareFoldersView: View {
 
     @ViewBuilder
     private func rowView(_ row: CompareRow, node: CompareTree.Node) -> some View {
-        if row.isExpandable {
-            folderRow(row, node: node)
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                entryRow(node: node, depth: row.depth)
-                if !node.isDirectory {
-                    Divider().padding(.leading, CGFloat(row.depth) * Self.indentStep + 38)
+        Group {
+            if row.isExpandable {
+                folderRow(row, node: node)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    entryRow(node: node, depth: row.depth)
+                    if !node.isDirectory {
+                        Divider().padding(.leading, CGFloat(row.depth) * Self.indentStep + 38)
+                    }
                 }
             }
+        }
+        .contextMenu {
+            Button(L10n.text("Exclude from Sync")) { exclude(name: node.name) }
         }
     }
 
@@ -619,13 +639,17 @@ struct CompareFoldersView: View {
         }
 
         let planner = SyncPlanner()
+        let exclusions = SyncExclusionStore.shared.exclusions
         do {
-            async let leftTask = planner.enumerate(left)
-            async let rightTask = planner.enumerate(right)
-            let (l, r) = try await (leftTask, rightTask)
+            async let leftTask = planner.scan(left, excluding: exclusions)
+            async let rightTask = planner.scan(right, excluding: exclusions)
+            let (leftScan, rightScan) = try await (leftTask, rightTask)
             guard generation == myGeneration else { return }
+            let l = leftScan.entries
+            let r = rightScan.entries
             leftEntries = l
             rightEntries = r
+            excludedPaths = Self.folded(leftScan.excludedPaths + rightScan.excludedPaths)
             let dates = compareDates
             guard let outcome = await FolderCompareOutcome.make(left: l, right: r, compareDates: dates),
                   generation == myGeneration else { return }
@@ -642,8 +666,29 @@ struct CompareFoldersView: View {
             errorMessage = L10n.format("Could not read folders: %@", error.localizedDescription)
             result = nil
             tree = nil
+            excludedPaths = []
             refreshRows()
         }
+    }
+
+    /// Paths with case and Unicode form folded, so an item excluded on both
+    /// sides counts once.
+    private static func folded(_ paths: [String]) -> Set<String> {
+        Set(paths.map { $0.precomposedStringWithCanonicalMapping.lowercased() })
+    }
+
+    /// Adds `name` to the sync exclusions and takes it out of the
+    /// comparison on screen, without reading the folders again.
+    private func exclude(name: String) {
+        let store = SyncExclusionStore.shared
+        store.exclude(names: [name])
+        let exclusions = store.exclusions
+        let (l, lx) = exclusions.split(leftEntries)
+        let (r, rx) = exclusions.split(rightEntries)
+        leftEntries = l
+        rightEntries = r
+        excludedPaths.formUnion(Self.folded(lx + rx))
+        recompute()
     }
 
     /// Re-runs the diff against the cached enumerated entries. Used when
@@ -652,7 +697,9 @@ struct CompareFoldersView: View {
     private func recompute() {
         // A comparison in progress reads the toggle when it gets there.
         guard !isCalculating else { return }
-        guard !leftEntries.isEmpty || !rightEntries.isEmpty else { return }
+        // A comparison that exclusions have just emptied still has to show
+        // that it's empty now.
+        guard result != nil || !leftEntries.isEmpty || !rightEntries.isEmpty else { return }
         recomputeTask?.cancel()
         generation += 1
         let myGeneration = generation

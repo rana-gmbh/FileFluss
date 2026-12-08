@@ -148,8 +148,49 @@ public sealed class CompareSession : INotifyPropertyChanged
     private int _generation;
     private Task _rediffing = Task.CompletedTask;
     private CancellationTokenSource? _calculation;
+    private IReadOnlyList<string> _excludedPaths = [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The user's sync exclusions, read at every comparison so a change in Settings counts.</summary>
+    public Func<SyncExclusions> Exclusions { get; set; } = () => SyncExclusions.None;
+
+    /// <summary>"n item(s) left out by your sync exclusions."; null hides it.</summary>
+    public string? ExcludedText
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var count = SyncExclusions.DistinctCount(_excludedPaths);
+                return count > 0 && !_isCalculating ? L("{0} item(s) left out by your sync exclusions.", count) : null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes what <paramref name="exclusions"/> (the list after "Exclude from Sync") leaves out
+    /// out of the comparison on screen, without reading the folders again.
+    /// </summary>
+    public void ApplyExclusions(SyncExclusions exclusions)
+    {
+        lock (_gate)
+        {
+            if (_isCalculating || _result is null)
+            {
+                return;
+            }
+
+            var (left, leftExcluded) = exclusions.Split(_leftEntries);
+            var (right, rightExcluded) = exclusions.Split(_rightEntries);
+            _leftEntries = left;
+            _rightEntries = right;
+            _excludedPaths = [.. _excludedPaths, .. leftExcluded, .. rightExcluded];
+            StartRediffLocked();
+        }
+
+        Notify();
+    }
 
     public static string LoadingText => L("Reading folders…");
 
@@ -398,6 +439,7 @@ public sealed class CompareSession : INotifyPropertyChanged
                 _isCalculating = false;
                 _leftEntries = [];
                 _rightEntries = [];
+                _excludedPaths = [];
                 SetResultLocked(null);
                 token = CancellationToken.None;
             }
@@ -417,10 +459,13 @@ public sealed class CompareSession : INotifyPropertyChanged
 
         IReadOnlyList<SyncEntry>? leftEntries = null, rightEntries = null;
         string? error = null;
+        var exclusions = Exclusions();
+        var leftExcluded = new List<string>();
+        var rightExcluded = new List<string>();
         try
         {
-            var leftTask = Task.Run(() => SyncPlanner.EnumerateAsync(left, token), token);
-            var rightTask = Task.Run(() => SyncPlanner.EnumerateAsync(right, token), token);
+            var leftTask = Task.Run(() => SyncPlanner.EnumerateAsync(left, token, exclusions: exclusions, excludedPaths: leftExcluded), token);
+            var rightTask = Task.Run(() => SyncPlanner.EnumerateAsync(right, token, exclusions: exclusions, excludedPaths: rightExcluded), token);
             await Task.WhenAll(leftTask, rightTask).ConfigureAwait(false);
             leftEntries = await leftTask.ConfigureAwait(false);
             rightEntries = await rightTask.ConfigureAwait(false);
@@ -467,6 +512,7 @@ public sealed class CompareSession : INotifyPropertyChanged
             {
                 _leftEntries = leftEntries;
                 _rightEntries = rightEntries;
+                _excludedPaths = [.. leftExcluded, .. rightExcluded];
                 _ignoreCase = ignoreCase;
                 _dateTolerance = dateTolerance;
                 SetResultLocked(result, tree);
@@ -482,6 +528,7 @@ public sealed class CompareSession : INotifyPropertyChanged
                 _errorMessage = error;
                 _leftEntries = [];
                 _rightEntries = [];
+                _excludedPaths = [];
                 SetResultLocked(null);
             }
         }

@@ -5,7 +5,7 @@ import FileFlussCore
 /// Identifies the Settings tabs so other parts of the app (e.g. a toolbar
 /// button) can deep-link straight to one via `AppState.requestedSettingsTab`.
 enum SettingsTab: Hashable {
-    case general, cloud, storage, index, keyboard
+    case general, cloud, sync, storage, index, keyboard
 }
 
 struct SettingsView: View {
@@ -25,6 +25,12 @@ struct SettingsView: View {
                     Label { LText("Cloud Accounts") } icon: { Image(systemName: "cloud") }
                 }
                 .tag(SettingsTab.cloud)
+
+            SyncSettingsView()
+                .tabItem {
+                    Label { LText("Sync") } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
+                }
+                .tag(SettingsTab.sync)
 
             StorageSettingsView()
                 .tabItem {

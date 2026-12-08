@@ -14,6 +14,7 @@ using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Formatting;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
+using FileFluss.Core.Sync;
 using FileFluss.Native;
 using Microsoft.Win32;
 using static FileFluss.App.Views.Settings.SettingsKit;
@@ -25,7 +26,7 @@ namespace FileFluss.App.Views.Settings;
 
 /// <summary>
 /// Settings in the shape of Windows 11 Settings: a navigation pane with the macOS tabs —
-/// General, Cloud Accounts, Storage, Index Status, Keyboard Map — and one scrolling column of
+/// General, Cloud Accounts, Sync, Storage, Index Status, Keyboard Map — and one scrolling column of
 /// cards per page. Changes apply and persist immediately; there is no OK button.
 /// </summary>
 public sealed class SettingsWindow : Window
@@ -36,11 +37,13 @@ public sealed class SettingsWindow : Window
     private readonly ContentControl _page = new();
     private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(32, 20, 32, 8) };
     private string _current = "general";
+    private bool _focusExclusionField;
 
     private static readonly (string Key, string Glyph, string Label)[] Pages =
     [
         ("general", Glyphs.Settings, "General"),
         ("cloud", Glyphs.Cloud, "Cloud Accounts"),
+        ("sync", Glyphs.Sync, "Sync"),
         ("storage", Glyphs.HardDrive, "Storage"),
         ("index", Glyphs.Search, "Index Status"),
         ("keyboard", "", "Keyboard Map"),
@@ -158,6 +161,7 @@ public sealed class SettingsWindow : Window
         _page.Content = key switch
         {
             "cloud" => CloudPage(),
+            "sync" => SyncPage(),
             "storage" => StoragePage(),
             "index" => new IndexStatusPage(_services),
             "keyboard" => new KeyboardMapPage(_services),
@@ -366,6 +370,89 @@ public sealed class SettingsWindow : Window
     {
         element.HorizontalAlignment = HorizontalAlignment.Center;
         return element;
+    }
+
+    // MARK: - Sync
+
+    /// <summary>The names every sync and Compare Folders leave out (macOS <c>SyncSettingsView</c>).</summary>
+    private FrameworkElement SyncPage()
+    {
+        var s = _services.Settings;
+        var exclusions = s.CurrentSyncExclusions();
+        var page = new StackPanel();
+        page.Children.Add(Heading(L("Excluded from Sync")));
+        page.Children.Add(Caption(L("Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter.")));
+
+        if (exclusions.IsEmpty)
+        {
+            var none = new TextBlock { Text = L("No names are excluded.") };
+            none.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            page.Children.Add(Wrap(none));
+        }
+
+        foreach (var pattern in exclusions.Patterns)
+        {
+            var remove = Button(L("Remove"), () =>
+            {
+                s.SetSyncExclusionPatterns(s.CurrentSyncExclusions().Patterns.Where(p => p != pattern));
+                _focusExclusionField = true;
+                ShowPage("sync");
+            });
+            var card = Card(pattern, null, remove);
+            System.Windows.Automation.AutomationProperties.SetName(remove, L("Remove") + " " + pattern);
+            page.Children.Add(card);
+        }
+
+        var field = new TextBox { Width = 240, VerticalContentAlignment = VerticalAlignment.Center };
+        void AddPattern()
+        {
+            var current = s.CurrentSyncExclusions().Patterns;
+            var updated = SyncExclusions.Normalized([.. current, field.Text]);
+            if (updated.Count == current.Count)
+            {
+                return;
+            }
+
+            s.SetSyncExclusionPatterns(updated);
+            _focusExclusionField = true;
+            ShowPage("sync");
+        }
+
+        field.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                AddPattern();
+                e.Handled = true;
+            }
+        };
+        var add = Button(L("Add"), AddPattern);
+        add.Margin = new Thickness(8, 0, 0, 0);
+        var addRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { field, add } };
+        page.Children.Add(Card(L("Name or pattern, e.g. *.tmp"), null, addRow));
+        System.Windows.Automation.AutomationProperties.SetName(field, L("Name or pattern, e.g. *.tmp"));
+        System.Windows.Automation.AutomationProperties.SetName(add, L("Add"));
+        page.Children.Add(Caption(L("To exclude a file or folder by its name, right-click it and choose Exclude from Sync.")));
+
+        var restore = Button(L("Restore Defaults"), () =>
+        {
+            s.SetSyncExclusionPatterns(SyncExclusions.DefaultPatterns);
+            ShowPage("sync");
+        });
+        restore.HorizontalAlignment = HorizontalAlignment.Left;
+        restore.Margin = new Thickness(0, 12, 0, 0);
+        restore.IsEnabled = !exclusions.Patterns.SequenceEqual(SyncExclusions.DefaultPatterns);
+        page.Children.Add(restore);
+
+        // After an add or a remove the page is rebuilt, and the field is where typing goes next.
+        // Not on arriving at the page, which would pull focus out of the navigation list.
+        if (_focusExclusionField)
+        {
+            _focusExclusionField = false;
+            Dispatcher.BeginInvoke(() => field.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        return page;
     }
 
     // MARK: - Storage

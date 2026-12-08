@@ -89,21 +89,38 @@ private final class ScanFailure: @unchecked Sendable {
     }
 }
 
+/// What a scan found: the entries that take part, and the items the user's
+/// exclusions left out (the excluded folders themselves, not their contents,
+/// which aren't scanned).
+struct SyncScan: Sendable {
+    var entries: [SyncEntry]
+    var excludedPaths: [String]
+}
+
 /// Builds sync plans by enumerating both endpoints and diffing them according to the chosen mode.
 actor SyncPlanner {
     // MARK: - Enumeration
 
     func enumerate(_ endpoint: SyncEndpoint) async throws -> [SyncEntry] {
+        try await scan(endpoint, excluding: .none).entries
+    }
+
+    /// Everything beneath `endpoint`, except what `exclusions` leaves out. An
+    /// excluded folder isn't entered at all, so excluding a large one makes
+    /// the scan faster too.
+    func scan(_ endpoint: SyncEndpoint, excluding exclusions: SyncExclusions) async throws -> SyncScan {
         switch endpoint {
         case .local(let url):
-            return try enumerateLocal(root: url)
+            return try scanLocal(root: url, excluding: exclusions)
         case .cloud(let accountId, let rootPath):
             guard let provider = await SyncEngine.shared.provider(for: accountId) else {
                 throw SyncPlannerError.providerUnavailable
             }
-            return try await enumerateCloud(provider: provider, root: rootPath)
+            return try await scanCloud(provider: provider, root: rootPath, excluding: exclusions)
         case .offlineIndexed(let sourceId, let kind, let rootPath, _):
-            return await enumerateOffline(sourceId: sourceId, kind: kind, rootPath: rootPath)
+            let entries = await enumerateOffline(sourceId: sourceId, kind: kind, rootPath: rootPath)
+            let (kept, excluded) = exclusions.split(entries)
+            return SyncScan(entries: kept, excludedPaths: excluded)
         }
     }
 
@@ -160,7 +177,7 @@ actor SyncPlanner {
         }
     }
 
-    private func enumerateLocal(root: URL) throws -> [SyncEntry] {
+    private func scanLocal(root: URL, excluding exclusions: SyncExclusions) throws -> SyncScan {
         let fm = Foundation.FileManager.default
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .fileSizeKey,
@@ -187,16 +204,24 @@ actor SyncPlanner {
             throw SyncPlannerError.sourceNotEnumerable(root.path(percentEncoded: false))
         }
         var results: [SyncEntry] = []
+        var excluded: [String] = []
         while let itemURL = enumerator.nextObject() as? URL {
-            guard let values = try? itemURL.resourceValues(forKeys: Set(keys)) else {
-                throw SyncPlannerError.sourceNotEnumerable(itemURL.path(percentEncoded: false))
-            }
             // By depth, not by comparing against the root's path: the
             // enumerator may spell a root reached through a symlink
             // differently (/tmp is really /private/tmp), and an entry that
             // failed that comparison used to vanish from the scan.
             let relative = itemURL.pathComponents.suffix(enumerator.level).joined(separator: "/")
             if relative.isEmpty { continue }
+            // Before reading anything about it: an excluded folder that
+            // can't be read mustn't stop a sync that leaves it out anyway.
+            if exclusions.excludes(name: itemURL.lastPathComponent) {
+                excluded.append(relative)
+                enumerator.skipDescendants()
+                continue
+            }
+            guard let values = try? itemURL.resourceValues(forKeys: Set(keys)) else {
+                throw SyncPlannerError.sourceNotEnumerable(itemURL.path(percentEncoded: false))
+            }
             let isDir = values.isDirectory ?? false
             // The data fork alone: that's what a cloud stores and reports.
             // With the resource fork counted, a file with a custom icon never
@@ -215,11 +240,13 @@ actor SyncPlanner {
         if let failed = failure.firstFailure {
             throw SyncPlannerError.sourceNotEnumerable(failed.path(percentEncoded: false))
         }
-        return results
+        return SyncScan(entries: results, excludedPaths: excluded)
     }
 
-    private func enumerateCloud(provider: any CloudProvider, root: String) async throws -> [SyncEntry] {
+    private func scanCloud(provider: any CloudProvider, root: String,
+                           excluding exclusions: SyncExclusions) async throws -> SyncScan {
         var results: [SyncEntry] = []
+        var excluded: [String] = []
         var queue: [String] = [root]
         while !queue.isEmpty {
             let dir = queue.removeFirst()
@@ -232,6 +259,10 @@ actor SyncPlanner {
                 guard !SafeLocalPath.hasTraversal(relative) else {
                     throw SyncPlannerError.unsafeRemotePath(item.path)
                 }
+                if exclusions.excludes(name: item.name) {
+                    excluded.append(relative)
+                    continue
+                }
                 results.append(SyncEntry(
                     relativePath: relative,
                     isDirectory: item.isDirectory,
@@ -241,7 +272,7 @@ actor SyncPlanner {
                 if item.isDirectory { queue.append(item.path) }
             }
         }
-        return results
+        return SyncScan(entries: results, excludedPaths: excluded)
     }
 
     private func relativeCloudPath(_ path: String, underRoot root: String) -> String {
@@ -294,14 +325,23 @@ actor SyncPlanner {
               sourceIsCloud: Bool,
               destIsCloud: Bool,
               destinationIgnoresCase: Bool = true,
-              dateTolerance: TimeInterval = SyncPlanner.defaultDateTolerance) -> SyncPlan {
+              dateTolerance: TimeInterval = SyncPlanner.defaultDateTolerance,
+              exclusions: SyncExclusions = .none) -> SyncPlan {
         // A local scan skips hidden files, so without this the cloud's `.git`
         // and `.env` look like extras and Mirror deletes them. Scanning them
         // locally instead would upload secrets nobody chose to upload, so
         // hidden files stay out of any sync that touches this Mac.
         let touchesThisMac = !sourceIsCloud || !destIsCloud
-        let sourceEntries = touchesThisMac ? sourceEntries.filter { !$0.isHidden } : sourceEntries
-        let destEntries = touchesThisMac ? destEntries.filter { !$0.isHidden } : destEntries
+        var sourceEntries = touchesThisMac ? sourceEntries.filter { !$0.isHidden } : sourceEntries
+        var destEntries = touchesThisMac ? destEntries.filter { !$0.isHidden } : destEntries
+        // What the user excluded is out on both sides: neither copied nor,
+        // since the destination's copy isn't seen either, deleted. A scan
+        // already leaves it out; this keeps a plan honest whatever it's fed.
+        sourceEntries = exclusions.filter(sourceEntries)
+        destEntries = exclusions.filter(destEntries)
+        // A "name (2)" below must not be an excluded name either: the
+        // destination's file of that name is invisible here and would be
+        // overwritten, and the copy would never be seen again on a later run.
 
         // Names on the destination side are matched the way the destination
         // matches them. String equality already ignores Unicode form (a
@@ -361,7 +401,7 @@ actor SyncPlanner {
                 taken?.insert(key(target))
             } else {
                 if taken == nil { taken = Set(sourceSorted.map { key($0.relativePath) }).union(targets) }
-                landed = uniqueName(for: target) { taken!.contains(key($0)) }
+                landed = uniqueName(for: target) { taken!.contains(key($0)) || exclusions.excludes(relativePath: $0) }
                 targets.insert(key(landed))
                 // In place: a copy of the set per collision is what made
                 // many collisions quadratic.
@@ -471,7 +511,9 @@ actor SyncPlanner {
                     }
                 case .additive:
                     if additiveTaken == nil { additiveTaken = Set(destMap.keys).union(targets) }
-                    let unique = uniqueName(for: destinationPath(for: target)) { additiveTaken!.contains(key($0)) }
+                    let unique = uniqueName(for: destinationPath(for: target)) {
+                        additiveTaken!.contains(key($0)) || exclusions.excludes(relativePath: $0)
+                    }
                     additiveTaken!.insert(key(unique))
                     ops.append(.addRenamed(sourceRelativePath: entry.relativePath, destRelativePath: unique, bytes: entry.size))
                     adds += 1

@@ -143,8 +143,15 @@ public static class ContextMenus
         if (panel.TagScope is not null && selection.All(r => r.Item.IsModifiable))
         {
             items.Add(TagsMenu(main, panel, selection));
-            items.Add(new Separator());
         }
+
+        // Synthetic containers ("Shared drives") never take part in a sync.
+        if (selection.All(r => r.Item.Role == CloudItemRole.Normal))
+        {
+            items.Add(SyncExclusionItem(main, selection.Select(r => r.Name).ToList()));
+        }
+
+        items.Add(new Separator());
 
         if (single is not null && modifiable)
         {
@@ -194,6 +201,33 @@ public static class ContextMenus
         }
 
         return TrimSeparators(items);
+    }
+
+    // MARK: - Sync exclusions
+
+    /// <summary>
+    /// "Exclude from Sync" / "Include in Sync" (macOS <c>SyncExclusionMenu</c>). Works on names,
+    /// the way the exclusion list does: excluding "notes.tmp" here leaves every item of that
+    /// name out of every sync.
+    /// </summary>
+    private static MenuItem SyncExclusionItem(MainViewModel main, IReadOnlyList<string> names)
+    {
+        var settings = main.Services.Settings;
+        var exclusions = settings.CurrentSyncExclusions();
+        switch (exclusions.StateFor(names))
+        {
+            case Core.Sync.SyncExclusions.MenuState.CanExclude:
+                return Item(L("Exclude from Sync"), null, null, () => settings.SetSyncExclusionPatterns(settings.CurrentSyncExclusions().Excluding(names)));
+            case Core.Sync.SyncExclusions.MenuState.CanInclude:
+                return Item(L("Include in Sync"), null, null, () => settings.SetSyncExclusionPatterns(settings.CurrentSyncExclusions().Including(names)));
+            default:
+                // A wildcard covers these, and other names besides; lifting it is a decision for
+                // Settings, where the whole list is in view.
+                var patterns = names.SelectMany(exclusions.PatternsExcluding).Distinct().ToList();
+                var item = new MenuItem { Header = L("Excluded from Sync"), IsEnabled = false, ToolTip = string.Join(", ", patterns) };
+                ToolTipService.SetShowOnDisabled(item, true);
+                return item;
+        }
     }
 
     // MARK: - Tags

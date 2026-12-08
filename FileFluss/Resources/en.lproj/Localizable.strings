@@ -1534,3 +1534,15 @@
 "“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it.";
 "None of the chosen places could be read." = "None of the chosen places could be read.";
 "This Mac" = "This Mac";
+
+/* Sync exclusions */
+"Exclude from Sync" = "Exclude from Sync";
+"Include in Sync" = "Include in Sync";
+"Excluded from Sync" = "Excluded from Sync";
+"Edit Exclusions…" = "Edit Exclusions…";
+"%d item(s) left out by your sync exclusions." = "%d item(s) left out by your sync exclusions.";
+"No names are excluded." = "No names are excluded.";
+"Name or pattern, e.g. *.tmp" = "Name or pattern, e.g. *.tmp";
+"Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter.";
+"To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "To exclude a file or folder by its name, right-click it and choose Exclude from Sync.";
+"Restore Defaults" = "Restore Defaults";

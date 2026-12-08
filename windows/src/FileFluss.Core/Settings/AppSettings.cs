@@ -45,6 +45,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     private int _cacheMaxSizeMB = DefaultCacheMaxSizeMB;
     private string? _customCacheFolder;
     private bool _searchIncludeOffline = true;
+    private List<string>? _syncExclusionPatterns;
     private FileListRowSize _rowSize = FileListRowSize.Medium;
     private FileListViewMode _leftViewMode = FileListViewMode.List;
     private FileListViewMode _rightViewMode = FileListViewMode.List;
@@ -131,6 +132,22 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     /// <summary>macOS <c>webdavReadCacheMaxMB</c> — read cache for mounted accounts.</summary>
     public int MountReadCacheMaxMB { get => _mountReadCacheMaxMB; set => Set(ref _mountReadCacheMaxMB, Math.Clamp(value, 100, 50_000)); }
+
+    // MARK: - Sync
+
+    /// <summary>
+    /// macOS <c>syncExclusionPatterns</c>: names every sync and Compare Folders leave out. Null
+    /// means no one has changed the list, so it holds <see cref="Sync.SyncExclusions.DefaultPatterns"/>;
+    /// an empty list means someone removed them all.
+    /// </summary>
+    public List<string>? SyncExclusionPatterns { get => _syncExclusionPatterns; set => Set(ref _syncExclusionPatterns, value); }
+
+    /// <summary>The exclusions in force now.</summary>
+    public Sync.SyncExclusions CurrentSyncExclusions() => new(_syncExclusionPatterns ?? [.. Sync.SyncExclusions.DefaultPatterns]);
+
+    /// <summary>Replaces the list (Settings, "Exclude from Sync").</summary>
+    public void SetSyncExclusionPatterns(IEnumerable<string> patterns)
+        => SyncExclusionPatterns = [.. Sync.SyncExclusions.Normalized(patterns)];
 
     // MARK: - Search
 

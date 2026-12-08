@@ -3987,6 +3987,36 @@ Trust this key and connect?</value>
   <data name="This Mac" xml:space="preserve">
     <value>This PC</value>
   </data>
+  <data name="Exclude from Sync" xml:space="preserve">
+    <value>Exclude from Sync</value>
+  </data>
+  <data name="Include in Sync" xml:space="preserve">
+    <value>Include in Sync</value>
+  </data>
+  <data name="Excluded from Sync" xml:space="preserve">
+    <value>Excluded from Sync</value>
+  </data>
+  <data name="Edit Exclusions…" xml:space="preserve">
+    <value>Edit Exclusions…</value>
+  </data>
+  <data name="{0} item(s) left out by your sync exclusions." xml:space="preserve">
+    <value>{0} item(s) left out by your sync exclusions.</value>
+  </data>
+  <data name="No names are excluded." xml:space="preserve">
+    <value>No names are excluded.</value>
+  </data>
+  <data name="Name or pattern, e.g. *.tmp" xml:space="preserve">
+    <value>Name or pattern, e.g. *.tmp</value>
+  </data>
+  <data name="Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn&apos;t matter." xml:space="preserve">
+    <value>Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter.</value>
+  </data>
+  <data name="To exclude a file or folder by its name, right-click it and choose Exclude from Sync." xml:space="preserve">
+    <value>To exclude a file or folder by its name, right-click it and choose Exclude from Sync.</value>
+  </data>
+  <data name="Restore Defaults" xml:space="preserve">
+    <value>Restore Defaults</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>

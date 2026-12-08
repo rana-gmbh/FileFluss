@@ -50,6 +50,7 @@ public sealed class SyncWindow : Window
     private readonly TextBlock _hint = Secondary();
     private readonly TextBlock _spaceWarning = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _typeClashes = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _excluded = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _emptyDestination = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _stagingWarning = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly CheckBox _confirmLargeDeletion = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -208,6 +209,8 @@ public sealed class SyncWindow : Window
         _hint.Margin = new Thickness(0, 6, 0, 0);
         _spaceWarning.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
         _typeClashes.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        _excluded.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        AutomationProperties.SetAutomationId(_excluded, "SyncExcludedNote");
         _emptyDestination.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
         _stagingWarning.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
         AutomationProperties.SetAutomationId(_emptyDestination, "SyncEmptyDestinationWarning");
@@ -218,7 +221,7 @@ public sealed class SyncWindow : Window
         _confirmLargeDeletion.Unchecked += (_, _) => SetLargeDeletionConfirmed(false);
         _error.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
         AutomationProperties.SetAutomationId(_error, "SyncError");
-        var plan = new StackPanel { Children = { planHeader, _calculating, _plan, _hint, _typeClashes, _emptyDestination, _confirmLargeDeletion, _spaceWarning, _stagingWarning, _error } };
+        var plan = new StackPanel { Children = { planHeader, _calculating, _plan, _hint, _excluded, _typeClashes, _emptyDestination, _confirmLargeDeletion, _spaceWarning, _stagingWarning, _error } };
 
         // Footer.
         AutomationProperties.SetAutomationId(_cancel, "SyncCancelButton");
@@ -277,7 +280,7 @@ public sealed class SyncWindow : Window
 
     private SyncSession NewSession(PlanDirection direction, SyncMode mode)
     {
-        var session = new SyncSession(_left.Endpoint, _right.Endpoint) { Direction = direction, Mode = mode };
+        var session = new SyncSession(_left.Endpoint, _right.Endpoint, _vm.Services.Settings.CurrentSyncExclusions) { Direction = direction, Mode = mode };
         session.PropertyChanged += OnSessionChanged;
         return session;
     }
@@ -393,6 +396,7 @@ public sealed class SyncWindow : Window
             FillPlan(session, plan);
             _hint.Visibility = plan is null ? Visibility.Visible : Visibility.Collapsed;
             _spaceWarning.Visibility = plan is not null && session.WouldExceedAvailableSpace ? Visibility.Visible : Visibility.Collapsed;
+            ShowExcluded(session.ExcludedText);
             ShowNote(_typeClashes, session.TypeClashText is { } clashes ? "⚠ " + clashes : null);
             ShowNote(_stagingWarning, session.StagingWarning is { } stagingShort ? "⚠ " + stagingShort : null);
             ShowNote(_emptyDestination, session.EmptyDestinationWarning is { } empty ? "⚠ " + empty : null);
@@ -417,6 +421,22 @@ public sealed class SyncWindow : Window
         {
             _updating = false;
         }
+    }
+
+    /// <summary>"n item(s) left out by your sync exclusions." and a link to the list in Settings.</summary>
+    private void ShowExcluded(string? text)
+    {
+        _excluded.Inlines.Clear();
+        _excluded.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (text is null)
+        {
+            return;
+        }
+
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(L("Edit Exclusions…")));
+        link.Click += (_, _) => _vm.Shell.ShowSettings("sync");
+        _excluded.Inlines.Add(new System.Windows.Documents.Run(text + " "));
+        _excluded.Inlines.Add(link);
     }
 
     private static void ShowNote(TextBlock block, string? text)
