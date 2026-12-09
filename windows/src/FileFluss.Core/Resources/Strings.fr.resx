@@ -3987,6 +3987,36 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="This Mac" xml:space="preserve">
     <value>Ce PC</value>
   </data>
+  <data name="Exclude from Sync" xml:space="preserve">
+    <value>Exclure de la synchronisation</value>
+  </data>
+  <data name="Include in Sync" xml:space="preserve">
+    <value>Inclure dans la synchronisation</value>
+  </data>
+  <data name="Excluded from Sync" xml:space="preserve">
+    <value>Exclu de la synchronisation</value>
+  </data>
+  <data name="Edit Exclusions…" xml:space="preserve">
+    <value>Modifier les exclusions…</value>
+  </data>
+  <data name="{0} item(s) left out by your sync exclusions." xml:space="preserve">
+    <value>{0} élément(s) écarté(s) par vos exclusions de synchronisation.</value>
+  </data>
+  <data name="No names are excluded." xml:space="preserve">
+    <value>Aucun nom n’est exclu.</value>
+  </data>
+  <data name="Name or pattern, e.g. *.tmp" xml:space="preserve">
+    <value>Nom ou motif, par ex. *.tmp</value>
+  </data>
+  <data name="Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn&apos;t matter." xml:space="preserve">
+    <value>Les fichiers et dossiers portant ces noms sont écartés de chaque synchronisation et de Comparer des dossiers, des deux côtés : ils ne sont ni copiés ni supprimés. * remplace n’importe quels caractères et ? un seul. La casse n’a pas d’importance.</value>
+  </data>
+  <data name="To exclude a file or folder by its name, right-click it and choose Exclude from Sync." xml:space="preserve">
+    <value>Pour exclure un fichier ou un dossier par son nom, cliquez dessus avec le bouton droit et choisissez Exclure de la synchronisation.</value>
+  </data>
+  <data name="Restore Defaults" xml:space="preserve">
+    <value>Rétablir les valeurs par défaut</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Fichier</value>
   </data>

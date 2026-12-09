@@ -33,6 +33,11 @@ public static class SyncPlanner
     /// Collects the relative paths of the local hidden and system items that were skipped, so a
     /// sync can leave the other side's copies of them alone too (see <see cref="Plan"/>).
     /// </param>
+    /// <param name="exclusions">
+    /// The user's sync exclusions: a matching item is left out, and an excluded folder isn't
+    /// entered at all, so excluding a large one makes the scan faster too.
+    /// </param>
+    /// <param name="excludedPaths">Collects the relative paths of the items <paramref name="exclusions"/> left out (not their contents).</param>
     /// <exception cref="CloudProviderException">
     /// A cloud listing named an item that climbs out of the folder (<c>..</c>). The scan stops:
     /// skipping the entry would let Mirror delete it instead.
@@ -41,7 +46,9 @@ public static class SyncPlanner
         SyncEndpoint endpoint,
         CancellationToken cancellationToken = default,
         Action<int>? onProgress = null,
-        ICollection<string>? hiddenPaths = null)
+        ICollection<string>? hiddenPaths = null,
+        SyncExclusions? exclusions = null,
+        ICollection<string>? excludedPaths = null)
     {
         if (!endpoint.IsUsable)
         {
@@ -81,6 +88,12 @@ public static class SyncPlanner
                         L("The server listed an unsafe path (“{0}”), so the sync was stopped.", item.Path));
                 }
 
+                if (exclusions is { IsEmpty: false } && exclusions.Excludes(item.Name))
+                {
+                    excludedPaths?.Add(childKey);
+                    continue;
+                }
+
                 results.Add(new SyncEntry(
                     childKey,
                     item.IsDirectory,
@@ -115,6 +128,7 @@ public static class SyncPlanner
     /// Local items <see cref="EnumerateAsync"/> skipped as hidden or system. When the local
     /// disk is involved their counterparts on the other side are left alone as well.
     /// </param>
+    /// <param name="exclusions">The user's sync exclusions, left out on both sides.</param>
     public static SyncPlan Plan(
         IReadOnlyList<SyncEntry> sourceEntries,
         IReadOnlyList<SyncEntry> destinationEntries,
@@ -124,9 +138,11 @@ public static class SyncPlanner
         bool destinationIsCloud,
         bool ignoreCase = false,
         TimeSpan? dateTolerance = null,
-        IReadOnlyCollection<string>? hiddenPaths = null)
+        IReadOnlyCollection<string>? hiddenPaths = null,
+        SyncExclusions? exclusions = null)
     {
         var tolerance = dateTolerance ?? ModificationDateTolerance;
+        exclusions ??= SyncExclusions.None;
 
         // Names match regardless of Unicode form (a Mac's NFD "Café" is the PC's NFC one), and —
         // when files from a server land on the local disk — under the name they actually get
@@ -182,6 +198,18 @@ public static class SyncPlanner
             destinationEntries = destinationEntries.Where(e => !IsHidden(e)).ToList();
         }
 
+        // What the user excluded is out on both sides: neither copied nor, since the
+        // destination's copy isn't seen either, deleted. A scan already leaves it out; this keeps
+        // a plan honest whatever it's fed. A source name that lands under another name ("a:b"
+        // as "a_b") is out when either is.
+        if (!exclusions.IsEmpty)
+        {
+            sourceEntries = sourceEntries
+                .Where(e => !exclusions.ExcludesPath(e.RelativePath) && !(sanitizeSource && exclusions.ExcludesPath(LocalKey(e.RelativePath))))
+                .ToList();
+            destinationEntries = exclusions.Filter(destinationEntries);
+        }
+
         var destinationMap = new Dictionary<string, SyncEntry>(destinationEntries.Count, comparer);
         foreach (var entry in destinationEntries)
         {
@@ -229,7 +257,7 @@ public static class SyncPlanner
                     taken.UnionWith(targets);
                 }
 
-                target = UniqueName(target, taken);
+                target = UniqueName(target, taken, exclusions);
                 targets.Add(target);
                 taken.Add(target);
                 collisions.Add(entry.RelativePath);
@@ -356,7 +384,7 @@ public static class SyncPlanner
                             additiveTaken.UnionWith(targets);
                         }
 
-                        var unique = UniqueName(DestinationPathFor(target), additiveTaken);
+                        var unique = UniqueName(DestinationPathFor(target), additiveTaken, exclusions);
                         additiveTaken.Add(unique);
                         operations.Add(new SyncOperation(SyncOperationKind.AddRenamed, entry.RelativePath, false, entry.Size)
                         {
@@ -480,8 +508,12 @@ public static class SyncPlanner
     public static bool FilesLookIdentical(SyncEntry a, SyncEntry b, TimeSpan tolerance)
         => a.Size == b.Size && (a.ModificationDate - b.ModificationDate).Duration() <= tolerance;
 
-    /// <summary>"sub/name (2).ext" — the first free "name (n)" in the same folder.</summary>
-    internal static string UniqueName(string relativePath, ISet<string> taken)
+    /// <summary>
+    /// "sub/name (2).ext" — the first free "name (n)" in the same folder. Never an excluded name:
+    /// the destination's file of that name is invisible to the plan and would be overwritten, and
+    /// the copy would never be seen again on a later run.
+    /// </summary>
+    internal static string UniqueName(string relativePath, ISet<string> taken, SyncExclusions? exclusions = null)
     {
         var slash = relativePath.LastIndexOf('/');
         var folder = slash >= 0 ? relativePath[..(slash + 1)] : string.Empty;
@@ -491,7 +523,7 @@ public static class SyncPlanner
         for (var index = 2; ; index++)
         {
             var candidate = $"{folder}{stem} ({index}){extension}";
-            if (!taken.Contains(candidate))
+            if (!taken.Contains(candidate) && exclusions?.ExcludesPath(candidate) != true)
             {
                 return candidate;
             }

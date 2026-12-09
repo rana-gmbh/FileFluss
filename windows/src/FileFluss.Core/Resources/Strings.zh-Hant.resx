@@ -3987,6 +3987,36 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="This Mac" xml:space="preserve">
     <value>本機</value>
   </data>
+  <data name="Exclude from Sync" xml:space="preserve">
+    <value>從同步中排除</value>
+  </data>
+  <data name="Include in Sync" xml:space="preserve">
+    <value>納入同步</value>
+  </data>
+  <data name="Excluded from Sync" xml:space="preserve">
+    <value>已從同步中排除</value>
+  </data>
+  <data name="Edit Exclusions…" xml:space="preserve">
+    <value>編輯排除項目…</value>
+  </data>
+  <data name="{0} item(s) left out by your sync exclusions." xml:space="preserve">
+    <value>{0} 個項目因同步排除規則被略過。</value>
+  </data>
+  <data name="No names are excluded." xml:space="preserve">
+    <value>沒有排除任何名稱。</value>
+  </data>
+  <data name="Name or pattern, e.g. *.tmp" xml:space="preserve">
+    <value>名稱或模式，例如 *.tmp</value>
+  </data>
+  <data name="Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn&apos;t matter." xml:space="preserve">
+    <value>具有這些名稱的檔案和資料夾在每次同步和「比較資料夾」中都會被略過，兩側皆是如此：既不會被拷貝，也不會被刪除。* 代表任意字元，? 代表單一字元。不區分大小寫。</value>
+  </data>
+  <data name="To exclude a file or folder by its name, right-click it and choose Exclude from Sync." xml:space="preserve">
+    <value>若要依名稱排除某個檔案或資料夾，請按右鍵並選擇「從同步中排除」。</value>
+  </data>
+  <data name="Restore Defaults" xml:space="preserve">
+    <value>回復預設值</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>檔案</value>
   </data>

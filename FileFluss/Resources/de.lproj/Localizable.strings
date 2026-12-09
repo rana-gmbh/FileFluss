@@ -1534,3 +1534,15 @@
 "“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "„%@“ hat sich seit der Suche geändert und wurde daher nicht gelöscht. Suche erneut, um sie zu vergleichen.";
 "None of the chosen places could be read." = "Keiner der gewählten Orte konnte gelesen werden.";
 "This Mac" = "Dieser Mac";
+
+/* Sync exclusions */
+"Exclude from Sync" = "Von Synchronisierung ausschließen";
+"Include in Sync" = "In Synchronisierung einbeziehen";
+"Excluded from Sync" = "Von Synchronisierung ausgeschlossen";
+"Edit Exclusions…" = "Ausschlüsse bearbeiten …";
+"%d item(s) left out by your sync exclusions." = "%d Objekt(e) durch deine Sync-Ausschlüsse ausgelassen.";
+"No names are excluded." = "Keine Namen ausgeschlossen.";
+"Name or pattern, e.g. *.tmp" = "Name oder Muster, z. B. *.tmp";
+"Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "Dateien und Ordner mit diesen Namen werden bei jeder Synchronisierung und bei „Ordner vergleichen“ auf beiden Seiten ausgelassen: Sie werden weder kopiert noch gelöscht. * steht für beliebige Zeichen, ? für ein einzelnes. Groß- und Kleinschreibung spielt keine Rolle.";
+"To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "Um eine Datei oder einen Ordner anhand des Namens auszuschließen, klicke mit der rechten Maustaste darauf und wähle „Von Synchronisierung ausschließen“.";
+"Restore Defaults" = "Standardwerte wiederherstellen";

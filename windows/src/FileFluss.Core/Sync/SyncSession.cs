@@ -31,13 +31,17 @@ public sealed class SyncSession : INotifyPropertyChanged
     private StagingNeed? _staging;
     private int _generation;
     private CancellationTokenSource? _calculation;
+    private int _excludedCount;
+    private readonly Func<SyncExclusions> _exclusions;
 
     /// <param name="left">The left panel's folder; null when it shows none.</param>
     /// <param name="right">The right panel's folder; null when it shows none.</param>
-    public SyncSession(SyncEndpoint? left, SyncEndpoint? right)
+    /// <param name="exclusions">The user's sync exclusions, read at every Calculate so a change in Settings counts.</param>
+    public SyncSession(SyncEndpoint? left, SyncEndpoint? right, Func<SyncExclusions>? exclusions = null)
     {
         Left = left;
         Right = right;
+        _exclusions = exclusions ?? (() => SyncExclusions.None);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -187,6 +191,20 @@ public sealed class SyncSession : INotifyPropertyChanged
         => Plan is { TypeClashes: > 0 } plan
             ? L("Leaving {0} file(s) alone: a folder with the same name is at the destination.", plan.TypeClashes)
             : null;
+
+    /// <summary>"n item(s) left out by your sync exclusions."; null hides it.</summary>
+    public string? ExcludedText
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _plan is not null && _excludedCount > 0
+                    ? L("{0} item(s) left out by your sync exclusions.", _excludedCount)
+                    : null;
+            }
+        }
+    }
 
     public SyncEndpoint? Source => Direction == PlanDirection.LeftToRight ? Left : Right;
 
@@ -383,6 +401,7 @@ public sealed class SyncSession : INotifyPropertyChanged
         SyncPlan? plan = null;
         long? available = null;
         StagingNeed? staging = null;
+        var excluded = 0;
         string? error = null;
         try
         {
@@ -391,10 +410,13 @@ public sealed class SyncSession : INotifyPropertyChanged
                 throw new InvalidOperationException(L("A folder can't be copied or moved into itself."));
             }
 
+            var exclusions = _exclusions();
             var sourceHidden = new List<string>();
             var destinationHidden = new List<string>();
-            var sourceTask = Task.Run(() => SyncPlanner.EnumerateAsync(source, token, hiddenPaths: sourceHidden), token);
-            var destinationTask = Task.Run(() => SyncPlanner.EnumerateAsync(destination, token, hiddenPaths: destinationHidden), token);
+            var sourceExcluded = new List<string>();
+            var destinationExcluded = new List<string>();
+            var sourceTask = Task.Run(() => SyncPlanner.EnumerateAsync(source, token, hiddenPaths: sourceHidden, exclusions: exclusions, excludedPaths: sourceExcluded), token);
+            var destinationTask = Task.Run(() => SyncPlanner.EnumerateAsync(destination, token, hiddenPaths: destinationHidden, exclusions: exclusions, excludedPaths: destinationExcluded), token);
             await Task.WhenAll(sourceTask, destinationTask).ConfigureAwait(false);
             plan = SyncPlanner.Plan(
                 await sourceTask.ConfigureAwait(false),
@@ -405,7 +427,9 @@ public sealed class SyncSession : INotifyPropertyChanged
                 destination.IsCloud,
                 ignoreCase: !source.IsCloud || !destination.IsCloud,
                 dateTolerance: SyncPlanner.DateToleranceFor(source, destination),
-                hiddenPaths: [.. sourceHidden, .. destinationHidden]);
+                hiddenPaths: [.. sourceHidden, .. destinationHidden],
+                exclusions: exclusions);
+            excluded = SyncExclusions.DistinctCount([.. sourceExcluded, .. destinationExcluded]);
             available = await SpaceCheck.AvailableSpaceAsync(destination.Provider, destination.Path, token).ConfigureAwait(false);
             staging = StagingNeedFor(plan);
         }
@@ -432,6 +456,7 @@ public sealed class SyncSession : INotifyPropertyChanged
             if (plan is not null)
             {
                 _plan = plan;
+                _excludedCount = excluded;
                 _destinationAvailable = available;
                 _staging = staging;
                 _confirmLargeDeletion = false;

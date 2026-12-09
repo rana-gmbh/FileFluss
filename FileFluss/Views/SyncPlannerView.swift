@@ -18,6 +18,9 @@ struct SyncPlannerView: View {
     /// Free space at the destination at Calculate time (cloud quota or local
     /// volume). nil = unlimited / unknown — no projection shown.
     @State private var destAvailable: Int64?
+    /// Items the user's sync exclusions left out of the plan, on either side.
+    @State private var excludedCount = 0
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -227,6 +230,20 @@ struct SyncPlannerView: View {
                 }
                 .font(.callout)
 
+                if excludedCount > 0 {
+                    HStack(spacing: 6) {
+                        Label(L10n.format("%d item(s) left out by your sync exclusions.", excludedCount),
+                              systemImage: "line.3.horizontal.decrease.circle")
+                        Button(L10n.text("Edit Exclusions…")) {
+                            appState.requestedSettingsTab = .sync
+                            openWindow(id: "settings")
+                        }
+                        .buttonStyle(.link)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+                }
                 if plan.typeClashes > 0 {
                     Label(L10n.format("Leaving %d file(s) alone: a folder with the same name is at the destination.", plan.typeClashes),
                           systemImage: "exclamationmark.triangle.fill")
@@ -335,6 +352,7 @@ struct SyncPlannerView: View {
         plan = nil
         plannedEndpoints = nil
         destAvailable = nil
+        excludedCount = 0
         confirmDestructive = false
         confirmLargeDeletion = false
     }
@@ -346,21 +364,24 @@ struct SyncPlannerView: View {
         confirmLargeDeletion = false
         defer { isCalculating = false }
         let planner = SyncPlanner()
+        let exclusions = SyncExclusionStore.shared.exclusions
         do {
-            async let srcEntriesTask = planner.enumerate(src)
-            async let dstEntriesTask = planner.enumerate(dst)
-            let (srcEntries, dstEntries) = try await (srcEntriesTask, dstEntriesTask)
+            async let srcScanTask = planner.scan(src, excluding: exclusions)
+            async let dstScanTask = planner.scan(dst, excluding: exclusions)
+            let (srcScan, dstScan) = try await (srcScanTask, dstScanTask)
             let destinationIgnoresCase = await planner.destinationIgnoresCase(dst)
             plan = await planner.plan(
-                sourceEntries: srcEntries,
-                destEntries: dstEntries,
+                sourceEntries: srcScan.entries,
+                destEntries: dstScan.entries,
                 mode: mode,
                 direction: direction,
                 sourceIsCloud: src.isCloud,
                 destIsCloud: dst.isCloud,
                 destinationIgnoresCase: destinationIgnoresCase,
-                dateTolerance: dateTolerance(between: src, and: dst)
+                dateTolerance: dateTolerance(between: src, and: dst),
+                exclusions: exclusions
             )
+            excludedCount = Self.distinctCount(srcScan.excludedPaths + dstScan.excludedPaths)
             plannedEndpoints = (src, dst)
             destAvailable = await availableSpace(for: dst)
         } catch {
@@ -368,7 +389,13 @@ struct SyncPlannerView: View {
             plan = nil
             plannedEndpoints = nil
             destAvailable = nil
+            excludedCount = 0
         }
+    }
+
+    /// Items excluded on both sides are one item, however each side spells it.
+    static func distinctCount(_ paths: [String]) -> Int {
+        Set(paths.map { $0.precomposedStringWithCanonicalMapping.lowercased() }).count
     }
 
     /// How far apart two dates can be and still mean the same moment.

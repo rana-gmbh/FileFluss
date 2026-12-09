@@ -55,6 +55,7 @@ public sealed class CompareWindow : Window
     private readonly EndpointCard _rightCard = new();
     private readonly CheckBox _compareDates = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _compareAgain = GlyphButton(Glyphs.Refresh, string.Empty, "CompareAgainButton");
+    private readonly TextBlock _excluded = Secondary(size: 12);
 
     private readonly ContentControl _body = new() { Focusable = false };
     private readonly FrameworkElement _loadingView;
@@ -94,6 +95,7 @@ public sealed class CompareWindow : Window
         ShowInTaskbar = false;
         AutomationProperties.SetAutomationId(this, "CompareWindow");
         WindowFrames.Attach(this, vm.Services.Settings, FrameKey);
+        _session.Exclusions = vm.Services.Settings.CurrentSyncExclusions;
 
         _loadingView = BuildLoadingView();
         _errorView = BuildErrorView();
@@ -185,7 +187,15 @@ public sealed class CompareWindow : Window
         _compareAgain.Click += (_, _) => CompareCurrentFolders();
         DockPanel.SetDock(_compareAgain, Dock.Right);
         options.Children.Add(_compareAgain);
+        _excluded.VerticalAlignment = VerticalAlignment.Center;
+        _excluded.Margin = new Thickness(12, 0, 12, 0);
+        _excluded.TextTrimming = TextTrimming.CharacterEllipsis;
+        AutomationProperties.SetAutomationId(_excluded, "CompareExcludedNote");
+        DockPanel.SetDock(_excluded, Dock.Right);
+        options.Children.Add(_excluded);
+        DockPanel.SetDock(_compareDates, Dock.Left);
         options.Children.Add(_compareDates);
+        options.LastChildFill = false;
 
         var root = new DockPanel { Margin = new Thickness(20, 16, 20, 18) };
         var top = new StackPanel { Children = { header, endpoints, options, Divider(new Thickness(0, 12, 0, 12)) } };
@@ -482,6 +492,7 @@ public sealed class CompareWindow : Window
             var summary = session.SummaryText;
             _summary.Text = summary ?? string.Empty;
             _summary.ToolTip = summary;
+            ShowExcluded(session.ExcludedText);
             _leftCard.Show(L("Left"), _leftSide);
             _rightCard.Show(L("Right"), _rightSide);
             _compareDates.IsChecked = session.CompareDates;
@@ -716,6 +727,47 @@ public sealed class CompareWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(DeleteItem(PanelSide.Left));
         menu.Items.Add(DeleteItem(PanelSide.Right));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ExcludeItem());
+    }
+
+    /// <summary>
+    /// "Exclude from Sync" (macOS Compare Folders' row menu): adds the selected names to the
+    /// sync exclusions and takes them out of the comparison on screen.
+    /// </summary>
+    private MenuItem ExcludeItem()
+    {
+        var names = TopmostSelection().Select(n => n.Name).Where(n => n.Length > 0).ToList();
+        var item = new MenuItem
+        {
+            Header = L("Exclude from Sync"),
+            IsEnabled = names.Count > 0 && !_busy && !_session.IsCalculating && _session.Result is not null,
+        };
+        AutomationProperties.SetAutomationId(item, "CompareExcludeFromSync");
+        item.Click += (_, _) =>
+        {
+            var settings = _vm.Services.Settings;
+            settings.SetSyncExclusionPatterns(settings.CurrentSyncExclusions().Excluding(names));
+            _session.ApplyExclusions(settings.CurrentSyncExclusions());
+        };
+        return item;
+    }
+
+    /// <summary>"n item(s) left out by your sync exclusions." and a link to the list in Settings.</summary>
+    private void ShowExcluded(string? text)
+    {
+        _excluded.Inlines.Clear();
+        _excluded.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        _excluded.ToolTip = text;
+        if (text is null)
+        {
+            return;
+        }
+
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(L("Edit Exclusions…")));
+        link.Click += (_, _) => _vm.Shell.ShowSettings("sync");
+        _excluded.Inlines.Add(new System.Windows.Documents.Run(text + " "));
+        _excluded.Inlines.Add(link);
     }
 
     private MenuItem CopyItem(PanelSide destination)

@@ -1534,3 +1534,15 @@
 "“%@” has changed since the scan, so it wasn't deleted. Scan again to compare it." = "“%@”自扫描后已更改，因此未被删除。请重新扫描以进行比较。";
 "None of the chosen places could be read." = "所选位置均无法读取。";
 "This Mac" = "这台 Mac";
+
+/* Sync exclusions */
+"Exclude from Sync" = "从同步中排除";
+"Include in Sync" = "纳入同步";
+"Excluded from Sync" = "已从同步中排除";
+"Edit Exclusions…" = "编辑排除项…";
+"%d item(s) left out by your sync exclusions." = "%d 个项目因同步排除规则被略过。";
+"No names are excluded." = "没有排除任何名称。";
+"Name or pattern, e.g. *.tmp" = "名称或模式，例如 *.tmp";
+"Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "具有这些名称的文件和文件夹在每次同步和“比较文件夹”中都会被略过，两侧均是如此：既不会被复制，也不会被删除。* 代表任意字符，? 代表单个字符。不区分大小写。";
+"To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "要按名称排除某个文件或文件夹，请右键点按它并选择“从同步中排除”。";
+"Restore Defaults" = "恢复默认设置";
