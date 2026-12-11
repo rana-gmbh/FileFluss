@@ -1546,3 +1546,6 @@
 "Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter.";
 "To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "To exclude a file or folder by its name, right-click it and choose Exclude from Sync.";
 "Restore Defaults" = "Restore Defaults";
+
+/* Applications */
+"Show Package Contents" = "Show Package Contents";

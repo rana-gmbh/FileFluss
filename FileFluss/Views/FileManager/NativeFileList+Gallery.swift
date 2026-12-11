@@ -108,7 +108,7 @@ extension FileTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDele
         let metrics = galleryMetrics ?? FileGalleryMetrics()
         let iconSize = metrics.thumbnailSize
         let itemTags = tags[item.id] ?? []
-        let icon = item.isDirectory
+        let icon = item.isDirectory && !item.isApplicationBundle
             ? FileTypeIcon.folderIcon(pointSize: iconSize, tint: itemTags.folderTint)
             : FileTypeIcon.icon(for: item.contentType, pointSize: iconSize)
         tile.configure(
@@ -121,7 +121,24 @@ extension FileTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDele
         )
 
         // Inside an archive there is no file on disk for Quick Look to read.
-        guard !archiveMode, !item.isDirectory,
+        guard !archiveMode else { return }
+        if item.isApplicationBundle {
+            let cache = ThumbnailCache.shared
+            if let appIcon = cache.cachedAppIcon(for: item.url, mtime: item.modificationDate, pointSize: iconSize) {
+                tile.showThumbnail(appIcon)
+                return
+            }
+            let id = item.id
+            let url = item.url
+            let mtime = item.modificationDate
+            tile.thumbnailTask = Task { @MainActor [weak tile] in
+                let appIcon = await cache.appIcon(for: url, mtime: mtime, pointSize: iconSize)
+                guard let appIcon, !Task.isCancelled, let tile, tile.representedID == id else { return }
+                tile.showThumbnail(appIcon)
+            }
+            return
+        }
+        guard !item.isDirectory,
               ThumbnailCache.shouldUseGalleryThumbnail(for: item.contentType) else { return }
         let cache = ThumbnailCache.shared
         if let thumb = cache.cached(for: item.url, mtime: item.modificationDate, size: item.size, pointSize: iconSize) {

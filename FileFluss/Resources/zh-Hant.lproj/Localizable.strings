@@ -1546,3 +1546,6 @@
 "Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "具有這些名稱的檔案和資料夾在每次同步和「比較資料夾」中都會被略過，兩側皆是如此：既不會被拷貝，也不會被刪除。* 代表任意字元，? 代表單一字元。不區分大小寫。";
 "To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "若要依名稱排除某個檔案或資料夾，請按右鍵並選擇「從同步中排除」。";
 "Restore Defaults" = "回復預設值";
+
+/* Applications */
+"Show Package Contents" = "顯示套件內容";

@@ -4017,6 +4017,9 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="Restore Defaults" xml:space="preserve">
     <value>回復預設值</value>
   </data>
+  <data name="Show Package Contents" xml:space="preserve">
+    <value>顯示套件內容</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>檔案</value>
   </data>

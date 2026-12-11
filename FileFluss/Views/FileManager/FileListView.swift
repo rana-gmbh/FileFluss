@@ -739,6 +739,12 @@ struct FileListView: View {
                     onCalculateFolderSize: { folder in
                         appState.calculateFolderSize(for: folder.url, panel: panelSide)
                     },
+                    onShowPackageContents: { app in
+                        Task {
+                            await fm.navigateTo(app.url)
+                            appState.requestActivePanelFocus()
+                        }
+                    },
                     onAddToFavorites: { folder in
                         appState.addLocalFavorite(url: folder.url, to: panelSide)
                     },

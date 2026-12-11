@@ -23,6 +23,7 @@ struct NativeFileList: NSViewRepresentable {
     var onCopyToOtherPanel: (([FileItem]) -> Void)?
     var onMoveToOtherPanel: (([FileItem]) -> Void)?
     var onCalculateFolderSize: ((FileItem) -> Void)?
+    var onShowPackageContents: ((FileItem) -> Void)?
     var onAddToFavorites: ((FileItem) -> Void)?
     var onSortChanged: ((String, Bool) -> Void)?
     var onBecameActive: (() -> Void)?
@@ -209,6 +210,7 @@ struct NativeFileList: NSViewRepresentable {
         coordinator.onCopyToOtherPanel = onCopyToOtherPanel
         coordinator.onMoveToOtherPanel = onMoveToOtherPanel
         coordinator.onCalculateFolderSize = onCalculateFolderSize
+        coordinator.onShowPackageContents = onShowPackageContents
         coordinator.onAddToFavorites = onAddToFavorites
         coordinator.onSortChanged = onSortChanged
         coordinator.onBecameActive = onBecameActive
@@ -484,6 +486,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
     var onCopyToOtherPanel: (([FileItem]) -> Void)?
     var onMoveToOtherPanel: (([FileItem]) -> Void)?
     var onCalculateFolderSize: ((FileItem) -> Void)?
+    var onShowPackageContents: ((FileItem) -> Void)?
     var onAddToFavorites: ((FileItem) -> Void)?
     var onSortChanged: ((String, Bool) -> Void)?
     var onBecameActive: (() -> Void)?
@@ -894,6 +897,14 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         openInFinderItem.representedObject = contextItems
         menu.addItem(openInFinderItem)
 
+        // Opening an app launches it, so this is the way inside, as in Finder.
+        if contextItems.count == 1, let app = contextItems.first, app.isApplicationBundle {
+            let packageItem = NSMenuItem(title: L10n.text("Show Package Contents"), action: #selector(handleShowPackageContents(_:)), keyEquivalent: "")
+            packageItem.target = self
+            packageItem.representedObject = app
+            menu.addItem(packageItem)
+        }
+
         // Opens the clicked folder, or the folder on screen when the click
         // wasn't on one (issue #61).
         let terminalItem = NSMenuItem(title: L10n.text("Open in Terminal"), action: #selector(handleOpenInTerminal(_:)), keyEquivalent: "")
@@ -1068,7 +1079,7 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         TagDotsView.find(in: cell)?.colors = itemTags.dotColors
         // A folder shows its tag in its colour too. A file's icon may be a
         // thumbnail by now, which stays as it is.
-        if item.isDirectory {
+        if item.isDirectory, !item.isApplicationBundle {
             cell.imageView?.image = FileTypeIcon.folderIcon(tint: itemTags.folderTint)
         }
     }
@@ -1078,7 +1089,8 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         let size = (galleryMetrics ?? FileGalleryMetrics()).thumbnailSize
         tile.showTags(
             itemTags.dotColors,
-            folderIcon: item.isDirectory ? FileTypeIcon.folderIcon(pointSize: size, tint: itemTags.folderTint) : nil
+            folderIcon: item.isDirectory && !item.isApplicationBundle
+                ? FileTypeIcon.folderIcon(pointSize: size, tint: itemTags.folderTint) : nil
         )
     }
 
@@ -1137,6 +1149,11 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
     @objc func handleExtractToOtherPanel(_ sender: NSMenuItem) {
         guard let contextItems = sender.representedObject as? [FileItem] else { return }
         onExtractToOtherPanel?(contextItems)
+    }
+
+    @objc func handleShowPackageContents(_ sender: NSMenuItem) {
+        guard let app = sender.representedObject as? FileItem else { return }
+        onShowPackageContents?(app)
     }
 
     @objc func handleCalculateFolderSize(_ sender: NSMenuItem) {
@@ -1282,7 +1299,10 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
             return
         }
         let item = items[row]
-        guard item.isDirectory, !currentDragItemIDs.contains(item.id) else {
+        // An app is a folder on disk, but opening it would launch it: hovering
+        // a drag over one must not do that.
+        guard item.isDirectory, !item.isApplicationBundle,
+              !currentDragItemIDs.contains(item.id) else {
             springLoad.disarm()
             return
         }
@@ -1510,7 +1530,8 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
 
         let itemTags = tags[item.id] ?? []
         TagDotsView.find(in: cell)?.colors = itemTags.dotColors
-        let baseIcon: NSImage = item.isDirectory
+        // An app shows the generic app icon until its own one is drawn.
+        let baseIcon: NSImage = item.isDirectory && !item.isApplicationBundle
             ? FileTypeIcon.folderIcon(tint: itemTags.folderTint)
             : FileTypeIcon.icon(for: item.contentType)
         cell.imageView?.contentTintColor = nil
@@ -1520,7 +1541,24 @@ class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate
         let itemID = item.id
         cell.imageView?.identifier = NSUserInterfaceItemIdentifier(itemID)
 
-        if !item.isDirectory, ThumbnailCache.shouldUseThumbnail(for: item.contentType) {
+        if item.isApplicationBundle, !archiveMode {
+            let cache = ThumbnailCache.shared
+            if let icon = cache.cachedAppIcon(for: item.url, mtime: item.modificationDate, pointSize: 18) {
+                cell.imageView?.image = icon
+            } else {
+                cell.imageView?.image = baseIcon
+                let url = item.url
+                let mtime = item.modificationDate
+                let imageView = cell.imageView
+                Task { @MainActor in
+                    let icon = await cache.appIcon(for: url, mtime: mtime, pointSize: 18)
+                    guard let icon,
+                          let imageView,
+                          imageView.identifier?.rawValue == itemID else { return }
+                    imageView.image = icon
+                }
+            }
+        } else if !item.isDirectory, ThumbnailCache.shouldUseThumbnail(for: item.contentType) {
             if let thumb = ThumbnailCache.shared.cached(for: item.url, mtime: item.modificationDate, size: item.size) {
                 cell.imageView?.image = thumb
             } else {
