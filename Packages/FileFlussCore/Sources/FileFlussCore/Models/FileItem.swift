@@ -68,6 +68,15 @@ public struct FileItem: Identifiable, Hashable, Sendable {
         self.contentType = contentType
     }
 
+    /// An application bundle (`.app`): a folder on disk, but a program to the
+    /// user. Opening one launches it, as in Finder; its contents are reached
+    /// with Show Package Contents. Read from the content type the listing
+    /// already fetched, so it costs no extra disk access. Rows inside an
+    /// archive have no content type and so are never applications.
+    public var isApplicationBundle: Bool {
+        isDirectory && contentType?.conforms(to: .applicationBundle) == true
+    }
+
     public var icon: String {
         if isDirectory {
             return "folder.fill"

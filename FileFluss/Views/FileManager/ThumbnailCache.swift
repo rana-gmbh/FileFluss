@@ -127,6 +127,34 @@ final class ThumbnailCache {
         }
     }
 
+    // MARK: App icons
+
+    /// An app's own icon, as Finder shows it. Kept apart from thumbnails
+    /// (its identity is prefixed), and keyed by the bundle's date, so an
+    /// updated app gets its new icon.
+    func cachedAppIcon(for url: URL, mtime: Date, pointSize: CGFloat) -> NSImage? {
+        cached(identity: "icon:" + url.path, mtime: mtime, size: 0, pointSize: pointSize)
+    }
+
+    /// Quick Look draws the icon off the main thread; a bundle without one
+    /// is remembered, and its row keeps the generic app icon.
+    func appIcon(for url: URL, mtime: Date, pointSize: CGFloat) async -> NSImage? {
+        let key = Self.key(identity: "icon:" + url.path, mtime: mtime, size: 0, pointSize: pointSize)
+        return await thumbnail(for: key) {
+            let request = QLThumbnailGenerator.Request(
+                fileAt: url,
+                size: CGSize(width: pointSize, height: pointSize),
+                scale: Self.scale,
+                representationTypes: .icon
+            )
+            let task = Task { () -> Result in
+                let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
+                return rep.map { .image($0.nsImage) } ?? .refused
+            }
+            return (task, { QLThumbnailGenerator.shared.cancel(request) })
+        }
+    }
+
     // MARK: Files without a local copy
 
     func cached(identity: String, mtime: Date, size: Int64, pointSize: CGFloat) -> NSImage? {

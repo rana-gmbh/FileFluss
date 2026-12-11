@@ -363,6 +363,8 @@ private struct SearchResultRow: View {
     let item: SearchResultItem
 
     private var iconImage: NSImage {
+        // An app found on this Mac shows the generic app icon, not a folder.
+        if case .local(let f) = item, f.isApplicationBundle { return FileTypeIcon.icon(for: f.contentType) }
         if item.isDirectory { return FileTypeIcon.folderIcon() }
         if let colorful = FreeFileIcon.icon(forFilename: item.name) { return colorful }
         switch item {

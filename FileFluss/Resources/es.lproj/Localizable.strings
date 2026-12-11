@@ -1546,3 +1546,6 @@
 "Files and folders with these names are left out of every sync and of Compare Folders, on both sides: they are neither copied nor deleted. * stands for any characters and ? for a single one. Capitalization doesn't matter." = "Los archivos y carpetas con estos nombres se omiten en todas las sincronizaciones y en Comparar carpetas, en ambos lados: no se copian ni se eliminan. * representa cualquier número de caracteres y ? uno solo. Las mayúsculas no importan.";
 "To exclude a file or folder by its name, right-click it and choose Exclude from Sync." = "Para excluir un archivo o una carpeta por su nombre, haz clic con el botón derecho y elige Excluir de la sincronización.";
 "Restore Defaults" = "Restaurar valores predeterminados";
+
+/* Applications */
+"Show Package Contents" = "Mostrar contenido del paquete";

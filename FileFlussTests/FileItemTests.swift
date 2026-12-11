@@ -73,4 +73,41 @@ struct FileItemTests {
             #expect(item.icon == expectedIcon, "Expected \(expectedIcon) for \(filename), got \(item.icon)")
         }
     }
+
+    @Test("An .app bundle is recognised as an application, a plain folder is not")
+    func applicationBundle() throws {
+        let tmp = FileManager.default.temporaryDirectory
+        let app = tmp.appendingPathComponent("Test_\(UUID()).app")
+        let folder = tmp.appendingPathComponent("Folder_\(UUID())")
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: app)
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        #expect(FileItem(url: app).isApplicationBundle)
+        #expect(FileItem(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")).isApplicationBundle)
+        #expect(!FileItem(url: folder).isApplicationBundle)
+
+        // A row inside an archive carries no content type, so it stays a
+        // folder to step into.
+        let entry = FileItem(
+            url: tmp.appendingPathComponent("apps.zip/Some.app"), name: "Some.app",
+            isDirectory: true, size: 0, modificationDate: .now
+        )
+        #expect(!entry.isApplicationBundle)
+    }
+
+    @Test("An app's own icon is drawn and then served from the cache")
+    @MainActor
+    func appIcon() async throws {
+        let app = FileItem(url: URL(fileURLWithPath: "/System/Applications/Calculator.app"))
+        let cache = ThumbnailCache.shared
+        let icon = await cache.appIcon(for: app.url, mtime: app.modificationDate, pointSize: 18)
+        #expect(icon != nil)
+        #expect(cache.cachedAppIcon(for: app.url, mtime: app.modificationDate, pointSize: 18) != nil)
+        // Kept apart from the file's Quick Look thumbnail.
+        #expect(cache.cached(for: app.url, mtime: app.modificationDate, size: app.size, pointSize: 18) == nil)
+    }
 }

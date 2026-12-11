@@ -370,6 +370,12 @@ final class FileManagerViewModel {
     var canGoForward: Bool { pathHistoryIndex < pathHistory.count - 1 }
 
     func openItem(_ item: FileItem) async {
+        // An app launches, as in Finder, rather than opening as a folder.
+        // Show Package Contents still steps inside.
+        if item.isApplicationBundle, archiveSession == nil {
+            NSWorkspace.shared.open(item.url)
+            return
+        }
         if item.isDirectory {
             await navigateTo(item.url)
             return
