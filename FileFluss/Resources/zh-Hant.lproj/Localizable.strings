@@ -764,7 +764,6 @@
 /* A locally edited cached copy, kept rather than overwritten */
 "Your changes were kept, but not uploaded" = "你的變更已保留，但未上傳";
 "Show in Finder" = "在 Finder 中顯示";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "FileFluss 開啟「%@」之後，該檔案在這台 Mac 上被修改過。FileFluss 尚不會將其他 App 中的修改上傳回去，因此已保留修改後的副本，並改為開啟帳戶中的版本。若要就地編輯，請在 Finder 中掛載該帳戶。";
 
 /* Strings that were reaching the interface untranslated */
 " and " = "和";
@@ -1549,3 +1548,15 @@
 
 /* Applications */
 "Show Package Contents" = "顯示套件內容";
+
+/* Uploads */
+"%@ of %@ files failed: %@" = "%@ 個檔案失敗（共 %@ 個）：%@";
+"NextCloud doesn't accept line breaks or other control characters in names." = "NextCloud 不接受名稱中包含換行字元或其他控制字元。";
+"“%@”" = "「%@」";
+"“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names." = "「%1$@」已上傳為「%2$@」：NextCloud 不接受名稱中包含換行字元或其他控制字元。";
+"%@ %@ — %@ of %@ files failed" = "%1$@ %2$@——%4$@ 個檔案中有 %3$@ 個失敗";
+"%d incomplete" = "%d 個不完整";
+
+/* Edited copies */
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "「%@」在 FileFluss 未執行時於這台 Mac 上被修改，因此變更未上傳。已保留編輯後的副本，並改為開啟帳戶中的版本。若要上傳你的變更，請將保留的副本拖到此資料夾。";
+"“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "「%1$@」在你開啟後已在帳戶中被修改，因此你的變更已以「%2$@」上傳到它旁邊。";

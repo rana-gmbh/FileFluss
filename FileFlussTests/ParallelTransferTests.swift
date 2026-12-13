@@ -7,12 +7,13 @@ import FileFlussCore
 /// that run side by side can be seen doing so: it counts the requests in
 /// flight, logs them in order, and can fail any path.
 final class ParallelProbeProvider: CloudProvider, @unchecked Sendable {
-    let providerType: CloudProviderType = .webDAV
+    let providerType: CloudProviderType
     private let delay: Duration
     private let lock = NSLock()
     private var files: [String: Data] = [:]
     private var folders: Set<String> = ["/"]
     private var failing: Set<String> = []
+    private var failingEndings: [String] = []
     private var events: [String] = []
     private var stamped: [String: Date] = [:]
     private var inFlightNow = 0
@@ -23,8 +24,9 @@ final class ParallelProbeProvider: CloudProvider, @unchecked Sendable {
     private var bigInFlight = 0
     private var bigOverlapped = false
 
-    init(delay: Duration = .milliseconds(20)) {
+    init(delay: Duration = .milliseconds(20), providerType: CloudProviderType = .webDAV) {
         self.delay = delay
+        self.providerType = providerType
     }
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -36,6 +38,9 @@ final class ParallelProbeProvider: CloudProvider, @unchecked Sendable {
     func put(_ path: String, _ text: String) { locked { files[path] = Data(text.utf8) } }
     func addFolder(_ path: String) { _ = locked { folders.insert(path) } }
     func fail(_ path: String) { _ = locked { failing.insert(path) } }
+    /// Fails uploads to any path ending so, such as one under a temporary name.
+    func failEnding(_ ending: String) { locked { failingEndings.append(ending) } }
+    func stopFailing() { locked { failingEndings.removeAll() } }
     func text(_ path: String) -> String? { locked { files[path].map { String(decoding: $0, as: UTF8.self) } } }
     func stampedDate(_ path: String) -> Date? { locked { stamped[path] } }
     var log: [String] { locked { events } }
@@ -122,7 +127,7 @@ final class ParallelProbeProvider: CloudProvider, @unchecked Sendable {
     func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
         let data = try Data(contentsOf: localURL)
         try await request("up:\(remotePath)", transfer: true) {
-            if locked({ failing.contains(remotePath) }) { throw CloudProviderError.serverError(502) }
+            if locked({ failing.contains(remotePath) || failingEndings.contains(where: { remotePath.hasSuffix($0) }) }) { throw CloudProviderError.serverError(502) }
             locked { files[remotePath] = data }
         }
         onBytes?(Int64(data.count))
@@ -312,6 +317,141 @@ struct ParallelTransferTests {
         }
         #expect(read(destination.appendingPathComponent("f9.txt")) == "content9")
         #expect(provider.inFlight == 0)
+    }
+
+    @Test("A file that fails inside an uploaded folder doesn't stop the rest of it, and is named")
+    func uploadFolderGoesOnPastAFailure() async throws {
+        let provider = ParallelProbeProvider()
+        let source = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let root = source.appendingPathComponent("Desk", isDirectory: true)
+        for index in 0..<6 {
+            try write("a\(index)", to: root.appendingPathComponent("a\(index).txt"))
+            try write("s\(index)", to: root.appendingPathComponent("Sub/s\(index).txt"))
+        }
+        provider.fail("/Desk/Sub/s2.txt")
+
+        try await withProbe(provider) { vm in
+            let progress = TransferProgress(operation: "Copying", totalItems: 1)
+            await vm.uploadFiles(from: [root], toPath: "/", progress: progress, skipConflictCheck: true)
+
+            // The folder is there, only incomplete: orange, not red, and
+            // not a success, so a move would keep the original.
+            #expect(progress.failureCount == 0)
+            #expect(progress.partialCount == 1)
+            #expect(progress.hasErrors && progress.hasPartialSuccess)
+            #expect(!progress.succeededNames.contains("Desk"))
+            let result = try #require(progress.itemResults.first)
+            #expect(result.name == "Desk")
+            #expect(result.status == .partial)
+            #expect(result.failedFiles == 1 && result.fileCount == 12)
+            let expected = L10n.format("%@ of %@ files failed: %@", "1", "12", L10n.format("“%@”", "Sub/s2.txt"))
+                + "\n" + CloudProviderError.serverError(502).localizedDescription
+            #expect(result.errorMessage == expected)
+            #expect(vm.actionError == expected)
+            #expect(progress.completionSummary == L10n.format("%@ %@ — %@ of %@ files failed", L10n.text("Copied"), "Desk", "1", "12"))
+        }
+        // Everything else arrived, before and after the failure.
+        for index in 0..<6 {
+            #expect(provider.text("/Desk/a\(index).txt") == "a\(index)")
+            if index != 2 { #expect(provider.text("/Desk/Sub/s\(index).txt") == "s\(index)") }
+        }
+        #expect(provider.inFlight == 0)
+    }
+
+    @Test("A folder replacing another fails as a whole when a file fails: the old one stays")
+    func replacingFolderRollsBack() async throws {
+        let provider = ParallelProbeProvider()
+        provider.addFolder("/Desk")
+        provider.put("/Desk/old.txt", "old")
+        let source = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let root = source.appendingPathComponent("Desk", isDirectory: true)
+        try write("a", to: root.appendingPathComponent("a.txt"))
+        try write("b", to: root.appendingPathComponent("b.txt"))
+        provider.failEnding("/b.txt")
+        let existing = CloudFileItem(id: "/Desk", name: "Desk", path: "/Desk", isDirectory: true, size: 0, modificationDate: Date(), checksum: nil)
+
+        try await withProbe(provider) { vm in
+            let progress = TransferProgress(operation: "Copying", totalItems: 1)
+            await vm.uploadFiles(from: [root], toPath: "/", progress: progress, skipConflictCheck: true, replacing: ["Desk": existing])
+            #expect(progress.failureCount == 1)
+            #expect(progress.partialCount == 0)
+            #expect(progress.itemResults.first?.status == .failed)
+        }
+        #expect(provider.text("/Desk/old.txt") == "old")
+    }
+
+    @Test("A folder none of whose files arrived has failed")
+    func uploadFolderAllFailed() async throws {
+        let provider = ParallelProbeProvider()
+        let source = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let root = source.appendingPathComponent("Two", isDirectory: true)
+        try write("x", to: root.appendingPathComponent("x.txt"))
+        try write("y", to: root.appendingPathComponent("y.txt"))
+        provider.fail("/Two/x.txt")
+        provider.fail("/Two/y.txt")
+
+        try await withProbe(provider) { vm in
+            let progress = TransferProgress(operation: "Copying", totalItems: 1)
+            await vm.uploadFiles(from: [root], toPath: "/", progress: progress, skipConflictCheck: true)
+            #expect(progress.failureCount == 1)
+            #expect(progress.partialCount == 0)
+            #expect(!progress.hasPartialSuccess)
+            #expect(progress.itemResults.first?.status == .failed)
+        }
+    }
+
+    @Test("To NextCloud, a name with a line break goes up with a space instead, and says so")
+    func nextCloudRenamesOnCopy() async throws {
+        let provider = ParallelProbeProvider(providerType: .nextCloud)
+        let source = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let root = source.appendingPathComponent("Desk", isDirectory: true)
+        try write("memo", to: root.appendingPathComponent("Memo:\n.docx"))
+        try write("plain", to: root.appendingPathComponent("plain.txt"))
+        let loose = source.appendingPathComponent("Top\r\nLevel.txt")
+        try write("top", to: loose)
+
+        try await withProbe(provider) { vm in
+            let progress = TransferProgress(operation: "Copying", totalItems: 2)
+            await vm.uploadFiles(from: [root, loose], toPath: "/", progress: progress, skipConflictCheck: true)
+            #expect(progress.successCount == 2)
+            #expect(!progress.hasErrors)
+            #expect(vm.actionError == nil)
+            #expect(Set(progress.notes) == [
+                L10n.format("“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names.", "Memo:⏎.docx", "Memo: .docx"),
+                L10n.format("“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names.", "Top⏎⏎Level.txt", "Top Level.txt"),
+            ])
+        }
+        #expect(provider.text("/Desk/Memo: .docx") == "memo")
+        #expect(provider.text("/Desk/plain.txt") == "plain")
+        #expect(provider.text("/Top Level.txt") == "top")
+    }
+
+    @Test("Control characters become one space; names without any stay exactly as they are")
+    func acceptableNames() {
+        #expect(NextCloudAPIClient.acceptableName("Report\n.docx") == "Report .docx")
+        #expect(NextCloudAPIClient.acceptableName("Report \n .docx") == "Report .docx")
+        #expect(NextCloudAPIClient.acceptableName("a\r\n\tb") == "a b")
+        #expect(NextCloudAPIClient.acceptableName("\nname\n") == "name")
+        #expect(NextCloudAPIClient.acceptableName("\n") == "_")
+        #expect(NextCloudAPIClient.acceptableName("two  spaces\u{7F}.txt") == "two  spaces .txt")
+        #expect(NextCloudAPIClient.acceptableName("  as is  ") == "  as is  ")
+        #expect(CloudFileManagerViewModel.visibleName("a\nb\tc\u{7F}") == "a⏎b␉c␡")
+        // Only NextCloud renames.
+        #expect(CloudFileManagerViewModel.remoteName(for: "a\nb", on: .webDAV) == "a\nb")
+        #expect(CloudFileManagerViewModel.remoteName(for: "a\nb", on: .nextCloud) == "a b")
+    }
+
+    @Test("NextCloud refuses names with line breaks up front, with a message that says so")
+    func nextCloudControlCharacters() throws {
+        #expect(throws: CloudProviderError.self) { try NextCloudAPIClient.checkName("/Desk/Report:\n.docx") }
+        #expect(throws: CloudProviderError.self) { try NextCloudAPIClient.checkName("/Tab\there") }
+        try NextCloudAPIClient.checkName("/Desk/Report: final ✓ für.docx")
+        // Only the last component is checked; its folder was checked when it was made.
+        try NextCloudAPIClient.checkName("/Desk/plain.txt")
     }
 
     @Test("Cancel stops the files in flight and starts no more")

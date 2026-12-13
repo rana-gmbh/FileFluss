@@ -2144,9 +2144,6 @@
   <data name="Show in Finder" xml:space="preserve">
     <value>在檔案總管中顯示</value>
   </data>
-  <data name="“{0}” was changed on this Mac after FileFluss opened it. FileFluss doesn&apos;t upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." xml:space="preserve">
-    <value>FileFluss 開啟「{0}」之後，該檔案在這台電腦上被修改過。FileFluss 尚不會將其他應用程式中的修改上傳回去，因此已保留修改後的副本，並改為開啟帳戶中的版本。若要就地編輯，請將該帳戶連線為網路磁碟機。</value>
-  </data>
   <data name=" and " xml:space="preserve">
     <value>和</value>
   </data>
@@ -4020,6 +4017,30 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="Show Package Contents" xml:space="preserve">
     <value>顯示套件內容</value>
   </data>
+  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
+    <value>{0} 個檔案失敗（共 {1} 個）：{2}</value>
+  </data>
+  <data name="NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>NextCloud 不接受名稱中包含換行字元或其他控制字元。</value>
+  </data>
+  <data name="“{0}”" xml:space="preserve">
+    <value>「{0}」</value>
+  </data>
+  <data name="“{0}” was uploaded as “{1}”: NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>「{0}」已上傳為「{1}」：NextCloud 不接受名稱中包含換行字元或其他控制字元。</value>
+  </data>
+  <data name="{0} {1} — {2} of {3} files failed" xml:space="preserve">
+    <value>{0} {1}——{3} 個檔案中有 {2} 個失敗</value>
+  </data>
+  <data name="{0} incomplete" xml:space="preserve">
+    <value>{0} 個不完整</value>
+  </data>
+  <data name="“{0}” was changed on this Mac while FileFluss wasn&apos;t running, so the changes weren&apos;t uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." xml:space="preserve">
+    <value>「{0}」在 FileFluss 未執行時於這台電腦上被修改，因此變更未上傳。已保留編輯後的副本，並改為開啟帳戶中的版本。若要上傳你的變更，請將保留的副本拖到此資料夾。</value>
+  </data>
+  <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
+    <value>「{0}」在你開啟後已在帳戶中被修改，因此你的變更已以「{1}」上傳到它旁邊。</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>檔案</value>
   </data>
@@ -4163,9 +4184,6 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="Done: {0} {1} +{2} more" xml:space="preserve">
     <value>完成——{0}：{1} 及另外 {2} 項</value>
-  </data>
-  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
-    <value>{0} 個檔案失敗（共 {1} 個）：{2}</value>
   </data>
   <data name="Bidirectional" xml:space="preserve">
     <value>雙向</value>

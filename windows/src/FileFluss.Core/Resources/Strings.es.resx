@@ -2177,9 +2177,6 @@
   <data name="Show in Finder" xml:space="preserve">
     <value>Mostrar en el Explorador de archivos</value>
   </data>
-  <data name="“{0}” was changed on this Mac after FileFluss opened it. FileFluss doesn&apos;t upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." xml:space="preserve">
-    <value>“{0}” se modificó en este equipo después de que FileFluss lo abriera. FileFluss aún no sube los cambios hechos en otra aplicación, así que se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para editar directamente, conecta la cuenta como unidad de red.</value>
-  </data>
   <data name=" and " xml:space="preserve">
     <value> y </value>
   </data>
@@ -4020,6 +4017,30 @@ Ahora: {2}
   <data name="Show Package Contents" xml:space="preserve">
     <value>Mostrar contenido del paquete</value>
   </data>
+  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
+    <value>Error en {0} de {1} archivos: {2}</value>
+  </data>
+  <data name="NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>NextCloud no acepta saltos de línea ni otros caracteres de control en los nombres.</value>
+  </data>
+  <data name="“{0}”" xml:space="preserve">
+    <value>“{0}”</value>
+  </data>
+  <data name="“{0}” was uploaded as “{1}”: NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>“{0}” se ha subido como “{1}”: NextCloud no acepta saltos de línea ni otros caracteres de control en los nombres.</value>
+  </data>
+  <data name="{0} {1} — {2} of {3} files failed" xml:space="preserve">
+    <value>{0} {1} — {2} de {3} archivos con errores</value>
+  </data>
+  <data name="{0} incomplete" xml:space="preserve">
+    <value>{0} incompletos</value>
+  </data>
+  <data name="“{0}” was changed on this Mac while FileFluss wasn&apos;t running, so the changes weren&apos;t uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." xml:space="preserve">
+    <value>“{0}” se modificó en este equipo mientras FileFluss no estaba abierto, así que los cambios no se subieron. Se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para subir tus cambios, arrastra la copia conservada a esta carpeta.</value>
+  </data>
+  <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
+    <value>“{0}” se modificó en la cuenta después de abrirlo, así que tus cambios se subieron junto a él como “{1}”.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Archivo</value>
   </data>
@@ -4163,9 +4184,6 @@ Ahora: {2}
   </data>
   <data name="Done: {0} {1} +{2} more" xml:space="preserve">
     <value>Listo: {0} {1} y {2} más</value>
-  </data>
-  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
-    <value>Error en {0} de {1} archivos: {2}</value>
   </data>
   <data name="Bidirectional" xml:space="preserve">
     <value>Bidireccional</value>

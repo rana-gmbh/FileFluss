@@ -1529,6 +1529,24 @@ final class CloudFileManagerViewModel {
         pasteboard.setString(url.absoluteString, forType: .string)
     }
 
+    /// Watches `localURL`, the opened copy of `item`, so a save in the app
+    /// it opened in goes back to the account. Not for a file inside an
+    /// archive, which has its own way back, nor for a Google document,
+    /// which opens as an export (a `.docx` of a Doc) that isn't the file.
+    func watchForEdits(
+        _ localURL: URL,
+        of item: CloudFileItem,
+        report: @escaping @MainActor (TransferProgress) -> Void
+    ) {
+        guard archiveSession == nil,
+              Self.exportExtensions(for: item, providerType: providerType).isEmpty else { return }
+        // Strong: a panel's view model lives as long as its account does.
+        EditedCopyUploader.shared.watch(localURL, accountId: accountId, item: item, report: report) { folder in
+            guard self.currentPath == folder else { return }
+            Task { await self.loadDirectory() }
+        }
+    }
+
     func downloadToTemp(_ item: CloudFileItem) async -> URL? {
         // Inside an archive the file is unpacked rather than downloaded —
         // the provider has never heard of this path. Everything that wants a
@@ -1564,8 +1582,14 @@ final class CloudFileManagerViewModel {
         // since FileFluss wrote it holds the user's edits: it's kept aside,
         // never deleted.
         if FileManager.default.fileExists(atPath: localURL.path) {
+            let uploader = EditedCopyUploader.shared
+            // A save on its way to the account: open it as it is, never
+            // download over it.
+            if uploader.hasPendingEdit(localURL) { return localURL }
             let attrs = try? FileManager.default.attributesOfItem(atPath: localURL.path)
-            let decision = CachedCopyDecision.decide(
+            // An edit already uploaded is later than nothing on the account
+            // only by date; it is the current version all the same.
+            let decision: CachedCopyDecision = uploader.isUploadedCopy(localURL, of: item) ? .reuse : CachedCopyDecision.decide(
                 localSize: attrs?[.size] as? Int64 ?? -1,
                 localModified: attrs?[.modificationDate] as? Date,
                 remoteSize: item.size,
@@ -1612,6 +1636,7 @@ final class CloudFileManagerViewModel {
                 [.modificationDate: item.modificationDate],
                 ofItemAtPath: finalURL.path
             )
+            EditedCopyUploader.shared.didDownload(finalURL, item: item)
             // Everything that opens a cloud file comes through here — a
             // double-click, Open With, Quick Look, browsing a cloud archive —
             // and the copy is as much a download as one from a browser.
@@ -1695,15 +1720,17 @@ final class CloudFileManagerViewModel {
                 if running >= run.limit, await group.next() != nil { running -= 1 }
                 if Self.wasCancelled(progress) { break }
                 let name = url.lastPathComponent
-                // The name the item gets on the account; "Keep Both" changes it.
-                var uploadName = name
+                // The name the item gets on the account: one it accepts, which
+                // "Keep Both" may change further.
+                let remoteName = Self.remoteName(for: name, on: provider.providerType)
+                var uploadName = remoteName
                 var itemToReplace = replacing[name]
-                if let existing = existingByName[name], !skipConflictCheck {
+                if let existing = existingByName[remoteName], !skipConflictCheck {
                     let choice: ConflictChoice
                     if let saved = applyToAllChoice {
                         choice = saved
                     } else {
-                        let remaining = urls[(index + 1)...].filter { existingByName[$0.lastPathComponent] != nil }.count
+                        let remaining = urls[(index + 1)...].filter { existingByName[Self.remoteName(for: $0.lastPathComponent, on: provider.providerType)] != nil }.count
                         let sourceInfo = FileManagerViewModel.localFileInfo(at: url)
                         let resolution = await ConflictPrompter.shared.ask(PendingConflict(
                             source: sourceInfo,
@@ -1727,7 +1754,7 @@ final class CloudFileManagerViewModel {
                         // on the main actor, which froze the app for the whole
                         // copy of a large file and left the copy behind whenever
                         // the upload failed.
-                        uploadName = Self.uniqueCloudName(for: name, existing: Set(existingByName.keys))
+                        uploadName = Self.uniqueCloudName(for: remoteName, existing: Set(existingByName.keys))
                     case .replace:
                         itemToReplace = existing
                     case .stop:
@@ -1760,6 +1787,78 @@ final class CloudFileManagerViewModel {
         let replacing: CloudFileItem?
     }
 
+    /// The files of a folder upload that failed while the rest went on, by
+    /// their path inside the folder, and how many files the folder held.
+    struct FolderUploadFailure: Error {
+        struct Failure {
+            var path: String
+            var reason: String
+        }
+        var failures: [Failure]
+        var fileCount: Int
+        /// Set when the folder was to replace an item: a failure takes the
+        /// new copy away again, so nothing arrived.
+        var rolledBack = false
+
+        /// True when some files arrived: the folder is there, only incomplete.
+        var isPartial: Bool { !rolledBack && fileCount > failures.count }
+
+        /// The first failure, with the file's name on a line of its own and
+        /// the reason below it:
+        ///
+        ///     1 of 96 files failed: “Report⏎.docx”
+        ///     NextCloud doesn't accept line breaks …
+        var summary: String {
+            let first = failures.first
+            let line = L10n.format(
+                "%@ of %@ files failed: %@",
+                "\(failures.count)",
+                "\(max(fileCount, failures.count))",
+                L10n.format("“%@”", CloudFileManagerViewModel.visibleName(first?.path ?? ""))
+            )
+            guard let reason = first?.reason else { return line }
+            return line + "\n" + reason
+        }
+    }
+
+    /// The name `name` gets on an account of this type: NextCloud refuses
+    /// line breaks and other control characters, so a copy goes up with
+    /// them turned into spaces rather than not at all.
+    nonisolated static func remoteName(for name: String, on providerType: CloudProviderType) -> String {
+        providerType == .nextCloud ? NextCloudAPIClient.acceptableName(name) : name
+    }
+
+    /// `name` with its line breaks and other control characters shown, for
+    /// a message: a line break as ⏎, the rest as their Unicode pictures.
+    nonisolated static func visibleName(_ name: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars {
+            switch scalar.value {
+            case 0x0A, 0x0D: scalars.append("⏎")
+            case 0x00..<0x20: scalars.append(Unicode.Scalar(0x2400 + scalar.value)!)
+            case 0x7F: scalars.append("␡")
+            default: scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
+
+    /// Records a result for a folder some of whose files failed: partial
+    /// when the rest arrived, failed when none did.
+    private static func recordFolderFailure(_ failure: FolderUploadFailure, name: String, progress: TransferProgress?) {
+        if failure.isPartial {
+            progress?.recordPartial(name, error: failure.summary, failedFiles: failure.failures.count, fileCount: failure.fileCount)
+        } else {
+            progress?.recordFailure(name, error: failure.summary)
+        }
+    }
+
+    /// Notes that `name` went up as `remoteName`, if the account changed it.
+    private static func noteRename(of name: String, to remoteName: String, progress: TransferProgress?) {
+        guard remoteName != name else { return }
+        progress?.recordNote(L10n.format("“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names.", visibleName(name), remoteName))
+    }
+
     /// Uploads one selected item and records how it went.
     private func uploadTopLevel(_ upload: TopLevelUpload, to remoteBase: String, provider: any CloudProvider, progress: TransferProgress?, run: TransferRun) async {
         let url = upload.url
@@ -1769,12 +1868,18 @@ final class CloudFileManagerViewModel {
         defer { run.itemSettled(progress) }
         do {
             if let itemToReplace = upload.replacing {
-                try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
-                    try await uploadItem(url, to: temporaryPath, shownName: uploadName, provider: provider, progress: progress, run: run)
+                do {
+                    try await provider.replacingItem(at: itemToReplace.path, finalName: uploadName) { temporaryPath in
+                        try await uploadItem(url, to: temporaryPath, shownName: uploadName, provider: provider, progress: progress, run: run)
+                    }
+                } catch var folder as FolderUploadFailure {
+                    folder.rolledBack = true
+                    throw folder
                 }
             } else {
                 try await uploadItem(url, to: uploadPath, shownName: uploadName, provider: provider, progress: progress, run: run)
             }
+            Self.noteRename(of: name, to: Self.remoteName(for: name, on: provider.providerType), progress: progress)
             // The Finder tags of what was uploaded become the tags of
             // the items on the account. Read from the original, under
             // the name the upload ended up with.
@@ -1790,8 +1895,13 @@ final class CloudFileManagerViewModel {
                 progress?.recordSkip(name)
                 return
             }
-            self.actionError = error.localizedDescription
-            progress?.recordFailure(name, error: error.localizedDescription)
+            if let folder = error as? FolderUploadFailure {
+                self.actionError = folder.summary
+                Self.recordFolderFailure(folder, name: name, progress: progress)
+            } else {
+                self.actionError = error.localizedDescription
+                progress?.recordFailure(name, error: error.localizedDescription)
+            }
             // The other items go on, so a single bad file (e.g. a >4 GiB
             // upload that the provider rejects) doesn't cancel the batch.
         }
@@ -1802,13 +1912,19 @@ final class CloudFileManagerViewModel {
     /// when it differs from its own: the new name "Keep Both" gave it.
     ///
     /// A folder is created before anything goes into it; its contents then
-    /// go up a few at a time, and the first that fails ends the folder.
-    private func uploadItem(_ url: URL, to itemRemotePath: String, shownName: String? = nil, provider: any CloudProvider, progress: TransferProgress?, run: TransferRun) async throws {
+    /// go up a few at a time. A file that fails doesn't stop the others: the
+    /// folder throws a `FolderUploadFailure` naming every one once the rest
+    /// are up, so a move still keeps the original. Only what makes the rest
+    /// pointless (cancelling, signing out, a full account) ends it early.
+    ///
+    /// Returns how many files it uploaded or tried to.
+    @discardableResult
+    private func uploadItem(_ url: URL, to itemRemotePath: String, shownName: String? = nil, provider: any CloudProvider, progress: TransferProgress?, run: TransferRun) async throws -> Int {
         if Self.wasCancelled(progress) { throw CancellationError() }
         // Stat and list off the main actor; see `inspectLocalUploadItem`.
         guard let local = try await Self.inspectLocalUploadItem(url) else {
             cloudFileVMLog.debug("Upload: file not found, skipping \(url.path, privacy: .public)")
-            return
+            return 0
         }
 
         if local.isDirectory {
@@ -1828,22 +1944,57 @@ final class CloudFileManagerViewModel {
             }
             let contents = local.children
             cloudFileVMLog.debug("Upload: directory \(url.lastPathComponent, privacy: .public) has \(contents.count) items")
-            try await withThrowingTaskGroup(of: Void.self) { group in
-                var running = 0
-                for child in contents {
-                    if running >= run.limit {
-                        _ = try await group.next()
-                        running -= 1
-                    }
-                    if Self.wasCancelled(progress) { throw CancellationError() }
-                    let childPath = itemRemotePath == "/" ? "/\(child.lastPathComponent)" : "\(itemRemotePath)/\(child.lastPathComponent)"
-                    running += 1
-                    group.addTask {
-                        try await self.uploadItem(child, to: childPath, provider: provider, progress: progress, run: run)
+            var fileCount = 0
+            var failures: [FolderUploadFailure.Failure] = []
+            var arrived: [String] = []
+            var fatal: (any Error)?
+            await withTaskGroup(of: (name: String, result: Result<Int, any Error>).self) { group in
+                func settle(_ done: (name: String, result: Result<Int, any Error>)) {
+                    switch done.result {
+                    case .success(let count):
+                        fileCount += count
+                        arrived.append(done.name)
+                    case .failure(let folder as FolderUploadFailure):
+                        fileCount += folder.fileCount
+                        failures += folder.failures.map { .init(path: "\(done.name)/\($0.path)", reason: $0.reason) }
+                    case .failure(let error) where Self.endsFolderUpload(error):
+                        if fatal == nil { fatal = error }
+                    case .failure(let error):
+                        fileCount += 1
+                        failures.append(.init(path: done.name, reason: error.localizedDescription))
                     }
                 }
-                while try await group.next() != nil {}
+                var running = 0
+                for child in contents {
+                    if running >= run.limit, let done = await group.next() {
+                        running -= 1
+                        settle(done)
+                    }
+                    if fatal != nil || Self.wasCancelled(progress) { break }
+                    let name = child.lastPathComponent
+                    let remoteName = Self.remoteName(for: name, on: provider.providerType)
+                    let childPath = itemRemotePath == "/" ? "/\(remoteName)" : "\(itemRemotePath)/\(remoteName)"
+                    running += 1
+                    group.addTask {
+                        do {
+                            return (name, .success(try await self.uploadItem(child, to: childPath, provider: provider, progress: progress, run: run)))
+                        } catch {
+                            return (name, .failure(error))
+                        }
+                    }
+                }
+                for await done in group { settle(done) }
             }
+            for name in arrived {
+                Self.noteRename(of: name, to: Self.remoteName(for: name, on: provider.providerType), progress: progress)
+            }
+            if let fatal { throw fatal }
+            if Self.wasCancelled(progress) { throw CancellationError() }
+            if !failures.isEmpty {
+                cloudFileVMLog.error("Upload: \(failures.count) of \(fileCount) file(s) in \(itemRemotePath, privacy: .public) failed")
+                throw FolderUploadFailure(failures: failures, fileCount: fileCount)
+            }
+            return fileCount
         } else {
             let fileBytes = local.size
             // Its own byte count: other files are moving alongside it.
@@ -1876,6 +2027,20 @@ final class CloudFileManagerViewModel {
             cloudFileVMLog.debug("Upload: success \(url.lastPathComponent, privacy: .public)")
             progress?.totalBytes += fileBytes
             run.fileDone(progress)
+            return 1
+        }
+    }
+
+    /// Errors after which the rest of a folder would fail the same way, or
+    /// shouldn't be tried: the user stopped, the sign-in is gone, the account
+    /// is full.
+    nonisolated static func endsFolderUpload(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        switch error as? CloudProviderError {
+        case .notAuthenticated, .unauthorized, .invalidCredentials, .quotaExceeded:
+            return true
+        default:
+            return false
         }
     }
 
@@ -2005,8 +2170,13 @@ final class CloudFileManagerViewModel {
             do {
                 if resolutionByName[item.name] == .replace, !clashRenamed.contains(item.id),
                    let existing = targetSiblings.first(where: { $0.name == item.name }) {
-                    try await provider.replacingItem(at: existing.path, finalName: url.lastPathComponent) { temporaryPath in
-                        try await uploadItem(url, to: temporaryPath, provider: provider, progress: progress, run: run)
+                    do {
+                        try await provider.replacingItem(at: existing.path, finalName: url.lastPathComponent) { temporaryPath in
+                            try await uploadItem(url, to: temporaryPath, provider: provider, progress: progress, run: run)
+                        }
+                    } catch var folder as FolderUploadFailure {
+                        folder.rolledBack = true
+                        throw folder
                     }
                 } else {
                     let remotePath = targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"
@@ -2014,6 +2184,9 @@ final class CloudFileManagerViewModel {
                 }
                 landed.insert(item.name)
                 progress?.recordSuccess(item.name)
+            } catch let folder as FolderUploadFailure {
+                self.actionError = folder.summary
+                Self.recordFolderFailure(folder, name: item.name, progress: progress)
             } catch {
                 self.actionError = error.localizedDescription
                 progress?.recordFailure(item.name, error: error.localizedDescription)

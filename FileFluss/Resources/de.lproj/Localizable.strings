@@ -775,7 +775,6 @@
 /* A locally edited cached copy, kept rather than overwritten */
 "Your changes were kept, but not uploaded" = "Deine Änderungen wurden behalten, aber nicht hochgeladen";
 "Show in Finder" = "Im Finder zeigen";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "„%@“ wurde auf diesem Mac geändert, nachdem FileFluss die Datei geöffnet hat. FileFluss lädt Änderungen aus anderen Apps noch nicht zurück, deshalb wurde die bearbeitete Kopie behalten und stattdessen die Version aus dem Konto geöffnet. Zum direkten Bearbeiten das Konto im Finder einbinden.";
 
 /* Strings that were reaching the interface untranslated */
 " and " = " und ";
@@ -1549,3 +1548,15 @@
 
 /* Applications */
 "Show Package Contents" = "Paketinhalt zeigen";
+
+/* Uploads */
+"%@ of %@ files failed: %@" = "%@ von %@ Dateien fehlgeschlagen: %@";
+"NextCloud doesn't accept line breaks or other control characters in names." = "NextCloud akzeptiert keine Zeilenumbrüche oder anderen Steuerzeichen in Namen.";
+"“%@”" = "„%@“";
+"“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names." = "„%@“ wurde als „%@“ hochgeladen: NextCloud akzeptiert keine Zeilenumbrüche oder anderen Steuerzeichen in Namen.";
+"%@ %@ — %@ of %@ files failed" = "%1$@: %2$@ – %3$@ von %4$@ Dateien fehlgeschlagen";
+"%d incomplete" = "%d unvollständig";
+
+/* Edited copies */
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "„%@“ wurde auf diesem Mac geändert, während FileFluss nicht lief, deshalb wurden die Änderungen nicht hochgeladen. Die bearbeitete Kopie wurde behalten und stattdessen die Version aus dem Konto geöffnet. Um deine Änderungen hochzuladen, zieh die behaltene Kopie in diesen Ordner.";
+"“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "„%@“ wurde im Konto geändert, nachdem du die Datei geöffnet hast, deshalb wurden deine Änderungen daneben als „%@“ hochgeladen.";

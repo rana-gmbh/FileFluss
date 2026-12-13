@@ -32,12 +32,17 @@ public enum TransferPhase
 public enum TransferItemStatus
 {
     Succeeded,
+
+    /// <summary>A folder that arrived without some of its files.</summary>
+    Partial,
     Failed,
     Skipped,
     Cancelled,
 }
 
-public sealed record TransferItemResult(string Name, TransferItemStatus Status, string? ErrorMessage);
+/// <param name="FailedFiles">For a partial folder: how many of its files failed.</param>
+/// <param name="FileCount">For a partial folder: how many files it held.</param>
+public sealed record TransferItemResult(string Name, TransferItemStatus Status, string? ErrorMessage, int FailedFiles = 0, int FileCount = 0);
 
 /// <summary>
 /// One file on its way, with the bytes moved for it alone. Several can be in flight at once
@@ -83,6 +88,7 @@ public sealed class TransferProgress : INotifyPropertyChanged
     private int _succeeded;
     private int _failed;
     private int _skipped;
+    private int _partial;
     private readonly Queue<(DateTimeOffset Time, long Bytes)> _samples = new();
     private readonly CancellationTokenSource _cancellation = new();
     private long _downloadBytes;
@@ -335,11 +341,18 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
     public void RecordSkip(string name) => Record(name, TransferItemStatus.Skipped, null);
 
-    private void Record(string name, TransferItemStatus status, string? error)
+    /// <summary>
+    /// A folder that arrived without some of its files. Not a success: a move keeps its
+    /// original, as for a failure.
+    /// </summary>
+    public void RecordPartial(string name, string error, int failedFiles, int fileCount) =>
+        Record(name, TransferItemStatus.Partial, error, failedFiles, fileCount);
+
+    private void Record(string name, TransferItemStatus status, string? error, int failedFiles = 0, int fileCount = 0)
     {
         lock (_gate)
         {
-            _results.Add(new TransferItemResult(name, status, error));
+            _results.Add(new TransferItemResult(name, status, error, failedFiles, fileCount));
             switch (status)
             {
                 case TransferItemStatus.Succeeded:
@@ -351,6 +364,9 @@ public sealed class TransferProgress : INotifyPropertyChanged
                 case TransferItemStatus.Skipped:
                     _skipped++;
                     break;
+                case TransferItemStatus.Partial:
+                    _partial++;
+                    break;
             }
 
             CompletedItems = Math.Min(TotalItems, CompletedItems + 1);
@@ -358,6 +374,33 @@ public sealed class TransferProgress : INotifyPropertyChanged
     }
 
     public void Fail(string message) => ErrorMessage = message;
+
+    private readonly List<string> _notes = [];
+
+    /// <summary>
+    /// Something worth knowing that isn't a failure, such as an edit uploaded beside a file
+    /// that had changed on the account. Shown in the details.
+    /// </summary>
+    public void RecordNote(string note)
+    {
+        lock (_gate)
+        {
+            _notes.Add(note);
+        }
+
+        Notify();
+    }
+
+    public IReadOnlyList<string> Notes
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _notes];
+            }
+        }
+    }
 
     /// <summary>Requests cancellation; the engine stops after discarding the file in flight.</summary>
     public void Cancel()
@@ -427,7 +470,18 @@ public sealed class TransferProgress : INotifyPropertyChanged
         }
     }
 
-    public bool HasErrors => ErrorMessage is not null || FailureCount > 0;
+    public int PartialCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _partial;
+            }
+        }
+    }
+
+    public bool HasErrors => ErrorMessage is not null || FailureCount > 0 || PartialCount > 0;
 
     /// <summary>
     /// Names of top-level items that actually arrived — the only safe basis for deleting a
@@ -645,9 +699,19 @@ public sealed class TransferProgress : INotifyPropertyChanged
 
             var successes = SuccessCount;
             var failures = FailureCount;
-            if (failures > 0 && successes > 0)
+            var partial = PartialCount;
+            if (partial > 0 && failures == 0 && ErrorMessage is null)
             {
-                return L("{0} {1} of {2} — {3} failed", PastTense, successes, successes + failures + SkippedCount, failures);
+                // Folders that arrived without some of their files, and nothing failed outright.
+                var incomplete = Results.Where(r => r.Status == TransferItemStatus.Partial).ToList();
+                var failedFiles = incomplete.Sum(r => r.FailedFiles);
+                var fileCount = Math.Max(TotalFiles, incomplete.Sum(r => r.FileCount));
+                return L("{0} {1} — {2} of {3} files failed", PastTense, names.Count == 1 ? names[0] : L("{0} items", names.Count), failedFiles, fileCount);
+            }
+
+            if (failures > 0 && successes + partial > 0)
+            {
+                return L("{0} {1} of {2} — {3} failed", PastTense, successes, successes + partial + failures + SkippedCount, failures + partial);
             }
 
             if (ErrorMessage is not null || (failures > 0 && successes == 0))

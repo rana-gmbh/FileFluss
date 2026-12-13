@@ -146,7 +146,6 @@
 "Done: %@ %@ +%@ more" = "Terminé — %@ : %@ et %@ autres";
 "%@ of %@" = "%@ sur %@";
 "~%@ left" = "Reste ~%@";
-"%@ of %@ files failed: %@" = "Échec de %@ fichiers sur %@ : %@";
 "Unknown error" = "Erreur inconnue";
 
 /* ---------------------------------------------------------------------------------------------
@@ -582,7 +581,7 @@
 "The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage." = "Les fichiers transitent par ce PC entre les deux comptes : cela nécessite %@ sur %@, qui dispose de %@ d’espace libre. Libérez de l’espace ou choisissez un autre dossier dans Réglages → Stockage.";
 "The files pass through this Mac: %@ doesn't have room for that." = "Les fichiers transitent par ce PC : %@ ne dispose pas d’assez d’espace.";
 "Needs on this Mac:" = "Nécessaire sur ce PC :";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "« %@ » a été modifié sur ce PC après son ouverture par FileFluss. FileFluss n’envoie pas encore les modifications effectuées dans une autre application ; la copie modifiée a donc été conservée et la version du compte a été ouverte à la place. Pour modifier le fichier directement, connectez le compte comme lecteur réseau.";
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "« %@ » a été modifié sur ce PC alors que FileFluss n’était pas ouvert, donc les modifications n’ont pas été envoyées. La copie modifiée a été conservée et la version du compte a été ouverte à la place. Pour envoyer vos modifications, faites glisser la copie conservée dans ce dossier.";
 "Analyse any folder on this Mac" = "Analyser n’importe quel dossier de ce PC";
 "Network is unreachable from this Mac." = "Le réseau est inaccessible depuis ce PC.";
 "You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on." = "Vous n’êtes pas connecté à iCloud sur ce PC. Ouvrez iCloud pour Windows, connectez-vous avec votre compte Apple et activez iCloud Drive.";

@@ -25,6 +25,7 @@ public sealed class TransferDetailsWindow : Window
     private static readonly Dictionary<Guid, TransferDetailsWindow> Open = [];
     private readonly TransferProgress _transfer;
     private readonly TextBlock _headline = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _notes = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.8 };
     private readonly TextBlock _phase = new() { FontSize = 11, Padding = new Thickness(6, 1, 6, 2) };
     private readonly TextBlock _currentName = new() { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 4) };
     private readonly ProgressBar _fileBar = new() { Height = 5, Maximum = 1 };
@@ -88,6 +89,7 @@ public sealed class TransferDetailsWindow : Window
             Children =
             {
                 _headline,
+                _notes,
                 _totalBar,
                 Divider(),
                 _currentPanel,
@@ -153,10 +155,11 @@ public sealed class TransferDetailsWindow : Window
         result.Status switch
         {
             TransferItemStatus.Failed => $"✕  {result.Name} — {result.ErrorMessage}",
+            TransferItemStatus.Partial => $"⚠  {result.Name} — {result.ErrorMessage}",
             TransferItemStatus.Skipped => $"↷  {result.Name}",
             _ => $"✓  {result.Name}",
         },
-        result.Status == TransferItemStatus.Failed);
+        result.Status is TransferItemStatus.Failed or TransferItemStatus.Partial);
 
     /// <summary>
     /// Appends the results not yet shown. Results only ever grow, so the rows already there
@@ -197,6 +200,9 @@ public sealed class TransferDetailsWindow : Window
     {
         var t = _transfer;
         _headline.Text = t.StatusText;
+        var notes = t.Notes;
+        _notes.Text = string.Join("\n", notes.Select(n => "ℹ  " + n));
+        _notes.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _totalBar.Value = t.Fraction;
         _totalBar.Visibility = t.IsComplete ? Visibility.Collapsed : Visibility.Visible;
 

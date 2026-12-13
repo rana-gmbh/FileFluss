@@ -271,9 +271,17 @@ public sealed class TransferConcurrencyTests : IDisposable
         var progress = await Run(new TransferRequest(cloud, await cloud.ListDirectoryAsync("/"), _local, target, IsMove: true));
 
         Assert.False(progress.IsCancelled);
-        Assert.Equal(1, progress.FailureCount);
+        // The folder arrived without one file: incomplete, not failed, and not a success.
+        Assert.Equal(0, progress.FailureCount);
+        Assert.Equal(1, progress.PartialCount);
         Assert.Equal(1, progress.SuccessCount);
-        Assert.Equal(TransferItemStatus.Failed, progress.Results.Single(r => r.Name == "Docs").Status);
+        Assert.Equal(TransferItemStatus.Partial, progress.Results.Single(r => r.Name == "Docs").Status);
+        Assert.DoesNotContain("Docs", progress.SucceededNames);
+        // The file's name on the first line, the reason on its own below it, as on the Mac.
+        var docs = progress.Results.Single(r => r.Name == "Docs");
+        Assert.StartsWith("1 of 10 files failed: “3.txt”\n", docs.ErrorMessage);
+        Assert.Equal((1, 10), (docs.FailedFiles, docs.FileCount));
+        Assert.Contains("1 of", progress.CompletionSummary);
         Assert.Equal(TransferItemStatus.Succeeded, progress.Results.Single(r => r.Name == "Other").Status);
         Assert.True(gauge.Peak > 1);
 

@@ -661,6 +661,7 @@ public actor NextCloudAPIClient {
     }
 
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
+        try Self.checkName(remotePath)
         let davPath = buildDAVPath(remotePath)
         guard let url = URL(string: davPath) else {
             throw CloudProviderError.invalidResponse
@@ -753,6 +754,7 @@ public actor NextCloudAPIClient {
     }
 
     public func createFolder(at path: String) async throws {
+        try Self.checkName(path)
         let davPath = buildDAVPath(path)
         guard let url = URL(string: davPath) else {
             throw CloudProviderError.invalidResponse
@@ -1000,6 +1002,48 @@ public actor NextCloudAPIClient {
     }
 
     // MARK: - Private
+
+    /// Nextcloud refuses names with a line break or another control
+    /// character, and depending on the web server says so with a bare 404,
+    /// which read as "Item not found". Said plainly, before sending a byte.
+    public static func checkName(_ path: String) throws {
+        let name = (path as NSString).lastPathComponent
+        if name.unicodeScalars.contains(where: isControl) {
+            throw CloudProviderError.commandFailed(L10n.text("NextCloud doesn't accept line breaks or other control characters in names."))
+        }
+    }
+
+    /// `name` as NextCloud accepts it: each run of line breaks and other
+    /// control characters becomes one space, and the ends are trimmed.
+    /// "Report\n.docx" goes up as "Report .docx". A copy uses this so the
+    /// file still arrives; a sync doesn't, because the two names would then
+    /// never match and it would upload the file again every time.
+    public static func acceptableName(_ name: String) -> String {
+        guard name.unicodeScalars.contains(where: isControl) else { return name }
+        var scalars = String.UnicodeScalarView()
+        // True right after a space that stands in for control characters:
+        // spaces around it merge into it, spaces elsewhere stay as they are.
+        var inGap = false
+        for scalar in name.unicodeScalars {
+            if isControl(scalar) {
+                if !inGap {
+                    if scalars.last != " " { scalars.append(" ") }
+                    inGap = true
+                }
+            } else if scalar == " ", inGap {
+                continue
+            } else {
+                scalars.append(scalar)
+                inGap = false
+            }
+        }
+        let cleaned = String(scalars).trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? "_" : cleaned
+    }
+
+    private static func isControl(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.value < 0x20 || scalar.value == 0x7F
+    }
 
     private func buildDAVPath(_ path: String) -> String {
         let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path

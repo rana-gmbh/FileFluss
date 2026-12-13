@@ -113,7 +113,7 @@ struct CapsuleProgressBar: View {
             if transfer.hasErrors {
                 // Partial success gets orange, full failure gets red so the
                 // user can tell at a glance whether anything got through.
-                colors = transfer.successCount > 0
+                colors = transfer.hasPartialSuccess
                     ? [Color.orange.opacity(0.85), Color.orange]
                     : [Color.red.opacity(0.85), Color.red]
             } else {
@@ -201,11 +201,15 @@ struct TransferDetailsView: View {
                 .padding(.vertical, 2)
             }
 
-            if transfer.failureCount > 0 || transfer.successCount > 0 {
+            if transfer.failureCount > 0 || transfer.successCount > 0 || transfer.partialCount > 0 {
                 HStack(spacing: 10) {
                     if transfer.successCount > 0 {
                         Label(L10n.format("%d succeeded", transfer.successCount), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
+                    }
+                    if transfer.partialCount > 0 {
+                        Label(L10n.format("%d incomplete", transfer.partialCount), systemImage: "exclamationmark.circle.fill")
+                            .foregroundStyle(.orange)
                     }
                     if transfer.failureCount > 0 {
                         Label(L10n.format("%d failed", transfer.failureCount), systemImage: "xmark.octagon.fill")
@@ -217,6 +221,15 @@ struct TransferDetailsView: View {
                     }
                 }
                 .font(.caption)
+            }
+
+            // Files that went up under another name, and the like.
+            ForEach(transfer.notes.indices, id: \.self) { index in
+                Label(transfer.notes[index], systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
 
             if !transfer.isComplete {
@@ -393,6 +406,7 @@ struct TransferItemRow: View {
     private var icon: (name: String, color: Color) {
         switch result.status {
         case .succeeded: return ("checkmark.circle.fill", .green)
+        case .partial: return ("exclamationmark.circle.fill", .orange)
         case .failed: return ("xmark.octagon.fill", .red)
         case .skipped: return ("minus.circle.fill", .secondary)
         case .cancelled: return ("slash.circle.fill", .secondary)
@@ -414,8 +428,9 @@ struct TransferItemRow: View {
             if let error = result.errorMessage {
                 Text(error)
                     .font(.caption2)
-                    .foregroundStyle(.red)
-                    .lineLimit(2)
+                    .foregroundStyle(result.status == .partial ? .orange : .red)
+                    // The count, the file's name and the reason, a line each.
+                    .lineLimit(4)
                     .padding(.leading, 18)
                     .textSelection(.enabled)
             }

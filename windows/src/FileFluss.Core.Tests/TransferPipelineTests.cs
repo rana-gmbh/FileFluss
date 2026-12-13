@@ -251,7 +251,7 @@ public sealed class TransferPipelineTests
 
         var progress = outcome.Progress;
         Assert.Equal(new HashSet<string> { "z.txt" }, progress.SucceededNames.ToHashSet());
-        Assert.Equal(1, progress.FailureCount);
+        Assert.Equal(1, progress.PartialCount);
         Assert.Equal("zed", b.Read("/z.txt"));
         for (var i = 1; i <= 5; i++)
         {
