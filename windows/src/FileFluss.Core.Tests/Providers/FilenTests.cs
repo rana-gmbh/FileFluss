@@ -638,59 +638,6 @@ public class FilenProviderTests
         Assert.Empty(h.Delays);
     }
 
-    private static bool IsUploadDone(HttpRequestMessage request)
-        => request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/v3/upload/done";
-
-    private const string UploadNotFound = """{"status":false,"message":"Upload not found.","code":"upload_not_found"}""";
-
-    [Fact]
-    public async Task UploadNotFoundIsAskedAgainWithoutSendingTheChunksAgain()
-    {
-        using var h = new FilenHarness();
-        using var temp = new TempDirectory();
-        var local = temp.File("a.bin", Bytes(100, 24));
-        h.Faults.Matches = IsUploadDone;
-        h.Faults.Fault = (_, seen) => seen < 2 ? FakeHttpHandler.Json(UploadNotFound) : null;
-
-        await h.Provider.UploadFileAsync(local, "/Photos/a.bin");
-
-        Assert.Equal(3, h.Capture.Matching(HttpMethod.Post, "gateway.filen.io/v3/upload/done").Count());
-        Assert.Single(h.Server.CallsTo("/v3/upload/done"));
-        Assert.Single(h.Capture.Matching(HttpMethod.Post, "ingest.filen.io/v3/upload"));
-        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], h.Delays);
-    }
-
-    [Fact]
-    public async Task UploadNotFoundThatDoesntGoAwayFailsAfterFourTries()
-    {
-        using var h = new FilenHarness();
-        using var temp = new TempDirectory();
-        var local = temp.File("a.bin", Bytes(100, 25));
-        h.Faults.Matches = IsUploadDone;
-        h.Faults.Fault = (_, _) => FakeHttpHandler.Json(UploadNotFound);
-
-        var error = await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.UploadFileAsync(local, "/Photos/a.bin"));
-
-        Assert.True(FilenApiClient.IsUploadNotFound(error));
-        Assert.Equal(4, h.Capture.Matching(HttpMethod.Post, "gateway.filen.io/v3/upload/done").Count());
-        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)], h.Delays);
-    }
-
-    [Fact]
-    public async Task OtherAnswersFromUploadDoneAreFinal()
-    {
-        using var h = new FilenHarness();
-        using var temp = new TempDirectory();
-        var local = temp.File("a.bin", Bytes(100, 26));
-        h.Faults.Matches = IsUploadDone;
-        h.Faults.Fault = (_, _) => FakeHttpHandler.Json("""{"status":false,"message":"Parent folder not found."}""");
-
-        await Assert.ThrowsAsync<CloudProviderException>(() => h.Provider.UploadFileAsync(local, "/Photos/a.bin"));
-
-        Assert.Single(h.Capture.Matching(HttpMethod.Post, "gateway.filen.io/v3/upload/done"));
-        Assert.Empty(h.Delays);
-    }
-
     [Fact]
     public async Task EmptyUploadsUseTheEmptyEndpoint()
     {
@@ -721,6 +668,18 @@ public class FilenProviderTests
         using var meta = JsonDocument.Parse(FilenCrypto.DecryptMetadata((string)create["name"]!, h.Server.DerivedKey));
         Assert.Equal("New", meta.RootElement.GetProperty("name").GetString());
         Assert.True(meta.RootElement.GetProperty("creation").GetInt64() > 1_000_000_000_000);
+    }
+
+    [Fact]
+    public async Task WhenFilenAnswersWithTheFolderItKeepsThatOneIsUsed()
+    {
+        using var h = new FilenHarness();
+        h.Faults.Matches = request => request.RequestUri!.AbsolutePath == "/v3/dir/create";
+        h.Faults.Fault = (_, _) => FilenTestServer.Envelope("{\"uuid\":\"kept-uuid\"}");
+
+        await h.Provider.CreateDirectoryAsync("/Late");
+
+        Assert.Equal("kept-uuid", h.Provider.Client!.FolderUuidCache["/Late"]);
     }
 
     [Fact]

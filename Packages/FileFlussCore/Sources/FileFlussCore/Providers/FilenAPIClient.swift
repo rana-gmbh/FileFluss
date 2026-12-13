@@ -577,41 +577,7 @@ public actor FilenAPIClient {
             "rm": rmKey,
             "uploadKey": uploadKey,
         ]
-        try await finishUpload(doneBody)
-    }
-
-    /// Publishes an uploaded file with /v3/upload/done. Filen's gateway
-    /// sometimes answers "Upload not found." for chunks the ingest server
-    /// has just accepted: one release test saw nine files in a row fail so,
-    /// after their chunks had all gone up. The chunks are kept under the
-    /// upload key, so asking again after a pause is safe; a file that did
-    /// get published the first time is refused as a duplicate, which fails
-    /// the upload as it would have anyway. Other answers are final.
-    private func finishUpload(_ body: [String: Any]) async throws {
-        var policy = ChunkRetry.policy
-        policy.attempts = max(policy.attempts, 4)
-        var attempt = 1
-        while true {
-            try Task.checkCancellation()
-            do {
-                _ = try await postAuthenticated(path: "/v3/upload/done", body: body, expectedKey: "data")
-                return
-            } catch where attempt < policy.attempts && Self.isUploadNotFound(error) {
-                filenLog.info("[Filen] upload/done: upload not found yet, asking again (attempt \(attempt + 1))")
-                try await ChunkRetry.pause(ChunkRetry.delay(afterFailures: attempt, policy: policy))
-            }
-            attempt += 1
-        }
-    }
-
-    /// Filen's "Upload not found." from /v3/upload/done, as an API error or
-    /// as an HTTP 404.
-    static func isUploadNotFound(_ error: Error) -> Bool {
-        switch error as? CloudProviderError {
-        case .commandFailed(let message): return message.localizedCaseInsensitiveContains("upload not found")
-        case .notFound(let what): return what == "/v3/upload/done"
-        default: return false
-        }
+        _ = try await postAuthenticated(path: "/v3/upload/done", body: doneBody, expectedKey: "data")
     }
 
     private static let ingestURL = "https://ingest.filen.io"
@@ -710,10 +676,18 @@ public actor FilenAPIClient {
     /// is stored encrypted (master-key "002" envelope) under `name`, and a
     /// non-reversible v2 hash of the lower-cased name goes in `name_hashed`
     /// for server-side search/indexing.
+    ///
+    /// A folder that's already there is left as it is, as on Windows: the
+    /// version test asks for a file's folder before every upload into it, and
+    /// so does copying into a folder that exists.
     public func createFolder(at path: String) async throws {
         let parent = (path as NSString).deletingLastPathComponent
         let name = (path as NSString).lastPathComponent
-        let parentUuid = try await resolveUuid(forPath: parent.isEmpty ? "/" : parent)
+        let parentPath = parent.isEmpty ? "/" : parent
+        let parentUuid = try await resolveUuid(forPath: parentPath)
+        // The listing also puts the folder's real UUID in the cache.
+        let siblings = try await listChildren(parentUuid: parentUuid, parentPath: parentPath)
+        if siblings.contains(where: { $0.isDirectory && $0.name == name }) { return }
         let masterKey = try activeMasterAesKey()
 
         let folderMeta: [String: Any] = [
@@ -731,8 +705,13 @@ public actor FilenAPIClient {
             "nameHashed": nameHashed,
             "parent": parentUuid,
         ]
-        _ = try await postAuthenticated(path: "/v3/dir/create", body: body, expectedKey: "data")
-        folderUuids[Self.normalizedPath(path)] = newUuid
+        let created = try await postAuthenticated(path: "/v3/dir/create", body: body, expectedKey: "data")
+        // Filen answers with the UUID of the folder it keeps under that name,
+        // which isn't ours when the name was taken after all. Caching ours
+        // sent every later upload into the folder to one that doesn't exist,
+        // and Filen refused each with "Upload not found."
+        let uuid = (created["uuid"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? newUuid
+        folderUuids[Self.normalizedPath(path)] = uuid
     }
 
     /// Trash a file or folder by panel path. Filen has two endpoints —
