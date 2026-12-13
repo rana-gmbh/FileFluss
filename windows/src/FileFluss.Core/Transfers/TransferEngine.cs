@@ -383,10 +383,18 @@ public static class TransferEngine
                 var failures = outcome.Failures;
                 if (failures.Count > 0)
                 {
-                    var message = failures.Count == 1 && plan.Tree is null
-                        ? failures[0]
-                        : L("{0} of {1} files failed: {2}", failures.Count, Math.Max(1, plan.Tree?.Count(e => !e.Item.IsDirectory) ?? 1), failures[0]);
-                    progress.RecordFailure(plan.Item.Name, message);
+                    var fileCount = plan.Tree?.Count(e => !e.Item.IsDirectory) ?? 1;
+                    var message = FailureSummary(failures, fileCount, plan.Tree is not null);
+                    if (plan.Tree is not null && outcome.Arrivals.Count > 0)
+                    {
+                        // The folder is there without some of its files: incomplete, not failed.
+                        progress.RecordPartial(plan.Item.Name, message, failures.Count, fileCount);
+                    }
+                    else
+                    {
+                        progress.RecordFailure(plan.Item.Name, message);
+                    }
+
                     return;
                 }
 
@@ -966,7 +974,7 @@ public static class TransferEngine
     /// cancel leaves things as they were.
     /// </summary>
     /// <returns>The final path of the new item.</returns>
-    private static async Task<string> ReplaceAsync(
+    internal static async Task<string> ReplaceAsync(
         FileProvider provider, string existingPath, string finalName, Func<string, Task<string>> write, CancellationToken ct)
     {
         var parent = provider.GetParentPath(existingPath);
@@ -1164,6 +1172,28 @@ public static class TransferEngine
     /// <summary>A file this transfer wrote, for verifying a move before its source goes.</summary>
     private sealed record Arrival(string SourcePath, string DestinationPath, long ExpectedSize);
 
+    /// <summary>One thing that didn't arrive: its name, when there is one, and why.</summary>
+    internal sealed record CopyFailure(string? Name, string Reason)
+    {
+        public override string ToString() => Name is null ? Reason : $"{Name}: {Reason}";
+    }
+
+    /// <summary>
+    /// "1 of 96 files failed: “Report.docx”", then the reason on a line of its own, as on the
+    /// Mac. A lone file that failed is just the reason.
+    /// </summary>
+    internal static string FailureSummary(IReadOnlyList<CopyFailure> failures, int fileCount, bool isFolder)
+    {
+        var first = failures[0];
+        if (!isFolder && failures.Count == 1)
+        {
+            return first.Reason;
+        }
+
+        var count = L("{0} of {1} files failed: {2}", failures.Count, Math.Max(1, Math.Max(fileCount, failures.Count)), first.Name is { } name ? L("“{0}”", name) : first.Reason);
+        return first.Name is null ? count : count + "\n" + first.Reason;
+    }
+
     /// <summary>
     /// What a copy wrote and what failed. Files of one folder finish in any order, so they
     /// report through <see cref="AddFailure"/> and <see cref="AddArrival"/>; the lists are read
@@ -1173,11 +1203,11 @@ public static class TransferEngine
     {
         private readonly Lock _gate = new();
 
-        public List<string> Failures { get; } = [];
+        public List<CopyFailure> Failures { get; } = [];
 
         public List<Arrival> Arrivals { get; } = [];
 
-        public void AddFailure(string failure)
+        public void AddFailure(CopyFailure failure)
         {
             lock (_gate)
             {
@@ -1249,7 +1279,7 @@ public static class TransferEngine
             }
             catch (Exception e)
             {
-                outcome.Failures.Add(Describe(e));
+                outcome.Failures.Add(new CopyFailure(null, Describe(e)));
             }
             finally
             {
@@ -1274,7 +1304,7 @@ public static class TransferEngine
                         await CopyTreeAsync(request, plan, temporary, staging, fileSlots, progress, outcome, ct).ConfigureAwait(false);
                         if (outcome.Failures.Count > 0)
                         {
-                            throw CloudProviderException.CommandFailed(outcome.Failures[0]);
+                            throw CloudProviderException.CommandFailed(outcome.Failures[0].ToString());
                         }
 
                         return temporary;
@@ -1298,8 +1328,12 @@ public static class TransferEngine
                 {
                     if (outcome.Failures.Count == 0)
                     {
-                        outcome.Failures.Add(Describe(e));
+                        outcome.Failures.Add(new CopyFailure(null, Describe(e)));
                     }
+
+                    // The new folder was taken away again and the file is back: nothing arrived,
+                    // so this is a failure, not an incomplete folder.
+                    outcome.Arrivals.Clear();
                 }
 
                 return outcome;
@@ -1375,7 +1409,7 @@ public static class TransferEngine
                 ct.ThrowIfCancellationRequested();
                 if (!createdFolders.TryGetValue(entry.ParentKey, out var parentPath))
                 {
-                    outcome.AddFailure(L("Item not found: {0}", entry.ParentKey));
+                    outcome.AddFailure(new CopyFailure(entry.Item.Name, L("Item not found: {0}", entry.ParentKey)));
                     continue;
                 }
 
@@ -1407,7 +1441,7 @@ public static class TransferEngine
                     if (!destination.IsLocal && CloudPath.IsTraversalName(name))
                     {
                         // Its children are skipped too: their parent key never gets a created folder.
-                        outcome.AddFailure($"{entry.Item.Name}: {SafeLocalPath.UnsafeName(name).Message}");
+                        outcome.AddFailure(new CopyFailure(entry.Item.Name, SafeLocalPath.UnsafeName(name).Message));
                         continue;
                     }
 
@@ -1447,7 +1481,7 @@ public static class TransferEngine
                 {
                     // A folder that couldn't be created never enters createdFolders, so its
                     // children fail with "not found" rather than landing somewhere else.
-                    outcome.AddFailure($"{entry.Item.Name}: {Describe(e)}");
+                    outcome.AddFailure(new CopyFailure(entry.Item.Name, Describe(e)));
                     continue;
                 }
 
@@ -1514,7 +1548,7 @@ public static class TransferEngine
         }
         catch (Exception e)
         {
-            outcome.AddFailure($"{item.Name}: {Describe(e)}");
+            outcome.AddFailure(new CopyFailure(item.Name, Describe(e)));
         }
     }
 

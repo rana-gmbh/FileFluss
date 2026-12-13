@@ -145,7 +145,8 @@ public sealed class TransferReplaceSafetyTests : IDisposable
             ResolveConflict = Always(ConflictChoice.Replace),
         });
 
-        Assert.Equal(1, progress.FailureCount);
+        // b arrived, a didn't: the folder is incomplete.
+        Assert.Equal(1, progress.PartialCount);
         Assert.Equal("old a", cloud.Read("/Dst/Folder/a.txt"));
         Assert.Equal("new b", cloud.Read("/Dst/Folder/b.txt"));
         Assert.DoesNotContain(cloud.AllPaths, IsTemporary);

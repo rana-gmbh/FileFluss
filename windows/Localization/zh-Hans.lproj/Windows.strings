@@ -145,7 +145,6 @@
 "Done: %@ %@ +%@ more" = "完成——%@：%@ 及另外 %@ 项";
 "%@ of %@" = "%@ / %@";
 "~%@ left" = "剩余约 %@";
-"%@ of %@ files failed: %@" = "%@ 个文件失败（共 %@ 个）：%@";
 "Unknown error" = "未知错误";
 
 /* ---------------------------------------------------------------------------------------------
@@ -590,7 +589,7 @@
 "The files pass through this Mac on the way: that needs %@ on %@, which has %@ free. The folder they pass through is set in Settings → Storage." = "文件会途经这台电脑：这需要 %@ 位于 %@，而该处仅剩 %@。中转文件夹可在“设置 → 存储”中设置。";
 "The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage." = "文件在两个账户之间会途经这台电脑：这需要 %@ 位于 %@，而该处仅剩 %@。请释放空间，或在“设置 → 存储”中选择其他文件夹。";
 "The files pass through this Mac: %@ doesn't have room for that." = "文件会途经这台电脑：%@ 上没有足够空间。";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "FileFluss 打开“%@”之后，该文件在这台电脑上被修改过。FileFluss 尚不会将其他应用中的修改上传回去，因此已保留修改后的副本，并改为打开账户中的版本。若要就地编辑，请将该账户映射为网络驱动器。";
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@”在 FileFluss 未运行时于这台电脑上被修改，因此更改未上传。已保留编辑后的副本，并改为打开账户中的版本。要上传你的更改，请将保留的副本拖到此文件夹。";
 "Analyse any folder on this Mac" = "分析这台电脑上的任意文件夹";
 "Network is unreachable from this Mac." = "从这台电脑无法访问网络。";
 "You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on." = "你尚未在这台电脑上登录 iCloud。请打开 Windows 版 iCloud，使用你的 Apple 账户登录并开启 iCloud 云盘。";

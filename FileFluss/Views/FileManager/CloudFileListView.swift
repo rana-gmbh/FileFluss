@@ -345,8 +345,9 @@ struct CloudFileListView: View {
         } message: {
             Text(L10n.text("A terminal can only open a folder that exists on this Mac. Mounting this account adds it as a drive in Finder, and the terminal opens inside it."))
         }
-        // An edit FileFluss can't upload yet, kept rather than overwritten.
-        // Saying nothing would leave the user believing the work is gone.
+        // An edit saved while FileFluss wasn't running, so nothing watched
+        // for it: kept rather than overwritten. Saying nothing would leave
+        // the user believing the work is gone.
         .alert(
             L10n.text("Your changes were kept, but not uploaded"),
             isPresented: Binding(
@@ -362,7 +363,7 @@ struct CloudFileListView: View {
             Button(L10n.text("OK"), role: .cancel) { vm.preservedEdit = nil }
         } message: { edit in
             Text(L10n.format(
-                "“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder.",
+                "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.",
                 edit.fileName
             ))
         }
@@ -1015,6 +1016,7 @@ struct CloudFileListView: View {
                 if transfer.isCancelled { break }
                 if let url = await vm.downloadToTemp(item) {
                     local.append(url)
+                    watchForEdits(url, of: item)
                     transfer.recordSuccess(item.name)
                 } else {
                     transfer.recordFailure(item.name, error: L10n.text("Could not download file"))
@@ -1085,6 +1087,16 @@ struct CloudFileListView: View {
         }.value
     }
 
+    /// Sends saves of an opened copy back to the account, each shown in
+    /// this panel's transfer list.
+    private func watchForEdits(_ url: URL, of item: CloudFileItem) {
+        let side = panelSide
+        let state = appState
+        vm.watchForEdits(url, of: item) { transfer in
+            state.addTransfer(transfer, panel: side)
+        }
+    }
+
     /// Opens a downloaded copy of `item`, shown in the transfer list.
     private func openDownloadedCopy(_ item: CloudFileItem) {
         let transfer = TransferProgress(operation: "Opening", totalItems: 1)
@@ -1098,6 +1110,7 @@ struct CloudFileListView: View {
             transfer.endTime = Date()
             if let url {
                 transfer.recordSuccess(item.name)
+                watchForEdits(url, of: item)
                 NSWorkspace.shared.open(url)
             } else {
                 transfer.recordFailure(item.name, error: L10n.text("Could not download file"))

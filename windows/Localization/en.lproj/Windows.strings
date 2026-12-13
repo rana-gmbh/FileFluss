@@ -146,7 +146,6 @@
 "Done: %@ %@ +%@ more" = "Done: %@ %@ +%@ more";
 "%@ of %@" = "%@ of %@";
 "~%@ left" = "~%@ left";
-"%@ of %@ files failed: %@" = "%@ of %@ files failed: %@";
 "Unknown error" = "Unknown error";
 
 /* ---------------------------------------------------------------------------------------------
@@ -582,7 +581,7 @@
 "The files pass through this Mac on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage." = "The files pass through this PC on the way between the two accounts: that needs %@ on %@, which has %@ free. Free up space, or choose another folder in Settings → Storage.";
 "The files pass through this Mac: %@ doesn't have room for that." = "The files pass through this PC: %@ doesn't have room for that.";
 "Needs on this Mac:" = "Needs on this PC:";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "“%@” was changed on this PC after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, map the account as a network drive.";
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@” was changed on this PC while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.";
 "Analyse any folder on this Mac" = "Analyse any folder on this PC";
 "Network is unreachable from this Mac." = "Network is unreachable from this PC.";
 "You're not signed into iCloud on this Mac. Open System Settings → Apple Account → iCloud → iCloud Drive and turn it on." = "You're not signed into iCloud on this PC. Open iCloud for Windows, sign in with your Apple Account and turn on iCloud Drive.";

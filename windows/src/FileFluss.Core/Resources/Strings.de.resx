@@ -2177,9 +2177,6 @@
   <data name="Show in Finder" xml:space="preserve">
     <value>Im Explorer anzeigen</value>
   </data>
-  <data name="“{0}” was changed on this Mac after FileFluss opened it. FileFluss doesn&apos;t upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." xml:space="preserve">
-    <value>„{0}“ wurde auf diesem PC geändert, nachdem FileFluss die Datei geöffnet hat. FileFluss lädt Änderungen aus anderen Apps noch nicht zurück, deshalb wurde die bearbeitete Kopie behalten und stattdessen die Version aus dem Konto geöffnet. Zum direkten Bearbeiten verbinde das Konto als Netzlaufwerk.</value>
-  </data>
   <data name=" and " xml:space="preserve">
     <value> und </value>
   </data>
@@ -4020,6 +4017,30 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Show Package Contents" xml:space="preserve">
     <value>Paketinhalt zeigen</value>
   </data>
+  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
+    <value>{0} von {1} Dateien fehlgeschlagen: {2}</value>
+  </data>
+  <data name="NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>NextCloud akzeptiert keine Zeilenumbrüche oder anderen Steuerzeichen in Namen.</value>
+  </data>
+  <data name="“{0}”" xml:space="preserve">
+    <value>„{0}“</value>
+  </data>
+  <data name="“{0}” was uploaded as “{1}”: NextCloud doesn&apos;t accept line breaks or other control characters in names." xml:space="preserve">
+    <value>„{0}“ wurde als „{1}“ hochgeladen: NextCloud akzeptiert keine Zeilenumbrüche oder anderen Steuerzeichen in Namen.</value>
+  </data>
+  <data name="{0} {1} — {2} of {3} files failed" xml:space="preserve">
+    <value>{0}: {1} – {2} von {3} Dateien fehlgeschlagen</value>
+  </data>
+  <data name="{0} incomplete" xml:space="preserve">
+    <value>{0} unvollständig</value>
+  </data>
+  <data name="“{0}” was changed on this Mac while FileFluss wasn&apos;t running, so the changes weren&apos;t uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." xml:space="preserve">
+    <value>„{0}“ wurde auf diesem PC geändert, während FileFluss nicht lief, deshalb wurden die Änderungen nicht hochgeladen. Die bearbeitete Kopie wurde behalten und stattdessen die Version aus dem Konto geöffnet. Um deine Änderungen hochzuladen, zieh die behaltene Kopie in diesen Ordner.</value>
+  </data>
+  <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
+    <value>„{0}“ wurde im Konto geändert, nachdem du die Datei geöffnet hast, deshalb wurden deine Änderungen daneben als „{1}“ hochgeladen.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>
   </data>
@@ -4163,9 +4184,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="Done: {0} {1} +{2} more" xml:space="preserve">
     <value>Fertig – {0}: {1} und {2} weitere</value>
-  </data>
-  <data name="{0} of {1} files failed: {2}" xml:space="preserve">
-    <value>{0} von {1} Dateien fehlgeschlagen: {2}</value>
   </data>
   <data name="Bidirectional" xml:space="preserve">
     <value>In beide Richtungen</value>

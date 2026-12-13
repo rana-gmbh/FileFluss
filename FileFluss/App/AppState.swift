@@ -1892,12 +1892,16 @@ struct FolderSizeEntry: Identifiable {
 }
 
 struct TransferItemResult: Identifiable, Hashable {
-    enum Status: Hashable { case succeeded, failed, skipped, cancelled }
+    /// `partial`: a folder that arrived without some of its files.
+    enum Status: Hashable { case succeeded, partial, failed, skipped, cancelled }
 
     let id = UUID()
     let name: String
     let status: Status
     let errorMessage: String?
+    /// For a partial folder: how many of its files failed, and how many it held.
+    var failedFiles = 0
+    var fileCount = 0
 }
 
 /// Collects byte deltas off the main actor so a transfer can be measured
@@ -2033,16 +2037,36 @@ final class TransferProgress: Identifiable {
         skippedCount += 1
     }
 
+    /// A folder that arrived without some of its files. It isn't a success:
+    /// a move keeps its original, as for a failure.
+    func recordPartial(_ name: String, error: String, failedFiles: Int, fileCount: Int) {
+        itemResults.append(TransferItemResult(name: name, status: .partial, errorMessage: error, failedFiles: failedFiles, fileCount: fileCount))
+        partialCount += 1
+    }
+
+    /// Something the user should know that isn't a failure, such as a file
+    /// that went up under another name. Shown in the details.
+    func recordNote(_ note: String) {
+        notes.append(note)
+    }
+
+    private(set) var notes: [String] = []
+
     // Kept as running counts: the transfer views read them several times per
     // redraw, and a sync can record tens of thousands of results.
     private(set) var successCount = 0
     private(set) var failureCount = 0
     private(set) var skippedCount = 0
+    private(set) var partialCount = 0
 
     /// True when the transfer ended with at least one item failing. Reflects
     /// both fatal `errorMessage` failures and per-item failures recorded via
     /// `recordFailure`.
-    var hasErrors: Bool { errorMessage != nil || failureCount > 0 }
+    var hasErrors: Bool { errorMessage != nil || failureCount > 0 || partialCount > 0 }
+
+    /// True when something got through despite errors: the bar turns orange,
+    /// not red.
+    var hasPartialSuccess: Bool { successCount > 0 || partialCount > 0 }
 
     /// Names of the top-level items that actually made it. The only safe
     /// basis for deleting a source after a move: a batch can end with
@@ -2479,11 +2503,22 @@ final class TransferProgress: Identifiable {
             return L10n.format("Cancelled: %@ %@", L10n.text(operation), label)
         }
 
+        // Folders that arrived without some of their files, and nothing
+        // failed outright: what was done, and how many files are missing.
+        if partialCount > 0 && failureCount == 0 && errorMessage == nil {
+            let partial = itemResults.filter { $0.status == .partial }
+            let failedFiles = partial.reduce(0) { $0 + $1.failedFiles }
+            // `totalFiles` counts the files that arrived, here and in the rest.
+            let fileCount = max(totalFiles + failedFiles, partial.reduce(0) { $0 + $1.fileCount })
+            let label = names.count == 1 ? names[0] : L10n.format("%d items", names.count)
+            return L10n.format("%@ %@ — %@ of %@ files failed", pastTense, label, "\(failedFiles)", "\(fileCount)")
+        }
+
         // Partial success: some items succeeded, some failed. Surface a
         // mixed summary so the user knows to check the details popover.
-        if failureCount > 0 && successCount > 0 {
-            let total = successCount + failureCount + skippedCount
-            return L10n.format("%@ %d of %d — %d failed", pastTense, successCount, total, failureCount)
+        if failureCount > 0 && hasPartialSuccess {
+            let total = successCount + partialCount + failureCount + skippedCount
+            return L10n.format("%@ %d of %d — %d failed", pastTense, successCount, total, failureCount + partialCount)
         }
 
         // Whole-transfer failure (either a fatal errorMessage with no

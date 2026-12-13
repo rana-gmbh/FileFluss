@@ -775,7 +775,6 @@
 /* A locally edited cached copy, kept rather than overwritten */
 "Your changes were kept, but not uploaded" = "Tus cambios se han conservado, pero no se han subido";
 "Show in Finder" = "Mostrar en Finder";
-"“%@” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder." = "“%@” se modificó en este Mac después de que FileFluss lo abriera. FileFluss todavía no sube los cambios hechos en otra app, así que se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para editar directamente, monta la cuenta en Finder.";
 
 /* Strings that were reaching the interface untranslated */
 " and " = " y ";
@@ -1549,3 +1548,15 @@
 
 /* Applications */
 "Show Package Contents" = "Mostrar contenido del paquete";
+
+/* Uploads */
+"%@ of %@ files failed: %@" = "Error en %@ de %@ archivos: %@";
+"NextCloud doesn't accept line breaks or other control characters in names." = "NextCloud no acepta saltos de línea ni otros caracteres de control en los nombres.";
+"“%@”" = "“%@”";
+"“%@” was uploaded as “%@”: NextCloud doesn't accept line breaks or other control characters in names." = "“%@” se ha subido como “%@”: NextCloud no acepta saltos de línea ni otros caracteres de control en los nombres.";
+"%@ %@ — %@ of %@ files failed" = "%@ %@ — %@ de %@ archivos con errores";
+"%d incomplete" = "%d incompletos";
+
+/* Edited copies */
+"“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@” se modificó en este Mac mientras FileFluss no estaba abierto, así que los cambios no se subieron. Se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para subir tus cambios, arrastra la copia conservada a esta carpeta.";
+"“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "“%@” se modificó en la cuenta después de abrirlo, así que tus cambios se subieron junto a él como “%@”.";

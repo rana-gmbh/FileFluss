@@ -574,7 +574,9 @@ public sealed partial class MainViewModel : Observable
             {
                 // Downloaded from someone's server: SmartScreen and Protected View apply, as to
                 // a browser download. (Quick Look's own preview stays unmarked.)
-                await ShellFileOperations.OpenAsync(await MarkedForOpeningAsync(target, item.Name));
+                var opened = await MarkedForOpeningAsync(target, item.Name);
+                await WatchForEditsAsync(panel, item, target, opened);
+                await ShellFileOperations.OpenAsync(opened);
             }
             catch (Exception e)
             {
@@ -656,7 +658,9 @@ public sealed partial class MainViewModel : Observable
 
                 var target = copy.Path;
                 var keptAt = copy.TakeKept();
-                paths.Add(await MarkedForOpeningAsync(target, item.Name));
+                var opened = await MarkedForOpeningAsync(target, item.Name);
+                await WatchForEditsAsync(panel, item, target, opened);
+                paths.Add(opened);
                 if (keptAt is not null)
                 {
                     kept.Add((item.Name, keptAt));
@@ -789,7 +793,7 @@ public sealed partial class MainViewModel : Observable
     private void ShowKeptEdits(string name, string keptPath)
     {
         var choice = MessageDialog.Show(Shell.Window, L("Your changes were kept, but not uploaded"),
-            L("“{0}” was changed on this Mac after FileFluss opened it. FileFluss doesn't upload changes made in another app yet, so the edited copy has been kept and the version from the account opened instead. To edit in place, mount the account in Finder.", name),
+            L("“{0}” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.", name),
             DialogIcon.Info,
             new DialogButton("reveal", L("Show in Finder")),
             new DialogButton("ok", L("OK"), IsDefault: true, IsCancel: true));
@@ -823,6 +827,51 @@ public sealed partial class MainViewModel : Observable
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Has <see cref="EditedCopyUploader"/> send saves of the copy about to open back to the
+    /// account (macOS <c>watchForEdits</c>), shown in the transfers list like any upload, and
+    /// the panel showing the folder refreshed. Not for a copy opened from elsewhere
+    /// (<see cref="MarkedForOpening"/>'s temporary copy of a program), an archive's entries, a
+    /// read-only account, or a document the account exports (Google Docs) and can't take back.
+    /// </summary>
+    private async Task WatchForEditsAsync(PanelViewModel panel, CloudFileItem item, string cached, string opened)
+    {
+        if (!string.Equals(cached, opened, StringComparison.OrdinalIgnoreCase)
+            || panel.IsReadOnly
+            || panel.Provider is not { } provider
+            || provider is Core.Archives.ArchiveProvider)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await provider.ExportExtensionAsync(item) is not null)
+            {
+                return;
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return;
+        }
+
+        var dispatcher = Application.Current.Dispatcher;
+        var accountId = panel.Location.AccountId;
+        EditedCopyUploader.Shared.Watch(opened, provider, panel.Side, item,
+            report: progress => _services.Transfers.Track(progress),
+            uploaded: folder => dispatcher.BeginInvoke(() =>
+            {
+                foreach (var shown in new[] { Left, Right })
+                {
+                    if (shown.Location.AccountId == accountId && !shown.Location.IsArchive && shown.CurrentPath == folder)
+                    {
+                        _ = shown.RefreshAsync(quiet: true);
+                    }
+                }
+            }));
     }
 
     /// <summary>
@@ -871,7 +920,17 @@ public sealed partial class MainViewModel : Observable
         }
 
         DateTime? remoteModified = item.HasKnownModificationDate ? item.ModificationDate.UtcDateTime : null;
-        var decision = cached.Exists
+        var uploader = EditedCopyUploader.Shared;
+        if (cached.Exists && uploader.HasPendingEdit(target))
+        {
+            // A save not uploaded yet (still being written, or the upload failed): the app
+            // shows it, and the watcher sends it.
+            return new OpenedCopy(target, null);
+        }
+
+        var decision = cached.Exists && uploader.IsUploadedCopy(target, item)
+            ? CachedCopyDecision.Reuse
+            : cached.Exists
             ? CachedCopy.Decide(cached.Length, cached.LastWriteTimeUtc, item.Size, CachedCopy.StampOf(remoteModified, cached.CreationTimeUtc))
             : CachedCopyDecision.Refresh;
         string? kept = null;
@@ -911,6 +970,7 @@ public sealed partial class MainViewModel : Observable
                 progress.TopUp(false, reported, item.Size);
                 target = DownloadedFile.Locate(requested);
                 CachedCopy.Stamp(target, remoteModified);
+                uploader.DidDownload(target, item);
                 progress.FileFinished();
                 progress.RecordSuccess(item.Name);
             }

@@ -1,6 +1,6 @@
 # FileFluss 1.8.1
 
-**You can now leave files and folders out of every sync by their name,** on the Mac and on Windows. Right-click one and choose **Exclude from Sync**, or list names and patterns such as `*.tmp` in **Settings → Sync**. **And on the Mac, apps now show their own icons and launch when you double-click them.**
+**You can now leave files and folders out of every sync by their name,** on the Mac and on Windows. Right-click one and choose **Exclude from Sync**, or list names and patterns such as `*.tmp` in **Settings → Sync**. **A document you open from a cloud account and save now goes back to the account,** on both. **And on the Mac, apps now show their own icons and launch when you double-click them.**
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.8.1.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.8.1. Or download the installer or the portable version below.
@@ -25,6 +25,23 @@ A user keeps one folder in step between a Mac and a Windows PC through a NAS. Fi
 - **To look inside an app, right-click it and choose Show Package Contents.**
 - **Dragging files over an app no longer opens it** after a moment, as dragging over a folder does.
 - **On Windows** a program already started with a double-click and showed its own icon, so nothing changes there.
+
+## Saving a document you opened from a cloud account updates it there
+
+A user opened a Word document on their WebDAV server from FileFluss, changed it and saved it, and the file on the server stayed as it was. FileFluss opens a downloaded copy, and the save only changed that copy. Thanks to them for writing in.
+
+- **Now FileFluss uploads every save back to the account by itself,** on the Mac and on Windows, for every kind of account. It waits until the app has finished writing, then replaces the file on the account. The upload shows up in the transfers list like any other, and the folder's list is refreshed.
+- **A file changed on the account since you opened it is never written over.** Your version goes up beside it instead, as "Report (edited 2026-12-13 14.30.05).docx", and the transfer's details say so. Later saves go to that copy.
+- **If an upload fails,** because you're offline or the server is down, your changes stay in the copy. FileFluss tries again after a minute, then less and less often, and right away when you save again. Opening the file again shows your version, not the one on the account.
+- **Edits made while FileFluss isn't running aren't uploaded.** As before, FileFluss keeps that copy beside the one it downloads and tells you where it is, so you can drag it into the folder.
+- **Not included:** documents that the account itself converts when they're downloaded, such as Google Docs, and files inside archives. An account mounted in Finder (Mac) or mapped as a drive (Windows) already saved straight to the server and still does.
+
+## Fixed
+
+- **One file that can't be uploaded no longer stops the rest of its folder** (Mac). When you copied a folder to a cloud account, the first file that failed ended the copy of everything in that folder. All other files now go up. Windows already worked this way.
+- **A folder that arrived without some of its files is shown as incomplete, not failed,** on the Mac and on Windows. The transfer reads "Copied Photos — 1 of 90 files failed" and its bar turns orange instead of red (Mac). A move still keeps the original folder.
+- **The message names the file that failed on a line of its own, with the reason below it,** on the Mac and on Windows: "1 of 90 files failed: “Report.docx”", then why.
+- **Copying to NextCloud: a file whose name contains a line break now arrives anyway** (Mac). NextCloud doesn't accept line breaks in names, and its server answered with "Item not found", which said nothing about the cause. FileFluss now uploads such a file with a space in place of the line break, and the transfer details say which file went up under which name. A sync still reports the file instead, because the two names would no longer match and the file would be uploaded again on every run.
 
 ## Download
 
