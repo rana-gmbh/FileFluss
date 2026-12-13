@@ -577,7 +577,41 @@ public actor FilenAPIClient {
             "rm": rmKey,
             "uploadKey": uploadKey,
         ]
-        _ = try await postAuthenticated(path: "/v3/upload/done", body: doneBody, expectedKey: "data")
+        try await finishUpload(doneBody)
+    }
+
+    /// Publishes an uploaded file with /v3/upload/done. Filen's gateway
+    /// sometimes answers "Upload not found." for chunks the ingest server
+    /// has just accepted: one release test saw nine files in a row fail so,
+    /// after their chunks had all gone up. The chunks are kept under the
+    /// upload key, so asking again after a pause is safe; a file that did
+    /// get published the first time is refused as a duplicate, which fails
+    /// the upload as it would have anyway. Other answers are final.
+    private func finishUpload(_ body: [String: Any]) async throws {
+        var policy = ChunkRetry.policy
+        policy.attempts = max(policy.attempts, 4)
+        var attempt = 1
+        while true {
+            try Task.checkCancellation()
+            do {
+                _ = try await postAuthenticated(path: "/v3/upload/done", body: body, expectedKey: "data")
+                return
+            } catch where attempt < policy.attempts && Self.isUploadNotFound(error) {
+                filenLog.info("[Filen] upload/done: upload not found yet, asking again (attempt \(attempt + 1))")
+                try await ChunkRetry.pause(ChunkRetry.delay(afterFailures: attempt, policy: policy))
+            }
+            attempt += 1
+        }
+    }
+
+    /// Filen's "Upload not found." from /v3/upload/done, as an API error or
+    /// as an HTTP 404.
+    static func isUploadNotFound(_ error: Error) -> Bool {
+        switch error as? CloudProviderError {
+        case .commandFailed(let message): return message.localizedCaseInsensitiveContains("upload not found")
+        case .notFound(let what): return what == "/v3/upload/done"
+        default: return false
+        }
     }
 
     private static let ingestURL = "https://ingest.filen.io"

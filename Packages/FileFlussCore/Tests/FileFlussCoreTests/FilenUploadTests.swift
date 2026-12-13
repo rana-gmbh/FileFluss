@@ -10,8 +10,11 @@ extension FilenFolderCacheTests {
     private static let uploadMasterKey = String(repeating: "ab", count: 32)
     private static let fastRetries = ChunkRetryPolicy(attempts: 3, baseDelay: 0.001, maxDelay: 0.01)
 
-    private func uploadClient(ingest: @escaping StubHTTP.Handler) -> FilenAPIClient {
-        let session = StubHTTP.session(host: "gateway.filen.io") { _ in .json(#"{"status": true, "data": {}}"#) }
+    private func uploadClient(
+        gateway: @escaping StubHTTP.Handler = { _ in .json(#"{"status": true, "data": {}}"#) },
+        ingest: @escaping StubHTTP.Handler
+    ) -> FilenAPIClient {
+        let session = StubHTTP.session(host: "gateway.filen.io", handler: gateway)
         // Registers the ingest host's answers and starts its log afresh.
         _ = StubHTTP.session(host: Self.ingestHost, handler: ingest)
         let credentials = FilenCredentials(email: "user@example.test", apiKey: "key", masterKeys: [Self.uploadMasterKey], rootFolderUuid: "root-uuid")
@@ -86,6 +89,70 @@ extension FilenFolderCacheTests {
             }
         }
         #expect(StubHTTP.requests(host: Self.ingestHost).count == 3)
+    }
+}
+
+extension FilenFolderCacheTests {
+    private static let notFoundAnswer = #"{"status": false, "message": "Upload not found.", "code": "upload_not_found"}"#
+
+    private func doneCalls() -> Int {
+        StubHTTP.requests(host: "gateway.filen.io").filter { $0.url.path == "/v3/upload/done" }.count
+    }
+
+    @Test("\"Upload not found.\" from upload/done is asked again after a pause, without sending the chunks again")
+    func uploadNotFoundIsAskedAgain() async throws {
+        let dones = CallCounter()
+        let client = uploadClient(gateway: { request in
+            if request.url.path == "/v3/upload/done", dones.next() <= 2 { return .json(Self.notFoundAnswer) }
+            return .json(#"{"status": true, "data": {}}"#)
+        }, ingest: { _ in .json(#"{"status": true, "data": {}}"#) })
+        let file = try StreamingCryptoReference.file(StreamingCryptoReference.bytes(count: 10, seed: 24))
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        try await ChunkRetry.$policy.withValue(Self.fastRetries) {
+            try await client.uploadFile(from: file, to: "/a.bin", onBytes: nil)
+        }
+        #expect(doneCalls() == 3)
+        #expect(StubHTTP.requests(host: "ingest.filen.io").count == 1)
+    }
+
+    @Test("\"Upload not found.\" that doesn't go away fails the upload after four tries")
+    func uploadNotFoundGivesUp() async throws {
+        let client = uploadClient(gateway: { request in
+            request.url.path == "/v3/upload/done" ? .json(Self.notFoundAnswer) : .json(#"{"status": true, "data": {}}"#)
+        }, ingest: { _ in .json(#"{"status": true, "data": {}}"#) })
+        let file = try StreamingCryptoReference.file(StreamingCryptoReference.bytes(count: 10, seed: 25))
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        do {
+            try await ChunkRetry.$policy.withValue(Self.fastRetries) {
+                try await client.uploadFile(from: file, to: "/a.bin", onBytes: nil)
+            }
+            Issue.record("the upload should have failed")
+        } catch {
+            #expect(FilenAPIClient.isUploadNotFound(error))
+        }
+        #expect(doneCalls() == 4)
+    }
+
+    @Test("Other answers from upload/done aren't asked again")
+    func otherDoneErrorsAreFinal() async throws {
+        let client = uploadClient(gateway: { request in
+            request.url.path == "/v3/upload/done"
+                ? .json(#"{"status": false, "message": "Parent folder not found."}"#)
+                : .json(#"{"status": true, "data": {}}"#)
+        }, ingest: { _ in .json(#"{"status": true, "data": {}}"#) })
+        let file = try StreamingCryptoReference.file(StreamingCryptoReference.bytes(count: 10, seed: 26))
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        await #expect(throws: CloudProviderError.self) {
+            try await ChunkRetry.$policy.withValue(Self.fastRetries) {
+                try await client.uploadFile(from: file, to: "/a.bin", onBytes: nil)
+            }
+        }
+        #expect(doneCalls() == 1)
+        #expect(FilenAPIClient.isUploadNotFound(CloudProviderError.notFound("/v3/upload/done")))
+        #expect(!FilenAPIClient.isUploadNotFound(CloudProviderError.notFound("/v3/dir/content")))
     }
 }
 
