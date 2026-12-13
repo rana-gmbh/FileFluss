@@ -420,8 +420,40 @@ internal sealed class FilenApiClient
         body["chunks"] = chunkCount;
         body["rm"] = rmKey;
         body["uploadKey"] = uploadKey;
-        await PostAsync(_http, Credentials.ApiKey, "/v3/upload/done", body, cancellationToken).ConfigureAwait(false);
+        await FinishUploadAsync(body, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Publishes an uploaded file with <c>/v3/upload/done</c> (macOS <c>finishUpload</c>).
+    /// Filen's gateway sometimes answers "Upload not found." for chunks the ingest server has
+    /// just accepted: one release test saw nine files in a row fail so, after all their chunks
+    /// had gone up. The chunks are kept under the upload key, so asking again after a pause
+    /// (1, 2, 4 seconds) is safe; a file that did get published the first time is refused as a
+    /// duplicate, which fails the upload as it would have anyway. Other answers are final.
+    /// </summary>
+    private async Task FinishUploadAsync(JsonObject body, CancellationToken cancellationToken)
+    {
+        const int attempts = 4;
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await PostAsync(_http, Credentials.ApiKey, "/v3/upload/done", body, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (CloudProviderException e) when (attempt < attempts && IsUploadNotFound(e))
+            {
+                SupportLogger.Shared.Log($"[Filen] upload/done: upload not found yet, asking again (attempt {attempt + 1})", "Filen");
+                await Delay(TimeSpan.FromSeconds(1 << (attempt - 1)), cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Filen's "Upload not found." from <c>/v3/upload/done</c>, as an API error or as an HTTP 404.</summary>
+    internal static bool IsUploadNotFound(CloudProviderException error)
+        => error.Kind == CloudErrorKind.NotFound
+            || (error.Kind == CloudErrorKind.CommandFailed && error.Message.Contains("upload not found", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The chunk body is the raw encrypted bytes; its SHA-512 (hex) goes in the URL, exactly as filen-sdk-rs builds it.</summary>
     /// <remarks>
