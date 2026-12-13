@@ -231,18 +231,11 @@ struct SyncPlannerView: View {
                 .font(.callout)
 
                 if excludedCount > 0 {
-                    HStack(spacing: 6) {
-                        Label(L10n.format("%d item(s) left out by your sync exclusions.", excludedCount),
-                              systemImage: "line.3.horizontal.decrease.circle")
-                        Button(L10n.text("Edit Exclusions…")) {
-                            appState.requestedSettingsTab = .sync
-                            openWindow(id: "settings")
-                        }
-                        .buttonStyle(.link)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 2)
+                    Label(L10n.format("%d item(s) left out by your sync exclusions.", excludedCount),
+                          systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
                 if plan.typeClashes > 0 {
                     Label(L10n.format("Leaving %d file(s) alone: a folder with the same name is at the destination.", plan.typeClashes),
@@ -298,6 +291,12 @@ struct SyncPlannerView: View {
 
     private var footerButtons: some View {
         HStack {
+            // The exclusions apply to every sync, so the way to them is
+            // always there — not only once a plan has left something out.
+            Button(L10n.text("Edit Exclusions…")) {
+                appState.requestedSettingsTab = .sync
+                openWindow(id: "settings")
+            }
             Spacer()
             Button(L10n.text("Cancel"), role: .cancel) { dismiss() }
             Button(L10n.text("Start Sync")) {

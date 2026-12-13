@@ -56,6 +56,7 @@ public sealed class SyncWindow : Window
     private readonly CheckBox _confirmLargeDeletion = new() { Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _confirmLargeDeletionText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly Button _exclusions = new() { Padding = new Thickness(12, 5, 12, 6) };
     private readonly Button _cancel = new() { MinWidth = 96, Padding = new Thickness(12, 5, 12, 6), IsCancel = true };
     private readonly Button _start = new() { MinWidth = 96, Padding = new Thickness(12, 5, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
 
@@ -229,7 +230,15 @@ public sealed class SyncWindow : Window
         Accent(_start);
         _cancel.Click += (_, _) => Close();
         _start.Click += (_, _) => OnStart();
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { _cancel, _start } };
+        // The exclusions apply to every sync, so the way to them is always there — not only
+        // once a plan has left something out.
+        AutomationProperties.SetAutomationId(_exclusions, "SyncEditExclusionsButton");
+        _exclusions.Click += (_, _) => _vm.Shell.ShowSettings("sync");
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { _cancel, _start } };
+        var footer = new DockPanel();
+        DockPanel.SetDock(_exclusions, Dock.Left);
+        footer.Children.Add(_exclusions);
+        footer.Children.Add(buttons);
 
         return new StackPanel
         {
@@ -272,6 +281,8 @@ public sealed class SyncWindow : Window
         AutomationProperties.SetName(_confirm, _confirmText.Text);
         _hint.Text = SyncSession.PlanHint;
         _spaceWarning.Text = "⚠ " + L("This sync would exceed the available space at the destination.");
+        _exclusions.Content = L("Edit Exclusions…");
+        AutomationProperties.SetName(_exclusions, L("Edit Exclusions…"));
         _cancel.Content = L("Cancel");
         _start.Content = L("Start Sync");
     }
@@ -396,7 +407,7 @@ public sealed class SyncWindow : Window
             FillPlan(session, plan);
             _hint.Visibility = plan is null ? Visibility.Visible : Visibility.Collapsed;
             _spaceWarning.Visibility = plan is not null && session.WouldExceedAvailableSpace ? Visibility.Visible : Visibility.Collapsed;
-            ShowExcluded(session.ExcludedText);
+            ShowNote(_excluded, session.ExcludedText);
             ShowNote(_typeClashes, session.TypeClashText is { } clashes ? "⚠ " + clashes : null);
             ShowNote(_stagingWarning, session.StagingWarning is { } stagingShort ? "⚠ " + stagingShort : null);
             ShowNote(_emptyDestination, session.EmptyDestinationWarning is { } empty ? "⚠ " + empty : null);
@@ -423,21 +434,6 @@ public sealed class SyncWindow : Window
         }
     }
 
-    /// <summary>"n item(s) left out by your sync exclusions." and a link to the list in Settings.</summary>
-    private void ShowExcluded(string? text)
-    {
-        _excluded.Inlines.Clear();
-        _excluded.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
-        if (text is null)
-        {
-            return;
-        }
-
-        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(L("Edit Exclusions…")));
-        link.Click += (_, _) => _vm.Shell.ShowSettings("sync");
-        _excluded.Inlines.Add(new System.Windows.Documents.Run(text + " "));
-        _excluded.Inlines.Add(link);
-    }
 
     private static void ShowNote(TextBlock block, string? text)
     {
