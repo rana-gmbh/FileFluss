@@ -22,6 +22,9 @@ struct FilenFolderCacheTests {
         }
         private let lock = NSLock()
         private var tree: [String: Folder]
+        /// Set to answer dir/create with a folder Filen already keeps under
+        /// that name, one the listing before it didn't show yet.
+        var keptFolder: String?
 
         init(_ tree: [String: Folder]) { self.tree = tree }
 
@@ -45,9 +48,15 @@ struct FilenFolderCacheTests {
                 }
                 return .json(#"{"status": true, "data": {"folders": [\#(folders.joined(separator: ","))], "uploads": [\#(files.joined(separator: ","))]}}"#)
             case "/v3/dir/create":
-                if let uuid = body["uuid"] as? String, let parent = body["parent"] as? String {
+                if let kept = keptFolder {
+                    return .json(#"{"status": true, "data": {"uuid": "\#(kept)"}}"#)
+                }
+                if let uuid = body["uuid"] as? String, let parent = body["parent"] as? String,
+                   let sealed = body["name"] as? String,
+                   let meta = try? FilenCrypto.decryptMetadata(sealed, aesKey: FilenCrypto.aesKeyFromV2MasterKey(FilenFolderCacheTests.masterKey)),
+                   let name = (try? JSONSerialization.jsonObject(with: Data(meta.utf8)) as? [String: Any])?["name"] as? String {
                     update { tree in
-                        tree[parent]?.folders.append((uuid: uuid, name: "New"))
+                        tree[parent]?.folders.append((uuid: uuid, name: name))
                         tree[uuid] = Folder()
                     }
                 }
@@ -88,11 +97,45 @@ struct FilenFolderCacheTests {
         #expect(try await client.listFolder(path: "/Photos/Trip").map(\.path) == ["/Photos/Trip/b.jpg"])
         #expect(listed() == ["root-uuid", "photos-uuid", "photos-uuid", "trip-uuid"])
 
-        // A folder this app creates is known at once.
+        // A folder this app creates is known at once. (Its parent is listed
+        // first, to see whether it's already there.)
         try await client.createFolder(at: "/Photos/New")
         #expect(try await client.listFolder(path: "/Photos/New").isEmpty)
         let created = try #require(await client.folderUuids["/Photos/New"])
-        #expect(listed() == ["root-uuid", "photos-uuid", "photos-uuid", "trip-uuid", created])
+        #expect(listed() == ["root-uuid", "photos-uuid", "photos-uuid", "trip-uuid", "photos-uuid", created])
+    }
+
+    private func creates() -> Int {
+        StubHTTP.requests(host: Self.host).filter { $0.url.path == "/v3/dir/create" }.count
+    }
+
+    @Test("Asking for a folder that's already there changes nothing, so uploads into it go to the real folder")
+    func existingFolderIsKept() async throws {
+        let server = standardTree()
+        let client = makeClient(server)
+
+        try await client.createFolder(at: "/Photos")
+        #expect(creates() == 0)
+        #expect(await client.folderUuids["/Photos"] == "photos-uuid")
+
+        // The version test asks for a file's folder before each upload into it.
+        try await client.createFolder(at: "/Photos/New")
+        let created = try #require(await client.folderUuids["/Photos/New"])
+        try await client.createFolder(at: "/Photos/New")
+        try await client.createFolder(at: "/Photos/New")
+        #expect(creates() == 1)
+        #expect(await client.folderUuids["/Photos/New"] == created)
+        #expect(try await client.listFolder(path: "/Photos").filter { $0.name == "New" }.count == 1)
+    }
+
+    @Test("When Filen answers with the folder it already keeps under the name, that one is used")
+    func serverUuidWins() async throws {
+        let server = standardTree()
+        server.keptFolder = "trip-uuid"
+        let client = makeClient(server)
+
+        try await client.createFolder(at: "/Photos/Late")
+        #expect(await client.folderUuids["/Photos/Late"] == "trip-uuid")
     }
 
     @Test("A lookup walks down from the deepest cached folder above it")
