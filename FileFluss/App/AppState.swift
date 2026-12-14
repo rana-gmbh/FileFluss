@@ -1998,6 +1998,14 @@ final class TransferProgress: Identifiable {
     let totalItems: Int
     var completedItems: Int = 0
     var totalFiles: Int = 0 // actual file count discovered during recursive traversal
+    /// The files the transfer is going to move, once counted; 0 until then.
+    /// An upload counts them alongside the transfer.
+    var expectedFiles: Int = 0
+    /// True when `totalFiles` counts the files that have arrived so far, as a
+    /// `TransferRun` keeps it, not the files there are. It is then no total
+    /// to measure against: after the first file it equals the files done,
+    /// and the bar read 100% while most of a folder was still to come.
+    var countsArrivingFiles = false
     var currentFileName: String = ""
     var isComplete: Bool = false {
         didSet {
@@ -2168,12 +2176,12 @@ final class TransferProgress: Identifiable {
                 return Double(transferred) / Double(totalExpected)
             }
             // Fall back to file-count halves until sizes are known
-            let effectiveTotal = totalFiles > 0 ? totalFiles : totalItems
-            guard effectiveTotal > 0 else { return 0 }
-            let half = Double(effectiveTotal)
+            let (done, total) = countsForProgress
+            guard total > 0 else { return 0 }
+            let half = Double(total)
             switch currentPhase {
-            case .downloading: return Double(completedItems) / (half * 2)
-            case .uploading: return (half + Double(completedItems)) / (half * 2)
+            case .downloading: return min(1, Double(done) / (half * 2))
+            case .uploading: return min(1, (half + Double(done)) / (half * 2))
             }
         }
 
@@ -2184,9 +2192,19 @@ final class TransferProgress: Identifiable {
             return Double(clamped) / Double(expectedBytesSingle)
         }
 
-        let effectiveTotal = totalFiles > 0 ? totalFiles : totalItems
-        guard effectiveTotal > 0 else { return 0 }
-        return Double(completedItems) / Double(effectiveTotal)
+        let (done, total) = countsForProgress
+        guard total > 0 else { return 0 }
+        return min(1, Double(done) / Double(total))
+    }
+
+    /// What the bar and the status line count while no sizes are known: the
+    /// files done of the files there are, or — while those aren't counted
+    /// yet — the selected items that are through of all of them. As on
+    /// Windows.
+    var countsForProgress: (done: Int, total: Int) {
+        if expectedFiles > 0 { return (completedItems, max(expectedFiles, completedItems)) }
+        if countsArrivingFiles { return (itemResults.count, totalItems) }
+        return (completedItems, totalFiles > 0 ? totalFiles : totalItems)
     }
 
     /// Percentage string for display inside the progress bar (e.g. "42%").
@@ -2455,8 +2473,8 @@ final class TransferProgress: Identifiable {
                 return L10n.format("Uploading %@", label)
             }
         }
-        return L10n.format("%@ %@ — %d of %d files", L10n.text(operation), itemSummary,
-                           completedItems, totalFiles > 0 ? totalFiles : totalItems)
+        let (done, total) = countsForProgress
+        return L10n.format("%@ %@ — %d of %d files", L10n.text(operation), itemSummary, done, total)
     }
 
     private var itemSummary: String {

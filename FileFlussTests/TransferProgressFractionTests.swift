@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import FileFlussCore
 @testable import FileFluss
 
 /// What the progress bar reads, especially where the counters can't say.
@@ -61,6 +62,37 @@ struct TransferProgressFractionTests {
 
         #expect(transfer.fraction == 1)
         #expect(transfer.hasErrors)
+    }
+
+    /// The reported bug: a folder of 30 files copied from a network drive to
+    /// OneDrive read 100% after its first file, while most of it was still to
+    /// come. The files that had arrived were taken for all there are.
+    @Test("A folder upload doesn't read 100% after its first file")
+    func folderUploadBeforeItsFilesAreCounted() {
+        let transfer = TransferProgress(operation: "Copying", totalItems: 1)
+        transfer.isCloudUpload = true
+        transfer.transferredFileNames = ["Musik"]
+        let run = TransferRun()
+        run.fileDone(transfer)
+
+        // Not counted yet: the folder isn't through, so nothing is done.
+        #expect(transfer.fraction == 0)
+        #expect(transfer.statusText == L10n.format("%@ %@ — %d of %d files", L10n.text("Copying"), "Musik", 0, 1))
+
+        // Counted: one file of thirty.
+        transfer.expectedFiles = 30
+        #expect(abs(transfer.fraction - 1.0 / 30) < 0.0001)
+        #expect(transfer.statusText == L10n.format("%@ %@ — %d of %d files", L10n.text("Copying"), "Musik", 1, 30))
+
+        // The sizes, once known, take over as before.
+        transfer.expectedBytesSingle = 300
+        transfer.uploadBytes = 150
+        #expect(abs(transfer.fraction - 0.5) < 0.0001)
+
+        // And a finished folder reads 100% however its counts stand.
+        transfer.recordSuccess("Musik")
+        transfer.isComplete = true
+        #expect(transfer.fraction == 1)
     }
 
     @Test("A running transfer is still measured by its bytes")
