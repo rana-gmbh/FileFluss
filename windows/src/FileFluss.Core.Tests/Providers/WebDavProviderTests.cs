@@ -29,6 +29,26 @@ public sealed class WebDavProviderTests : IDisposable
         return new WebDavProvider(_id, _store, _http);
     }
 
+    /// <summary>Reconnecting offers the saved password; editing never shows it (macOS reconnect sheet).</summary>
+    [Fact]
+    public void TheSavedPasswordIsOfferedOnlyForReconnecting()
+    {
+        using var provider = Connected();
+        Assert.Equal(new Dictionary<string, string> { ["password"] = "s3cret" }, provider.GetSavedSecretValues());
+        Assert.DoesNotContain(provider.GetEditableConnectValues(), v => v.Value == "s3cret");
+
+        using var signedOut = new WebDavProvider(Guid.NewGuid(), _store, _http);
+        Assert.Empty(signedOut.GetSavedSecretValues());
+        Assert.Null(signedOut.KeptConnection());
+    }
+
+    [Fact]
+    public void TheAccountKeepsWhereItConnectsWithoutThePassword()
+    {
+        using var provider = Connected();
+        Assert.Equal(new Dictionary<string, string> { ["serverUrl"] = Base, ["username"] = "alice" }, provider.KeptConnection());
+    }
+
     private static HttpResponseMessage OptionsAllowing(params string[] methods)
     {
         var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Empty) };

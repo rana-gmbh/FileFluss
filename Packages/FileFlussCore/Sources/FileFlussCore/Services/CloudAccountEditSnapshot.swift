@@ -1,10 +1,10 @@
 import Foundation
 
 /// Editable snapshot of an existing cloud account's credentials, used by
-/// the Edit Account sheet to pre-populate fields. Only the credential
-/// pieces we want to show in the UI are surfaced — passwords and tokens
-/// that the user has to retype (per the product decision in issue
-/// follow-up) stay out of this struct.
+/// the Edit Account sheet to pre-populate fields. The saved password (and
+/// an SFTP key) is in it too, but the sheet fills it in only to reconnect:
+/// an account whose sign-in stopped working is then one click from working
+/// again. Editing from Settings still asks for it to be typed.
 ///
 /// Lives in FileFlussCore so it can read the internal-access fields of
 /// each `*Credentials` struct without us having to promote those to
@@ -20,12 +20,17 @@ public struct CloudAccountEditSnapshot: Sendable {
     public var email: String = ""
     public var username: String = ""
     public var serverURL: String = ""
+    /// The saved password or app password; empty for accounts that keep
+    /// only a token. For reconnecting, see above.
+    public var password: String = ""
 
     // SFTP
     public var host: String = ""
     public var port: Int = 22
     public var remotePath: String = "/"
     public var sftpAuth: SFTPAuth = .password
+    public var sftpPrivateKey: String = ""
+    public var sftpPassphrase: String = ""
 
     // S3 family
     public var s3AccessKeyId: String = ""
@@ -41,6 +46,29 @@ public struct CloudAccountEditSnapshot: Sendable {
     public var ftpUseTLS: Bool = false
 
     public init() {}
+
+    /// The parts that aren't secret, to keep with the account.
+    public var connection: CloudAccountConnection {
+        CloudAccountConnection(
+            serverURL: serverURL,
+            username: username,
+            email: email,
+            host: host,
+            port: host.isEmpty ? nil : port,
+            remotePath: host.isEmpty ? "" : remotePath
+        )
+    }
+
+    /// A snapshot holding what `connection` kept, for when the credentials
+    /// themselves can't be read.
+    public init(connection: CloudAccountConnection) {
+        serverURL = connection.serverURL
+        username = connection.username
+        email = connection.email
+        host = connection.host
+        if let port = connection.port { self.port = port }
+        if !connection.remotePath.isEmpty { remotePath = connection.remotePath }
+    }
 }
 
 public enum CloudAccountEditLoader {
@@ -48,6 +76,16 @@ public enum CloudAccountEditLoader {
     /// `accountId`. Returns nil for providers that have nothing
     /// meaningfully editable (Dropbox/Google Drive/OneDrive/Box — pure
     /// OAuth re-auth; pCloud/kDrive — token-only; iCloud — system auth).
+    /// The non-secret details of the account's saved credentials, to keep
+    /// with the account; nil when none can be read or there are none (an
+    /// account that signs in in the browser). Reads the credential store,
+    /// so it is called off the main actor.
+    public static func connection(for accountId: UUID, providerType: CloudProviderType) -> CloudAccountConnection? {
+        guard let connection = snapshot(for: accountId, providerType: providerType)?.connection,
+              !connection.isEmpty else { return nil }
+        return connection
+    }
+
     public static func snapshot(
         for accountId: UUID,
         providerType: CloudProviderType
@@ -88,6 +126,9 @@ public enum CloudAccountEditLoader {
             snap.username = c.username
             snap.remotePath = c.remotePath
             snap.sftpAuth = c.authMethod == .privateKey ? .privateKey : .password
+            snap.password = c.password ?? ""
+            snap.sftpPrivateKey = c.privateKey ?? ""
+            snap.sftpPassphrase = c.passphrase ?? ""
             return snap
 
         case .ftp:
@@ -96,6 +137,7 @@ public enum CloudAccountEditLoader {
             snap.port = c.port
             snap.username = c.username
             snap.remotePath = c.remotePath
+            snap.password = c.password
             snap.ftpUseTLS = c.useTLS
             snap.allowSelfSignedCertificate = c.allowInvalidCertificate
             return snap
@@ -104,6 +146,7 @@ public enum CloudAccountEditLoader {
             guard let c = KeychainService.load(key: "webdav.\(suffix)", as: WebDAVCredentials.self) else { return nil }
             snap.serverURL = c.serverURL
             snap.username = c.username
+            snap.password = c.password
             return snap
 
         case .gmxCloud:
@@ -111,18 +154,21 @@ public enum CloudAccountEditLoader {
             // GMX Cloud presents as email + password in the Add form,
             // not server URL + username.
             snap.email = c.username
+            snap.password = c.password
             return snap
 
         case .nextCloud:
             guard let c = KeychainService.load(key: "nextcloud.\(suffix)", as: NextCloudCredentials.self) else { return nil }
             snap.serverURL = c.serverURL
             snap.username = c.username
+            snap.password = c.appPassword
             return snap
 
         case .synologyDrive:
             guard let c = KeychainService.load(key: "synologyDrive.\(suffix)", as: SynologyDriveCredentials.self) else { return nil }
             snap.serverURL = c.serverURL
             snap.username = c.username
+            snap.password = c.password
             snap.allowSelfSignedCertificate = c.allowSelfSignedCertificate
             return snap
 
@@ -130,6 +176,7 @@ public enum CloudAccountEditLoader {
             guard let c = KeychainService.load(key: "qnap.\(suffix)", as: QNAPCredentials.self) else { return nil }
             snap.serverURL = c.serverURL
             snap.username = c.username
+            snap.password = c.password
             snap.allowSelfSignedCertificate = c.allowSelfSignedCertificate
             return snap
 
@@ -138,6 +185,7 @@ public enum CloudAccountEditLoader {
             guard let c = KeychainService.load(key: "\(prefix).\(suffix)", as: WebDAVCredentials.self) else { return nil }
             snap.serverURL = c.serverURL
             snap.username = c.username
+            snap.password = c.password
             snap.allowSelfSignedCertificate = c.allowSelfSignedCertificate ?? false
             return snap
 
@@ -145,6 +193,7 @@ public enum CloudAccountEditLoader {
             guard let c = KeychainService.load(key: "wordpress.\(suffix)", as: WordPressCredentials.self) else { return nil }
             snap.serverURL = c.siteURL
             snap.username = c.username
+            snap.password = c.password
             return snap
 
         case .seafile:
@@ -157,6 +206,7 @@ public enum CloudAccountEditLoader {
         case .koofr:
             guard let c = KeychainService.load(key: "koofr.\(suffix)", as: KoofrCredentials.self) else { return nil }
             snap.email = c.email
+            snap.password = c.appPassword
             return snap
 
         case .mega:

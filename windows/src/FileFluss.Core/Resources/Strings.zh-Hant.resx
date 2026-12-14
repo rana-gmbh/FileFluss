@@ -1862,6 +1862,9 @@
   <data name="Replace Private Key…" xml:space="preserve">
     <value>取代私鑰…</value>
   </data>
+  <data name="Saved private key" xml:space="preserve">
+    <value>已儲存的私鑰</value>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>儲存</value>
   </data>

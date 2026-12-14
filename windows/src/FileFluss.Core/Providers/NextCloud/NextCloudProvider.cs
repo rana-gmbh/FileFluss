@@ -93,6 +93,11 @@ public sealed class NextCloudProvider : WebDavProviderBase
             ? new Dictionary<string, string> { [ServerUrlKey] = c.ServerUrl, [UsernameKey] = c.Username }
             : new Dictionary<string, string>();
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => _api?.Credentials is { } c
+            ? new Dictionary<string, string> { [AppPasswordKey] = c.AppPassword }
+            : new Dictionary<string, string>();
+
     public override async Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
     {
         var serverUrl = values.GetTrimmed(ServerUrlKey);

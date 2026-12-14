@@ -60,6 +60,31 @@ public abstract class CloudProvider : FileProvider, IDisposable
     public virtual IReadOnlyDictionary<string, string> GetEditableConnectValues() => new Dictionary<string, string>();
 
     /// <summary>
+    /// The saved password (or key) by form field, for reconnecting only: an account whose
+    /// sign-in stopped working may just need trying again, and then one click does it — as
+    /// macOS' reconnect sheet. Editing an account still asks for it to be typed.
+    /// </summary>
+    public virtual IReadOnlyDictionary<string, string> GetSavedSecretValues() => new Dictionary<string, string>();
+
+    /// <summary>
+    /// What the account keeps of its sign-in (<see cref="Models.CloudAccount.Connection"/>): the
+    /// values of <see cref="GetEditableConnectValues"/> minus any field the form treats as
+    /// secret; null when there are none, as for an account that signs in in the browser.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? KeptConnection()
+    {
+        var secret = ConnectSpec.Modes
+            .SelectMany(m => m.Fields)
+            .Where(f => f.Kind is ConnectFieldKind.Password or ConnectFieldKind.FileContents)
+            .Select(f => f.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        var values = GetEditableConnectValues()
+            .Where(v => !secret.Contains(v.Key) && !string.IsNullOrEmpty(v.Value))
+            .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
+        return values.Count == 0 ? null : values;
+    }
+
+    /// <summary>
     /// Keys of <see cref="GetEditableConnectValues"/> that a new account of the same type is
     /// offered from an existing one: Google Drive's own OAuth client, which a second account
     /// usually signs in with too.

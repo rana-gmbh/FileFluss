@@ -17,6 +17,28 @@ public sealed class PersistenceRobustnessTests : IDisposable
 
     private static CloudAccount Account(string name) => new() { ProviderType = CloudProviderType.Dropbox, DisplayName = name };
 
+    /// <summary>
+    /// What an account connects to is kept with it, so reconnecting can show it when the
+    /// credentials can't be read; lists saved before it was kept still load.
+    /// </summary>
+    [Fact]
+    public void AnAccountKeepsItsConnection()
+    {
+        var path = Path.Combine(_root, "accounts.json");
+        var store = new AccountStore(path);
+        var webDav = new CloudAccount
+        {
+            ProviderType = CloudProviderType.WebDav,
+            DisplayName = "WebDAV (u410798-sub1)",
+            Connection = new Dictionary<string, string> { ["serverUrl"] = "https://u410798.example.com", ["username"] = "u410798-sub1" },
+        };
+        store.Save([webDav, Account("older")]);
+
+        var loaded = new AccountStore(path).Load();
+        Assert.Equal(webDav.Connection, loaded[0].Connection);
+        Assert.Null(loaded[1].Connection);
+    }
+
     [Fact]
     public void AccountSavesLeaveABackupAndNoTemporaryFiles()
     {

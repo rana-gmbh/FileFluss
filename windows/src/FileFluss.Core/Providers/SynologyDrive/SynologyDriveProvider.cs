@@ -185,6 +185,11 @@ public sealed class SynologyDriveProvider : CloudProvider
         };
     }
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => Volatile.Read(ref _client)?.Credentials is { } stored
+            ? new Dictionary<string, string> { [PasswordKey] = stored.Password }
+            : new Dictionary<string, string>();
+
     // MARK: - File operations
 
     public override Task<IReadOnlyList<CloudFileItem>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)

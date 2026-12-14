@@ -1,9 +1,13 @@
 # FileFluss 1.8.2
 
-**The progress bar of an upload no longer reads 100% while most of it is still to come** (Mac).
+**Reconnecting an account takes one click**, and the progress bar of an upload no longer reads 100% while most of it is still to come (Mac).
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.8.2.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.8.2. Or download the installer or the portable version below.
+
+## Improved
+
+- **Reconnect fills in what FileFluss already knows.** When an account that signs in with a password (WebDAV, Nextcloud, SFTP, FTP, a Synology, QNAP or other NAS, WordPress, Koofr, GMX) asks to be signed in again, the form now holds the saved password as well as the server and user name, so one click on Reconnect is enough if nothing has changed. And if the saved sign-in can't be read at all, the form still shows the server and user name, and only the password has to be typed again. Editing an account in Settings still asks for the password. On the Mac and on Windows.
 
 ## Fixed
 

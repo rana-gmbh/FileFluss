@@ -70,6 +70,11 @@ public sealed class GmxCloudProvider : WebDavProviderBase
             ? new Dictionary<string, string> { [EmailKey] = c.Username }
             : new Dictionary<string, string>();
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => _session?.Credentials is { } c
+            ? new Dictionary<string, string> { [PasswordKey] = c.Password }
+            : new Dictionary<string, string>();
+
     public override async Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
     {
         var credentials = await WebDavClient.AuthenticateAsync(

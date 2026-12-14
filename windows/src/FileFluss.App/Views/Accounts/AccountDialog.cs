@@ -260,11 +260,38 @@ public sealed class AccountDialog : Window, IConnectPrompt
         }
 
         _spec = _provider.ConnectSpec;
-        var prefill = _editingId is null ? _services.Accounts.NewAccountPrefill(type, _provider) : _provider.GetEditableConnectValues();
+        var prefill = _editingId is { } editingId ? EditPrefill(editingId, _provider) : _services.Accounts.NewAccountPrefill(type, _provider);
         _mode = prefill.TryGetValue(ConnectSpec.ModeKey, out var modeId) && _spec.Modes.FirstOrDefault(m => m.Id == modeId) is { } saved
             ? saved
             : _spec.Modes[0];
         BuildForm(type, prefill);
+    }
+
+    /// <summary>
+    /// What the form for an existing account starts with: the saved details, or what the
+    /// account kept of them when they can't be read any more; reconnecting adds the saved
+    /// password, so that a sign-in that only needs trying again takes one click.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> EditPrefill(Guid accountId, CloudProvider provider)
+    {
+        var values = new Dictionary<string, string>(provider.GetEditableConnectValues(), StringComparer.Ordinal);
+        if (values.Count == 0 && _services.Accounts.Find(accountId)?.Connection is { } kept)
+        {
+            foreach (var (key, value) in kept)
+            {
+                values[key] = value;
+            }
+        }
+
+        if (_reconnecting)
+        {
+            foreach (var (key, value) in provider.GetSavedSecretValues())
+            {
+                values[key] = value;
+            }
+        }
+
+        return values;
     }
 
     private void BuildForm(CloudProviderType type, IReadOnlyDictionary<string, string> prefill)
@@ -443,7 +470,7 @@ public sealed class AccountDialog : Window, IConnectPrompt
                 break;
             case ConnectFieldKind.FileContents:
                 var row = new DockPanel();
-                var name = new TextBlock { Text = L("No file chosen"), VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("Caption") };
+                var name = new TextBlock { Text = string.IsNullOrEmpty(initial) ? L("No file chosen") : L("Saved private key"), VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("Caption") };
                 var contents = initial;
                 var choose = new Button { Content = L("Choose File…"), Margin = new Thickness(0, 0, 10, 0) };
                 choose.Click += (_, _) =>

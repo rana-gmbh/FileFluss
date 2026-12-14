@@ -108,7 +108,7 @@ public sealed class AccountsService : Observable
         var saved = Accounts.Where(a => CloudProviderRegistry.IsAvailable(a.ProviderType) && (only is null || only.Contains(a.Id))).ToList();
         var restored = await Task.Run(() =>
         {
-            var providers = new List<(CloudAccount Account, CloudProvider Provider)>();
+            var providers = new List<(CloudAccount Account, CloudProvider Provider, IReadOnlyDictionary<string, string>? Connection)>();
             foreach (var account in saved)
             {
                 try
@@ -116,7 +116,8 @@ public sealed class AccountsService : Observable
                     var provider = CreateProvider(account.ProviderType, account.Id);
                     if (provider.IsAuthenticated)
                     {
-                        providers.Add((account, provider));
+                        // Some providers read their store for these too: here, not on the UI thread.
+                        providers.Add((account, provider, provider.KeptConnection()));
                     }
                     else
                     {
@@ -132,7 +133,7 @@ public sealed class AccountsService : Observable
             return providers;
         });
 
-        foreach (var (account, provider) in restored)
+        foreach (var (account, provider, connection) in restored)
         {
             // Removed while its provider was being made: nothing to reconnect. Signed in or
             // restored meanwhile (a panel reading its saved sign-in again during startup): the
@@ -144,10 +145,17 @@ public sealed class AccountsService : Observable
             }
 
             _hub.Register(account.Id, provider);
-            Replace(current with { IsConnected = true });
+            Replace(current with { IsConnected = true, Connection = connection ?? current.Connection });
             _ = RefreshLabelAsync(account.Id, provider);
         }
+
+        // Accounts saved before their connection was kept get it now.
+        if (restored.Any(r => r.Account.Connection is null && r.Connection is not null))
+        {
+            Save();
+        }
     }
+
 
     private readonly Dictionary<Guid, Task<bool>> _restoring = [];
 
@@ -236,6 +244,7 @@ public sealed class AccountsService : Observable
             DisplayName = result.DisplayName ?? CloudAccount.ComposeDisplayName(provider.ProviderType, result.AccountLabel),
             IsConnected = true,
             RootPath = string.IsNullOrEmpty(result.RootPath) ? "/" : result.RootPath,
+            Connection = provider.KeptConnection(),
         };
         _hub.Register(account.Id, provider);
         Accounts.Add(account);
@@ -268,6 +277,7 @@ public sealed class AccountsService : Observable
             IsConnected = true,
             DisplayName = name,
             RootPath = string.IsNullOrEmpty(result.RootPath) ? account.RootPath : result.RootPath,
+            Connection = provider.KeptConnection() ?? account.Connection,
         });
         InvalidateQuota(id);
         Save();

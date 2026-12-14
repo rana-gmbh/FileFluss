@@ -203,6 +203,11 @@ public sealed class QnapProvider : CloudProvider
         };
     }
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => Volatile.Read(ref _client)?.Credentials is { } stored
+            ? new Dictionary<string, string> { [PasswordKey] = stored.Password }
+            : new Dictionary<string, string>();
+
     public override async Task DisconnectAsync()
     {
         try

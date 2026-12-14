@@ -78,6 +78,11 @@ public sealed class WordPressProvider : CloudProvider
             ? new Dictionary<string, string> { [SiteUrlField] = credentials.SiteUrl, [UsernameField] = credentials.Username }
             : new Dictionary<string, string>();
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => _client?.Credentials is { } credentials
+            ? new Dictionary<string, string> { [PasswordField] = credentials.Password }
+            : new Dictionary<string, string>();
+
     public override Task DisconnectAsync()
     {
         _client = null;
