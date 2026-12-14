@@ -109,6 +109,11 @@ public abstract class NasWebDavProvider : WebDavProviderBase
             }
             : new Dictionary<string, string>();
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => _session?.Credentials is { } c
+            ? new Dictionary<string, string> { [PasswordKey] = c.Password }
+            : new Dictionary<string, string>();
+
     /// <summary>
     /// Finds the DAV root behind the address (with the maker's port filled in) and signs in.
     /// Named "&lt;Maker&gt; (user@host)", the way Synology accounts are.

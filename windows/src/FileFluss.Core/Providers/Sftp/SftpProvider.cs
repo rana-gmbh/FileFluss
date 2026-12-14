@@ -132,6 +132,33 @@ public sealed class SftpProvider : CloudProvider
         }
     }
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+    {
+        lock (_gate)
+        {
+            var values = new Dictionary<string, string>();
+            if (_credentials is { } c)
+            {
+                if (c.Password is { } password)
+                {
+                    values["password"] = password;
+                }
+
+                if (c.PrivateKey is { } privateKey)
+                {
+                    values["privateKey"] = privateKey;
+                }
+
+                if (c.Passphrase is { } passphrase)
+                {
+                    values["passphrase"] = passphrase;
+                }
+            }
+
+            return values;
+        }
+    }
+
     // MARK: - Connecting
 
     /// <summary>

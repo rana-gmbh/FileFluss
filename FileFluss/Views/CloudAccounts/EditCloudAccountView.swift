@@ -1158,8 +1158,23 @@ struct EditCloudAccountView: View {
     // MARK: - Prefill
 
     private func primeFromSnapshot() {
-        let snap = CloudAccountEditLoader.snapshot(for: account.id, providerType: account.providerType) ?? CloudAccountEditSnapshot()
+        let saved = CloudAccountEditLoader.snapshot(for: account.id, providerType: account.providerType)
+        // Credentials that can't be read any more still leave the server and
+        // user name the account kept for itself, so only the password is
+        // left to type.
+        let snap = saved ?? account.connection.map(CloudAccountEditSnapshot.init(connection:)) ?? CloudAccountEditSnapshot()
         initial = snap
+        if isReconnecting, let saved {
+            // The saved sign-in may be fine and only need trying again (the
+            // server was down, the Mac was offline): one click does it.
+            // Editing from Settings still asks for the password.
+            password = saved.password
+            sftpPassphrase = saved.sftpPassphrase
+            if !saved.sftpPrivateKey.isEmpty {
+                sftpPrivateKeyContents = saved.sftpPrivateKey
+                sftpPrivateKeyFilename = L10n.text("Saved private key")
+            }
+        }
         email = snap.email
         username = snap.username
         serverURL = snap.serverURL

@@ -4,7 +4,15 @@ import FileFlussCore
 
 @Observable @MainActor
 final class SyncViewModel {
-    var accounts: [CloudAccount] = []
+    var accounts: [CloudAccount] = [] {
+        didSet {
+            // An account that has just been added, or loaded at launch, keeps
+            // the details it connects with; see `rememberConnectionDetails`.
+            let before = Set(oldValue.map(\.id))
+            let added = accounts.map(\.id).filter { !before.contains($0) }
+            if !added.isEmpty { rememberConnectionDetails(for: added) }
+        }
+    }
     var isAddingAccount: Bool = false
     var authError: String?
 
@@ -1392,6 +1400,33 @@ final class SyncViewModel {
             saveAccounts()
         }
         markSignInWorks(accountId: accountId)
+        rememberConnectionDetails(for: [accountId])
+    }
+
+    /// Copies the non-secret details of each account's saved credentials —
+    /// server, user name, e-mail, host — into the account itself, so that
+    /// reconnecting can show them even when the credentials can't be read
+    /// any more and only the password is left to type. Accounts whose
+    /// credentials can't be read keep what they had. The credentials are
+    /// read off the main actor.
+    func rememberConnectionDetails(for ids: [UUID]) {
+        let targets = accounts.filter { ids.contains($0.id) }.map { ($0.id, $0.providerType) }
+        guard !targets.isEmpty else { return }
+        Task {
+            let found = await Task.detached(priority: .utility) { () -> [(UUID, CloudAccountConnection)] in
+                targets.compactMap { id, type in
+                    CloudAccountEditLoader.connection(for: id, providerType: type).map { (id, $0) }
+                }
+            }.value
+            var changed = false
+            for (id, connection) in found {
+                guard let index = accounts.firstIndex(where: { $0.id == id }),
+                      accounts[index].connection != connection else { continue }
+                accounts[index].connection = connection
+                changed = true
+            }
+            if changed { saveAccounts() }
+        }
     }
 
     func updateDropboxAccount(accountId: UUID) async {

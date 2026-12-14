@@ -64,6 +64,11 @@ public sealed class KoofrProvider : CloudProvider
             ? new Dictionary<string, string> { [EmailKey] = c.Email }
             : new Dictionary<string, string>();
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+        => _client?.Credentials is { } c
+            ? new Dictionary<string, string> { [AppPasswordKey] = c.AppPassword }
+            : new Dictionary<string, string>();
+
     public override async Task<ConnectResult> ConnectAsync(ConnectValues values, IConnectPrompt prompt, CancellationToken cancellationToken = default)
     {
         var credentials = await KoofrApiClient.AuthenticateAsync(_http, values.GetTrimmed(EmailKey), values.Get(AppPasswordKey), cancellationToken).ConfigureAwait(false);

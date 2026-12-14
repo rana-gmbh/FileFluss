@@ -419,6 +419,9 @@ public sealed class TelegramProviderTests : IDisposable
         Assert.Equal(7, stored.UserId);
         Assert.Equal(_server.AuthKey, stored.AuthKeys[2]);
         Assert.Equal("1", provider.GetEditableConnectValues()[TelegramProvider.ApiIdKey]);
+
+        // The api_hash is a secret field: the account list never keeps it.
+        Assert.False(provider.KeptConnection()!.ContainsKey(TelegramProvider.ApiHashKey));
     }
 
     [Fact]

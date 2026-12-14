@@ -1027,6 +1027,17 @@ public class SftpProviderTests
     }
 
     [Fact]
+    public void ReconnectingOffersTheSavedPasswordOrKey()
+    {
+        using var password = Signed();
+        Assert.Equal(new Dictionary<string, string> { ["password"] = "pw" }, password.GetSavedSecretValues());
+
+        _store.Save(Key, Stored()! with { AuthMethod = SftpAuthMethod.PrivateKey, Password = null, PrivateKey = PemKey, Passphrase = "phrase" });
+        using var key = new SftpProvider(_accountId, _store, _server.ConnectAsync);
+        Assert.Equal(new Dictionary<string, string> { ["privateKey"] = PemKey, ["passphrase"] = "phrase" }, key.GetSavedSecretValues());
+    }
+
+    [Fact]
     public void RegistryCreatesTheProvider()
     {
         using var provider = CloudProviderRegistry.Create(CloudProviderType.Sftp, _accountId, _store);

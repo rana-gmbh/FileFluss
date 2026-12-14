@@ -181,6 +181,33 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
     }
 }
 
+/// The parts of an account's sign-in that aren't secret: the server, the user
+/// name or e-mail address, the host and port and folder. Kept with the account
+/// as well as in its saved credentials, so reconnecting can show them when the
+/// credentials can't be read any more and only the password has to be typed.
+public struct CloudAccountConnection: Codable, Hashable, Sendable {
+    public var serverURL: String = ""
+    public var username: String = ""
+    public var email: String = ""
+    public var host: String = ""
+    public var port: Int?
+    public var remotePath: String = ""
+
+    public init(serverURL: String = "", username: String = "", email: String = "", host: String = "", port: Int? = nil, remotePath: String = "") {
+        self.serverURL = serverURL
+        self.username = username
+        self.email = email
+        self.host = host
+        self.port = port
+        self.remotePath = remotePath
+    }
+
+    /// True when there is nothing to show.
+    public var isEmpty: Bool {
+        serverURL.isEmpty && username.isEmpty && email.isEmpty && host.isEmpty && remotePath.isEmpty
+    }
+}
+
 public struct CloudAccount: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let providerType: CloudProviderType
@@ -197,9 +224,12 @@ public struct CloudAccount: Identifiable, Hashable, Codable, Sendable {
     /// the same as a disconnected one by the UI (offline source view,
     /// included in offline search, etc.).
     public var isOfflineMode: Bool
+    /// What the account connects to, without the secrets; nil until known.
+    /// See `CloudAccountConnection`.
+    public var connection: CloudAccountConnection?
 
     private enum CodingKeys: String, CodingKey {
-        case id, providerType, displayName, isConnected, rootPath, lastSyncDate, isOfflineMode
+        case id, providerType, displayName, isConnected, rootPath, lastSyncDate, isOfflineMode, connection
     }
 
     public init(
@@ -231,5 +261,8 @@ public struct CloudAccount: Identifiable, Hashable, Codable, Sendable {
         // Default `false` when the key is missing — accounts persisted by
         // builds prior to this feature still decode cleanly.
         isOfflineMode = (try? c.decode(Bool.self, forKey: .isOfflineMode)) ?? false
+        // Missing in accounts saved before it was kept, and never worth
+        // losing the account over.
+        connection = try? c.decodeIfPresent(CloudAccountConnection.self, forKey: .connection)
     }
 }

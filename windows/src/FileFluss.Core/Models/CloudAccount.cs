@@ -7,7 +7,7 @@ namespace FileFluss.Core.Models;
 /// <summary>
 /// A connected account as the sidebar lists it. Credentials never live here — they sit in
 /// the credential store under a key derived from <see cref="Id"/>, exactly as the macOS app
-/// keeps them in the keychain.
+/// keeps them in the keychain. Only <see cref="Connection"/> repeats their non-secret part.
 /// </summary>
 public sealed record CloudAccount
 {
@@ -37,6 +37,15 @@ public sealed record CloudAccount
     /// </summary>
     [JsonPropertyName("isOfflineMode")]
     public bool IsOfflineMode { get; init; }
+
+    /// <summary>
+    /// What the account connects to, by sign-in form field — server, user name, e-mail, host —
+    /// never a password or key; null until known. Reconnecting fills the form from it when
+    /// the saved credentials can't be read any more, so only the password is left to type
+    /// (macOS <c>CloudAccount.connection</c>).
+    /// </summary>
+    [JsonPropertyName("connection")]
+    public IReadOnlyDictionary<string, string>? Connection { get; init; }
 
     /// <summary>Offline in the sense the UI cares about: forced offline, or not connected.</summary>
     [JsonIgnore]

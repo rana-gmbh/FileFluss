@@ -1862,6 +1862,9 @@
   <data name="Replace Private Key…" xml:space="preserve">
     <value>Replace Private Key…</value>
   </data>
+  <data name="Saved private key" xml:space="preserve">
+    <value>Saved private key</value>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>
   </data>

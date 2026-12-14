@@ -105,6 +105,16 @@ public sealed class FtpProvider : CloudProvider
         }
     }
 
+    public override IReadOnlyDictionary<string, string> GetSavedSecretValues()
+    {
+        lock (_gate)
+        {
+            return _session?.Credentials is { } c
+                ? new Dictionary<string, string> { ["password"] = c.Password }
+                : new Dictionary<string, string>();
+        }
+    }
+
     // MARK: - Connecting
 
     /// <summary>Logs in and verifies by opening the landing folder, as macOS does, before anything is stored.</summary>
