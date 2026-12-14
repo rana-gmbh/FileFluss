@@ -230,6 +230,7 @@ struct CloudFolderUploadTests {
 
         let inspected = CloudFileManagerViewModel.inspectUploadSources([tree, single, folder.appendingPathComponent("gone")], measuringBytes: true)
         #expect(inspected.folderNames == ["tree"])
+        #expect(inspected.files == 3)
         #expect(inspected.bytes == 9)
 
         let file = try #require(try await CloudFileManagerViewModel.inspectLocalUploadItem(single))

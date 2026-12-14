@@ -167,6 +167,27 @@ jobs:
           # FileFluss app target's Release config in project.yml instead; the
           # profile is installed by UUID above so the name resolves.
 
+      - name: Keep the debug symbols
+        # The shipped app has no symbols, so a user's crash report names no
+        # FileFluss function. The archive's dSYMs do; match them to a report
+        # by the UUIDs printed here (`atos -o …/FileFluss.app.dSYM -l <load address> <addresses>`).
+        run: |
+          set -euo pipefail
+          DSYMS="$RUNNER_TEMP/FileFluss.xcarchive/dSYMs"
+          test -d "$DSYMS/FileFluss.app.dSYM" || { echo "::error::the archive holds no FileFluss.app.dSYM"; exit 1; }
+          dwarfdump --uuid "$DSYMS"/*.dSYM
+          mkdir -p "$RUNNER_TEMP/dsyms"
+          ditto -c -k --keepParent "$DSYMS" "$RUNNER_TEMP/dsyms/FileFluss-${APP_VERSION}-dSYMs.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-dsyms
+          path: ${{ runner.temp }}/dsyms
+          if-no-files-found: error
+          # As long as GitHub keeps artifacts; crash reports come mostly from
+          # the latest version, which Sparkle brings everyone to.
+          retention-days: 90
+
       - name: Export app
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

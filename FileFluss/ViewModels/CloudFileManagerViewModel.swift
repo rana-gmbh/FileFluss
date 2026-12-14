@@ -36,6 +36,7 @@ final class TransferRun {
     /// Items done, as the bar counts them before it knows any sizes: the
     /// files that arrived, or the selected items settled when more of those.
     private func report(_ progress: TransferProgress?) {
+        progress?.countsArrivingFiles = true
         progress?.completedItems = max(filesDone, itemsSettled)
     }
 }
@@ -1703,6 +1704,7 @@ final class CloudFileManagerViewModel {
                 progress.transferredFolderNames = inspected.folderNames
                 if wantsBytes, !progress.isComplete {
                     progress.expectedBytesSingle = inspected.bytes
+                    progress.expectedFiles = inspected.files
                 }
             }
         }
@@ -2392,19 +2394,24 @@ final class CloudFileManagerViewModel {
     }
 
     /// What `uploadFiles` shows before the bytes move: which of the sources
-    /// are folders, and (when asked) how many bytes all of them hold. Walks
-    /// the disk, so it is called off the main actor.
-    nonisolated static func inspectUploadSources(_ urls: [URL], measuringBytes: Bool) -> (folderNames: Set<String>, bytes: Int64) {
+    /// are folders, and (when asked) how many files and bytes all of them
+    /// hold. Walks the disk, so it is called off the main actor.
+    nonisolated static func inspectUploadSources(_ urls: [URL], measuringBytes: Bool) -> (folderNames: Set<String>, files: Int, bytes: Int64) {
         let fm = FileManager.default
         var folders: Set<String> = []
+        var files = 0
         var bytes: Int64 = 0
         for url in urls {
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
             if isDir.boolValue { folders.insert(url.lastPathComponent) }
-            if measuringBytes { bytes += localSizeRecursively(url: url) }
+            if measuringBytes {
+                let tally = localTally(url: url)
+                files += tally.files
+                bytes += tally.bytes
+            }
         }
-        return (folders, bytes)
+        return (folders, files, bytes)
     }
 
     /// One local item as an upload needs it. `nil` when it isn't there.
@@ -2441,22 +2448,29 @@ final class CloudFileManagerViewModel {
 
     /// Recursively sums up the total byte size of a local file or directory.
     nonisolated static func localSizeRecursively(url: URL) -> Int64 {
+        localTally(url: url).bytes
+    }
+
+    /// The files in a local file or folder, and their bytes.
+    nonisolated static func localTally(url: URL) -> (files: Int, bytes: Int64) {
         let fm = FileManager.default
         var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return 0 }
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return (0, 0) }
         if isDir.boolValue {
+            var files = 0
             var total: Int64 = 0
-            guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return 0 }
+            guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return (0, 0) }
             for case let fileURL as URL in enumerator {
                 let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
                 if values?.isRegularFile == true {
+                    files += 1
                     total += Int64(values?.fileSize ?? 0)
                 }
             }
-            return total
+            return (files, total)
         } else {
             let values = try? url.resourceValues(forKeys: [.fileSizeKey])
-            return Int64(values?.fileSize ?? 0)
+            return (1, Int64(values?.fileSize ?? 0))
         }
     }
 

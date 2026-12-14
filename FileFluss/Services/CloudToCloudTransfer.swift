@@ -159,6 +159,7 @@ enum CloudToCloudTransfer {
             progress.expectedBytesDownload = expectedBytes
             progress.expectedBytesUpload = expectedBytes
             progress.totalFiles = files.count
+            progress.expectedFiles = files.count
         }
 
         // Only what is between its download and the end of its upload sits
