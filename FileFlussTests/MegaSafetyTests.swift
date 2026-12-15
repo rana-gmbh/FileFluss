@@ -7,8 +7,12 @@ import CommonCrypto
 /// a node tree and encrypted file content the way MEGA's servers hold them.
 private enum TestMega {
     static func words(_ bytes: [UInt8]) -> [UInt32] {
-        stride(from: 0, to: bytes.count - bytes.count % 4, by: 4).map {
-            UInt32(bytes[$0]) << 24 | UInt32(bytes[$0 + 1]) << 16 | UInt32(bytes[$0 + 2]) << 8 | UInt32(bytes[$0 + 3])
+        // In steps, with the types spelled out: Xcode 26's type checker gives
+        // up on the one-line version.
+        stride(from: 0, to: bytes.count - bytes.count % 4, by: 4).map { (i: Int) -> UInt32 in
+            let high: UInt32 = UInt32(bytes[i]) << 24 | UInt32(bytes[i + 1]) << 16
+            let low: UInt32 = UInt32(bytes[i + 2]) << 8 | UInt32(bytes[i + 3])
+            return high | low
         }
     }
 
