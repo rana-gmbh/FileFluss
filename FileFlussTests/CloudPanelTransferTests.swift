@@ -240,6 +240,14 @@ struct CloudFolderUploadTests {
         let directory = try #require(try await CloudFileManagerViewModel.inspectLocalUploadItem(tree))
         #expect(directory.isDirectory)
         #expect(Set(directory.children.map(\.lastPathComponent)) == ["a.txt", "sub"])
+
+        // A folder's files go up in the Finder's order, numbers as numbers.
+        let album = folder.appendingPathComponent("album")
+        for name in ["10 - Finale.mp3", "2 - Adagio.mp3", "1 - Allegro.mp3", "B.txt", "a.txt"] {
+            try write(name, to: album.appendingPathComponent(name))
+        }
+        let tracks = try #require(try await CloudFileManagerViewModel.inspectLocalUploadItem(album))
+        #expect(tracks.children.map(\.lastPathComponent) == ["1 - Allegro.mp3", "2 - Adagio.mp3", "10 - Finale.mp3", "a.txt", "B.txt"])
         #expect(try await CloudFileManagerViewModel.inspectLocalUploadItem(folder.appendingPathComponent("gone")) == nil)
     }
 

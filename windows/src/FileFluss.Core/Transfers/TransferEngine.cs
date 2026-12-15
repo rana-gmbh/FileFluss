@@ -1975,7 +1975,7 @@ public static class TransferEngine
     // MARK: - Tree walking
 
     /// <summary>One file or folder under a top-level folder, keyed by its relative path.</summary>
-    private sealed record TreeEntry(CloudFileItem Item, string Key, string ParentKey);
+    internal sealed record TreeEntry(CloudFileItem Item, string Key, string ParentKey);
 
     private sealed class ItemPlan(CloudFileItem item, string targetName, bool replace, CloudFileItem? existing)
     {
@@ -2020,7 +2020,7 @@ public static class TransferEngine
     /// in queue order, so the entries — and every parent before its children — come out as
     /// they did one listing at a time.
     /// </summary>
-    private static async Task<List<TreeEntry>> WalkAsync(FileProvider provider, CloudFileItem root, List<(string Key, string Reason)> unreadable, CancellationToken ct)
+    internal static async Task<List<TreeEntry>> WalkAsync(FileProvider provider, CloudFileItem root, List<(string Key, string Reason)> unreadable, CancellationToken ct)
     {
         var entries = new List<TreeEntry>();
         HashSet<TreeEntry>? leftOut = null;
@@ -2052,7 +2052,9 @@ public static class TransferEngine
                 continue;
             }
 
-            foreach (var child in children!)
+            // In Explorer's order, so a folder's files go across (and show under the bar) as
+            // "01", "02", … rather than as the volume or server lists them (macOS sorts the same).
+            foreach (var child in children!.OrderBy(c => c.Name, StorageTreeBuilder.NameComparer))
             {
                 // Junctions and symlinked folders are copied as what they point to only one
                 // level deep — following them recursively can loop forever.

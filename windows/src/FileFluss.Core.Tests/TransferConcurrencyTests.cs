@@ -182,6 +182,25 @@ public sealed class TransferConcurrencyTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A folder's files go across in Explorer's order — "2" before "10" — whatever order the
+    /// volume lists them in, so the names under the bar follow the album (macOS: the Finder's).
+    /// </summary>
+    [Fact]
+    public async Task AFoldersFilesGoInExplorersOrder()
+    {
+        var album = Path.Combine(LocalDir("music"), "Album");
+        Directory.CreateDirectory(album);
+        foreach (var name in new[] { "10 - Finale.mp3", "2 - Adagio.mp3", "1 - Allegro.mp3", "B.txt", "a.txt" })
+        {
+            await File.WriteAllTextAsync(Path.Combine(album, name), name);
+        }
+
+        var entries = await TransferEngine.WalkAsync(_local, await _local.GetFileMetadataAsync(album), [], CancellationToken.None);
+
+        Assert.Equal(["1 - Allegro.mp3", "2 - Adagio.mp3", "10 - Finale.mp3", "a.txt", "B.txt"], entries.Select(e => e.Item.Name));
+    }
+
     [Fact]
     public async Task FoldersAreCreatedBeforeTheFilesInsideThem()
     {

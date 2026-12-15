@@ -1780,6 +1780,13 @@ final class CloudFileManagerViewModel {
         await loadDirectory()
     }
 
+    /// How one item inside an uploaded folder went: how many files it took
+    /// up, or why it failed. A struct, not a tuple; see where it's made.
+    private struct FolderChildOutcome: Sendable {
+        let name: String
+        let result: Result<Int, any Error>
+    }
+
     /// One selected item on its way up, as the conflict check left it.
     private struct TopLevelUpload: Sendable {
         let url: URL
@@ -1950,8 +1957,8 @@ final class CloudFileManagerViewModel {
             var failures: [FolderUploadFailure.Failure] = []
             var arrived: [String] = []
             var fatal: (any Error)?
-            await withTaskGroup(of: (name: String, result: Result<Int, any Error>).self) { group in
-                func settle(_ done: (name: String, result: Result<Int, any Error>)) {
+            await withTaskGroup(of: FolderChildOutcome.self) { group in
+                func settle(_ done: FolderChildOutcome) {
                     switch done.result {
                     case .success(let count):
                         fileCount += count
@@ -1978,11 +1985,21 @@ final class CloudFileManagerViewModel {
                     let childPath = itemRemotePath == "/" ? "/\(remoteName)" : "\(itemRemotePath)/\(remoteName)"
                     running += 1
                     group.addTask {
+                        // The outcome is put together after the do/catch and
+                        // returned from this one place. Returned from inside
+                        // it as a tuple, the optimizer of Swift 6.3 and 6.4
+                        // loses it in Release builds: the loop below ended
+                        // with files still on their way, the folder counted
+                        // as done without them, and the app crashed when they
+                        // finished (swiftlang/swift#92698, #93208; fixed in
+                        // 6.5). See `TaskResultShapeTests`.
+                        let result: Result<Int, any Error>
                         do {
-                            return (name, .success(try await self.uploadItem(child, to: childPath, provider: provider, progress: progress, run: run)))
+                            result = .success(try await self.uploadItem(child, to: childPath, provider: provider, progress: progress, run: run))
                         } catch {
-                            return (name, .failure(error))
+                            result = .failure(error)
                         }
+                        return FolderChildOutcome(name: name, result: result)
                     }
                 }
                 for await done in group { settle(done) }
@@ -2433,7 +2450,11 @@ final class CloudFileManagerViewModel {
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return nil }
             if isDir.boolValue {
+                // In the Finder's order, so the files go up (and show under
+                // the bar) as "01", "02", … rather than in the order the
+                // volume happens to keep them.
                 let children = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey])
+                    .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
                 return LocalUploadItem(isDirectory: true, size: 0, modificationDate: nil, children: children)
             }
             let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])

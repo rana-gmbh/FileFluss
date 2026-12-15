@@ -1,0 +1,87 @@
+name: Mac transfer tests (optimized)
+
+# The transfer tests, built the way a release is: optimized, whole module, with
+# the Xcode the release uses. FileFluss 1.8.1 shipped a folder upload that
+# Swift 6.3's optimizer broke (a task-group child returning a tuple from a
+# do/catch, swiftlang/swift#92698): every test passed in Debug, and in the
+# Release build each subfolder lost a file and the app then crashed. These run
+# only the transfer suites; the whole Mac suite still runs locally in Debug.
+on:
+  pull_request:
+    paths:
+      - "FileFluss/**"
+      - "FileFlussTests/**"
+      - "Packages/FileFlussCore/**"
+      - "project.yml"
+      - ".github/workflows/mac-optimized-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "FileFluss/**"
+      - "FileFlussTests/**"
+      - "Packages/FileFlussCore/**"
+      - "project.yml"
+      - ".github/workflows/mac-optimized-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-optimized-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # The release's compiler, as in release.yml: the newest 26.x the image has.
+      - name: Select Xcode 26
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$XCODE" ] || { echo "::error::No Xcode 26 on this runner image"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # Optimized like Release, in the Debug configuration so the tests can
+      # reach the app's internals. Signed ad hoc, and without the hardened
+      # runtime, whose library check would refuse Sparkle from the build
+      # folder; neither changes what the optimizer makes of the code.
+      - name: Run the transfer tests optimized
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project FileFluss.xcodeproj \
+            -scheme FileFluss \
+            -destination 'platform=macOS' \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
+            SWIFT_COMPILATION_MODE=wholemodule \
+            ENABLE_HARDENED_RUNTIME=NO \
+            CODE_SIGN_IDENTITY=- \
+            -only-testing:FileFlussTests/TaskResultShapeTests \
+            -only-testing:FileFlussTests/ParallelTransferTests \
+            -only-testing:FileFlussTests/ParallelFileProgressTests \
+            -only-testing:FileFlussTests/DownloadPrefetcherTests \
+            -only-testing:FileFlussTests/CloudToCloudPipelineTests \
+            -only-testing:FileFlussTests/CloudFolderUploadTests \
+            -only-testing:FileFlussTests/CloudFolderDownloadTests \
+            -only-testing:FileFlussTests/TransferProgressFractionTests \
+            | tee xcodebuild-test.log | grep -E '^(✔|✘|◇|􀢄)|Test run with|\*\* TEST' || true
+          grep -q '\*\* TEST SUCCEEDED \*\*' xcodebuild-test.log
+
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-optimized-tests-log
+          path: xcodebuild-test.log
+          retention-days: 14

@@ -194,6 +194,56 @@ struct ParallelTransferTests {
         #expect(TransferConcurrency.filesAtOnce == 4)
     }
 
+    /// A user's music library, copied from a network drive to pCloud and
+    /// OneDrive: one folder of 31 albums of 15 tracks. In the 1.8.1 Release
+    /// build each album finished before all its tracks were up, at least
+    /// one per album never arrived, and the app crashed when they came in
+    /// late (a Swift optimizer fault, see `TaskResultShapeTests`). Run in a
+    /// Debug build this passed all along: it is meant for an optimized one
+    /// too (`.github/workflows/mac-optimized-tests.yml`).
+    @Test("A library of album folders arrives whole, with one track failing on the way")
+    func albumLibrary() async throws {
+        let provider = ParallelProbeProvider(delay: .milliseconds(1))
+        let source = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let root = source.appendingPathComponent("Klassik", isDirectory: true)
+        var expected: [String: String] = [:]
+        for album in 1...31 {
+            // Written last track first, so the volume doesn't hand them back sorted by chance.
+            for track in (1...15).reversed() {
+                let relative = String(format: "Album %02d/%02d - Satz %d.mp3", album, track, track)
+                try write("\(album)-\(track)", to: root.appendingPathComponent(relative))
+                expected["/Klassik/" + relative] = "\(album)-\(track)"
+            }
+        }
+        let failing = "/Klassik/Album 17/09 - Satz 9.mp3"
+        provider.fail(failing)
+
+        try await withProbe(provider) { vm in
+            let progress = TransferProgress(operation: "Copying", totalItems: 1)
+            await vm.uploadFiles(from: [root], toPath: "/", progress: progress, skipConflictCheck: true)
+
+            let result = try #require(progress.itemResults.first)
+            #expect(progress.itemResults.count == 1)
+            #expect(result.name == "Klassik")
+            #expect(result.status == .partial)
+            #expect(result.failedFiles == 1 && result.fileCount == 465)
+            #expect(progress.totalFiles == 464)
+            #expect(progress.isComplete)
+            #expect(progress.parallelFileCount == 0)
+        }
+        // Every other track is there, with what it holds.
+        let arrived = Set(provider.filePaths)
+        let missing = expected.keys.filter { $0 != failing && !arrived.contains($0) }.sorted()
+        #expect(missing.isEmpty, "missing: \(missing.prefix(5))")
+        #expect(arrived.count == 464)
+        for (path, text) in expected where path != failing {
+            #expect(provider.text(path) == text)
+        }
+        #expect(provider.inFlight == 0)
+        #expect(provider.peak <= 4)
+    }
+
     @Test("Many files come down with at most four in flight, and every byte counts")
     func downloadBounded() async throws {
         let provider = ParallelProbeProvider()
