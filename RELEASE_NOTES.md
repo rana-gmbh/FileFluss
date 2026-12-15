@@ -1,6 +1,8 @@
 # FileFluss 1.8.2
 
-**Reconnecting an account takes one click**, and the progress bar of an upload no longer reads 100% while most of it is still to come (Mac).
+**Copying a folder with subfolders to a cloud account no longer crashes FileFluss or leaves files behind** (Mac). Also: reconnecting an account takes one click, and the progress bar of an upload no longer reads 100% while most of it is still to come.
+
+If you copied folders with subfolders to a cloud account with FileFluss 1.8.1 on a Mac, check that every file arrived, or copy those folders again with 1.8.2 and replace the copies on the account.
 
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.8.2.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.8.2. Or download the installer or the portable version below.
@@ -11,6 +13,8 @@
 
 ## Fixed
 
+- **Copying a folder with subfolders to a cloud account no longer crashes FileFluss, and no file is left behind** (Mac, FileFluss 1.8.1 only). In 1.8.1 a subfolder could count as done while its last files were still on their way: at least one file per subfolder never arrived, and FileFluss crashed when the late ones finished. It happened with every cloud account, from a network drive as from this Mac, and only in the released app — a fault in how the Swift compiler optimizes one way of writing code, which FileFluss no longer uses. A check now keeps it out, and the transfer tests run on every change in a build optimized like the release. Thanks to the user who wrote in, and sent the crash reports that found it.
+- **A folder's files go up in the order you see them** (Mac and Windows): "01", "02", … "10", as in the Finder and in Explorer, not in the order the drive happens to keep them, so the names under the progress bar follow the album.
 - **Copying a folder to a cloud account no longer shows 100% after its first file** (Mac). Until FileFluss had counted the folder's files, it took the files that had arrived for all there are, so the bar was full and the line said "1 of 1 files" while the rest were still on their way. This showed most on a network drive, where counting takes longer. The bar now waits for the count, then reads "1 of 30 files", and goes by the bytes once their sizes are known. Downloads from services that can't tell a folder's size had the same fault. Windows already counted this way. Thanks to the user who wrote in.
 
 ## Download
