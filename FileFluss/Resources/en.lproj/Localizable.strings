@@ -1591,3 +1591,19 @@
 "Create Vault and Copy" = "Create Vault and Copy";
 "Vault" = "Vault";
 "A vault needs a folder of its own." = "A vault needs a folder of its own.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Files inside a Cryptomator vault can't be shared.";
+"\"%@\" is a Cryptomator vault." = "\"%@\" is a Cryptomator vault.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Enter its password to see and change the files in it. They stay encrypted in the cloud.";
+"Remember password in Keychain" = "Remember password in Keychain";
+"Unlock" = "Unlock";
+"Show Encrypted Files" = "Show Encrypted Files";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Cryptomator vault \"%@\": encrypted in the cloud";
+"Lock" = "Lock";
+"To open the vault on other devices, use Cryptomator." = "To open the vault on other devices, use Cryptomator.";
+"Get Cryptomator" = "Get Cryptomator";
+"Vaults" = "Vaults";
+"Cryptomator vault in %@: %@" = "Cryptomator vault in %@: %@";
+"Forget Password" = "Forget Password";
+"Remove from List" = "Remove from List";

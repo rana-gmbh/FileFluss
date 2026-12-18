@@ -1591,3 +1591,19 @@
 "Create Vault and Copy" = "Crear bóveda y copiar";
 "Vault" = "Bóveda";
 "A vault needs a folder of its own." = "Una bóveda necesita su propia carpeta.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Los archivos de una bóveda de Cryptomator no se pueden compartir.";
+"\"%@\" is a Cryptomator vault." = "«%@» es una bóveda de Cryptomator.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Introduce su contraseña para ver y cambiar los archivos que contiene. En la nube siguen cifrados.";
+"Remember password in Keychain" = "Recordar la contraseña en el llavero";
+"Unlock" = "Desbloquear";
+"Show Encrypted Files" = "Mostrar archivos cifrados";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Bóveda de Cryptomator «%@»: cifrada en la nube";
+"Lock" = "Bloquear";
+"To open the vault on other devices, use Cryptomator." = "Para abrir la bóveda en otros dispositivos, usa Cryptomator.";
+"Get Cryptomator" = "Obtener Cryptomator";
+"Vaults" = "Bóvedas";
+"Cryptomator vault in %@: %@" = "Bóveda de Cryptomator en %@: %@";
+"Forget Password" = "Olvidar contraseña";
+"Remove from List" = "Quitar de la lista";

@@ -4122,6 +4122,48 @@ Ahora: {2}
   <data name="A vault needs a folder of its own." xml:space="preserve">
     <value>Una bóveda necesita su propia carpeta.</value>
   </data>
+  <data name="Files inside a Cryptomator vault can&apos;t be shared." xml:space="preserve">
+    <value>Los archivos de una bóveda de Cryptomator no se pueden compartir.</value>
+  </data>
+  <data name="&quot;{0}&quot; is a Cryptomator vault." xml:space="preserve">
+    <value>«{0}» es una bóveda de Cryptomator.</value>
+  </data>
+  <data name="Enter its password to see and change the files in it. They stay encrypted in the cloud." xml:space="preserve">
+    <value>Introduce su contraseña para ver y cambiar los archivos que contiene. En la nube siguen cifrados.</value>
+  </data>
+  <data name="Remember password in Keychain" xml:space="preserve">
+    <value>Recordar la contraseña en el llavero</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+  <data name="Show Encrypted Files" xml:space="preserve">
+    <value>Mostrar archivos cifrados</value>
+  </data>
+  <data name="Cryptomator vault &quot;{0}&quot;: encrypted in the cloud" xml:space="preserve">
+    <value>Bóveda de Cryptomator «{0}»: cifrada en la nube</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Bloquear</value>
+  </data>
+  <data name="To open the vault on other devices, use Cryptomator." xml:space="preserve">
+    <value>Para abrir la bóveda en otros dispositivos, usa Cryptomator.</value>
+  </data>
+  <data name="Get Cryptomator" xml:space="preserve">
+    <value>Obtener Cryptomator</value>
+  </data>
+  <data name="Vaults" xml:space="preserve">
+    <value>Bóvedas</value>
+  </data>
+  <data name="Cryptomator vault in {0}: {1}" xml:space="preserve">
+    <value>Bóveda de Cryptomator en {0}: {1}</value>
+  </data>
+  <data name="Forget Password" xml:space="preserve">
+    <value>Olvidar contraseña</value>
+  </data>
+  <data name="Remove from List" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Archivo</value>
   </data>

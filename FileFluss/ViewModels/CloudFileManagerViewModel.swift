@@ -46,6 +46,13 @@ final class CloudFileManagerViewModel {
     let accountId: UUID
     let providerType: CloudProviderType?
     var currentPath: String = "/"
+    /// The folder on screen, when it is a locked Cryptomator vault: the
+    /// panel then shows its lock screen instead of the encrypted files.
+    private(set) var lockedVaultPath: String?
+    /// Locked vaults whose encrypted files the user chose to see.
+    private var vaultsShownEncrypted: Set<String> = []
+    /// The folder of the unlocked vault the panel is in, if it is in one.
+    private(set) var unlockedVaultPath: String?
 
     /// Non-nil while the panel shows the inside of an archive stored on this
     /// account. The archive is downloaded once to the preview cache and
@@ -326,6 +333,7 @@ final class CloudFileManagerViewModel {
         if let path, path != self.currentPath {
             self.currentPath = path
             pushToHistory(path)
+            self.lockedVaultPath = nil
             self.items = []
             if !self.tags.isEmpty { self.tags = [:] }
             self.selectedItemIDs.removeAll()
@@ -366,10 +374,22 @@ final class CloudFileManagerViewModel {
             // currentPath, not whatever was current when we started.
             guard self.currentPath == targetPath else { return }
 
+            // Inside an unlocked Cryptomator vault the listing is cleartext:
+            // it stays out of the search index, which outlives the unlock.
+            let vaultPath = await SyncEngine.shared.unlockedVault(accountId: accountId, containing: targetPath)
+            guard self.currentPath == targetPath else { return }
+            self.unlockedVaultPath = vaultPath
+            self.lockedVaultPath = vaultPath == nil
+                && CryptomatorVaultProvider.looksLikeVault(loadedItems)
+                && !vaultsShownEncrypted.contains(targetPath)
+                ? targetPath : nil
+
             // Feed into search index (fire-and-forget)
-            let accId = self.accountId
-            Task.detached(priority: .utility) {
-                await SearchIndex.shared.upsertItemsLogging(loadedItems, accountId: accId, context: "browsing")
+            if vaultPath == nil {
+                let accId = self.accountId
+                Task.detached(priority: .utility) {
+                    await SearchIndex.shared.upsertItemsLogging(loadedItems, accountId: accId, context: "browsing")
+                }
             }
 
             self.items = loadedItems
@@ -597,6 +617,13 @@ final class CloudFileManagerViewModel {
 
     func refresh() async {
         await loadDirectory()
+    }
+
+    /// Shows a locked vault's encrypted files instead of its lock screen.
+    func showVaultEncrypted() {
+        guard let lockedVaultPath else { return }
+        vaultsShownEncrypted.insert(lockedVaultPath)
+        self.lockedVaultPath = nil
     }
 
     func openItem(_ item: CloudFileItem) async {

@@ -40,6 +40,7 @@ struct EncryptedCopySheet: View {
     @State private var password = ""
     @State private var newVaultName = ""
     @State private var repeatedPassword = ""
+    @AppStorage("cryptomatorRememberPassword") private var rememberPassword = false
     @State private var isWorking = false
     @State private var errorMessage: String?
 
@@ -106,8 +107,12 @@ struct EncryptedCopySheet: View {
 
     // MARK: - Forms
 
-    private var openSession: CryptomatorVaultSessions.Session? {
-        appState.cryptomatorVaults.session(accountId: request.accountId, vaultPath: selectedVault)
+    /// The chosen vault, when it is already unlocked.
+    private var openVault: CryptomatorVaultSessions.KnownVault? {
+        let sessions = appState.cryptomatorVaults
+        guard let vault = sessions.vault(accountId: request.accountId, path: selectedVault),
+              sessions.isUnlocked(vault) else { return nil }
+        return vault
     }
 
     @ViewBuilder private var unlockForm: some View {
@@ -121,11 +126,13 @@ struct EncryptedCopySheet: View {
             } else {
                 LabeledContent(L10n.text("Vault:"), value: (selectedVault as NSString).lastPathComponent)
             }
-            if openSession != nil {
+            if openVault != nil {
                 LabeledContent(L10n.text("Password:"), value: L10n.text("Unlocked"))
             } else {
                 SecureField(L10n.text("Password:"), text: $password)
                     .onSubmit { if canConfirm { confirm() } }
+                Toggle(L10n.text("Remember password in Keychain"), isOn: $rememberPassword)
+                    .toggleStyle(.checkbox)
             }
         }
         .formStyle(.columns)
@@ -142,12 +149,21 @@ struct EncryptedCopySheet: View {
             SecureField(L10n.text("Password:"), text: $password)
             SecureField(L10n.text("Repeat password:"), text: $repeatedPassword)
                 .onSubmit { if canConfirm { confirm() } }
+            Toggle(L10n.text("Remember password in Keychain"), isOn: $rememberPassword)
+                .toggleStyle(.checkbox)
         }
         .formStyle(.columns)
         Text(L10n.text("If you forget this password, nobody can recover the files, not even with Cryptomator."))
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+        // The vault is Cryptomator's own format: other devices open it there.
+        HStack(spacing: 4) {
+            Text(L10n.text("To open the vault on other devices, use Cryptomator."))
+            Link(L10n.text("Get Cryptomator"), destination: URL(string: "https://cryptomator.org/downloads/")!)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 
     private var trimmedVaultName: String {
@@ -162,7 +178,7 @@ struct EncryptedCopySheet: View {
         guard !isWorking else { return false }
         switch phase {
         case .unlock:
-            return openSession != nil || !password.isEmpty
+            return openVault != nil || !password.isEmpty
         case .create:
             let name = trimmedVaultName
             return !name.isEmpty && !name.contains("/") && name != "." && name != ".."
@@ -178,6 +194,10 @@ struct EncryptedCopySheet: View {
     private func findVaults() async {
         do {
             let found = try await CryptomatorVaultSessions.vaults(in: request.folderPath, accountId: request.accountId)
+            // A vault whose password is kept opens without asking.
+            if found.count == 1 {
+                _ = await appState.unlockVaultWithStoredPassword(accountId: request.accountId, path: found[0])
+            }
             vaults = found
             selectedVault = found.first ?? ""
             if newVaultName.isEmpty { newVaultName = L10n.text("Vault") }
@@ -196,24 +216,26 @@ struct EncryptedCopySheet: View {
         Task {
             do {
                 let sessions = appState.cryptomatorVaults
-                let session: CryptomatorVaultSessions.Session
+                let vault: CryptomatorVaultSessions.KnownVault
                 if phaseAtStart == .create {
-                    session = try await sessions.create(
+                    vault = try await sessions.create(
                         accountId: request.accountId, parentPath: request.folderPath,
-                        name: trimmedVaultName, passphrase: passphrase
+                        name: trimmedVaultName, passphrase: passphrase, rememberPassword: rememberPassword
                     )
-                    // The new vault folder shows in any panel listing the folder.
-                    await appState.reloadCloudPanels(for: request.accountId)
-                } else if let open = openSession {
-                    session = open
+                } else if let open = openVault {
+                    vault = open
                 } else {
-                    session = try await sessions.unlock(
-                        accountId: request.accountId, vaultPath: selectedVault, passphrase: passphrase
+                    vault = try await sessions.unlock(
+                        accountId: request.accountId, path: selectedVault,
+                        passphrase: passphrase, rememberPassword: rememberPassword
                     )
                 }
+                // A new vault folder, or an unlocked one, shows in every
+                // panel of the account.
+                await appState.reloadCloudPanels(for: request.accountId)
                 isWorking = false
                 dismiss()
-                await appState.runEncryptedCopy(request, into: session)
+                await appState.runEncryptedCopy(request, into: vault)
             } catch {
                 isWorking = false
                 errorMessage = error.localizedDescription

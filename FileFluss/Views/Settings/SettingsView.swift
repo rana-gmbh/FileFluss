@@ -398,6 +398,7 @@ struct CloudSettingsView: View {
             presenting: pendingRemoveAccount
         ) { account in
             Button(L10n.text("Remove"), role: .destructive) {
+                appState.cryptomatorVaults.forgetVaults(ofAccount: account.id)
                 Task { await appState.syncManager.removeAccount(account) }
                 pendingRemoveAccount = nil
             }

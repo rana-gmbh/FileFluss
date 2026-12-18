@@ -301,6 +301,7 @@ were left alone and want a human decision.
 | `en` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@” will be deleted from %@. Some services keep deleted files in their own trash for a while. |
 | `en` | `This Mac` | windows override | This PC |
 | `en` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@” was changed on this PC while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder. |
+| `en` | `Remember password in Keychain` | auto-rewritten | Remember password in credential store |
 | `de` | `System Default follows the language selected in macOS.` | windows override | „Systemstandard“ folgt der in Windows eingestellten Sprache. |
 | `de` | `Search all sources (⌘F)` | windows override | Alle Quellen durchsuchen (Strg+F) |
 | `de` | `Open System Settings…` | windows override | Windows-Einstellungen öffnen … |

@@ -1591,3 +1591,19 @@
 "Create Vault and Copy" = "建立保險庫並拷貝";
 "Vault" = "保險庫";
 "A vault needs a folder of its own." = "保險庫需要一個獨立的資料夾。";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Cryptomator 保險庫中的檔案無法分享。";
+"\"%@\" is a Cryptomator vault." = "「%@」是一個 Cryptomator 保險庫。";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "輸入它的密碼即可檢視和更改其中的檔案。檔案在雲端保持加密。";
+"Remember password in Keychain" = "在鑰匙圈中記住密碼";
+"Unlock" = "解鎖";
+"Show Encrypted Files" = "顯示加密檔案";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Cryptomator 保險庫「%@」：在雲端加密";
+"Lock" = "鎖定";
+"To open the vault on other devices, use Cryptomator." = "要在其他裝置上打開保險庫，請使用 Cryptomator。";
+"Get Cryptomator" = "取得 Cryptomator";
+"Vaults" = "保險庫";
+"Cryptomator vault in %@: %@" = "%@ 中的 Cryptomator 保險庫：%@";
+"Forget Password" = "忘記密碼";
+"Remove from List" = "從列表中移除";

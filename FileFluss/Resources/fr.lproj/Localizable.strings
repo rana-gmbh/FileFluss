@@ -1591,3 +1591,19 @@
 "Create Vault and Copy" = "Créer le coffre-fort et copier";
 "Vault" = "Coffre-fort";
 "A vault needs a folder of its own." = "Un coffre-fort a besoin de son propre dossier.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Les fichiers d’un coffre-fort Cryptomator ne peuvent pas être partagés.";
+"\"%@\" is a Cryptomator vault." = "« %@ » est un coffre-fort Cryptomator.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Saisissez son mot de passe pour voir et modifier les fichiers qu’il contient. Ils restent chiffrés dans le cloud.";
+"Remember password in Keychain" = "Mémoriser le mot de passe dans le trousseau";
+"Unlock" = "Déverrouiller";
+"Show Encrypted Files" = "Afficher les fichiers chiffrés";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Coffre-fort Cryptomator « %@ » : chiffré dans le cloud";
+"Lock" = "Verrouiller";
+"To open the vault on other devices, use Cryptomator." = "Pour ouvrir le coffre-fort sur d’autres appareils, utilisez Cryptomator.";
+"Get Cryptomator" = "Obtenir Cryptomator";
+"Vaults" = "Coffres-forts";
+"Cryptomator vault in %@: %@" = "Coffre-fort Cryptomator dans %@ : %@";
+"Forget Password" = "Oublier le mot de passe";
+"Remove from List" = "Retirer de la liste";

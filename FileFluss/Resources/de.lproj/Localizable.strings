@@ -1591,3 +1591,19 @@
 "Create Vault and Copy" = "Tresor anlegen und kopieren";
 "Vault" = "Tresor";
 "A vault needs a folder of its own." = "Ein Tresor braucht einen eigenen Ordner.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Dateien in einem Cryptomator-Tresor können nicht geteilt werden.";
+"\"%@\" is a Cryptomator vault." = "„%@“ ist ein Cryptomator-Tresor.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Gib sein Passwort ein, um die Dateien darin zu sehen und zu ändern. In der Cloud bleiben sie verschlüsselt.";
+"Remember password in Keychain" = "Passwort im Schlüsselbund merken";
+"Unlock" = "Entsperren";
+"Show Encrypted Files" = "Verschlüsselte Dateien anzeigen";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Cryptomator-Tresor „%@“: in der Cloud verschlüsselt";
+"Lock" = "Sperren";
+"To open the vault on other devices, use Cryptomator." = "Um den Tresor auf anderen Geräten zu öffnen, nutze Cryptomator.";
+"Get Cryptomator" = "Cryptomator laden";
+"Vaults" = "Tresore";
+"Cryptomator vault in %@: %@" = "Cryptomator-Tresor in %@: %@";
+"Forget Password" = "Passwort vergessen";
+"Remove from List" = "Aus der Liste entfernen";

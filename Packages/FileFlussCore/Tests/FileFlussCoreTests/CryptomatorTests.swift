@@ -330,7 +330,7 @@ private func hex(_ string: String) -> [UInt8] {
     return bytes
 }
 
-private func temporaryFolder() throws -> URL {
+func temporaryFolder() throws -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("CryptomatorTests-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
@@ -522,6 +522,12 @@ final class MemoryCloud: CloudProvider, @unchecked Sendable {
     // moveItem stays unimplemented, as on services without a move call:
     // the vault then moves items its own way.
 
-    func getFileMetadata(at path: String) async throws -> CloudFileItem { throw CloudProviderError.notImplemented }
+    func getFileMetadata(at path: String) async throws -> CloudFileItem {
+        let parent = (path as NSString).deletingLastPathComponent
+        guard let item = try await listDirectory(at: parent.isEmpty ? "/" : parent).first(where: { $0.path == path }) else {
+            throw CloudProviderError.notFound(path)
+        }
+        return item
+    }
     func folderSize(at path: String) async throws -> Int64 { 0 }
 }

@@ -35,6 +35,12 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         self.cryptor = cryptor
     }
 
+    /// The same unlocked vault, reached through another provider for its
+    /// account: after the account signed in again.
+    func rebased(onto inner: any CloudProvider) -> CryptomatorVaultProvider {
+        CryptomatorVaultProvider(inner: inner, vaultPath: vaultPath, config: config, cryptor: cryptor)
+    }
+
     // MARK: - Unlocking
 
     /// Whether a folder listing looks like a vault's root.

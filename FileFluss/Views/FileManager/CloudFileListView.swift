@@ -456,7 +456,17 @@ struct CloudFileListView: View {
                 PanelFilterBar(text: Bindable(vm).searchText, isVisible: Bindable(vm).isFilterBarVisible)
                 Divider()
             }
-            cloudFileArea
+            if let lockedVault = vm.lockedVaultPath {
+                VaultLockView(accountId: accountId, vaultPath: lockedVault) {
+                    vm.showVaultEncrypted()
+                }
+            } else {
+                if let openVault = vm.unlockedVaultPath {
+                    UnlockedVaultBar(accountId: accountId, vaultPath: openVault)
+                    Divider()
+                }
+                cloudFileArea
+            }
             if showStatusBar {
                 Divider()
                 cloudStatusFooter

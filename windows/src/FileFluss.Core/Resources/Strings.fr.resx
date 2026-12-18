@@ -4122,6 +4122,48 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="A vault needs a folder of its own." xml:space="preserve">
     <value>Un coffre-fort a besoin de son propre dossier.</value>
   </data>
+  <data name="Files inside a Cryptomator vault can&apos;t be shared." xml:space="preserve">
+    <value>Les fichiers d’un coffre-fort Cryptomator ne peuvent pas être partagés.</value>
+  </data>
+  <data name="&quot;{0}&quot; is a Cryptomator vault." xml:space="preserve">
+    <value>« {0} » est un coffre-fort Cryptomator.</value>
+  </data>
+  <data name="Enter its password to see and change the files in it. They stay encrypted in the cloud." xml:space="preserve">
+    <value>Saisissez son mot de passe pour voir et modifier les fichiers qu’il contient. Ils restent chiffrés dans le cloud.</value>
+  </data>
+  <data name="Remember password in Keychain" xml:space="preserve">
+    <value>Mémoriser le mot de passe dans le trousseau</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Déverrouiller</value>
+  </data>
+  <data name="Show Encrypted Files" xml:space="preserve">
+    <value>Afficher les fichiers chiffrés</value>
+  </data>
+  <data name="Cryptomator vault &quot;{0}&quot;: encrypted in the cloud" xml:space="preserve">
+    <value>Coffre-fort Cryptomator « {0} » : chiffré dans le cloud</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Verrouiller</value>
+  </data>
+  <data name="To open the vault on other devices, use Cryptomator." xml:space="preserve">
+    <value>Pour ouvrir le coffre-fort sur d’autres appareils, utilisez Cryptomator.</value>
+  </data>
+  <data name="Get Cryptomator" xml:space="preserve">
+    <value>Obtenir Cryptomator</value>
+  </data>
+  <data name="Vaults" xml:space="preserve">
+    <value>Coffres-forts</value>
+  </data>
+  <data name="Cryptomator vault in {0}: {1}" xml:space="preserve">
+    <value>Coffre-fort Cryptomator dans {0} : {1}</value>
+  </data>
+  <data name="Forget Password" xml:space="preserve">
+    <value>Oublier le mot de passe</value>
+  </data>
+  <data name="Remove from List" xml:space="preserve">
+    <value>Retirer de la liste</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Fichier</value>
   </data>

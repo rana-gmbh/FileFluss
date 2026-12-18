@@ -71,6 +71,8 @@ struct SidebarView: View {
     @AppStorage("sidebar.right.section.favorites.expanded") private var favoritesExpandedRight = true
     @AppStorage("sidebar.right.section.drives.expanded") private var drivesExpandedRight = true
     @AppStorage("sidebar.right.section.cloud.expanded") private var cloudExpandedRight = true
+    @AppStorage("sidebar.left.section.vaults.expanded") private var vaultsExpandedLeft = true
+    @AppStorage("sidebar.right.section.vaults.expanded") private var vaultsExpandedRight = true
 
     private var favoritesExpanded: Binding<Bool> {
         panelSide == .left ? $favoritesExpandedLeft : $favoritesExpandedRight
@@ -80,6 +82,9 @@ struct SidebarView: View {
     }
     private var cloudExpanded: Binding<Bool> {
         panelSide == .left ? $cloudExpandedLeft : $cloudExpandedRight
+    }
+    private var vaultsExpanded: Binding<Bool> {
+        panelSide == .left ? $vaultsExpandedLeft : $vaultsExpandedRight
     }
 
     private var selection: Binding<SidebarItem?> {
@@ -128,6 +133,7 @@ struct SidebarView: View {
     /// Cloud account currently highlighted as a drop-into target. Separate
     /// from the favourites state so a drag can't light up both at once.
     @State private var transferHoverAccountID: UUID?
+    @State private var transferHoverVaultID: UUID?
     /// Mirrors the SyncManager's quota cache as a SwiftUI-observable
     /// dictionary so `.help(...)` can show the latest figure without
     /// each sidebar row spawning its own task. Refreshed in a single
@@ -265,6 +271,85 @@ struct SidebarView: View {
     /// the user can carry on into one of its folders (issue #47). Routed
     /// through the same selection binding a click uses, so the panel lands
     /// exactly where clicking would have put it.
+    // MARK: - Cryptomator vaults
+
+    /// The vaults opened before, on accounts that still exist.
+    private var knownVaults: [CryptomatorVaultSessions.KnownVault] {
+        appState.cryptomatorVaults.known.filter { appState.syncManager.accountFor(id: $0.accountId) != nil }
+    }
+
+    @ViewBuilder private var vaultsSection: some View {
+        let vaults = knownVaults
+        if !vaults.isEmpty {
+            Section(isExpanded: vaultsExpanded) {
+                ForEach(vaults) { vault in
+                    vaultRow(vault)
+                }
+            } header: {
+                if !collapsed { LText("Vaults") }
+            }
+        }
+    }
+
+    private func vaultRow(_ vault: CryptomatorVaultSessions.KnownVault) -> some View {
+        let sessions = appState.cryptomatorVaults
+        let isUnlocked = sessions.isUnlocked(vault)
+        let account = appState.syncManager.accountFor(id: vault.accountId)
+        return Label {
+            Text(vault.name)
+        } icon: {
+            Image(systemName: isUnlocked ? "lock.open.fill" : "lock.fill")
+                .foregroundStyle(isUnlocked ? Color.green : Color.secondary)
+        }
+        .tag(SidebarItem.cloudFolder(accountId: vault.accountId, path: vault.path))
+        .help(L10n.format("Cryptomator vault in %@: %@", account?.displayName ?? "", vault.path))
+        .background {
+            if transferHoverVaultID == vault.id {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.accentColor.opacity(0.25))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 1.5))
+            }
+        }
+        // Only an unlocked vault takes a drop: into a locked one the
+        // files would land unencrypted among its ciphertext.
+        .overlay {
+            SidebarDropTarget(
+                panelSide: panelSide,
+                appState: appState,
+                position: .fixedRow,
+                setHoverInsertIndex: { _ in },
+                transferDestination: isUnlocked && account?.isConnected == true
+                    ? .cloud(accountId: vault.accountId, path: vault.path, panel: panelSide)
+                    : nil,
+                transferDestinationName: vault.name,
+                setTransferHovered: { hovering in
+                    transferHoverVaultID = hovering
+                        ? vault.id
+                        : (transferHoverVaultID == vault.id ? nil : transferHoverVaultID)
+                },
+                springLoadAction: {
+                    springLoad(.cloudFolder(accountId: vault.accountId, path: vault.path))
+                }
+            )
+        }
+        .contextMenu {
+            if isUnlocked {
+                Button(L10n.text("Lock")) {
+                    Task { await appState.lockVault(vault) }
+                }
+            }
+            if sessions.hasStoredPassword(vault) {
+                Button(L10n.text("Forget Password")) {
+                    sessions.forgetPassword(vault)
+                }
+            }
+            Divider()
+            Button(L10n.text("Remove from List")) {
+                Task { await appState.forgetVault(vault) }
+            }
+        }
+    }
+
     private func springLoad(_ item: SidebarItem?) {
         guard let item, selection.wrappedValue != item else { return }
         selection.wrappedValue = item
@@ -535,6 +620,8 @@ struct SidebarView: View {
                     }
                 }
 
+            vaultsSection
+
             if showSidebarTransfers, !appState.transfers(for: panelSide).isEmpty {
                 if collapsed {
                     Section {
@@ -743,6 +830,7 @@ struct SidebarView: View {
             presenting: pendingRemoveAccount
         ) { account in
             Button(L10n.text("Remove"), role: .destructive) {
+                appState.cryptomatorVaults.forgetVaults(ofAccount: account.id)
                 Task { await appState.syncManager.removeAccount(account) }
                 pendingRemoveAccount = nil
             }

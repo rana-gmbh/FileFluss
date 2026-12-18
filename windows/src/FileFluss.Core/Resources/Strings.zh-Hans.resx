@@ -4122,6 +4122,48 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="A vault needs a folder of its own." xml:space="preserve">
     <value>保险库需要一个单独的文件夹。</value>
   </data>
+  <data name="Files inside a Cryptomator vault can&apos;t be shared." xml:space="preserve">
+    <value>Cryptomator 保险库中的文件无法共享。</value>
+  </data>
+  <data name="&quot;{0}&quot; is a Cryptomator vault." xml:space="preserve">
+    <value>“{0}”是一个 Cryptomator 保险库。</value>
+  </data>
+  <data name="Enter its password to see and change the files in it. They stay encrypted in the cloud." xml:space="preserve">
+    <value>输入它的密码即可查看和更改其中的文件。文件在云端保持加密。</value>
+  </data>
+  <data name="Remember password in Keychain" xml:space="preserve">
+    <value>在钥匙串中记住密码</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>解锁</value>
+  </data>
+  <data name="Show Encrypted Files" xml:space="preserve">
+    <value>显示加密文件</value>
+  </data>
+  <data name="Cryptomator vault &quot;{0}&quot;: encrypted in the cloud" xml:space="preserve">
+    <value>Cryptomator 保险库“{0}”：在云端加密</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>锁定</value>
+  </data>
+  <data name="To open the vault on other devices, use Cryptomator." xml:space="preserve">
+    <value>要在其他设备上打开保险库，请使用 Cryptomator。</value>
+  </data>
+  <data name="Get Cryptomator" xml:space="preserve">
+    <value>获取 Cryptomator</value>
+  </data>
+  <data name="Vaults" xml:space="preserve">
+    <value>保险库</value>
+  </data>
+  <data name="Cryptomator vault in {0}: {1}" xml:space="preserve">
+    <value>{0} 中的 Cryptomator 保险库：{1}</value>
+  </data>
+  <data name="Forget Password" xml:space="preserve">
+    <value>忘记密码</value>
+  </data>
+  <data name="Remove from List" xml:space="preserve">
+    <value>从列表中移除</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>

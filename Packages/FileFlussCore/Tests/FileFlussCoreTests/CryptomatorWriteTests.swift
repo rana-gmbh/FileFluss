@@ -157,3 +157,68 @@ struct CryptomatorCreationTests {
         }
     }
 }
+
+@Suite("Cryptomator vaults seen through their account")
+struct CryptomatorOverlayTests {
+    @Test("A vault's folder shows cleartext; edges are crossed by copying")
+    func overlay() async throws {
+        let cloud = MemoryCloud()
+        cloud.makeFolder("/Backups")
+        let vault = try await CryptomatorVaultProvider.create(inner: cloud, vaultPath: "/Backups/Tresor", passphrase: "geheim123", scryptCost: 1024)
+        let account = CryptomatorOverlayProvider(inner: cloud, vaults: [vault.vaultPath: vault])
+        let scratch = try temporaryFolder()
+        let note = scratch.appendingPathComponent("note.txt")
+        try Data("Hallo".utf8).write(to: note)
+
+        // Writing into the vault folder encrypts; the account folder above is untouched.
+        try await account.createDirectory(at: "/Backups/Tresor/Steuern")
+        try await account.uploadFile(from: note, to: "/Backups/Tresor/Steuern/note.txt")
+        let listed = try await account.listDirectory(at: "/Backups/Tresor/Steuern")
+        #expect(listed.map(\.path) == ["/Backups/Tresor/Steuern/note.txt"])
+        #expect(try await account.listDirectory(at: "/Backups/Tresor").map(\.name) == ["Steuern"])
+        #expect(Set(try await cloud.listDirectory(at: "/Backups").map(\.name)) == ["Tresor"])
+        #expect(try await account.getFileMetadata(at: "/Backups/Tresor").isDirectory)
+
+        // Out of the vault: decrypted. Into it: encrypted. Within: a move in the vault.
+        try await account.copyItem(at: "/Backups/Tresor/Steuern", toPath: "/Backups/Klartext")
+        let back = scratch.appendingPathComponent("back.txt")
+        try await cloud.downloadFile(remotePath: "/Backups/Klartext/note.txt", to: back)
+        #expect(try Data(contentsOf: back) == Data("Hallo".utf8))
+        try await cloud.uploadFile(from: note, to: "/Backups/offen.txt")
+        try await account.moveItem(at: "/Backups/offen.txt", toPath: "/Backups/Tresor/offen.txt")
+        #expect(try await cloud.listDirectory(at: "/Backups").map(\.name).sorted() == ["Klartext", "Tresor"])
+        try await account.moveItem(at: "/Backups/Tresor/offen.txt", toPath: "/Backups/Tresor/Steuern/offen.txt")
+        #expect(Set(try await account.listDirectory(at: "/Backups/Tresor/Steuern").map(\.name)) == ["note.txt", "offen.txt"])
+        await #expect(throws: CloudProviderError.self) {
+            _ = try await account.createShareLink(at: "/Backups/Tresor/Steuern/note.txt", options: ShareLinkOptions())
+        }
+
+        // A fresh unlock reads what went in through the account.
+        let again = try await CryptomatorVaultProvider.unlock(inner: cloud, vaultPath: "/Backups/Tresor", passphrase: "geheim123")
+        let reread = scratch.appendingPathComponent("reread.txt")
+        try await again.downloadFile(remotePath: "/Steuern/offen.txt", to: reread)
+        #expect(try Data(contentsOf: reread) == Data("Hallo".utf8))
+    }
+
+    @Test("The engine shows a vault only while it is unlocked")
+    func engine() async throws {
+        let engine = SyncEngine()
+        let cloud = MemoryCloud()
+        cloud.makeFolder("/Backups")
+        let id = UUID()
+        await engine.registerProvider(for: id, provider: cloud)
+        _ = try await CryptomatorVaultProvider.create(inner: cloud, vaultPath: "/Backups/Tresor", passphrase: "geheim123", scryptCost: 1024)
+        #expect(try await engine.provider(for: id)!.listDirectory(at: "/Backups/Tresor").contains { $0.name == "vault.cryptomator" })
+        await #expect(throws: CryptomatorVaultError.wrongPassphrase) {
+            try await engine.unlockVault(accountId: id, vaultPath: "/Backups/Tresor", passphrase: "falsch")
+        }
+        try await engine.unlockVault(accountId: id, vaultPath: "/Backups/Tresor/", passphrase: "geheim123")
+        #expect(try await engine.provider(for: id)!.listDirectory(at: "/Backups/Tresor").isEmpty)
+        #expect(await engine.unlockedVault(accountId: id, containing: "/Backups/Tresor/a/b") == "/Backups/Tresor")
+        #expect(await engine.unlockedVault(accountId: id, containing: "/Backups/Tresorraum") == nil)
+        await engine.registerProvider(for: id, provider: cloud)
+        #expect(await engine.isVaultUnlocked(accountId: id, vaultPath: "/Backups/Tresor"))
+        await engine.lockVault(accountId: id, vaultPath: "/Backups/Tresor")
+        #expect(try await engine.provider(for: id)!.listDirectory(at: "/Backups/Tresor").contains { $0.name == "vault.cryptomator" })
+    }
+}
