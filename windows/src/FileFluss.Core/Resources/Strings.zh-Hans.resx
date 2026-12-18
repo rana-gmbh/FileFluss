@@ -4044,6 +4044,33 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
     <value>“{0}”在你打开后已在账户中被修改，因此你的更改已作为“{1}”上传到它旁边。</value>
   </data>
+  <data name="The vault password is wrong." xml:space="preserve">
+    <value>保险库密码错误。</value>
+  </data>
+  <data name="This folder is not a Cryptomator vault." xml:space="preserve">
+    <value>此文件夹不是 Cryptomator 保险库。</value>
+  </data>
+  <data name="This vault uses Cryptomator vault format {0}. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." xml:space="preserve">
+    <value>此保险库使用 Cryptomator 保险库格式 {0}。FileFluss 可以打开由 Cryptomator 1.6 或更高版本创建的格式 8 保险库。</value>
+  </data>
+  <data name="This vault uses an encryption mode FileFluss doesn&apos;t know ({0})." xml:space="preserve">
+    <value>此保险库使用了 FileFluss 不支持的加密模式（{0}）。</value>
+  </data>
+  <data name="This vault&apos;s key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." xml:space="preserve">
+    <value>此保险库的密钥由 Cryptomator Hub 管理。FileFluss 只能打开使用密码解锁的保险库。</value>
+  </data>
+  <data name="The vault&apos;s configuration file (vault.cryptomator) is damaged or doesn&apos;t match its masterkey." xml:space="preserve">
+    <value>保险库的配置文件（vault.cryptomator）已损坏，或与其主密钥不匹配。</value>
+  </data>
+  <data name="The vault&apos;s masterkey file (masterkey.cryptomator) is damaged." xml:space="preserve">
+    <value>保险库的主密钥文件（masterkey.cryptomator）已损坏。</value>
+  </data>
+  <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
+    <value>保险库中的“{0}”已损坏，或在 Cryptomator 之外被修改。</value>
+  </data>
+  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
+    <value>FileFluss 目前只能读取 Cryptomator 保险库。</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>

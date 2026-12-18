@@ -1561,3 +1561,14 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”.";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "The vault password is wrong.";
+"This folder is not a Cryptomator vault." = "This folder is not a Cryptomator vault.";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later.";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "This vault uses an encryption mode FileFluss doesn't know (%@).";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password.";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey.";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "The vault's masterkey file (masterkey.cryptomator) is damaged.";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” in the vault is damaged or was changed outside Cryptomator.";
+"FileFluss can only read Cryptomator vaults so far." = "FileFluss can only read Cryptomator vaults so far.";

@@ -1561,3 +1561,14 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "「%@」在 FileFluss 未執行時於這台 Mac 上被修改，因此變更未上傳。已保留編輯後的副本，並改為開啟帳戶中的版本。若要上傳你的變更，請將保留的副本拖到此資料夾。";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "「%1$@」在你開啟後已在帳戶中被修改，因此你的變更已以「%2$@」上傳到它旁邊。";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "保險庫密碼錯誤。";
+"This folder is not a Cryptomator vault." = "此資料夾不是 Cryptomator 保險庫。";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "此保險庫使用 Cryptomator 保險庫格式 %d。FileFluss 可以開啟由 Cryptomator 1.6 或更新版本建立的格式 8 保險庫。";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "此保險庫使用了 FileFluss 不支援的加密模式（%@）。";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "此保險庫的金鑰由 Cryptomator Hub 管理。FileFluss 只能開啟使用密碼解鎖的保險庫。";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "保險庫的設定檔（vault.cryptomator）已損毀，或與其主金鑰不符。";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "保險庫的主金鑰檔案（masterkey.cryptomator）已損毀。";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "保險庫中的「%@」已損毀，或在 Cryptomator 之外被修改。";
+"FileFluss can only read Cryptomator vaults so far." = "FileFluss 目前只能讀取 Cryptomator 保險庫。";

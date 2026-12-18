@@ -1561,3 +1561,14 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "„%@“ wurde auf diesem Mac geändert, während FileFluss nicht lief, deshalb wurden die Änderungen nicht hochgeladen. Die bearbeitete Kopie wurde behalten und stattdessen die Version aus dem Konto geöffnet. Um deine Änderungen hochzuladen, zieh die behaltene Kopie in diesen Ordner.";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "„%@“ wurde im Konto geändert, nachdem du die Datei geöffnet hast, deshalb wurden deine Änderungen daneben als „%@“ hochgeladen.";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "Das Tresor-Passwort ist falsch.";
+"This folder is not a Cryptomator vault." = "Dieser Ordner ist kein Cryptomator-Tresor.";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "Dieser Tresor verwendet das Cryptomator-Tresorformat %d. FileFluss kann Tresore im Format 8 öffnen, die mit Cryptomator 1.6 oder neuer erstellt wurden.";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "Dieser Tresor verwendet einen Verschlüsselungsmodus, den FileFluss nicht kennt (%@).";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "Der Schlüssel dieses Tresors wird von Cryptomator Hub verwaltet. FileFluss kann nur Tresore öffnen, die mit einem Passwort entsperrt werden.";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "Die Konfigurationsdatei des Tresors (vault.cryptomator) ist beschädigt oder passt nicht zu seinem Masterkey.";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "Die Masterkey-Datei des Tresors (masterkey.cryptomator) ist beschädigt.";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "„%@“ im Tresor ist beschädigt oder wurde außerhalb von Cryptomator verändert.";
+"FileFluss can only read Cryptomator vaults so far." = "FileFluss kann Cryptomator-Tresore bisher nur lesen.";
