@@ -4068,8 +4068,59 @@ Ahora: {2}
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>“{0}” de la bóveda está dañado o se modificó fuera de Cryptomator.</value>
   </data>
-  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
-    <value>Por ahora, FileFluss solo puede leer bóvedas de Cryptomator.</value>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>La propia bóveda no se puede eliminar desde dentro de ella.</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>Copiar cifrado…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>Copiar cifrado</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>El elemento se cifra con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlo.</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} elementos se cifran con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlos.</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>Buscando una bóveda en «{0}»…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>Nueva bóveda…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>Usar una bóveda existente</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>Bóveda:</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>Contraseña:</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Desbloqueada</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>Todavía no hay ninguna bóveda en «{0}». FileFluss creará una que Cryptomator puede abrir.</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>Nombre de la bóveda:</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>Repetir contraseña:</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>Si olvidas esta contraseña, nadie podrá recuperar los archivos, ni siquiera con Cryptomator.</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>Crear bóveda y copiar</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Bóveda</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>Una bóveda necesita su propia carpeta.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>Archivo</value>

@@ -1571,4 +1571,23 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "保險庫的設定檔（vault.cryptomator）已損毀，或與其主金鑰不符。";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "保險庫的主金鑰檔案（masterkey.cryptomator）已損毀。";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "保險庫中的「%@」已損毀，或在 Cryptomator 之外被修改。";
-"FileFluss can only read Cryptomator vaults so far." = "FileFluss 目前只能讀取 Cryptomator 保險庫。";
+"The vault itself can't be deleted from inside it." = "無法從保險庫內部刪除保險庫本身。";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "加密拷貝…";
+"Copy Encrypted" = "加密拷貝";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "該項目在上傳前會用 Cryptomator 加密。只有知道保險庫密碼的人才能打開它。";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d 個項目在上傳前會用 Cryptomator 加密。只有知道保險庫密碼的人才能打開它們。";
+"Looking for a vault in \"%@\"…" = "正在「%@」中尋找保險庫…";
+"New Vault…" = "新增保險庫…";
+"Use Existing Vault" = "使用現有保險庫";
+"Vault:" = "保險庫：";
+"Password:" = "密碼：";
+"Unlocked" = "已解鎖";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "「%@」中還沒有保險庫。FileFluss 會建立一個 Cryptomator 可以打開的保險庫。";
+"Vault name:" = "保險庫名稱：";
+"Repeat password:" = "重複密碼：";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "如果忘記此密碼，任何人都無法復原這些檔案，即使使用 Cryptomator 也不行。";
+"Create Vault and Copy" = "建立保險庫並拷貝";
+"Vault" = "保險庫";
+"A vault needs a folder of its own." = "保險庫需要一個獨立的資料夾。";

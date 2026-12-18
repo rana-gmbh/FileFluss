@@ -272,10 +272,6 @@ struct CryptomatorVaultProviderTests {
 
         #expect(try await provider.getFileMetadata(at: "/Rechnungen/2026/März.pdf").size == Int64(big.count))
         #expect(try await provider.folderSize(at: "/") == Int64(report.count * 2 + big.count))
-
-        await #expect(throws: CryptomatorVaultError.readOnly) {
-            try await provider.createDirectory(at: "/Neu")
-        }
     }
 
     @Test("A wrong password, a missing vault and a tampered file say so")
@@ -342,11 +338,11 @@ private func temporaryFolder() throws -> URL {
 
 /// Builds a format 8 vault the way Cryptomator lays one out, in a `MemoryCloud`.
 /// The primitives it uses are the ones the tests above pin to Cryptomator's.
-private struct TestVault {
+struct TestVault {
     let cloud: MemoryCloud
     let root: String
     let cryptor: CryptomatorCryptor
-    private let dirIds = Box<[String: String]>(["/": ""])
+    private let dirIds = TestVaultBox<[String: String]>(["/": ""])
 
     static let masterkey = CryptomatorMasterkey(
         encryptionKey: (0..<32).map { UInt8($0) },
@@ -421,7 +417,7 @@ private struct TestVault {
     }
 }
 
-private final class Box<Value>: @unchecked Sendable {
+final class TestVaultBox<Value>: @unchecked Sendable {
     var value: Value
     init(_ value: Value) { self.value = value }
 }
@@ -486,10 +482,46 @@ final class MemoryCloud: CloudProvider, @unchecked Sendable {
         try data.write(to: localURL)
     }
 
-    func uploadFile(from localURL: URL, to remotePath: String) async throws { throw CloudProviderError.notImplemented }
-    func deleteItem(at path: String) async throws { throw CloudProviderError.notImplemented }
-    func createDirectory(at path: String) async throws { throw CloudProviderError.notImplemented }
-    func renameItem(at path: String, to newName: String) async throws { throw CloudProviderError.notImplemented }
+    func uploadFile(from localURL: URL, to remotePath: String) async throws {
+        let data = try Data(contentsOf: localURL)
+        try lock.withLock {
+            guard folders.contains((remotePath as NSString).deletingLastPathComponent) else { throw CloudProviderError.notFound(remotePath) }
+            files[remotePath] = data
+        }
+    }
+
+    /// Like many services, creating a folder that exists is an error, and
+    /// so is creating one whose parent doesn't.
+    func createDirectory(at path: String) async throws {
+        try lock.withLock {
+            guard !folders.contains(path) else { throw CloudProviderError.commandFailed("exists") }
+            guard folders.contains((path as NSString).deletingLastPathComponent) else { throw CloudProviderError.notFound(path) }
+            folders.insert(path)
+        }
+    }
+
+    func deleteItem(at path: String) async throws {
+        try lock.withLock {
+            if files.removeValue(forKey: path) != nil { return }
+            guard folders.contains(path) else { throw CloudProviderError.notFound(path) }
+            folders = folders.filter { $0 != path && !$0.hasPrefix(path + "/") }
+            files = files.filter { !$0.key.hasPrefix(path + "/") }
+        }
+    }
+
+    func renameItem(at path: String, to newName: String) async throws {
+        let target = ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(newName)
+        try lock.withLock {
+            if let data = files.removeValue(forKey: path) { files[target] = data; return }
+            guard folders.contains(path) else { throw CloudProviderError.notFound(path) }
+            folders = Set(folders.map { $0 == path || $0.hasPrefix(path + "/") ? target + $0.dropFirst(path.count) : $0 })
+            files = Dictionary(uniqueKeysWithValues: files.map { ($0.key.hasPrefix(path + "/") ? target + $0.key.dropFirst(path.count) : $0.key, $0.value) })
+        }
+    }
+
+    // moveItem stays unimplemented, as on services without a move call:
+    // the vault then moves items its own way.
+
     func getFileMetadata(at path: String) async throws -> CloudFileItem { throw CloudProviderError.notImplemented }
     func folderSize(at path: String) async throws -> Int64 { 0 }
 }

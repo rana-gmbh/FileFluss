@@ -4068,8 +4068,59 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>„{0}“ im Tresor ist beschädigt oder wurde außerhalb von Cryptomator verändert.</value>
   </data>
-  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
-    <value>FileFluss kann Cryptomator-Tresore bisher nur lesen.</value>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>Der Tresor selbst kann nicht aus seinem Inneren gelöscht werden.</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>Verschlüsselt kopieren …</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>Verschlüsselt kopieren</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>Das Objekt wird mit Cryptomator verschlüsselt, bevor es hochgeladen wird. Nur wer das Passwort des Tresors kennt, kann es öffnen.</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} Objekte werden mit Cryptomator verschlüsselt, bevor sie hochgeladen werden. Nur wer das Passwort des Tresors kennt, kann sie öffnen.</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>Suche nach einem Tresor in „{0}“ …</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>Neuer Tresor …</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>Vorhandenen Tresor verwenden</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>Tresor:</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>Passwort:</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Entsperrt</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>In „{0}“ gibt es noch keinen Tresor. FileFluss legt einen an, den Cryptomator öffnen kann.</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>Name des Tresors:</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>Passwort wiederholen:</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>Wenn du dieses Passwort vergisst, kann niemand die Dateien wiederherstellen, auch nicht mit Cryptomator.</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>Tresor anlegen und kopieren</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Tresor</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>Ein Tresor braucht einen eigenen Ordner.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>

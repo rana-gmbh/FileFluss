@@ -63,6 +63,51 @@ struct CryptomatorFixtureTests {
         }
     }
 
+    /// What FileFluss writes into a new folder has to match: each folder's
+    /// `dirid.c9r` holds its own id, encrypted like file contents — empty for
+    /// the root.
+    @Test("dirid.c9r holds each folder's own id, as FileFluss writes it")
+    func dirIdBackups() async throws {
+        let provider = try await CryptomatorVaultProvider.unlock(
+            inner: LocalFolderCloud(root: Self.vaultFolder), vaultPath: "/", passphrase: Self.passphrase
+        )
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CryptomatorFixture-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for path in ["/", "/Rechnungen", "/Rechnungen/2026", "/\(Self.longFolder)"] {
+            let dirId = try await provider.dirId(forFolder: path)
+            let backup = Self.vaultFolder
+                .appendingPathComponent(try provider.cryptor.directoryPath(forDirId: dirId))
+                .appendingPathComponent("dirid.c9r")
+            let target = folder.appendingPathComponent(UUID().uuidString)
+            try provider.cryptor.decryptFile(from: backup, to: target)
+            #expect(try Data(contentsOf: target) == Data(dirId.utf8), "\(path)")
+            #expect(path == "/" ? dirId.isEmpty : UUID(uuidString: dirId) != nil && dirId == dirId.lowercased(), "\(path)")
+        }
+    }
+
+    /// FileFluss writes into a copy of the vault Cryptomator made, then
+    /// everything — Cryptomator's files and FileFluss's — reads back.
+    @Test("FileFluss writes into a vault Cryptomator made")
+    func writesIntoCryptomatorVault() async throws {
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("CryptomatorFixtureCopy-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: Self.vaultFolder, to: copy)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        let cloud = LocalFolderCloud(root: copy)
+
+        try await CryptomatorWriteScenario.run(inner: cloud, vaultPath: "/", passphrase: Self.passphrase)
+
+        let provider = try await CryptomatorVaultProvider.unlock(inner: cloud, vaultPath: "/", passphrase: Self.passphrase)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CryptomatorFixture-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (path, expected) in Self.files {
+            let target = folder.appendingPathComponent(UUID().uuidString)
+            try await provider.downloadFile(remotePath: path, to: target)
+            #expect(try Data(contentsOf: target) == expected, "\(path)")
+        }
+    }
+
     @Test("A wrong password is refused")
     func wrongPassword() async throws {
         await #expect(throws: CryptomatorVaultError.wrongPassphrase) {
@@ -73,7 +118,7 @@ struct CryptomatorFixtureTests {
     }
 }
 
-/// A local folder as a read-only cloud account.
+/// A local folder as a cloud account.
 private final class LocalFolderCloud: CloudProvider, @unchecked Sendable {
     let root: URL
     init(root: URL) { self.root = root }
@@ -108,10 +153,27 @@ private final class LocalFolderCloud: CloudProvider, @unchecked Sendable {
         try data.write(to: localURL)
     }
 
-    func uploadFile(from localURL: URL, to remotePath: String) async throws { throw CloudProviderError.notImplemented }
-    func deleteItem(at path: String) async throws { throw CloudProviderError.notImplemented }
-    func createDirectory(at path: String) async throws { throw CloudProviderError.notImplemented }
-    func renameItem(at path: String, to newName: String) async throws { throw CloudProviderError.notImplemented }
+    func uploadFile(from localURL: URL, to remotePath: String) async throws {
+        let target = url(remotePath)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(at: localURL, to: target)
+    }
+
+    func deleteItem(at path: String) async throws {
+        try FileManager.default.removeItem(at: url(path))
+    }
+
+    func createDirectory(at path: String) async throws {
+        try FileManager.default.createDirectory(at: url(path), withIntermediateDirectories: false)
+    }
+
+    func renameItem(at path: String, to newName: String) async throws {
+        try FileManager.default.moveItem(at: url(path), to: url(path).deletingLastPathComponent().appendingPathComponent(newName))
+    }
+
+    func moveItem(at path: String, toPath newPath: String) async throws {
+        try FileManager.default.moveItem(at: url(path), to: url(newPath))
+    }
     func getFileMetadata(at path: String) async throws -> CloudFileItem { throw CloudProviderError.notImplemented }
     func folderSize(at path: String) async throws -> Int64 { 0 }
 }

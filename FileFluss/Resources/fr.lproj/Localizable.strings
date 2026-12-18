@@ -1571,4 +1571,23 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "Le fichier de configuration du coffre-fort (vault.cryptomator) est endommagé ou ne correspond pas à sa clé maîtresse.";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "Le fichier de clé maîtresse du coffre-fort (masterkey.cryptomator) est endommagé.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "« %@ » dans le coffre-fort est endommagé ou a été modifié en dehors de Cryptomator.";
-"FileFluss can only read Cryptomator vaults so far." = "Pour l’instant, FileFluss peut seulement lire les coffres-forts Cryptomator.";
+"The vault itself can't be deleted from inside it." = "Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Copier en chiffrant…";
+"Copy Encrypted" = "Copier en chiffrant";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "L’élément est chiffré avec Cryptomator avant d’être envoyé. Seule une personne connaissant le mot de passe du coffre-fort peut l’ouvrir.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d éléments sont chiffrés avec Cryptomator avant d’être envoyés. Seule une personne connaissant le mot de passe du coffre-fort peut les ouvrir.";
+"Looking for a vault in \"%@\"…" = "Recherche d’un coffre-fort dans « %@ »…";
+"New Vault…" = "Nouveau coffre-fort…";
+"Use Existing Vault" = "Utiliser un coffre-fort existant";
+"Vault:" = "Coffre-fort :";
+"Password:" = "Mot de passe :";
+"Unlocked" = "Déverrouillé";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "Il n’y a pas encore de coffre-fort dans « %@ ». FileFluss en crée un que Cryptomator peut ouvrir.";
+"Vault name:" = "Nom du coffre-fort :";
+"Repeat password:" = "Répéter le mot de passe :";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "Si vous oubliez ce mot de passe, personne ne pourra récupérer les fichiers, pas même avec Cryptomator.";
+"Create Vault and Copy" = "Créer le coffre-fort et copier";
+"Vault" = "Coffre-fort";
+"A vault needs a folder of its own." = "Un coffre-fort a besoin de son propre dossier.";

@@ -103,7 +103,9 @@ extension AppState {
 
         if let destAccountId {
             isCloud = true
+            // A Cryptomator vault stands in as an account of its own.
             destinationName = syncManager.accountFor(id: destAccountId)?.displayName
+                ?? cryptomatorVaults.sessions.first(where: { $0.id == destAccountId })?.name
                 ?? CloudProviderType.dropbox.displayName
             if let quota = await syncManager.storageQuota(for: destAccountId),
                let total = quota.totalBytes, total > 0 {

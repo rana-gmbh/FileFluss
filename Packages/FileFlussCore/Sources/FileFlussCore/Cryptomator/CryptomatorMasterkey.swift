@@ -25,7 +25,6 @@ public enum CryptomatorVaultError: LocalizedError, Equatable {
     case damagedConfiguration
     case damagedMasterkeyFile
     case damagedFile(String)
-    case readOnly
 
     public var errorDescription: String? {
         switch self {
@@ -45,15 +44,13 @@ public enum CryptomatorVaultError: LocalizedError, Equatable {
             return L10n.text("The vault's masterkey file (masterkey.cryptomator) is damaged.")
         case .damagedFile(let name):
             return L10n.format("“%@” in the vault is damaged or was changed outside Cryptomator.", name)
-        case .readOnly:
-            return L10n.text("FileFluss can only read Cryptomator vaults so far.")
         }
     }
 }
 
 /// `masterkey.cryptomator`: both keys, wrapped with a key derived from the
 /// passphrase by scrypt.
-struct CryptomatorMasterkeyFile: Decodable, Sendable {
+struct CryptomatorMasterkeyFile: Codable, Sendable {
     let version: Int
     let scryptSalt: String
     let scryptCostParam: Int

@@ -1571,4 +1571,23 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "Die Konfigurationsdatei des Tresors (vault.cryptomator) ist beschädigt oder passt nicht zu seinem Masterkey.";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "Die Masterkey-Datei des Tresors (masterkey.cryptomator) ist beschädigt.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "„%@“ im Tresor ist beschädigt oder wurde außerhalb von Cryptomator verändert.";
-"FileFluss can only read Cryptomator vaults so far." = "FileFluss kann Cryptomator-Tresore bisher nur lesen.";
+"The vault itself can't be deleted from inside it." = "Der Tresor selbst kann nicht aus seinem Inneren gelöscht werden.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Verschlüsselt kopieren …";
+"Copy Encrypted" = "Verschlüsselt kopieren";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "Das Objekt wird mit Cryptomator verschlüsselt, bevor es hochgeladen wird. Nur wer das Passwort des Tresors kennt, kann es öffnen.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d Objekte werden mit Cryptomator verschlüsselt, bevor sie hochgeladen werden. Nur wer das Passwort des Tresors kennt, kann sie öffnen.";
+"Looking for a vault in \"%@\"…" = "Suche nach einem Tresor in „%@“ …";
+"New Vault…" = "Neuer Tresor …";
+"Use Existing Vault" = "Vorhandenen Tresor verwenden";
+"Vault:" = "Tresor:";
+"Password:" = "Passwort:";
+"Unlocked" = "Entsperrt";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "In „%@“ gibt es noch keinen Tresor. FileFluss legt einen an, den Cryptomator öffnen kann.";
+"Vault name:" = "Name des Tresors:";
+"Repeat password:" = "Passwort wiederholen:";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "Wenn du dieses Passwort vergisst, kann niemand die Dateien wiederherstellen, auch nicht mit Cryptomator.";
+"Create Vault and Copy" = "Tresor anlegen und kopieren";
+"Vault" = "Tresor";
+"A vault needs a folder of its own." = "Ein Tresor braucht einen eigenen Ordner.";

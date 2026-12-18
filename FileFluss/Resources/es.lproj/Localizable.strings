@@ -1571,4 +1571,23 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "El archivo de configuración de la bóveda (vault.cryptomator) está dañado o no coincide con su clave maestra.";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "El archivo de clave maestra de la bóveda (masterkey.cryptomator) está dañado.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” de la bóveda está dañado o se modificó fuera de Cryptomator.";
-"FileFluss can only read Cryptomator vaults so far." = "Por ahora, FileFluss solo puede leer bóvedas de Cryptomator.";
+"The vault itself can't be deleted from inside it." = "La propia bóveda no se puede eliminar desde dentro de ella.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Copiar cifrado…";
+"Copy Encrypted" = "Copiar cifrado";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "El elemento se cifra con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlo.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d elementos se cifran con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlos.";
+"Looking for a vault in \"%@\"…" = "Buscando una bóveda en «%@»…";
+"New Vault…" = "Nueva bóveda…";
+"Use Existing Vault" = "Usar una bóveda existente";
+"Vault:" = "Bóveda:";
+"Password:" = "Contraseña:";
+"Unlocked" = "Desbloqueada";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "Todavía no hay ninguna bóveda en «%@». FileFluss creará una que Cryptomator puede abrir.";
+"Vault name:" = "Nombre de la bóveda:";
+"Repeat password:" = "Repetir contraseña:";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "Si olvidas esta contraseña, nadie podrá recuperar los archivos, ni siquiera con Cryptomator.";
+"Create Vault and Copy" = "Crear bóveda y copiar";
+"Vault" = "Bóveda";
+"A vault needs a folder of its own." = "Una bóveda necesita su propia carpeta.";

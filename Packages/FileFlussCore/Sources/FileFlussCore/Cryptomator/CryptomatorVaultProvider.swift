@@ -10,8 +10,9 @@ import os
 /// `CloudProvider`, everything that works with a cloud account — panels,
 /// transfers, sync — works with an unlocked vault.
 ///
-/// Reading only, for now: whatever would change the vault throws
-/// `CryptomatorVaultError.readOnly`.
+/// Writing works the same way: what is uploaded is encrypted first, and new
+/// folders, renames, moves and deletions keep the vault's structure as
+/// Cryptomator writes it, so the vault opens in Cryptomator on any device.
 public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable {
     public let inner: any CloudProvider
     /// The vault's folder on the account: where `vault.cryptomator` is.
@@ -23,6 +24,8 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// Folder ids learned so far, by cleartext path. A vault's folder ids
     /// never change while the folder exists, so they're kept until lock.
     private let dirIds = OSAllocatedUnfairLock<[String: String]>(initialState: ["/": ""])
+    /// Folders below `d/` known to exist, so each is created at most once.
+    private let knownFolders = OSAllocatedUnfairLock<Set<String>>(initialState: [])
     private let log = Logger(subsystem: "com.rana.FileFluss", category: "cryptomator")
 
     init(inner: any CloudProvider, vaultPath: String, config: CryptomatorVaultConfig, cryptor: CryptomatorCryptor) {
@@ -90,6 +93,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// Locking is up to whoever holds the provider: dropping it drops the keys.
     public func disconnect() async throws {
         dirIds.withLock { $0 = ["/": ""] }
+        knownFolders.withLock { $0 = [] }
     }
 
     public var isAuthenticated: Bool {
@@ -168,32 +172,229 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         try await inner.storageQuota()
     }
 
-    public func uploadFile(from localURL: URL, to remotePath: String) async throws {
-        throw CryptomatorVaultError.readOnly
-    }
-
-    public func deleteItem(at path: String) async throws {
-        throw CryptomatorVaultError.readOnly
-    }
-
-    public func createDirectory(at path: String) async throws {
-        throw CryptomatorVaultError.readOnly
-    }
-
-    public func renameItem(at path: String, to newName: String) async throws {
-        throw CryptomatorVaultError.readOnly
-    }
-
-    public func moveItem(at path: String, toPath newPath: String) async throws {
-        throw CryptomatorVaultError.readOnly
-    }
-
-    public func copyItem(at path: String, toPath newPath: String) async throws {
-        throw CryptomatorVaultError.readOnly
+    /// The account's limit applies to what is sent, the encrypted file, which
+    /// is a little larger than the original.
+    public var maxUploadFileSize: Int64? {
+        get async {
+            guard let limit = await inner.maxUploadFileSize else { return nil }
+            let payload = limit - Int64(cryptor.headerSize)
+            guard payload > 0 else { return 0 }
+            let chunk = Int64(cryptor.ciphertextChunkSize)
+            let remainder = payload % chunk
+            return (payload / chunk) * Int64(CryptomatorCryptor.cleartextChunkSize)
+                + max(0, remainder - Int64(cryptor.chunkOverhead))
+        }
     }
 
     public var canCopyDirectoriesServerSide: Bool {
         get async { false }
+    }
+
+    // MARK: - Writing
+
+    public func uploadFile(from localURL: URL, to remotePath: String) async throws {
+        try await uploadFile(from: localURL, to: remotePath, onBytes: nil)
+    }
+
+    /// Encrypts the file into the scratch folder, then sends that. Progress
+    /// is reported in the original's bytes, so a transfer's totals add up.
+    public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
+        let path = Self.normalized(remotePath)
+        guard path != "/" else { throw CloudProviderError.notFound(path) }
+        let node = try await ciphertextNode(for: path)
+
+        let scratch = try Self.makeScratchFolder()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let encryptedURL = scratch.appendingPathComponent("contents.c9r")
+        let cryptor = self.cryptor
+        try await Task.detached(priority: .userInitiated) {
+            try cryptor.encryptFile(from: localURL, to: encryptedURL)
+        }.value
+
+        let target: String
+        if node.isShortened {
+            try await ensureFolder(node.path)
+            try await uploadSmallFile(Array(node.fullName.utf8), to: Self.join(node.path, "name.c9s"))
+            target = Self.join(node.path, "contents.c9r")
+        } else {
+            target = node.path
+        }
+        let cleartextSize = (try? localURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let ciphertextSize = cryptor.ciphertextSize(cleartextSize: cleartextSize)
+        try await inner.uploadFile(
+            from: encryptedURL, to: target,
+            onBytes: onBytes.map { ScaledProgress(forward: $0, from: ciphertextSize, to: cleartextSize).handler }
+        )
+    }
+
+    /// A new folder is three things: its own `d/` folder (with the backup
+    /// of its id, `dirid.c9r`), and in its parent a node holding that id in
+    /// `dir.c9r`. The `d/` folder comes first: on its own it's invisible and
+    /// harmless, whereas a node pointing nowhere is a broken folder.
+    public func createDirectory(at path: String) async throws {
+        let path = Self.normalized(path)
+        guard path != "/" else { return }
+        let node = try await ciphertextNode(for: path)
+        let dirId = UUID().uuidString.lowercased()
+
+        let contentPath = Self.join(vaultPath, try cryptor.directoryPath(forDirId: dirId))
+        try await ensureFolder(Self.parent(of: contentPath))
+        try await inner.createDirectory(at: contentPath)
+        try await uploadSmallFile(Array(dirId.utf8), to: Self.join(contentPath, "dirid.c9r"), encrypted: true)
+        knownFolders.withLock { _ = $0.insert(contentPath) }
+
+        try await inner.createDirectory(at: node.path)
+        if node.isShortened {
+            try await uploadSmallFile(Array(node.fullName.utf8), to: Self.join(node.path, "name.c9s"))
+        }
+        try await uploadSmallFile(Array(dirId.utf8), to: Self.join(node.path, "dir.c9r"))
+        dirIds.withLock { $0[path] = dirId }
+    }
+
+    /// A folder takes everything below it along: each subfolder's own `d/`
+    /// folder is removed too, or it would linger as encrypted clutter.
+    public func deleteItem(at path: String) async throws {
+        let path = Self.normalized(path)
+        guard path != "/" else { throw CloudProviderError.commandFailed(L10n.text("The vault itself can't be deleted from inside it.")) }
+        let item = try await getFileMetadata(at: path)
+        let node = try await ciphertextNode(for: path)
+        if item.isDirectory {
+            let dirId = try await dirId(forFolder: path)
+            try await deleteContentFolders(of: path, dirId: dirId)
+        }
+        try await inner.deleteItem(at: node.path)
+        forgetDirIds(under: path)
+    }
+
+    public func renameItem(at path: String, to newName: String) async throws {
+        let path = Self.normalized(path)
+        try await relocate(path, to: Self.join(Self.parent(of: path), newName))
+    }
+
+    public func moveItem(at path: String, toPath newPath: String) async throws {
+        let from = Self.normalized(path)
+        let to = Self.normalized(newPath)
+        guard to != from, !to.hasPrefix(from + "/") else {
+            throw CloudProviderError.commandFailed(L10n.text("A folder can't be moved into itself."))
+        }
+        try await relocate(from, to: to)
+    }
+
+    public func setModificationDate(at remotePath: String, to date: Date) async throws {
+        let node = try await ciphertextNode(for: Self.normalized(remotePath))
+        try await inner.setModificationDate(at: node.isShortened ? Self.join(node.path, "contents.c9r") : node.path, to: date)
+    }
+
+    /// Renames and moves. An item's encrypted name depends on its name and
+    /// on the folder it's in, so either changes its node. A file's contents
+    /// don't depend on either, and neither does what's inside a folder.
+    private func relocate(_ from: String, to: String) async throws {
+        guard from != "/", to != "/" else { throw CloudProviderError.notFound(from) }
+        let item = try await getFileMetadata(at: from)
+        let oldNode = try await ciphertextNode(for: from)
+        let newNode = try await ciphertextNode(for: to)
+        guard oldNode != newNode else { return }
+
+        var done = false
+        if !oldNode.isShortened, !newNode.isShortened {
+            let newName = (newNode.path as NSString).lastPathComponent
+            if Self.parent(of: oldNode.path) == Self.parent(of: newNode.path) {
+                try await inner.renameItem(at: oldNode.path, to: newName)
+                done = true
+            } else {
+                do {
+                    try await inner.moveItem(at: oldNode.path, toPath: newNode.path)
+                    done = true
+                } catch CloudProviderError.notImplemented {
+                    done = false
+                }
+            }
+        }
+
+        if !done {
+            if item.isDirectory {
+                let dirId = try await dirId(forFolder: from)
+                try await inner.createDirectory(at: newNode.path)
+                if newNode.isShortened {
+                    try await uploadSmallFile(Array(newNode.fullName.utf8), to: Self.join(newNode.path, "name.c9s"))
+                }
+                try await uploadSmallFile(Array(dirId.utf8), to: Self.join(newNode.path, "dir.c9r"))
+            } else {
+                try await copyCiphertext(from: oldNode, to: newNode)
+            }
+            try await inner.deleteItem(at: oldNode.path)
+        }
+
+        if item.isDirectory {
+            dirIds.withLock { ids in
+                for (key, value) in ids where key == from || key.hasPrefix(from + "/") {
+                    ids.removeValue(forKey: key)
+                    ids[to + key.dropFirst(from.count)] = value
+                }
+            }
+        }
+    }
+
+    /// Copies a file's encrypted contents to another node, unchanged.
+    private func copyCiphertext(from oldNode: CiphertextNode, to newNode: CiphertextNode) async throws {
+        let scratch = try Self.makeScratchFolder()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let url = scratch.appendingPathComponent("contents.c9r")
+        try await inner.downloadFile(remotePath: oldNode.isShortened ? Self.join(oldNode.path, "contents.c9r") : oldNode.path, to: url)
+        if newNode.isShortened {
+            try await inner.createDirectory(at: newNode.path)
+            try await uploadSmallFile(Array(newNode.fullName.utf8), to: Self.join(newNode.path, "name.c9s"))
+            try await inner.uploadFile(from: url, to: Self.join(newNode.path, "contents.c9r"))
+        } else {
+            try await inner.uploadFile(from: url, to: newNode.path)
+        }
+    }
+
+    private func deleteContentFolders(of path: String, dirId: String) async throws {
+        for child in try await listDirectory(at: path) where child.isDirectory {
+            try Task.checkCancellation()
+            let childId = try await self.dirId(forFolder: child.path)
+            try await deleteContentFolders(of: child.path, dirId: childId)
+        }
+        let contentPath = Self.join(vaultPath, try cryptor.directoryPath(forDirId: dirId))
+        try await inner.deleteItem(at: contentPath)
+        knownFolders.withLock { _ = $0.remove(contentPath) }
+    }
+
+    private func forgetDirIds(under path: String) {
+        dirIds.withLock { ids in
+            for key in ids.keys where key == path || key.hasPrefix(path + "/") {
+                ids.removeValue(forKey: key)
+            }
+        }
+    }
+
+    /// Creates a folder unless it's there already. Services differ on
+    /// whether creating an existing folder is an error, so an error is only
+    /// believed after a look.
+    private func ensureFolder(_ path: String) async throws {
+        if knownFolders.withLock({ $0.contains(path) }) { return }
+        do {
+            try await inner.createDirectory(at: path)
+        } catch {
+            let name = (path as NSString).lastPathComponent
+            let siblings = try await inner.listDirectory(at: Self.parent(of: path))
+            guard siblings.contains(where: { $0.isDirectory && $0.name == name }) else { throw error }
+        }
+        knownFolders.withLock { _ = $0.insert(path) }
+    }
+
+    private func uploadSmallFile(_ bytes: [UInt8], to remotePath: String, encrypted: Bool = false) async throws {
+        let scratch = try Self.makeScratchFolder()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let clear = scratch.appendingPathComponent("clear")
+        try Data(bytes).write(to: clear)
+        var upload = clear
+        if encrypted {
+            upload = scratch.appendingPathComponent("encrypted")
+            try cryptor.encryptFile(from: clear, to: upload)
+        }
+        try await inner.uploadFile(from: upload, to: remotePath)
     }
 
     // MARK: - Mapping cleartext to ciphertext
@@ -202,6 +403,9 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         /// The `.c9r` file or folder, or the `.c9s` folder of a long name.
         let path: String
         let isShortened: Bool
+        /// The full encrypted name with `.c9r`, which a `.c9s` folder keeps
+        /// in its `name.c9s`.
+        let fullName: String
     }
 
     /// Where an item with this cleartext path is stored.
@@ -214,9 +418,9 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         let folder = Self.join(vaultPath, try cryptor.directoryPath(forDirId: parentDirId))
         let fullName = try cryptor.encryptName(name, parentDirId: parentDirId) + ".c9r"
         if fullName.count > config.shorteningThreshold {
-            return CiphertextNode(path: Self.join(folder, CryptomatorCryptor.shortenedName(forLongName: fullName)), isShortened: true)
+            return CiphertextNode(path: Self.join(folder, CryptomatorCryptor.shortenedName(forLongName: fullName)), isShortened: true, fullName: fullName)
         }
-        return CiphertextNode(path: Self.join(folder, fullName), isShortened: false)
+        return CiphertextNode(path: Self.join(folder, fullName), isShortened: false, fullName: fullName)
     }
 
     /// A folder's id, read from its `dir.c9r` the first time it's needed.
@@ -341,5 +545,34 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+}
+
+/// Turns progress in encrypted bytes into progress in the original's bytes.
+private final class ScaledProgress: @unchecked Sendable {
+    private let forward: ByteProgressHandler
+    private let from: Int64
+    private let to: Int64
+    private let lock = NSLock()
+    private var sent: Int64 = 0
+    private var reported: Int64 = 0
+
+    init(forward: @escaping ByteProgressHandler, from: Int64, to: Int64) {
+        self.forward = forward
+        self.from = max(1, from)
+        self.to = to
+    }
+
+    var handler: ByteProgressHandler {
+        { [self] delta in
+            let step: Int64 = lock.withLock {
+                sent += delta
+                let target = min(to, sent * to / from)
+                let step = target - reported
+                reported = target
+                return step
+            }
+            if step > 0 { forward(step) }
+        }
     }
 }

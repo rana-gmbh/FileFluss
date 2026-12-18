@@ -4068,8 +4068,59 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>« {0} » dans le coffre-fort est endommagé ou a été modifié en dehors de Cryptomator.</value>
   </data>
-  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
-    <value>Pour l’instant, FileFluss peut seulement lire les coffres-forts Cryptomator.</value>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>Copier en chiffrant…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>Copier en chiffrant</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>L’élément est chiffré avec Cryptomator avant d’être envoyé. Seule une personne connaissant le mot de passe du coffre-fort peut l’ouvrir.</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} éléments sont chiffrés avec Cryptomator avant d’être envoyés. Seule une personne connaissant le mot de passe du coffre-fort peut les ouvrir.</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>Recherche d’un coffre-fort dans « {0} »…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>Nouveau coffre-fort…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>Utiliser un coffre-fort existant</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>Coffre-fort :</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>Mot de passe :</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Déverrouillé</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>Il n’y a pas encore de coffre-fort dans « {0} ». FileFluss en crée un que Cryptomator peut ouvrir.</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>Nom du coffre-fort :</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>Répéter le mot de passe :</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>Si vous oubliez ce mot de passe, personne ne pourra récupérer les fichiers, pas même avec Cryptomator.</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>Créer le coffre-fort et copier</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Coffre-fort</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>Un coffre-fort a besoin de son propre dossier.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>Fichier</value>

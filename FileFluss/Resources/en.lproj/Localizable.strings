@@ -1571,4 +1571,23 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey.";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "The vault's masterkey file (masterkey.cryptomator) is damaged.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” in the vault is damaged or was changed outside Cryptomator.";
-"FileFluss can only read Cryptomator vaults so far." = "FileFluss can only read Cryptomator vaults so far.";
+"The vault itself can't be deleted from inside it." = "The vault itself can't be deleted from inside it.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Copy Encrypted…";
+"Copy Encrypted" = "Copy Encrypted";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.";
+"Looking for a vault in \"%@\"…" = "Looking for a vault in \"%@\"…";
+"New Vault…" = "New Vault…";
+"Use Existing Vault" = "Use Existing Vault";
+"Vault:" = "Vault:";
+"Password:" = "Password:";
+"Unlocked" = "Unlocked";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open.";
+"Vault name:" = "Vault name:";
+"Repeat password:" = "Repeat password:";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "If you forget this password, nobody can recover the files, not even with Cryptomator.";
+"Create Vault and Copy" = "Create Vault and Copy";
+"Vault" = "Vault";
+"A vault needs a folder of its own." = "A vault needs a folder of its own.";

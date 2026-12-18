@@ -4068,8 +4068,59 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>保险库中的“{0}”已损坏，或在 Cryptomator 之外被修改。</value>
   </data>
-  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
-    <value>FileFluss 目前只能读取 Cryptomator 保险库。</value>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>无法从保险库内部删除保险库本身。</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>加密拷贝…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>加密拷贝</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>该项目在上传前会用 Cryptomator 加密。只有知道保险库密码的人才能打开它。</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} 个项目在上传前会用 Cryptomator 加密。只有知道保险库密码的人才能打开它们。</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>正在“{0}”中查找保险库…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>新建保险库…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>使用现有保险库</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>保险库：</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>密码：</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>已解锁</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>“{0}”中还没有保险库。FileFluss 会创建一个 Cryptomator 可以打开的保险库。</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>保险库名称：</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>重复密码：</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>如果忘记此密码，任何人都无法恢复这些文件，即使使用 Cryptomator 也不行。</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>创建保险库并拷贝</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>保险库</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>保险库需要一个单独的文件夹。</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>

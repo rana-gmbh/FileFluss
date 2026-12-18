@@ -625,6 +625,16 @@ struct SidebarView: View {
             Button(L10n.format("Move to %@", drop.destinationName)) {
                 appState.resolvePendingSidebarDrop(isMove: true)
             }
+            if case .cloud(let accountId, let path, let panel) = drop.destination {
+                Button(L10n.text("Copy Encrypted…")) {
+                    appState.pendingSidebarDrop = nil
+                    appState.pendingEncryptedCopy = EncryptedCopyRequest(
+                        localURLs: drop.localURLs, cloudURLs: drop.cloudURLs,
+                        accountId: accountId, folderPath: path,
+                        folderName: drop.destinationName, panel: panel
+                    )
+                }
+            }
             Button(L10n.text("Cancel"), role: .cancel) {
                 appState.pendingSidebarDrop = nil
             }

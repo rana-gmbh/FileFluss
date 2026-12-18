@@ -4068,8 +4068,59 @@ Trust this key and connect?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>“{0}” in the vault is damaged or was changed outside Cryptomator.</value>
   </data>
-  <data name="FileFluss can only read Cryptomator vaults so far." xml:space="preserve">
-    <value>FileFluss can only read Cryptomator vaults so far.</value>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>The vault itself can't be deleted from inside it.</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>Copy Encrypted…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>Copy Encrypted</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>Looking for a vault in "{0}"…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>New Vault…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>Use Existing Vault</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>Vault:</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>Password:</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Unlocked</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>There is no vault in "{0}" yet. FileFluss creates one that Cryptomator can open.</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>Vault name:</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>Repeat password:</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>If you forget this password, nobody can recover the files, not even with Cryptomator.</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>Create Vault and Copy</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Vault</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>A vault needs a folder of its own.</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
