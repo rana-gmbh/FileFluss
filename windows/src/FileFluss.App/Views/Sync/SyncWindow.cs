@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using FileFluss.App.Services;
 using FileFluss.App.ViewModels;
+using FileFluss.App.Views.Dialogs;
 using Localization = FileFluss.Core.Localization;
 using FileFluss.Core.Models;
 using FileFluss.Core.Sync;
@@ -42,6 +43,7 @@ public sealed class SyncWindow : Window
     private readonly RadioButton _leftToRight = new() { GroupName = "SyncDirection", MinWidth = 110, Padding = new Thickness(14, 5, 14, 6) };
     private readonly RadioButton _rightToLeft = new() { GroupName = "SyncDirection", MinWidth = 110, Padding = new Thickness(14, 5, 14, 6) };
     private readonly Dictionary<SyncMode, (RadioButton Button, TextBlock Title, TextBlock Subtitle)> _modes = [];
+    private readonly CheckBox _encrypt = new() { Margin = new Thickness(0, -8, 0, 16) };
     private readonly CheckBox _confirm = new() { Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock _confirmText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
     private readonly Button _calculate = new() { MinWidth = 96, Padding = new Thickness(12, 4, 12, 5) };
@@ -61,6 +63,12 @@ public sealed class SyncWindow : Window
     private readonly Button _start = new() { MinWidth = 96, Padding = new Thickness(12, 5, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
 
     private SyncSession _session;
+
+    /// <summary>
+    /// The Cryptomator vault the destination side syncs into in place of its panel's folder,
+    /// chosen with "Encrypt with Cryptomator" (macOS <c>chosenVault</c>).
+    /// </summary>
+    private (PanelSide Side, KnownVault Vault)? _chosenVault;
     private PanelSnapshot _left;
     private PanelSnapshot _right;
     private bool _updating;
@@ -77,9 +85,11 @@ public sealed class SyncWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         AutomationProperties.SetAutomationId(this, "SyncWindow");
 
-        _left = PanelSnapshot.Of(vm.Left);
-        _right = PanelSnapshot.Of(vm.Right);
+        _left = Snapshot(vm.Left);
+        _right = Snapshot(vm.Right);
         _session = NewSession(PlanDirection.LeftToRight, SyncMode.Newer);
+        _leftCard.UnlockRequested = side => UnlockAsync(side).Forget("unlocking a vault for a sync");
+        _rightCard.UnlockRequested = side => UnlockAsync(side).Forget("unlocking a vault for a sync");
 
         Content = Build();
         ApplyTexts();
@@ -144,6 +154,24 @@ public sealed class SyncWindow : Window
         endpoints.Children.Add(_leftCard);
         endpoints.Children.Add(_arrow);
         endpoints.Children.Add(_rightCard);
+
+        // "Encrypt with Cryptomator": offered for a cloud destination that isn't a vault already.
+        AutomationProperties.SetAutomationId(_encrypt, "SyncEncryptWithCryptomator");
+        _encrypt.Checked += (_, _) =>
+        {
+            if (!_updating)
+            {
+                ChooseVaultAsync().Forget("choosing a vault for a sync");
+            }
+        };
+        _encrypt.Unchecked += (_, _) =>
+        {
+            if (!_updating && _chosenVault is not null)
+            {
+                _chosenVault = null;
+                Rebuild();
+            }
+        };
 
         // Direction: a two-segment toggle.
         var toggleStyle = TryFindResource(typeof(ToggleButton)) as Style;
@@ -247,6 +275,7 @@ public sealed class SyncWindow : Window
             {
                 _heading,
                 endpoints,
+                _encrypt,
                 direction,
                 modes,
                 plan,
@@ -277,6 +306,8 @@ public sealed class SyncWindow : Window
             AutomationProperties.SetHelpText(button, mode.Subtitle());
         }
 
+        _encrypt.Content = L("Encrypt with Cryptomator");
+        AutomationProperties.SetName(_encrypt, L("Encrypt with Cryptomator"));
         _confirmText.Text = L("I understand files on the destination will be deleted.");
         AutomationProperties.SetName(_confirm, _confirmText.Text);
         _hint.Text = SyncSession.PlanHint;
@@ -303,15 +334,119 @@ public sealed class SyncWindow : Window
             return;
         }
 
-        var direction = _session.Direction;
+        // The vault was chosen for the folder that panel showed.
+        if (sender is PanelViewModel moved && moved.Side == _chosenVault?.Side)
+        {
+            _chosenVault = null;
+        }
+
+        Rebuild();
+    });
+
+    /// <summary>A fresh session for the panels as they are now, keeping direction and mode.</summary>
+    private void Rebuild(PlanDirection? direction = null)
+    {
         var mode = _session.Mode;
+        var keep = direction ?? _session.Direction;
         _session.PropertyChanged -= OnSessionChanged;
         _session.CancelCalculation();
-        _left = PanelSnapshot.Of(_vm.Left);
-        _right = PanelSnapshot.Of(_vm.Right);
-        _session = NewSession(direction, mode);
+        _left = Snapshot(_vm.Left);
+        _right = Snapshot(_vm.Right);
+        _session = NewSession(keep, mode);
         Refresh();
-    });
+    }
+
+    /// <summary>
+    /// A panel as a side of the sync. The vault state comes from the hub, which knows at once
+    /// when one was unlocked; a chosen vault takes the place of the panel's folder.
+    /// </summary>
+    private PanelSnapshot Snapshot(PanelViewModel panel)
+    {
+        var snapshot = PanelSnapshot.Of(panel);
+        if (snapshot.Account is not { } account || snapshot.Endpoint is not { IsOffline: false } endpoint)
+        {
+            return snapshot;
+        }
+
+        var hub = _vm.Services.Hub;
+        var provider = hub.Get(account.Id) ?? endpoint.Provider;
+        if (_chosenVault is { } chosen && chosen.Side == panel.Side && chosen.Vault.AccountId == account.Id)
+        {
+            return snapshot with
+            {
+                Location = snapshot.Location with { Path = chosen.Vault.Path },
+                Endpoint = endpoint with { Provider = provider, Path = chosen.Vault.Path },
+                Vault = chosen.Vault.Path,
+                LockedVault = null,
+            };
+        }
+
+        var open = hub.UnlockedVaultContaining(account.Id, endpoint.Path);
+        return snapshot with
+        {
+            Endpoint = endpoint with { Provider = provider },
+            Vault = open,
+            LockedVault = open is null ? snapshot.LockedVault : null,
+        };
+    }
+
+    private PanelSnapshot DestinationSnapshot => _session.DestinationSide == PanelSide.Left ? _left : _right;
+
+    private bool AnySideLocked => _left.LockedVault is not null || _right.LockedVault is not null;
+
+    private static bool CanEncrypt(PanelSnapshot side)
+        => side is { Account: not null, IsReadOnly: false, LockedVault: null, Vault: null }
+           && side.UsableEndpoint is { IsCloud: true, IsOffline: false };
+
+    /// <summary>"Encrypt with Cryptomator" was ticked: find, unlock or create the destination's vault.</summary>
+    private async Task ChooseVaultAsync()
+    {
+        var destination = DestinationSnapshot;
+        if (destination is not { Account: { } account, Endpoint: { } endpoint })
+        {
+            Refresh();
+            return;
+        }
+
+        var services = _vm.Services;
+        if (EncryptedCopyDialog.Ask(this, services.Vaults, account.Id, endpoint.Path, endpoint.FolderName, 0,
+                services.Settings.CryptomatorRememberPassword, EncryptedCopyDialog.Purpose.Sync) is not { } answer)
+        {
+            Refresh();
+            return;
+        }
+
+        services.Settings.CryptomatorRememberPassword = answer.RememberPassword;
+        _chosenVault = (destination.Side, answer.Vault);
+        await _vm.ReloadAfterVaultOpenedAsync(account.Id);
+        if (!_closed)
+        {
+            Rebuild();
+        }
+    }
+
+    /// <summary>"Unlock…" on a side that is a locked vault.</summary>
+    private async Task UnlockAsync(PanelSnapshot side)
+    {
+        if (side is not { Account: { } account, LockedVault: { } vault })
+        {
+            return;
+        }
+
+        var services = _vm.Services;
+        if (EncryptedCopyDialog.Ask(this, services.Vaults, account.Id, vault, Core.IO.CloudPath.Name(vault), 0,
+                services.Settings.CryptomatorRememberPassword, EncryptedCopyDialog.Purpose.Unlock) is not { } answer)
+        {
+            return;
+        }
+
+        services.Settings.CryptomatorRememberPassword = answer.RememberPassword;
+        await _vm.ReloadAfterVaultOpenedAsync(account.Id);
+        if (!_closed)
+        {
+            Rebuild();
+        }
+    }
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -342,7 +477,18 @@ public sealed class SyncWindow : Window
 
     private void SetDirection(PlanDirection direction)
     {
-        if (!_updating)
+        if (_updating)
+        {
+            return;
+        }
+
+        if (_chosenVault is not null)
+        {
+            // The vault was chosen for the side being written to.
+            _chosenVault = null;
+            Rebuild(direction);
+        }
+        else
         {
             _session.Direction = direction;
         }
@@ -394,13 +540,19 @@ public sealed class SyncWindow : Window
                 button.IsChecked = mode == session.Mode;
             }
 
+            var destination = DestinationSnapshot;
+            var encrypting = _chosenVault?.Side == destination.Side;
+            _encrypt.Visibility = encrypting || CanEncrypt(destination) ? Visibility.Visible : Visibility.Collapsed;
+            _encrypt.IsChecked = encrypting;
+            _encrypt.IsEnabled = !session.IsCalculating;
+
             _confirm.Visibility = session.RequiresConfirmation ? Visibility.Visible : Visibility.Collapsed;
             _confirm.IsChecked = session.ConfirmDestructive;
 
             var calculating = session.IsCalculating;
             _calculate.Content = calculating ? L("Stop") : L("Calculate");
             AutomationProperties.SetName(_calculate, (string)_calculate.Content);
-            _calculate.IsEnabled = calculating || session.CanCalculate;
+            _calculate.IsEnabled = calculating || (session.CanCalculate && !AnySideLocked);
             _calculating.Visibility = calculating ? Visibility.Visible : Visibility.Collapsed;
 
             var plan = session.Plan;
@@ -421,7 +573,7 @@ public sealed class SyncWindow : Window
             _error.Text = message ?? string.Empty;
             _error.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
 
-            var canStart = session.CanStart && Blocker() is null;
+            var canStart = session.CanStart && Blocker() is null && !AnySideLocked;
             _start.IsEnabled = canStart;
 
             // Enter starts once there is something to start, and calculates before that.
@@ -534,7 +686,7 @@ public sealed class SyncWindow : Window
 
     private void OnStart()
     {
-        if (Blocker() is not null || !_session.CanStart)
+        if (Blocker() is not null || AnySideLocked || !_session.CanStart)
         {
             return;
         }

@@ -20,9 +20,43 @@ struct EncryptedCopySheetHost: View {
 /// vault there, it offers to create one.
 struct EncryptedCopySheet: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
 
     let request: EncryptedCopyRequest
+
+    var body: some View {
+        VaultChooserSheet(
+            accountId: request.accountId,
+            folderPath: request.folderPath,
+            folderName: request.folderName,
+            purpose: .copy(itemCount: request.itemCount)
+        ) { vault in
+            await appState.runEncryptedCopy(request, into: vault)
+        }
+    }
+}
+
+/// Finds the Cryptomator vault of a cloud folder (the folder itself, or one
+/// inside it), unlocks it, or creates one there, and hands it on.
+struct VaultChooserSheet: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
+
+    /// What the vault is wanted for.
+    enum Purpose: Equatable {
+        /// Items dropped with "Copy Encrypted…".
+        case copy(itemCount: Int)
+        /// The destination of a sync, from the Sync window's option.
+        case sync
+        /// A sync endpoint that is a locked vault: only unlocking it.
+        case unlock
+    }
+
+    let accountId: UUID
+    let folderPath: String
+    let folderName: String
+    let purpose: Purpose
+    /// Runs once the sheet is gone, with the unlocked or new vault.
+    let onChosen: (CryptomatorVaultSessions.KnownVault) async -> Void
 
     private enum Phase: Equatable {
         case searching
@@ -46,11 +80,9 @@ struct EncryptedCopySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(L10n.text("Copy Encrypted"), systemImage: "lock.fill")
+            Label(title, systemImage: "lock.fill")
                 .font(.headline)
-            Text(request.itemCount == 1
-                 ? L10n.text("The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.")
-                 : L10n.format("%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.", request.itemCount))
+            Text(explanation)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +91,7 @@ struct EncryptedCopySheet: View {
             case .searching:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(L10n.format("Looking for a vault in \"%@\"…", request.folderName))
+                    Text(L10n.format("Looking for a vault in \"%@\"…", folderName))
                 }
             case .unlock:
                 unlockForm
@@ -78,7 +110,7 @@ struct EncryptedCopySheet: View {
             }
 
             HStack {
-                if phase == .unlock {
+                if phase == .unlock && purpose != .unlock {
                     Button(L10n.text("New Vault…")) {
                         errorMessage = nil
                         phase = .create
@@ -110,7 +142,7 @@ struct EncryptedCopySheet: View {
     /// The chosen vault, when it is already unlocked.
     private var openVault: CryptomatorVaultSessions.KnownVault? {
         let sessions = appState.cryptomatorVaults
-        guard let vault = sessions.vault(accountId: request.accountId, path: selectedVault),
+        guard let vault = sessions.vault(accountId: accountId, path: selectedVault),
               sessions.isUnlocked(vault) else { return nil }
         return vault
     }
@@ -140,7 +172,7 @@ struct EncryptedCopySheet: View {
 
     @ViewBuilder private var createForm: some View {
         if vaults.isEmpty {
-            Text(L10n.format("There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open.", request.folderName))
+            Text(L10n.format("There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open.", folderName))
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -170,8 +202,35 @@ struct EncryptedCopySheet: View {
         newVaultName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var title: String {
+        switch purpose {
+        case .copy: return L10n.text("Copy Encrypted")
+        case .sync: return L10n.text("Encrypt with Cryptomator")
+        case .unlock: return L10n.format("\"%@\" is a Cryptomator vault.", folderName)
+        }
+    }
+
+    private var explanation: String {
+        switch purpose {
+        case .copy(let count):
+            return count == 1
+                ? L10n.text("The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.")
+                : L10n.format("%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.", count)
+        case .sync:
+            return L10n.text("The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them.")
+        case .unlock:
+            return L10n.text("Enter its password to see and change the files in it. They stay encrypted in the cloud.")
+        }
+    }
+
     private var confirmTitle: String {
-        phase == .create ? L10n.text("Create Vault and Copy") : L10n.text("Copy")
+        switch (purpose, phase) {
+        case (.copy, .create): return L10n.text("Create Vault and Copy")
+        case (.copy, _): return L10n.text("Copy")
+        case (.sync, .create): return L10n.text("Create Vault")
+        case (.sync, _): return L10n.text("Use Vault")
+        case (.unlock, _): return L10n.text("Unlock")
+        }
     }
 
     private var canConfirm: Bool {
@@ -193,15 +252,19 @@ struct EncryptedCopySheet: View {
 
     private func findVaults() async {
         do {
-            let found = try await CryptomatorVaultSessions.vaults(in: request.folderPath, accountId: request.accountId)
+            let found = try await CryptomatorVaultSessions.vaults(in: folderPath, accountId: accountId)
             // A vault whose password is kept opens without asking.
             if found.count == 1 {
-                _ = await appState.unlockVaultWithStoredPassword(accountId: request.accountId, path: found[0])
+                _ = await appState.unlockVaultWithStoredPassword(accountId: accountId, path: found[0])
             }
             vaults = found
             selectedVault = found.first ?? ""
             if newVaultName.isEmpty { newVaultName = L10n.text("Vault") }
-            phase = found.isEmpty ? .create : .unlock
+            if purpose == .unlock, found.isEmpty {
+                phase = .failed(L10n.text("This folder is not a Cryptomator vault."))
+            } else {
+                phase = found.isEmpty ? .create : .unlock
+            }
         } catch {
             phase = .failed(error.localizedDescription)
         }
@@ -219,23 +282,23 @@ struct EncryptedCopySheet: View {
                 let vault: CryptomatorVaultSessions.KnownVault
                 if phaseAtStart == .create {
                     vault = try await sessions.create(
-                        accountId: request.accountId, parentPath: request.folderPath,
+                        accountId: accountId, parentPath: folderPath,
                         name: trimmedVaultName, passphrase: passphrase, rememberPassword: rememberPassword
                     )
                 } else if let open = openVault {
                     vault = open
                 } else {
                     vault = try await sessions.unlock(
-                        accountId: request.accountId, path: selectedVault,
+                        accountId: accountId, path: selectedVault,
                         passphrase: passphrase, rememberPassword: rememberPassword
                     )
                 }
                 // A new vault folder, or an unlocked one, shows in every
                 // panel of the account.
-                await appState.reloadCloudPanels(for: request.accountId)
+                await appState.reloadCloudPanels(for: accountId)
                 isWorking = false
                 dismiss()
-                await appState.runEncryptedCopy(request, into: vault)
+                await onChosen(vault)
             } catch {
                 isWorking = false
                 errorMessage = error.localizedDescription

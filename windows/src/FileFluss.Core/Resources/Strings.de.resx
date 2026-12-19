@@ -4164,6 +4164,24 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Remove from List" xml:space="preserve">
     <value>Aus der Liste entfernen</value>
   </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>„{0}“ ist ein gesperrter Cryptomator-Tresor. Entsperre ihn, um seine Dateien abzugleichen.</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>Mit Cryptomator verschlüsseln</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>Der Abgleich legt die Dateien in einen Cryptomator-Tresor und verschlüsselt sie, bevor sie hochgeladen werden. Nur wer das Passwort des Tresors kennt, kann sie öffnen.</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>Tresor anlegen</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>Tresor verwenden</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>Entsperren…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>
   </data>

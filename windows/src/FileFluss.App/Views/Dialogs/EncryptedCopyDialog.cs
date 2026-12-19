@@ -13,13 +13,26 @@ using static FileFluss.Core.Localization;
 namespace FileFluss.App.Views.Dialogs;
 
 /// <summary>
-/// "Copy Encrypted…" — the macOS <c>EncryptedCopySheet</c>. Finds the vault in the folder the
+/// "Copy Encrypted…" — the macOS <c>EncryptedCopySheet</c> (also the Sync window's vault chooser). Finds the vault in the folder the
 /// items were dropped on (the folder itself, or one inside it), unlocks it, or creates one;
 /// the answer is the unlocked vault to copy into. A vault whose password is kept opens
 /// without asking.
 /// </summary>
 public sealed class EncryptedCopyDialog : Window
 {
+    /// <summary>What the vault is wanted for (macOS <c>VaultChooserSheet.Purpose</c>).</summary>
+    public enum Purpose
+    {
+        /// <summary>Items dropped with "Copy Encrypted…".</summary>
+        Copy,
+
+        /// <summary>The destination of a sync, from the Sync window's option.</summary>
+        Sync,
+
+        /// <summary>A sync side that is a locked vault: only unlocking it.</summary>
+        Unlock,
+    }
+
     private const int MinimumPasswordLength = 8;
     private const string CryptomatorDownloads = "https://cryptomator.org/downloads/";
 
@@ -35,6 +48,7 @@ public sealed class EncryptedCopyDialog : Window
     private readonly Guid _accountId;
     private readonly string _folderPath;
     private readonly string _folderName;
+    private readonly Purpose _purpose;
 
     private readonly StackPanel _body = new();
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
@@ -53,14 +67,30 @@ public sealed class EncryptedCopyDialog : Window
     private IReadOnlyList<string> _vaults = [];
     private bool _isWorking;
 
-    private EncryptedCopyDialog(CryptomatorVaultSessions sessions, Guid accountId, string folderPath, string folderName, int itemCount, bool rememberPassword)
+    private EncryptedCopyDialog(CryptomatorVaultSessions sessions, Guid accountId, string folderPath, string folderName, int itemCount, bool rememberPassword, Purpose purpose)
     {
         _sessions = sessions;
         _accountId = accountId;
         _folderPath = folderPath;
         _folderName = folderName;
+        _purpose = purpose;
 
-        Title = L("Copy Encrypted");
+        var heading = purpose switch
+        {
+            Purpose.Sync => L("Encrypt with Cryptomator"),
+            Purpose.Unlock => L("\"{0}\" is a Cryptomator vault.", folderName),
+            _ => L("Copy Encrypted"),
+        };
+        var explanation = purpose switch
+        {
+            Purpose.Sync => L("The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them."),
+            Purpose.Unlock => L("Enter its password to see and change the files in it. They stay encrypted in the cloud."),
+            _ => itemCount == 1
+                ? L("The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.")
+                : L("{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.", itemCount),
+        };
+
+        Title = purpose == Purpose.Unlock ? L("Unlock") : heading;
         Width = 480;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -102,10 +132,8 @@ public sealed class EncryptedCopyDialog : Window
             Margin = new Thickness(24, 20, 24, 20),
             Children =
             {
-                new TextBlock { Text = "\U0001F512 " + L("Copy Encrypted"), FontSize = 18, FontWeight = FontWeights.SemiBold },
-                Secondary(itemCount == 1
-                    ? L("The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.")
-                    : L("{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.", itemCount)),
+                new TextBlock { Text = "\U0001F512 " + heading, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                Secondary(explanation),
                 _body,
                 _error,
                 footer,
@@ -121,9 +149,9 @@ public sealed class EncryptedCopyDialog : Window
 
     public bool RememberPassword => _remember.IsChecked == true;
 
-    public static (KnownVault Vault, bool RememberPassword)? Ask(Window? owner, CryptomatorVaultSessions sessions, Guid accountId, string folderPath, string folderName, int itemCount, bool rememberPassword)
+    public static (KnownVault Vault, bool RememberPassword)? Ask(Window? owner, CryptomatorVaultSessions sessions, Guid accountId, string folderPath, string folderName, int itemCount, bool rememberPassword, Purpose purpose = Purpose.Copy)
     {
-        var dialog = new EncryptedCopyDialog(sessions, accountId, folderPath, folderName, itemCount, rememberPassword) { Owner = MessageDialog.OwnerOrMain(owner) };
+        var dialog = new EncryptedCopyDialog(sessions, accountId, folderPath, folderName, itemCount, rememberPassword, purpose) { Owner = MessageDialog.OwnerOrMain(owner) };
         var shown = dialog.ShowDialog() == true;
         return shown && dialog.Vault is { } vault ? (vault, dialog.RememberPassword) : null;
     }
@@ -163,8 +191,15 @@ public sealed class EncryptedCopyDialog : Window
         }
 
         _switch.Content = phase == Phase.Unlock ? L("New Vault…") : L("Use Existing Vault");
-        _switch.Visibility = phase == Phase.Unlock || (phase == Phase.Create && _vaults.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
-        _confirm.Content = phase == Phase.Create ? L("Create Vault and Copy") : L("Copy");
+        _switch.Visibility = (phase == Phase.Unlock && _purpose != Purpose.Unlock) || (phase == Phase.Create && _vaults.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        _confirm.Content = (_purpose, phase) switch
+        {
+            (Purpose.Copy, Phase.Create) => L("Create Vault and Copy"),
+            (Purpose.Copy, _) => L("Copy"),
+            (Purpose.Sync, Phase.Create) => L("Create Vault"),
+            (Purpose.Sync, _) => L("Use Vault"),
+            _ => L("Unlock"),
+        };
         _confirm.Visibility = phase is Phase.Unlock or Phase.Create ? Visibility.Visible : Visibility.Collapsed;
         UpdateConfirm();
     }
@@ -264,6 +299,13 @@ public sealed class EncryptedCopyDialog : Window
             }
 
             _vaultPicker.SelectedIndex = found.Count > 0 ? 0 : -1;
+            if (_purpose == Purpose.Unlock && found.Count == 0)
+            {
+                Show(Phase.Failed);
+                ShowError(L("This folder is not a Cryptomator vault."));
+                return;
+            }
+
             Show(found.Count == 0 ? Phase.Create : Phase.Unlock);
         }
         catch (Exception e) when (e is not OperationCanceledException)

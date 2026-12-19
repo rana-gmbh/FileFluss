@@ -1607,3 +1607,11 @@
 "Cryptomator vault in %@: %@" = "Cryptomator-Tresor in %@: %@";
 "Forget Password" = "Passwort vergessen";
 "Remove from List" = "Aus der Liste entfernen";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "„%@“ ist ein gesperrter Cryptomator-Tresor. Entsperre ihn, um seine Dateien abzugleichen.";
+"Encrypt with Cryptomator" = "Mit Cryptomator verschlüsseln";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "Der Abgleich legt die Dateien in einen Cryptomator-Tresor und verschlüsselt sie, bevor sie hochgeladen werden. Nur wer das Passwort des Tresors kennt, kann sie öffnen.";
+"Create Vault" = "Tresor anlegen";
+"Use Vault" = "Tresor verwenden";
+"Unlock…" = "Entsperren…";

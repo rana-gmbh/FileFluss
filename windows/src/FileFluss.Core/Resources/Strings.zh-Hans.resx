@@ -4164,6 +4164,24 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Remove from List" xml:space="preserve">
     <value>从列表中移除</value>
   </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>“{0}”是已锁定的 Cryptomator 保险库。请先解锁，才能同步其中的文件。</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>使用 Cryptomator 加密</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>同步会将文件放入 Cryptomator 保险库，并在上传前加密。只有知道保险库密码的人才能打开它们。</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>创建保险库</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>使用保险库</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>解锁…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>

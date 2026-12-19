@@ -1607,3 +1607,11 @@
 "Cryptomator vault in %@: %@" = "%@ 中的 Cryptomator 保險庫：%@";
 "Forget Password" = "忘記密碼";
 "Remove from List" = "從列表中移除";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "「%@」是已鎖定的 Cryptomator 保險庫。請先解鎖，才能同步其中的檔案。";
+"Encrypt with Cryptomator" = "使用 Cryptomator 加密";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "同步會將檔案放入 Cryptomator 保險庫，並在上傳前加密。只有知道保險庫密碼的人才能開啟它們。";
+"Create Vault" = "建立保險庫";
+"Use Vault" = "使用保險庫";
+"Unlock…" = "解鎖…";

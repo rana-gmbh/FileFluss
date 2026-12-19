@@ -4164,6 +4164,24 @@ Trust this key and connect?</value>
   <data name="Remove from List" xml:space="preserve">
     <value>Remove from List</value>
   </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>"{0}" is a locked Cryptomator vault. Unlock it to sync its files.</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>Encrypt with Cryptomator</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them.</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>Create Vault</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>Use Vault</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>Unlock…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>

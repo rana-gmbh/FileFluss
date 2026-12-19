@@ -51,6 +51,9 @@ enum SyncPlannerError: Error {
     case unsafeRemotePath(String)
     /// The destination can be read from but not written to, like a GoPro.
     case destinationReadOnly(String)
+    /// The folder is a Cryptomator vault that isn't unlocked: its files are
+    /// ciphertext, and Mirror or a replace would damage the vault.
+    case vaultLocked(String)
 }
 
 extension SyncPlannerError: LocalizedError {
@@ -66,6 +69,8 @@ extension SyncPlannerError: LocalizedError {
             return L10n.format("The server listed an unsafe path (“%@”), so the sync was stopped.", path)
         case .destinationReadOnly(let name):
             return L10n.format("%@ can't be written to, so it can't be a sync destination.", name)
+        case .vaultLocked(let name):
+            return L10n.format("\"%@\" is a locked Cryptomator vault. Unlock it to sync its files.", name)
         }
     }
 }
@@ -251,6 +256,12 @@ actor SyncPlanner {
         while !queue.isEmpty {
             let dir = queue.removeFirst()
             let items = try await provider.listDirectory(at: dir)
+            // An unlocked vault lists its cleartext here. A locked one shows
+            // its ciphertext, which no sync may touch.
+            if dir == root, CryptomatorVaultProvider.looksLikeVault(items) {
+                let name = (root as NSString).lastPathComponent
+                throw SyncPlannerError.vaultLocked(name.isEmpty ? root : name)
+            }
             for item in items {
                 let relative = relativeCloudPath(item.path, underRoot: root)
                 guard !relative.isEmpty else { continue }

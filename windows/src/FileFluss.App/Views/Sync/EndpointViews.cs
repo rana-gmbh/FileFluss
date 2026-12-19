@@ -34,8 +34,18 @@ internal sealed record PanelSnapshot(PanelSide Side, PanelLocation Location, Syn
             };
         }
 
-        return new PanelSnapshot(panel.Side, panel.Location, endpoint, account, panel.IsReadOnly);
+        return new PanelSnapshot(panel.Side, panel.Location, endpoint, account, panel.IsReadOnly)
+        {
+            LockedVault = panel.LockedVaultPath,
+            Vault = panel.UnlockedVaultPath,
+        };
     }
+
+    /// <summary>The Cryptomator vault this side's folder is, when it is locked: its files are ciphertext.</summary>
+    public string? LockedVault { get; init; }
+
+    /// <summary>The unlocked Cryptomator vault this side's folder lies in: its files are cleartext, stored encrypted.</summary>
+    public string? Vault { get; init; }
 
     /// <summary>A usable folder: what the card shows instead of "No folder open".</summary>
     public SyncEndpoint? UsableEndpoint => Endpoint is { IsUsable: true } endpoint ? endpoint : null;
@@ -61,6 +71,12 @@ internal sealed class EndpointCard : Border
     private readonly DockPanel _pathRow = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _path = new() { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 40 };
     private readonly TextBlock _empty = new() { FontStyle = FontStyles.Italic, Margin = new Thickness(0, 4, 0, 0) };
+    private readonly TextBlock _vaultNote = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly Button _unlock = new() { Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+    private PanelSnapshot? _shown;
+
+    /// <summary>Offers "Unlock…" on a side that is a locked vault; without a handler the card only says so.</summary>
+    public Action<PanelSnapshot>? UnlockRequested { get; set; }
 
     public EndpointCard()
     {
@@ -79,7 +95,15 @@ internal sealed class EndpointCard : Border
         _pathRow.Children.Add(folder);
         _pathRow.Children.Add(_path);
 
-        Child = new StackPanel { Children = { _caption, _accountRow, _pathRow, _empty } };
+        _unlock.Click += (_, _) =>
+        {
+            if (_shown is { } shown)
+            {
+                UnlockRequested?.Invoke(shown);
+            }
+        };
+        AutomationProperties.SetAutomationId(_unlock, "EndpointUnlockVault");
+        Child = new StackPanel { Children = { _caption, _accountRow, _pathRow, _empty, _vaultNote, _unlock } };
     }
 
     public void Show(string title, PanelSnapshot? side)
@@ -100,7 +124,26 @@ internal sealed class EndpointCard : Border
         _path.Text = endpoint?.DisplayPath ?? string.Empty;
         ToolTip = endpoint?.DisplayPath;
 
+        // A side in a vault: unlocked (its cleartext is synced), or locked, with the way to unlock it.
+        _shown = side;
+        var locked = endpoint is { IsCloud: true } ? side!.LockedVault : null;
+        var open = endpoint is { IsCloud: true } && locked is null ? side!.Vault : null;
+        var note = locked is not null ? SyncPlanner.VaultLockedText(Core.IO.CloudPath.Name(locked))
+            : open is not null ? L("Cryptomator vault \"{0}\": encrypted in the cloud", Core.IO.CloudPath.Name(open))
+            : null;
+        _vaultNote.Text = note is null ? string.Empty : "\U0001F512 " + note;
+        _vaultNote.SetResourceReference(TextBlock.ForegroundProperty, locked is not null ? "DangerBrush" : "TextFillColorSecondaryBrush");
+        _vaultNote.Visibility = locked is null && open is null ? Visibility.Collapsed : Visibility.Visible;
+        _unlock.Content = L("Unlock…");
+        AutomationProperties.SetName(_unlock, L("Unlock…"));
+        _unlock.Visibility = locked is not null && UnlockRequested is not null ? Visibility.Visible : Visibility.Collapsed;
+
         var spoken = endpoint is null ? _empty.Text : account is null ? _path.Text : $"{account.DisplayName}, {_path.Text}";
+        if (note is not null)
+        {
+            spoken += ". " + note;
+        }
+
         AutomationProperties.SetName(this, $"{title}: {spoken}");
     }
 }

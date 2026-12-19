@@ -1607,3 +1607,11 @@
 "Cryptomator vault in %@: %@" = "Bóveda de Cryptomator en %@: %@";
 "Forget Password" = "Olvidar contraseña";
 "Remove from List" = "Quitar de la lista";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "«%@» es una bóveda de Cryptomator bloqueada. Desbloquéala para sincronizar sus archivos.";
+"Encrypt with Cryptomator" = "Cifrar con Cryptomator";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "La sincronización coloca los archivos en una bóveda de Cryptomator, cifrados antes de subirlos. Solo quien conozca la contraseña de la bóveda puede abrirlos.";
+"Create Vault" = "Crear bóveda";
+"Use Vault" = "Usar bóveda";
+"Unlock…" = "Desbloquear…";

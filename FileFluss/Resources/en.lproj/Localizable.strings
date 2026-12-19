@@ -1607,3 +1607,11 @@
 "Cryptomator vault in %@: %@" = "Cryptomator vault in %@: %@";
 "Forget Password" = "Forget Password";
 "Remove from List" = "Remove from List";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "\"%@\" is a locked Cryptomator vault. Unlock it to sync its files.";
+"Encrypt with Cryptomator" = "Encrypt with Cryptomator";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them.";
+"Create Vault" = "Create Vault";
+"Use Vault" = "Use Vault";
+"Unlock…" = "Unlock…";

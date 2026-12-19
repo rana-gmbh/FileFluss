@@ -4164,6 +4164,24 @@ Ahora: {2}
   <data name="Remove from List" xml:space="preserve">
     <value>Quitar de la lista</value>
   </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>«{0}» es una bóveda de Cryptomator bloqueada. Desbloquéala para sincronizar sus archivos.</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>Cifrar con Cryptomator</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>La sincronización coloca los archivos en una bóveda de Cryptomator, cifrados antes de subirlos. Solo quien conozca la contraseña de la bóveda puede abrirlos.</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>Crear bóveda</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>Usar bóveda</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>Desbloquear…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Archivo</value>
   </data>

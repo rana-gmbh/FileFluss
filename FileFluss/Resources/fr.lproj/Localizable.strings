@@ -1607,3 +1607,11 @@
 "Cryptomator vault in %@: %@" = "Coffre-fort Cryptomator dans %@ : %@";
 "Forget Password" = "Oublier le mot de passe";
 "Remove from List" = "Retirer de la liste";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "« %@ » est un coffre-fort Cryptomator verrouillé. Déverrouillez-le pour synchroniser ses fichiers.";
+"Encrypt with Cryptomator" = "Chiffrer avec Cryptomator";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "La synchronisation place les fichiers dans un coffre-fort Cryptomator, chiffrés avant leur envoi. Seule une personne connaissant le mot de passe du coffre-fort peut les ouvrir.";
+"Create Vault" = "Créer le coffre-fort";
+"Use Vault" = "Utiliser le coffre-fort";
+"Unlock…" = "Déverrouiller…";

@@ -1330,6 +1330,9 @@ public sealed partial class MainViewModel : Observable
         await ReloadCloudPanelsAsync(vault.AccountId, vault.Path);
     }
 
+    /// <summary>The account's panels list again after a vault there was unlocked or created elsewhere (the Sync window).</summary>
+    public Task ReloadAfterVaultOpenedAsync(Guid accountId) => ReloadCloudPanelsAsync(accountId);
+
     /// <summary>
     /// Every panel on the account lists again, after a vault there was unlocked, created or
     /// locked. A panel inside a vault just locked goes back to the vault's folder: the
