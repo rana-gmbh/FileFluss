@@ -4132,7 +4132,7 @@ Trust this key and connect?</value>
     <value>Enter its password to see and change the files in it. They stay encrypted in the cloud.</value>
   </data>
   <data name="Remember password in Keychain" xml:space="preserve">
-    <value>Remember password in credential store</value>
+    <value>Remember password</value>
   </data>
   <data name="Unlock" xml:space="preserve">
     <value>Unlock</value>

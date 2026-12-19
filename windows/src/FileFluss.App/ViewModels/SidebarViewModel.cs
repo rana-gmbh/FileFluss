@@ -19,6 +19,7 @@ public enum SidebarEntryKind
     Drive,
     Account,
     AddAccount,
+    Vault,
 }
 
 /// <summary>One row of a sidebar: a favourite, a drive or a cloud account.</summary>
@@ -92,7 +93,14 @@ public sealed class SidebarEntry : Observable
         set => Set(ref _isDropTarget, value);
     }
 
-    public bool AcceptsDrops => Location is not null && Kind != SidebarEntryKind.AddAccount && !(Account?.ProviderType.IsReadOnly() ?? false) && !IsOffline;
+    /// <summary>A Cryptomator vault from the Vaults section.</summary>
+    public KnownVault? Vault { get; init; }
+
+    /// <summary>A vault takes drops only while it is unlocked on a connected account (macOS too).</summary>
+    public bool IsVaultOpen { get; init; }
+
+    public bool AcceptsDrops => Location is not null && Kind != SidebarEntryKind.AddAccount && !(Account?.ProviderType.IsReadOnly() ?? false) && !IsOffline
+                                && (Kind != SidebarEntryKind.Vault || IsVaultOpen);
 
     /// <summary>What screen readers announce for the row.</summary>
     public override string ToString() => Title;
@@ -143,6 +151,19 @@ public sealed class SidebarViewModel : Observable
         EnsureFavorites();
         Rebuild();
         services.Accounts.Accounts.CollectionChanged += (_, _) => RebuildAccounts();
+        services.Accounts.Accounts.CollectionChanged += (_, _) => RebuildVaults();
+        services.Vaults.Changed += (_, _) =>
+        {
+            // Unlocking finishes on the thread pool; the list is rebuilt on the UI thread.
+            if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(RebuildVaults);
+            }
+            else
+            {
+                RebuildVaults();
+            }
+        };
         services.Accounts.SignInChanged += (_, _) => RebuildAccounts();
         services.Accounts.QuotaChanged += (_, id) => OnQuotaChanged(id);
         services.SettingsStore.Changed += (_, name) =>
@@ -183,6 +204,11 @@ public sealed class SidebarViewModel : Observable
     public ObservableCollection<SidebarEntry> Accounts { get; } = [];
 
     public ObservableCollection<FolderSizeEntry> FolderSizes { get; } = [];
+
+    /// <summary>The Cryptomator vaults opened before (macOS sidebar "Vaults").</summary>
+    public ObservableCollection<SidebarEntry> Vaults { get; } = [];
+
+    public bool ShowVaults => Vaults.Count > 0;
 
     public IEnumerable<TransferProgress> Transfers => _services.Transfers.For(Side);
 
@@ -304,6 +330,35 @@ public sealed class SidebarViewModel : Observable
         RebuildFavorites();
         RebuildDrives();
         RebuildAccounts();
+        RebuildVaults();
+    }
+
+    private void RebuildVaults()
+    {
+        Vaults.Clear();
+        foreach (var vault in _services.Vaults.Known)
+        {
+            if (_services.Accounts.Find(vault.AccountId) is not { } account)
+            {
+                continue;
+            }
+
+            var unlocked = _services.Vaults.IsUnlocked(vault);
+            Vaults.Add(new SidebarEntry
+            {
+                Kind = SidebarEntryKind.Vault,
+                Title = vault.Name,
+                Location = PanelLocation.Cloud(vault.AccountId, vault.Path),
+                Glyph = unlocked ? Glyphs.Unlock : Glyphs.Lock,
+                Vault = vault,
+                IsVaultOpen = unlocked && _services.Accounts.IsSignedIn(account),
+                Trailing = unlocked ? L("Unlocked") : null,
+                ToolTip = L("Cryptomator vault in {0}: {1}", account.DisplayName, vault.Path),
+            });
+        }
+
+        OnPropertyChanged(nameof(ShowVaults));
+        UpdateSelection();
     }
 
     private void RebuildFavorites()
@@ -532,7 +587,7 @@ public sealed class SidebarViewModel : Observable
         var location = _panel.Location.ArchiveContainer ?? _panel.Location;
         SidebarEntry? best = null;
         var bestLength = -1;
-        foreach (var entry in Favorites.Concat(Drives).Concat(Accounts))
+        foreach (var entry in Favorites.Concat(Drives).Concat(Accounts).Concat(Vaults))
         {
             entry.IsSelected = false;
             if (entry.Location is not { } target || target.AccountId != location.AccountId || target.IsOfflineDrive != location.IsOfflineDrive)

@@ -45,6 +45,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     private int _cacheMaxSizeMB = DefaultCacheMaxSizeMB;
     private string? _customCacheFolder;
     private bool _searchIncludeOffline = true;
+    private List<KnownVault> _cryptomatorVaults = [];
+    private bool _cryptomatorRememberPassword;
     private List<string>? _syncExclusionPatterns;
     private FileListRowSize _rowSize = FileListRowSize.Medium;
     private FileListViewMode _leftViewMode = FileListViewMode.List;
@@ -153,6 +155,16 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     [JsonPropertyName("search.includeOffline")]
     public bool SearchIncludeOffline { get => _searchIncludeOffline; set => Set(ref _searchIncludeOffline, value); }
+
+    // MARK: - Cryptomator
+
+    /// <summary>The vaults opened before, listed in the sidebar (macOS <c>cryptomatorVaults</c>).</summary>
+    [JsonPropertyName("cryptomatorVaults")]
+    public List<KnownVault> CryptomatorVaults { get => _cryptomatorVaults; set => Set(ref _cryptomatorVaults, value); }
+
+    /// <summary>Whether "Remember password" starts ticked: it keeps the last choice.</summary>
+    [JsonPropertyName("cryptomatorRememberPassword")]
+    public bool CryptomatorRememberPassword { get => _cryptomatorRememberPassword; set => Set(ref _cryptomatorRememberPassword, value); }
 
     // MARK: - File list and sidebar layout
 

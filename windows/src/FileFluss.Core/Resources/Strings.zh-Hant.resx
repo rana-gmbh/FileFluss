@@ -4132,7 +4132,7 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
     <value>輸入它的密碼即可檢視和更改其中的檔案。檔案在雲端保持加密。</value>
   </data>
   <data name="Remember password in Keychain" xml:space="preserve">
-    <value>在鑰匙圈中記住密碼</value>
+    <value>記住密碼</value>
   </data>
   <data name="Unlock" xml:space="preserve">
     <value>解鎖</value>

@@ -83,19 +83,21 @@ public sealed partial class MainViewModel : Observable
         Right = new PanelViewModel(PanelSide.Right, services);
         LeftSidebar = new SidebarViewModel(PanelSide.Left, Left, services);
         RightSidebar = new SidebarViewModel(PanelSide.Right, Right, services);
+        Left.ReloadAccountPanels = Right.ReloadAccountPanels = ReloadCloudPanelsAsync;
         services.Transfers.All.CollectionChanged += (_, _) => OnPropertyChanged(nameof(Transfers));
         services.Accounts.AccountRemoved += (_, id) => OnAccountRemovedAsync(id).Forget("leaving a removed account");
         services.Accounts.AccountRemoved += (_, id) => services.Mount.UnmountAsync(id).Forget("unmounting a removed account");
         services.Mount.NeedsReauthentication += (_, id) => services.Accounts.MarkNeedsReauthentication(id);
         services.Hub.ProviderChanged += (_, id) =>
         {
-            foreach (var panel in new[] { Left, Right })
+            // Unlocking a vault finishes on the thread pool: the panels change on the UI thread.
+            if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
             {
-                if (panel.Location.AccountId == id)
-                {
-                    panel.ProviderInvalidated();
-                }
+                dispatcher.BeginInvoke(() => InvalidateProviders(id));
+                return;
             }
+
+            InvalidateProviders(id);
         };
         services.SettingsStore.Changed += (_, name) =>
         {
@@ -1201,36 +1203,158 @@ public sealed partial class MainViewModel : Observable
         }
     }
 
-    /// <summary>A drop needs a verb: the toolbar's Copy/Move Mode answers it, otherwise ask once.</summary>
-    public bool? ResolveDropVerb(int count, string destinationName, bool? forcedMove)
+    private void InvalidateProviders(Guid accountId)
+    {
+        foreach (var panel in new[] { Left, Right })
+        {
+            if (panel.Location.AccountId == accountId)
+            {
+                panel.ProviderInvalidated();
+            }
+        }
+    }
+
+    /// <summary>What a drop does: move, copy, or copy encrypted into a Cryptomator vault.</summary>
+    public enum DropVerb
+    {
+        Move,
+        Copy,
+        CopyEncrypted,
+    }
+
+    /// <summary>
+    /// A drop needs a verb: the toolbar's Copy/Move Mode answers it, otherwise ask once. Onto a
+    /// cloud folder the question also offers "Copy Encrypted…" (macOS 1.9), unless the folder
+    /// is inside an unlocked vault, where every copy is encrypted anyway.
+    /// </summary>
+    public DropVerb? ResolveDropVerb(int count, PanelLocation destination, string destinationName, bool? forcedMove)
     {
         if (forcedMove is { } forced)
         {
-            return forced;
+            return forced ? DropVerb.Move : DropVerb.Copy;
         }
 
         switch (_dragDropMode)
         {
             case DragDropMode.Copy:
-                return false;
+                return DropVerb.Copy;
             case DragDropMode.Move:
-                return true;
+                return DropVerb.Move;
         }
 
+        List<DialogButton> buttons = [new DialogButton("cancel", L("Cancel"), IsCancel: true)];
+        if (CanCopyEncrypted(destination))
+        {
+            buttons.Add(new DialogButton("encrypted", L("Copy Encrypted…")));
+        }
+
+        buttons.Add(new DialogButton("move", L("Move")));
+        buttons.Add(new DialogButton("copy", L("Copy"), IsDefault: true));
         var answer = MessageDialog.Show(
             Shell.Window,
             L("Move or Copy?"),
             L("What would you like to do with {0} items in \"{1}\"?", count, destinationName),
             DialogIcon.Question,
-            new DialogButton("cancel", L("Cancel"), IsCancel: true),
-            new DialogButton("move", L("Move")),
-            new DialogButton("copy", L("Copy"), IsDefault: true));
+            [.. buttons]);
         return answer switch
         {
-            "move" => true,
-            "copy" => false,
+            "move" => DropVerb.Move,
+            "copy" => DropVerb.Copy,
+            "encrypted" => DropVerb.CopyEncrypted,
             _ => null,
         };
+    }
+
+    /// <summary>A drop from a panel, the sidebar or Explorer: asks what to do, then does it.</summary>
+    public async Task DropAsync(FileProvider source, IReadOnlyList<CloudFileItem> items, PanelLocation destination, string destinationName, bool? forcedMove, PanelSide side)
+    {
+        // Out of an archive there is only copying: it is read, never rewritten.
+        var verb = source is Core.Archives.ArchiveProvider ? DropVerb.Copy : ResolveDropVerb(items.Count, destination, destinationName, forcedMove);
+        switch (verb)
+        {
+            case DropVerb.Move:
+                await TransferAsync(source, items, destination, isMove: true, side);
+                break;
+            case DropVerb.Copy:
+                await TransferAsync(source, items, destination, isMove: false, side);
+                break;
+            case DropVerb.CopyEncrypted:
+                await CopyEncryptedAsync(source, items, destination, destinationName, side);
+                break;
+        }
+    }
+
+    // MARK: - Cryptomator vaults
+
+    private bool CanCopyEncrypted(PanelLocation destination)
+        => destination is { IsCloud: true, AccountId: { } accountId }
+           && _services.Hub.Get(accountId) is not null
+           && _services.Accounts.Find(accountId) is { IsOfflineMode: false } account
+           && !account.ProviderType.IsReadOnly()
+           && _services.Hub.UnlockedVaultContaining(accountId, destination.Path) is null;
+
+    /// <summary>
+    /// "Copy Encrypted…": into the vault in the drop folder (the folder itself or one inside
+    /// it), unlocked or created on the way — the macOS <c>runEncryptedCopy</c>.
+    /// </summary>
+    public async Task CopyEncryptedAsync(FileProvider source, IReadOnlyList<CloudFileItem> items, PanelLocation destination, string destinationName, PanelSide side)
+    {
+        if (destination.AccountId is not { } accountId || !CanCopyEncrypted(destination))
+        {
+            MessageDialog.Error(Shell.Window, L("Transfer"), L("Cloud account not connected"));
+            return;
+        }
+
+        var folderName = destination.Path is "/" or "" ? destinationName : destination.Path[(destination.Path.TrimEnd('/').LastIndexOf('/') + 1)..].TrimEnd('/');
+        if (EncryptedCopyDialog.Ask(Shell.Window, _services.Vaults, accountId, destination.Path, folderName, items.Count, _services.Settings.CryptomatorRememberPassword) is not { } answer)
+        {
+            return;
+        }
+
+        _services.Settings.CryptomatorRememberPassword = answer.RememberPassword;
+
+        // A new vault folder, or an unlocked one, shows in every panel of the account.
+        await ReloadCloudPanelsAsync(accountId);
+        await TransferAsync(source, items, PanelLocation.Cloud(accountId, answer.Vault.Path), isMove: false, side);
+    }
+
+    public async Task LockVaultAsync(KnownVault vault)
+    {
+        _services.Vaults.Lock(vault);
+        await ReloadCloudPanelsAsync(vault.AccountId, vault.Path);
+    }
+
+    public async Task ForgetVaultAsync(KnownVault vault)
+    {
+        _services.Vaults.Forget(vault);
+        await ReloadCloudPanelsAsync(vault.AccountId, vault.Path);
+    }
+
+    /// <summary>
+    /// Every panel on the account lists again, after a vault there was unlocked, created or
+    /// locked. A panel inside a vault just locked goes back to the vault's folder: the
+    /// cleartext folders it showed are gone with the keys.
+    /// </summary>
+    private async Task ReloadCloudPanelsAsync(Guid accountId, string? lockedVault = null)
+    {
+        foreach (var panel in new[] { Left, Right })
+        {
+            if (panel.Location.AccountId != accountId)
+            {
+                continue;
+            }
+
+            panel.ProviderInvalidated();
+            var path = Core.Cryptomator.CryptomatorVaultProvider.Normalized(panel.Location.Path);
+            if (lockedVault is not null && path.StartsWith(lockedVault + "/", StringComparison.Ordinal))
+            {
+                await panel.NavigateAsync(PanelLocation.Cloud(accountId, lockedVault));
+            }
+            else
+            {
+                await panel.RefreshAsync(quiet: true);
+            }
+        }
     }
 
     // MARK: - Clipboard

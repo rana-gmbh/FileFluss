@@ -4132,7 +4132,7 @@ Faire confiance à cette clé et se connecter ?</value>
     <value>Saisissez son mot de passe pour voir et modifier les fichiers qu’il contient. Ils restent chiffrés dans le cloud.</value>
   </data>
   <data name="Remember password in Keychain" xml:space="preserve">
-    <value>Mémoriser le mot de passe dans le trousseau</value>
+    <value>Mémoriser le mot de passe</value>
   </data>
   <data name="Unlock" xml:space="preserve">
     <value>Déverrouiller</value>

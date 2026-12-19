@@ -102,6 +102,14 @@ public partial class PanelView : UserControl
             case nameof(PanelViewModel.Error):
                 ErrorPanel.Visibility = Vm?.Error is null ? Visibility.Collapsed : Visibility.Visible;
                 break;
+            case nameof(PanelViewModel.IsVaultLocked):
+                // The vault's ciphertext is under the lock screen: keys go to the password, not to its rows.
+                if (Vm?.IsVaultLocked == true)
+                {
+                    Dispatcher.BeginInvoke(() => VaultPassword.Focus(), DispatcherPriority.Loaded);
+                }
+
+                break;
             case nameof(PanelViewModel.Breadcrumbs):
                 Dispatcher.BeginInvoke(() => CrumbScroller.ScrollToRightEnd(), DispatcherPriority.Loaded);
                 break;
@@ -1180,13 +1188,7 @@ public partial class PanelView : UserControl
                 return;
             }
 
-            // Out of an archive there is only copying: it is read, never rewritten.
-            var verb = payload.Provider is Core.Archives.ArchiveProvider ? false : Main.ResolveDropVerb(payload.Items.Count, destinationName, forced);
-            if (verb is { } isMove)
-            {
-                await Main.TransferAsync(payload.Provider, payload.Items, destination, isMove, side);
-            }
-
+            await Main.DropAsync(payload.Provider, payload.Items, destination, destinationName, forced, side);
             return;
         }
 
@@ -1204,13 +1206,42 @@ public partial class PanelView : UserControl
                 }
             }
 
-            var verb = Main.ResolveDropVerb(items.Count, destinationName, forced);
-            if (verb is { } isMove)
-            {
-                await Main.TransferAsync(LocalFileProvider.Shared, items, destination, isMove, side);
-            }
+            await Main.DropAsync(LocalFileProvider.Shared, items, destination, destinationName, forced, side);
         }
     }
+
+    // MARK: - Cryptomator vaults
+
+    private void OnUnlockVault(object sender, RoutedEventArgs e) => UnlockVault();
+
+    private void OnVaultPasswordKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            UnlockVault();
+        }
+    }
+
+    private void UnlockVault()
+    {
+        if (Vm is not { IsUnlockingVault: false } vm || VaultPassword.Password.Length == 0)
+        {
+            return;
+        }
+
+        var passphrase = VaultPassword.Password;
+        VaultPassword.Clear();
+        vm.UnlockVaultAsync(passphrase, VaultRemember.IsChecked == true).Forget("unlocking a vault");
+    }
+
+    private void OnShowVaultEncrypted(object sender, RoutedEventArgs e)
+    {
+        VaultPassword.Clear();
+        Vm?.ShowVaultEncrypted();
+    }
+
+    private void OnLockVault(object sender, RoutedEventArgs e) => Vm?.LockVaultAsync().Forget("locking a vault");
 
     // MARK: - Drops onto breadcrumbs
 

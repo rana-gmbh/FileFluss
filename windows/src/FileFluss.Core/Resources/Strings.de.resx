@@ -4132,7 +4132,7 @@ Diesem Schlüssel vertrauen und verbinden?</value>
     <value>Gib sein Passwort ein, um die Dateien darin zu sehen und zu ändern. In der Cloud bleiben sie verschlüsselt.</value>
   </data>
   <data name="Remember password in Keychain" xml:space="preserve">
-    <value>Passwort im Schlüsselbund merken</value>
+    <value>Passwort merken</value>
   </data>
   <data name="Unlock" xml:space="preserve">
     <value>Entsperren</value>

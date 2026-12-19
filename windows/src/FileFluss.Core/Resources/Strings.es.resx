@@ -4132,7 +4132,7 @@ Ahora: {2}
     <value>Introduce su contraseña para ver y cambiar los archivos que contiene. En la nube siguen cifrados.</value>
   </data>
   <data name="Remember password in Keychain" xml:space="preserve">
-    <value>Recordar la contraseña en el llavero</value>
+    <value>Recordar la contraseña</value>
   </data>
   <data name="Unlock" xml:space="preserve">
     <value>Desbloquear</value>

@@ -42,7 +42,7 @@ public partial class SidebarView : UserControl
         InitializeComponent();
         _springTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
         _springTimer.Tick += OnSpringTimer;
-        foreach (var list in new[] { FavoritesList, DrivesList, AccountsList })
+        foreach (var list in new[] { FavoritesList, DrivesList, AccountsList, VaultsList })
         {
             list.PreviewMouseLeftButtonDown += OnEntryMouseDown;
             list.PreviewMouseLeftButtonUp += OnEntryMouseUp;
@@ -171,7 +171,7 @@ public partial class SidebarView : UserControl
             return;
         }
 
-        foreach (var (header, content) in new (ToggleButton, FrameworkElement)[] { (FavoritesHeader, FavoritesList), (DrivesHeader, DrivesList), (CloudHeader, CloudSection) })
+        foreach (var (header, content) in new (ToggleButton, FrameworkElement)[] { (FavoritesHeader, FavoritesList), (DrivesHeader, DrivesList), (CloudHeader, CloudSection), (VaultsHeader, VaultsList) })
         {
             var expanded = vm.IsSectionExpanded((string)header.Tag);
             header.IsChecked = expanded;
@@ -374,9 +374,32 @@ public partial class SidebarView : UserControl
                 break;
         }
 
+        if (entry is { Kind: SidebarEntryKind.Vault, Vault: { } vault })
+        {
+            AddVaultItems(menu, vault);
+        }
+
         menu.PlacementTarget = list;
         menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    /// <summary>macOS vault row menu: Lock, Forget Password, Remove from List.</summary>
+    private void AddVaultItems(ContextMenu menu, KnownVault vault)
+    {
+        var vaults = Main.Services.Vaults;
+        menu.Items.Add(new Separator());
+        if (vaults.IsUnlocked(vault))
+        {
+            menu.Items.Add(ContextMenus.Item(L("Lock"), Glyphs.Lock, null, async () => await Main.LockVaultAsync(vault)));
+        }
+
+        if (vaults.HasStoredPassword(vault))
+        {
+            menu.Items.Add(ContextMenus.Item(L("Forget Password"), null, null, () => vaults.ForgetPassword(vault)));
+        }
+
+        menu.Items.Add(ContextMenus.Item(L("Remove from List"), Glyphs.Delete, null, async () => await Main.ForgetVaultAsync(vault)));
     }
 
     /// <summary>
@@ -866,10 +889,7 @@ public partial class SidebarView : UserControl
         var forced = (e.KeyStates & DragDropKeyStates.ShiftKey) != 0 ? true : (e.KeyStates & DragDropKeyStates.ControlKey) != 0 ? false : (bool?)null;
         if (DragPayload.From(e.Data) is { } payload)
         {
-            if (Main.ResolveDropVerb(payload.Items.Count, destinationName, forced) is { } isMove)
-            {
-                await Main.TransferAsync(payload.Provider, payload.Items, destination, isMove, vm.Side);
-            }
+            await Main.DropAsync(payload.Provider, payload.Items, destination, destinationName, forced, vm.Side);
         }
         else if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
         {
@@ -885,10 +905,7 @@ public partial class SidebarView : UserControl
                 }
             }
 
-            if (Main.ResolveDropVerb(items.Count, destinationName, forced) is { } isMove)
-            {
-                await Main.TransferAsync(LocalFileProvider.Shared, items, destination, isMove, vm.Side);
-            }
+            await Main.DropAsync(LocalFileProvider.Shared, items, destination, destinationName, forced, vm.Side);
         }
     }
 

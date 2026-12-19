@@ -134,6 +134,14 @@ public sealed class MemoryCloudProvider : CloudProvider
         _nodes[CloudPath.Normalize(path)] = new Node(true, [], DateTimeOffset.Now);
     }
 
+    public void AddBytes(string path, byte[] content)
+    {
+        EnsureParents(path);
+        _nodes[CloudPath.Normalize(path)] = new Node(false, content, DateTimeOffset.Now);
+    }
+
+    public byte[] ReadBytes(string path) => _nodes[CloudPath.Normalize(path)].Content;
+
     public bool Exists(string path) => _nodes.ContainsKey(CloudPath.Normalize(path));
 
     public string Read(string path) => System.Text.Encoding.UTF8.GetString(_nodes[CloudPath.Normalize(path)].Content);

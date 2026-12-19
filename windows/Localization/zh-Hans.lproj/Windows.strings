@@ -651,3 +651,6 @@
 "This Mac" = "此电脑";
 "“%@” will be moved to the Trash." = "“%@”将被移到回收站。";
 "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@”将从 %@ 中删除。某些服务会将已删除的文件在其回收站中保留一段时间。";
+
+/* Cryptomator: the password is kept in the Windows credential store, protected for this user */
+"Remember password in Keychain" = "记住密码";

@@ -643,3 +643,6 @@
 "This Mac" = "This PC";
 "“%@” will be moved to the Trash." = "“%@” will be moved to the Recycle Bin.";
 "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.";
+
+/* Cryptomator: the password is kept in the Windows credential store, protected for this user */
+"Remember password in Keychain" = "Remember password";

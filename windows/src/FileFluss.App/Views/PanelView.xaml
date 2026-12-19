@@ -73,6 +73,18 @@
             </StackPanel>
         </Border>
 
+        <!-- Inside an unlocked Cryptomator vault: what is written here is encrypted (macOS UnlockedVaultBar) -->
+        <Border DockPanel.Dock="Top" Margin="8,2,8,4" Padding="10,3,4,3" CornerRadius="5" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                Visibility="{Binding IsInUnlockedVault, Converter={StaticResource Visible}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{u:Loc Lock}" Click="OnLockVault" Padding="10,2" />
+                <TextBlock Text="{x:Static u:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{Binding UnlockedVaultBanner}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           AutomationProperties.Name="{Binding UnlockedVaultBanner}" />
+            </DockPanel>
+        </Border>
+
         <!-- Quick filter (macOS PanelFilterBar): placeholder, clear, close; Esc closes. -->
         <Grid DockPanel.Dock="Top" Margin="8,2,8,4" Visibility="{Binding IsFilterVisible, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions>
@@ -341,6 +353,37 @@
                 <Button Margin="0,8,0,0" HorizontalAlignment="Center" Content="{u:Loc Retry}" Click="OnRetry"
                         Visibility="{Binding ShowsRetry, Converter={StaticResource Visible}}" />
             </StackPanel>
+
+            <!-- A locked Cryptomator vault: its password, or its files as they are stored (macOS VaultLockView) -->
+            <Border x:Name="VaultLock" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    Visibility="{Binding IsVaultLocked, Converter={StaticResource Visible}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360" Margin="24">
+                    <TextBlock Text="{x:Static u:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="32" HorizontalAlignment="Center" Margin="0,0,0,12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{Binding LockedVaultTitle}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="{u:Loc 'Enter its password to see and change the files in it. They stay encrypted in the cloud.'}" Style="{StaticResource Caption}"
+                               TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center" Margin="0,6,0,14" />
+                    <PasswordBox x:Name="VaultPassword" KeyDown="OnVaultPasswordKeyDown" AutomationProperties.Name="{u:Loc 'Password:'}" />
+                    <CheckBox x:Name="VaultRemember" Content="{u:Loc 'Remember password in Keychain'}" Margin="0,8,0,0" IsChecked="{Binding RememberVaultPassword, Mode=OneTime}" />
+                    <TextBlock Text="{Binding VaultError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding VaultError}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,10,0,0" Visibility="{Binding IsUnlockingVault, Converter={StaticResource Visible}}" />
+                    <Button Content="{u:Loc Unlock}" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Center" Margin="0,12,0,0" MinWidth="110"
+                            Click="OnUnlockVault" />
+                    <TextBlock HorizontalAlignment="Center" Margin="0,10,0,0">
+                        <Hyperlink Click="OnShowVaultEncrypted"><Run Text="{u:Loc 'Show Encrypted Files'}" /></Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
         </Grid>
     </DockPanel>
 </UserControl>
