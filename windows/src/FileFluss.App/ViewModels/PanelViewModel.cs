@@ -168,6 +168,150 @@ public sealed class PanelViewModel : Observable
     /// <summary>Showing an offline account or an unplugged drive from the search index.</summary>
     public bool IsOffline => _provider is Core.Search.OfflineIndexProvider;
 
+    // MARK: - Cryptomator vaults
+
+    private string? _lockedVaultPath;
+    private string? _unlockedVaultPath;
+    private string? _vaultError;
+    private bool _isUnlockingVault;
+
+    /// <summary>Vaults the person chose to see as they are stored ("Show Encrypted Files"), by account and path.</summary>
+    private readonly HashSet<(Guid, string)> _vaultsShownEncrypted = [];
+
+    /// <summary>The folder on screen is a locked Cryptomator vault: the panel asks for its password (macOS VaultLockView).</summary>
+    public string? LockedVaultPath
+    {
+        get => _lockedVaultPath;
+        private set
+        {
+            if (Set(ref _lockedVaultPath, value))
+            {
+                OnPropertyChanged(nameof(IsVaultLocked));
+                OnPropertyChanged(nameof(LockedVaultTitle));
+                VaultError = null;
+            }
+        }
+    }
+
+    public bool IsVaultLocked => _lockedVaultPath is not null;
+
+    public string LockedVaultTitle => _lockedVaultPath is { } path ? L("\"{0}\" is a Cryptomator vault.", Core.IO.CloudPath.Name(path)) : string.Empty;
+
+    /// <summary>The unlocked vault the folder on screen is in (the vault folder itself included).</summary>
+    public string? UnlockedVaultPath
+    {
+        get => _unlockedVaultPath;
+        private set
+        {
+            if (Set(ref _unlockedVaultPath, value))
+            {
+                OnPropertyChanged(nameof(IsInUnlockedVault));
+                OnPropertyChanged(nameof(UnlockedVaultBanner));
+            }
+        }
+    }
+
+    public bool IsInUnlockedVault => _unlockedVaultPath is not null;
+
+    public string UnlockedVaultBanner => _unlockedVaultPath is { } path ? L("Cryptomator vault \"{0}\": encrypted in the cloud", Core.IO.CloudPath.Name(path)) : string.Empty;
+
+    public string? VaultError { get => _vaultError; private set => Set(ref _vaultError, value); }
+
+    public bool IsUnlockingVault { get => _isUnlockingVault; private set => Set(ref _isUnlockingVault, value); }
+
+    public bool RememberVaultPassword => _services.Settings.CryptomatorRememberPassword;
+
+    /// <summary>Reloads every panel on an account after a vault there was unlocked or locked (set by the main view model).</summary>
+    public Func<Guid, string?, Task>? ReloadAccountPanels { get; set; }
+
+    private Task ReloadAccountAsync(Guid accountId, string? lockedVault = null) => ReloadAccountPanels?.Invoke(accountId, lockedVault) ?? RefreshAsync(quiet: true);
+
+    /// <summary>Whether a listing's folder is a vault to lock away, or inside an unlocked one — set with each listing.</summary>
+    private void UpdateVaultState(PanelLocation location, FileProvider provider, IReadOnlyList<CloudFileItem> items)
+    {
+        if (!location.IsCloud || location.AccountId is not { } accountId || provider is Core.Search.OfflineIndexProvider)
+        {
+            LockedVaultPath = null;
+            UnlockedVaultPath = null;
+            return;
+        }
+
+        var path = Core.Cryptomator.CryptomatorVaultProvider.Normalized(location.Path);
+        _vaultsShownEncrypted.RemoveWhere(shown => shown.Item1 != accountId || !(path == shown.Item2 || path.StartsWith(shown.Item2 + "/", StringComparison.Ordinal)));
+        UnlockedVaultPath = _services.Hub.UnlockedVaultContaining(accountId, path);
+        LockedVaultPath = UnlockedVaultPath is null
+            && !_vaultsShownEncrypted.Contains((accountId, path))
+            && Core.Cryptomator.CryptomatorVaultProvider.LooksLikeVault(items)
+                ? path
+                : null;
+    }
+
+    /// <summary>A locked vault on screen whose password is kept opens by itself.</summary>
+    private async Task TryStoredVaultPasswordAsync(Guid accountId, string path, int generation)
+    {
+        if (_services.Vaults.Find(accountId, path) is not { PasswordStored: true })
+        {
+            return;
+        }
+
+        IsUnlockingVault = true;
+        try
+        {
+            if (await _services.Vaults.UnlockWithStoredPasswordAsync(accountId, path) && generation == _loadGeneration)
+            {
+                await ReloadAccountAsync(accountId);
+            }
+        }
+        finally
+        {
+            IsUnlockingVault = false;
+        }
+    }
+
+    public async Task UnlockVaultAsync(string passphrase, bool rememberPassword)
+    {
+        if (_lockedVaultPath is not { } path || _location.AccountId is not { } accountId || passphrase.Length == 0)
+        {
+            return;
+        }
+
+        VaultError = null;
+        IsUnlockingVault = true;
+        try
+        {
+            _services.Settings.CryptomatorRememberPassword = rememberPassword;
+            await _services.Vaults.UnlockAsync(accountId, path, passphrase, rememberPassword);
+            await ReloadAccountAsync(accountId);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            VaultError = e.Message;
+        }
+        finally
+        {
+            IsUnlockingVault = false;
+        }
+    }
+
+    /// <summary>"Show Encrypted Files": the vault's folder as it is stored, until the panel leaves it.</summary>
+    public void ShowVaultEncrypted()
+    {
+        if (_lockedVaultPath is { } path && _location.AccountId is { } accountId)
+        {
+            _vaultsShownEncrypted.Add((accountId, path));
+            LockedVaultPath = null;
+        }
+    }
+
+    public async Task LockVaultAsync()
+    {
+        if (_unlockedVaultPath is { } path && _location.AccountId is { } accountId && _services.Vaults.Find(accountId, path) is { } vault)
+        {
+            _services.Vaults.Lock(vault);
+            await ReloadAccountAsync(accountId, vault.Path);
+        }
+    }
+
     /// <summary>
     /// The offline view's banner: "Offline view — Dropbox · Read only · Indexed 3 days ago".
     /// Read from the search index off the UI thread (<see cref="RefreshOfflineDetails"/>) — a
@@ -950,9 +1094,14 @@ public sealed class PanelViewModel : Observable
                 _services.Accounts.MarkSignInWorks(signedIn);
             }
 
+            UpdateVaultState(location, provider, items);
             IsRefreshLoad = _listedLocation == location;
             ApplyView();
             ItemsListed?.Invoke(this, items);
+            if (_lockedVaultPath is { } lockedVault && location.AccountId is { } vaultAccount)
+            {
+                _ = TryStoredVaultPasswordAsync(vaultAccount, lockedVault, generation);
+            }
             Loaded?.Invoke(this, select);
 
             // After the rows, never with them: a listing must not wait for its tags.

@@ -30,6 +30,7 @@ struct RootView: View {
         ContentView()
             .background(WindowFrameAutosaver(defaultsKey: "mainWindowFrame"))
             .background(ConflictSheetHost())
+            .background(EncryptedCopySheetHost())
             .sheet(isPresented: $showWelcome) {
                 WelcomeView()
             }

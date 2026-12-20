@@ -208,6 +208,18 @@ public static class CloudThumbnailCache
     {
         var (key, provider, item) = request;
 
+        // An account seen through its unlocked vaults: inside a vault there are no previews
+        // (the service only holds ciphertext), elsewhere the account's own provider answers.
+        if (provider is Core.Cryptomator.CryptomatorOverlayProvider overlay)
+        {
+            if (overlay.IsInsideVault(item.Path))
+            {
+                return (Outcome.Refused, null);
+            }
+
+            provider = overlay.Inner;
+        }
+
         // iCloud Drive: the file is right here — unless iCloud moved it off this PC, and then
         // it stays in the cloud. The shell draws it in place, videos included.
         if (provider is ICloudProvider iCloud)

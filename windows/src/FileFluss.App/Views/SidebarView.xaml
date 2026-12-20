@@ -203,6 +203,14 @@
                     </Button>
                 </StackPanel>
 
+                <!-- Cryptomator vaults opened before (macOS 1.9 "Vaults") -->
+                <StackPanel x:Name="VaultsSection" Visibility="{Binding ShowVaults, Converter={StaticResource Visible}}">
+                    <ToggleButton x:Name="VaultsHeader" Style="{StaticResource SectionToggle}" Tag="vaults" AutomationProperties.Name="{u:Loc Vaults}" Click="OnSectionToggled">
+                        <TextBlock Text="{u:Loc Vaults}" Style="{StaticResource HideWhenCompact}" />
+                    </ToggleButton>
+                    <ListBox x:Name="VaultsList" Style="{StaticResource SidebarList}" ItemsSource="{Binding Vaults}" Tag="vaults" AutomationProperties.Name="{u:Loc Vaults}" />
+                </StackPanel>
+
                 <!-- Transfers -->
                 <StackPanel x:Name="TransfersSection" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionHeader}" Text="{u:Loc Transfers}" />

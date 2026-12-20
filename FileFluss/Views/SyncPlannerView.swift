@@ -21,6 +21,19 @@ struct SyncPlannerView: View {
     /// Items the user's sync exclusions left out of the plan, on either side.
     @State private var excludedCount = 0
     @Environment(\.openWindow) private var openWindow
+    /// The Cryptomator vault the destination side syncs into in place of
+    /// its panel's folder, chosen with "Encrypt with Cryptomator".
+    @State private var chosenVault: (side: PanelSide, vault: CryptomatorVaultSessions.KnownVault)?
+    @State private var vaultSheet: VaultSheetRequest?
+
+    /// The vault chooser, for the encryption option or a locked side.
+    private struct VaultSheetRequest: Identifiable {
+        let id = UUID()
+        let side: PanelSide
+        let accountId: UUID
+        let folderPath: String
+        let purpose: VaultChooserSheet.Purpose
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -28,6 +41,7 @@ struct SyncPlannerView: View {
                 .font(.title2).bold()
 
             endpointsSection
+            encryptionSection
             directionSection
             modeSection
             planSection
@@ -43,25 +57,43 @@ struct SyncPlannerView: View {
         }
         .padding(20)
         .frame(width: 520)
-        .onChange(of: direction) { _, _ in resetPlan() }
+        .onChange(of: direction) { _, _ in
+            // The vault was chosen for the side being written to.
+            chosenVault = nil
+            resetPlan()
+        }
         .onChange(of: mode) { _, _ in resetPlan() }
+        .sheet(item: $vaultSheet) { request in
+            VaultChooserSheet(
+                accountId: request.accountId,
+                folderPath: request.folderPath,
+                folderName: Self.folderName(request.folderPath),
+                purpose: request.purpose
+            ) { vault in
+                if request.purpose == .sync {
+                    chosenVault = (request.side, vault)
+                }
+                resetPlan()
+            }
+            .environment(appState)
+        }
     }
 
     // MARK: - Sections
 
     private var endpointsSection: some View {
         HStack(alignment: .top, spacing: 12) {
-            endpointCard(title: L10n.text("Left"), endpoint: leftEndpoint)
+            endpointCard(title: L10n.text("Left"), side: .left, endpoint: leftEndpoint)
             Image(systemName: direction == .leftToRight ? "arrow.right" : "arrow.left")
                 .font(.title2)
                 .foregroundStyle(.secondary)
                 .frame(width: 28)
                 .padding(.top, 24)
-            endpointCard(title: L10n.text("Right"), endpoint: rightEndpoint)
+            endpointCard(title: L10n.text("Right"), side: .right, endpoint: rightEndpoint)
         }
     }
 
-    private func endpointCard(title: String, endpoint: SyncEndpoint?) -> some View {
+    private func endpointCard(title: String, side: PanelSide, endpoint: SyncEndpoint?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption).foregroundStyle(.secondary)
@@ -84,6 +116,9 @@ struct SyncPlannerView: View {
                         .truncationMode(.middle)
                         .font(.callout)
                 }
+                if endpoint.isCloud {
+                    vaultLine(for: side)
+                }
             } else {
                 LText("No folder open")
                     .foregroundStyle(.secondary)
@@ -93,6 +128,56 @@ struct SyncPlannerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
+    }
+
+    /// A side in a vault: unlocked (its cleartext is synced), or locked,
+    /// with the way to unlock it.
+    @ViewBuilder
+    private func vaultLine(for side: PanelSide) -> some View {
+        if let locked = lockedVault(on: side), let accountId = appState.cloudAccountId(for: side) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(SyncPlannerError.vaultLocked(Self.folderName(locked)).localizedDescription, systemImage: "lock.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(L10n.text("Unlock…")) {
+                    vaultSheet = VaultSheetRequest(side: side, accountId: accountId, folderPath: locked, purpose: .unlock)
+                }
+                .controlSize(.small)
+            }
+        } else if let vaultPath = vaultPath(on: side) {
+            Label(L10n.format("Cryptomator vault \"%@\": encrypted in the cloud", Self.folderName(vaultPath)),
+                  systemImage: "lock.fill")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+    }
+
+    /// "Encrypt with Cryptomator": offered for a cloud destination that
+    /// isn't a vault already.
+    @ViewBuilder
+    private var encryptionSection: some View {
+        let side = destSide
+        if chosenVault?.side == side || canEncrypt(side) {
+            Toggle(isOn: Binding(
+                get: { chosenVault?.side == side },
+                set: { on in
+                    if on {
+                        guard let accountId = appState.cloudAccountId(for: side) else { return }
+                        let folder = appState.cloudFileManager(for: accountId, side: side).currentPath
+                        vaultSheet = VaultSheetRequest(side: side, accountId: accountId, folderPath: folder, purpose: .sync)
+                    } else {
+                        chosenVault = nil
+                        resetPlan()
+                    }
+                }
+            )) {
+                LText("Encrypt with Cryptomator")
+            }
+            .toggleStyle(.checkbox)
+            .disabled(isCalculating)
+        }
     }
 
     private var directionSection: some View {
@@ -159,7 +244,7 @@ struct SyncPlannerView: View {
                         LText("Calculate")
                     }
                 }
-                .disabled(isCalculating || leftEndpoint == nil || rightEndpoint == nil || readOnlyDestination != nil)
+                .disabled(isCalculating || leftEndpoint == nil || rightEndpoint == nil || readOnlyDestination != nil || anySideLocked)
             }
 
             if let plan {
@@ -309,6 +394,38 @@ struct SyncPlannerView: View {
 
     // MARK: - Derived state
 
+    private var destSide: PanelSide { direction == .leftToRight ? .right : .left }
+
+    /// The panel's folder, when it is a Cryptomator vault that is locked.
+    private func lockedVault(on side: PanelSide) -> String? {
+        guard chosenVault?.side != side, let accountId = appState.cloudAccountId(for: side) else { return nil }
+        return appState.cloudFileManager(for: accountId, side: side).lockedVaultPath
+    }
+
+    /// The vault a side's files are in: the one chosen for it, or the
+    /// unlocked vault its panel is inside.
+    private func vaultPath(on side: PanelSide) -> String? {
+        if let chosen = chosenVault, chosen.side == side { return chosen.vault.path }
+        guard let accountId = appState.cloudAccountId(for: side) else { return nil }
+        return appState.cloudFileManager(for: accountId, side: side).unlockedVaultPath
+    }
+
+    private func canEncrypt(_ side: PanelSide) -> Bool {
+        guard let accountId = appState.cloudAccountId(for: side),
+              let account = appState.syncManager.accounts.first(where: { $0.id == accountId }),
+              !account.providerType.isReadOnly else { return false }
+        return lockedVault(on: side) == nil && vaultPath(on: side) == nil
+    }
+
+    private var anySideLocked: Bool {
+        lockedVault(on: .left) != nil || lockedVault(on: .right) != nil
+    }
+
+    static func folderName(_ path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        return name.isEmpty ? path : name
+    }
+
     private var leftEndpoint: SyncEndpoint? { endpoint(for: .left) }
     private var rightEndpoint: SyncEndpoint? { endpoint(for: .right) }
     private var sourceEndpoint: SyncEndpoint? { direction == .leftToRight ? leftEndpoint : rightEndpoint }
@@ -316,6 +433,9 @@ struct SyncPlannerView: View {
 
     private func endpoint(for side: PanelSide) -> SyncEndpoint? {
         if let accountId = appState.cloudAccountId(for: side) {
+            if let chosen = chosenVault, chosen.side == side, chosen.vault.accountId == accountId {
+                return .cloud(accountId: accountId, rootPath: chosen.vault.path)
+            }
             let vm = appState.cloudFileManager(for: accountId, side: side)
             return .cloud(accountId: accountId, rootPath: vm.currentPath)
         }
@@ -335,7 +455,7 @@ struct SyncPlannerView: View {
     }
 
     private var canStart: Bool {
-        guard let plan, !isCalculating, plannedEndpoints != nil, readOnlyDestination == nil,
+        guard let plan, !isCalculating, plannedEndpoints != nil, readOnlyDestination == nil, !anySideLocked,
               plan.matches(mode: mode, direction: direction) else { return false }
         if plan.mode.isDestructive && !confirmDestructive { return false }
         if plan.wouldEmptyDestination { return false }

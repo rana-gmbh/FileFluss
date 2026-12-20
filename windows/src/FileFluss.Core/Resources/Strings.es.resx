@@ -4044,6 +4044,144 @@ Ahora: {2}
   <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
     <value>“{0}” se modificó en la cuenta después de abrirlo, así que tus cambios se subieron junto a él como “{1}”.</value>
   </data>
+  <data name="The vault password is wrong." xml:space="preserve">
+    <value>La contraseña de la bóveda es incorrecta.</value>
+  </data>
+  <data name="This folder is not a Cryptomator vault." xml:space="preserve">
+    <value>Esta carpeta no es una bóveda de Cryptomator.</value>
+  </data>
+  <data name="This vault uses Cryptomator vault format {0}. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." xml:space="preserve">
+    <value>Esta bóveda usa el formato de bóveda {0} de Cryptomator. FileFluss puede abrir bóvedas de formato 8, creadas con Cryptomator 1.6 o posterior.</value>
+  </data>
+  <data name="This vault uses an encryption mode FileFluss doesn&apos;t know ({0})." xml:space="preserve">
+    <value>Esta bóveda usa un modo de cifrado que FileFluss no conoce ({0}).</value>
+  </data>
+  <data name="This vault&apos;s key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." xml:space="preserve">
+    <value>La clave de esta bóveda la gestiona Cryptomator Hub. FileFluss solo puede abrir bóvedas que se desbloquean con una contraseña.</value>
+  </data>
+  <data name="The vault&apos;s configuration file (vault.cryptomator) is damaged or doesn&apos;t match its masterkey." xml:space="preserve">
+    <value>El archivo de configuración de la bóveda (vault.cryptomator) está dañado o no coincide con su clave maestra.</value>
+  </data>
+  <data name="The vault&apos;s masterkey file (masterkey.cryptomator) is damaged." xml:space="preserve">
+    <value>El archivo de clave maestra de la bóveda (masterkey.cryptomator) está dañado.</value>
+  </data>
+  <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
+    <value>“{0}” de la bóveda está dañado o se modificó fuera de Cryptomator.</value>
+  </data>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>La propia bóveda no se puede eliminar desde dentro de ella.</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>Copiar cifrado…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>Copiar cifrado</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>El elemento se cifra con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlo.</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} elementos se cifran con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlos.</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>Buscando una bóveda en «{0}»…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>Nueva bóveda…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>Usar una bóveda existente</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>Bóveda:</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>Contraseña:</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Desbloqueada</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>Todavía no hay ninguna bóveda en «{0}». FileFluss creará una que Cryptomator puede abrir.</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>Nombre de la bóveda:</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>Repetir contraseña:</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>Si olvidas esta contraseña, nadie podrá recuperar los archivos, ni siquiera con Cryptomator.</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>Crear bóveda y copiar</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Bóveda</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>Una bóveda necesita su propia carpeta.</value>
+  </data>
+  <data name="Files inside a Cryptomator vault can&apos;t be shared." xml:space="preserve">
+    <value>Los archivos de una bóveda de Cryptomator no se pueden compartir.</value>
+  </data>
+  <data name="&quot;{0}&quot; is a Cryptomator vault." xml:space="preserve">
+    <value>«{0}» es una bóveda de Cryptomator.</value>
+  </data>
+  <data name="Enter its password to see and change the files in it. They stay encrypted in the cloud." xml:space="preserve">
+    <value>Introduce su contraseña para ver y cambiar los archivos que contiene. En la nube siguen cifrados.</value>
+  </data>
+  <data name="Remember password in Keychain" xml:space="preserve">
+    <value>Recordar la contraseña</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+  <data name="Show Encrypted Files" xml:space="preserve">
+    <value>Mostrar archivos cifrados</value>
+  </data>
+  <data name="Cryptomator vault &quot;{0}&quot;: encrypted in the cloud" xml:space="preserve">
+    <value>Bóveda de Cryptomator «{0}»: cifrada en la nube</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Bloquear</value>
+  </data>
+  <data name="To open the vault on other devices, use Cryptomator." xml:space="preserve">
+    <value>Para abrir la bóveda en otros dispositivos, usa Cryptomator.</value>
+  </data>
+  <data name="Get Cryptomator" xml:space="preserve">
+    <value>Obtener Cryptomator</value>
+  </data>
+  <data name="Vaults" xml:space="preserve">
+    <value>Bóvedas</value>
+  </data>
+  <data name="Cryptomator vault in {0}: {1}" xml:space="preserve">
+    <value>Bóveda de Cryptomator en {0}: {1}</value>
+  </data>
+  <data name="Forget Password" xml:space="preserve">
+    <value>Olvidar contraseña</value>
+  </data>
+  <data name="Remove from List" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>«{0}» es una bóveda de Cryptomator bloqueada. Desbloquéala para sincronizar sus archivos.</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>Cifrar con Cryptomator</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>La sincronización coloca los archivos en una bóveda de Cryptomator, cifrados antes de subirlos. Solo quien conozca la contraseña de la bóveda puede abrirlos.</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>Crear bóveda</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>Usar bóveda</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>Desbloquear…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Archivo</value>
   </data>

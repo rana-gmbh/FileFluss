@@ -1561,3 +1561,57 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@”在 FileFluss 未运行时于这台 Mac 上被修改，因此更改未上传。已保留编辑后的副本，并改为打开账户中的版本。要上传你的更改，请将保留的副本拖到此文件夹。";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "“%1$@”在你打开后已在账户中被修改，因此你的更改已作为“%2$@”上传到它旁边。";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "保险库密码错误。";
+"This folder is not a Cryptomator vault." = "此文件夹不是 Cryptomator 保险库。";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "此保险库使用 Cryptomator 保险库格式 %d。FileFluss 可以打开由 Cryptomator 1.6 或更高版本创建的格式 8 保险库。";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "此保险库使用了 FileFluss 不支持的加密模式（%@）。";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "此保险库的密钥由 Cryptomator Hub 管理。FileFluss 只能打开使用密码解锁的保险库。";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "保险库的配置文件（vault.cryptomator）已损坏，或与其主密钥不匹配。";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "保险库的主密钥文件（masterkey.cryptomator）已损坏。";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "保险库中的“%@”已损坏，或在 Cryptomator 之外被修改。";
+"The vault itself can't be deleted from inside it." = "无法从保险库内部删除保险库本身。";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "加密拷贝…";
+"Copy Encrypted" = "加密拷贝";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "该项目在上传前会用 Cryptomator 加密。只有知道保险库密码的人才能打开它。";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d 个项目在上传前会用 Cryptomator 加密。只有知道保险库密码的人才能打开它们。";
+"Looking for a vault in \"%@\"…" = "正在“%@”中查找保险库…";
+"New Vault…" = "新建保险库…";
+"Use Existing Vault" = "使用现有保险库";
+"Vault:" = "保险库：";
+"Password:" = "密码：";
+"Unlocked" = "已解锁";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "“%@”中还没有保险库。FileFluss 会创建一个 Cryptomator 可以打开的保险库。";
+"Vault name:" = "保险库名称：";
+"Repeat password:" = "重复密码：";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "如果忘记此密码，任何人都无法恢复这些文件，即使使用 Cryptomator 也不行。";
+"Create Vault and Copy" = "创建保险库并拷贝";
+"Vault" = "保险库";
+"A vault needs a folder of its own." = "保险库需要一个单独的文件夹。";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Cryptomator 保险库中的文件无法共享。";
+"\"%@\" is a Cryptomator vault." = "“%@”是一个 Cryptomator 保险库。";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "输入它的密码即可查看和更改其中的文件。文件在云端保持加密。";
+"Remember password in Keychain" = "在钥匙串中记住密码";
+"Unlock" = "解锁";
+"Show Encrypted Files" = "显示加密文件";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Cryptomator 保险库“%@”：在云端加密";
+"Lock" = "锁定";
+"To open the vault on other devices, use Cryptomator." = "要在其他设备上打开保险库，请使用 Cryptomator。";
+"Get Cryptomator" = "获取 Cryptomator";
+"Vaults" = "保险库";
+"Cryptomator vault in %@: %@" = "%@ 中的 Cryptomator 保险库：%@";
+"Forget Password" = "忘记密码";
+"Remove from List" = "从列表中移除";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "“%@”是已锁定的 Cryptomator 保险库。请先解锁，才能同步其中的文件。";
+"Encrypt with Cryptomator" = "使用 Cryptomator 加密";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "同步会将文件放入 Cryptomator 保险库，并在上传前加密。只有知道保险库密码的人才能打开它们。";
+"Create Vault" = "创建保险库";
+"Use Vault" = "使用保险库";
+"Unlock…" = "解锁…";

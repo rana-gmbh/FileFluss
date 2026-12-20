@@ -79,7 +79,8 @@ internal static class Features
         {
             panel.ItemsListed += (_, items) =>
             {
-                if (panel.IsCloud && !panel.IsOffline && panel.Location.AccountId is { } id)
+                // Not inside an unlocked vault: its names are for this session, not the index.
+                if (panel.IsCloud && !panel.IsOffline && !panel.IsInUnlockedVault && panel.Location.AccountId is { } id)
                 {
                     search.LearnListing(id, panel.CurrentPath, items);
                 }

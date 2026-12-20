@@ -1561,3 +1561,57 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@” se modificó en este Mac mientras FileFluss no estaba abierto, así que los cambios no se subieron. Se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para subir tus cambios, arrastra la copia conservada a esta carpeta.";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "“%@” se modificó en la cuenta después de abrirlo, así que tus cambios se subieron junto a él como “%@”.";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "La contraseña de la bóveda es incorrecta.";
+"This folder is not a Cryptomator vault." = "Esta carpeta no es una bóveda de Cryptomator.";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "Esta bóveda usa el formato de bóveda %d de Cryptomator. FileFluss puede abrir bóvedas de formato 8, creadas con Cryptomator 1.6 o posterior.";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "Esta bóveda usa un modo de cifrado que FileFluss no conoce (%@).";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "La clave de esta bóveda la gestiona Cryptomator Hub. FileFluss solo puede abrir bóvedas que se desbloquean con una contraseña.";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "El archivo de configuración de la bóveda (vault.cryptomator) está dañado o no coincide con su clave maestra.";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "El archivo de clave maestra de la bóveda (masterkey.cryptomator) está dañado.";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” de la bóveda está dañado o se modificó fuera de Cryptomator.";
+"The vault itself can't be deleted from inside it." = "La propia bóveda no se puede eliminar desde dentro de ella.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Copiar cifrado…";
+"Copy Encrypted" = "Copiar cifrado";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "El elemento se cifra con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlo.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d elementos se cifran con Cryptomator antes de subirse. Solo quien conozca la contraseña de la bóveda podrá abrirlos.";
+"Looking for a vault in \"%@\"…" = "Buscando una bóveda en «%@»…";
+"New Vault…" = "Nueva bóveda…";
+"Use Existing Vault" = "Usar una bóveda existente";
+"Vault:" = "Bóveda:";
+"Password:" = "Contraseña:";
+"Unlocked" = "Desbloqueada";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "Todavía no hay ninguna bóveda en «%@». FileFluss creará una que Cryptomator puede abrir.";
+"Vault name:" = "Nombre de la bóveda:";
+"Repeat password:" = "Repetir contraseña:";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "Si olvidas esta contraseña, nadie podrá recuperar los archivos, ni siquiera con Cryptomator.";
+"Create Vault and Copy" = "Crear bóveda y copiar";
+"Vault" = "Bóveda";
+"A vault needs a folder of its own." = "Una bóveda necesita su propia carpeta.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Los archivos de una bóveda de Cryptomator no se pueden compartir.";
+"\"%@\" is a Cryptomator vault." = "«%@» es una bóveda de Cryptomator.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Introduce su contraseña para ver y cambiar los archivos que contiene. En la nube siguen cifrados.";
+"Remember password in Keychain" = "Recordar la contraseña en el llavero";
+"Unlock" = "Desbloquear";
+"Show Encrypted Files" = "Mostrar archivos cifrados";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Bóveda de Cryptomator «%@»: cifrada en la nube";
+"Lock" = "Bloquear";
+"To open the vault on other devices, use Cryptomator." = "Para abrir la bóveda en otros dispositivos, usa Cryptomator.";
+"Get Cryptomator" = "Obtener Cryptomator";
+"Vaults" = "Bóvedas";
+"Cryptomator vault in %@: %@" = "Bóveda de Cryptomator en %@: %@";
+"Forget Password" = "Olvidar contraseña";
+"Remove from List" = "Quitar de la lista";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "«%@» es una bóveda de Cryptomator bloqueada. Desbloquéala para sincronizar sus archivos.";
+"Encrypt with Cryptomator" = "Cifrar con Cryptomator";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "La sincronización coloca los archivos en una bóveda de Cryptomator, cifrados antes de subirlos. Solo quien conozca la contraseña de la bóveda puede abrirlos.";
+"Create Vault" = "Crear bóveda";
+"Use Vault" = "Usar bóveda";
+"Unlock…" = "Desbloquear…";

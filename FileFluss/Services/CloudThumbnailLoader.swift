@@ -96,7 +96,9 @@ actor CloudThumbnailLoader {
         // iCloud Drive's files are already on this Mac — unless iCloud moved
         // them off it, and then they stay in the cloud. Quick Look draws the
         // ones that are here in place, videos included, without a copy.
-        if let iCloud = provider as? ICloudProvider {
+        // Seen through its unlocked vaults, the account is still iCloud.
+        let underlying = (provider as? CryptomatorOverlayProvider)?.inner ?? provider
+        if let iCloud = underlying as? ICloudProvider {
             guard case .local = item.downloadStatus else { return .unavailable }
             return await drawWithQuickLook(iCloud.url(forRemotePath: item.path), pixels: pixels)
         }

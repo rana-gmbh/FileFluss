@@ -42,6 +42,9 @@ public static class SyncPlanner
     /// A cloud listing named an item that climbs out of the folder (<c>..</c>). The scan stops:
     /// skipping the entry would let Mirror delete it instead.
     /// </exception>
+    /// <summary>Why a sync refuses a locked Cryptomator vault (macOS <c>SyncPlannerError.vaultLocked</c>).</summary>
+    public static string VaultLockedText(string name) => L("\"{0}\" is a locked Cryptomator vault. Unlock it to sync its files.", name);
+
     public static async Task<IReadOnlyList<SyncEntry>> EnumerateAsync(
         SyncEndpoint endpoint,
         CancellationToken cancellationToken = default,
@@ -65,6 +68,13 @@ public static class SyncPlanner
             cancellationToken.ThrowIfCancellationRequested();
             var (path, key) = pending.Dequeue();
             var items = await provider.ListDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
+            if (!local && key.Length == 0 && Cryptomator.CryptomatorVaultProvider.LooksLikeVault(items))
+            {
+                // An unlocked vault lists its cleartext here. A locked one shows its
+                // ciphertext, which no sync may touch: Mirror would damage the vault.
+                throw CloudProviderException.CommandFailed(VaultLockedText(endpoint.FolderName));
+            }
+
             foreach (var item in items)
             {
                 var childKey = key.Length == 0 ? item.Name : key + "/" + item.Name;

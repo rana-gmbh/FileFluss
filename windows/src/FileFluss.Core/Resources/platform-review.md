@@ -301,6 +301,7 @@ were left alone and want a human decision.
 | `en` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@” will be deleted from %@. Some services keep deleted files in their own trash for a while. |
 | `en` | `This Mac` | windows override | This PC |
 | `en` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@” was changed on this PC while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder. |
+| `en` | `Remember password in Keychain` | windows override | Remember password |
 | `de` | `System Default follows the language selected in macOS.` | windows override | „Systemstandard“ folgt der in Windows eingestellten Sprache. |
 | `de` | `Search all sources (⌘F)` | windows override | Alle Quellen durchsuchen (Strg+F) |
 | `de` | `Open System Settings…` | windows override | Windows-Einstellungen öffnen … |
@@ -589,6 +590,7 @@ were left alone and want a human decision.
 | `de` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | „%@“ wird aus %@ gelöscht. Manche Dienste bewahren gelöschte Dateien eine Zeit lang in ihrem eigenen Papierkorb auf. |
 | `de` | `This Mac` | windows override | Dieser PC |
 | `de` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | „%@“ wurde auf diesem PC geändert, während FileFluss nicht lief, deshalb wurden die Änderungen nicht hochgeladen. Die bearbeitete Kopie wurde behalten und stattdessen die Version aus dem Konto geöffnet. Um deine Änderungen hochzuladen, zieh die behaltene Kopie in diesen Ordner. |
+| `de` | `Remember password in Keychain` | windows override | Passwort merken |
 | `fr` | `System Default follows the language selected in macOS.` | windows override | L’option « Valeur par défaut du système » suit la langue sélectionnée dans Windows. |
 | `fr` | `Search all sources (⌘F)` | windows override | Rechercher dans toutes les sources (Ctrl+F) |
 | `fr` | `Open System Settings…` | windows override | Ouvrir les Paramètres Windows… |
@@ -880,6 +882,7 @@ were left alone and want a human decision.
 | `fr` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | « %@ » sera supprimé de %@. Certains services conservent les fichiers supprimés dans leur propre corbeille pendant un certain temps. |
 | `fr` | `This Mac` | windows override | Ce PC |
 | `fr` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | « %@ » a été modifié sur ce PC alors que FileFluss n’était pas ouvert, donc les modifications n’ont pas été envoyées. La copie modifiée a été conservée et la version du compte a été ouverte à la place. Pour envoyer vos modifications, faites glisser la copie conservée dans ce dossier. |
+| `fr` | `Remember password in Keychain` | windows override | Mémoriser le mot de passe |
 | `es` | `System Default follows the language selected in macOS.` | windows override | La opción Predeterminado del sistema usa el idioma seleccionado en Windows. |
 | `es` | `Search all sources (⌘F)` | windows override | Buscar en todas las fuentes (Ctrl+F) |
 | `es` | `Open System Settings…` | windows override | Abrir Configuración de Windows… |
@@ -1171,6 +1174,7 @@ were left alone and want a human decision.
 | `es` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@” se eliminará de %@. Algunos servicios conservan durante un tiempo los archivos eliminados en su propia papelera. |
 | `es` | `This Mac` | windows override | Este equipo |
 | `es` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@” se modificó en este equipo mientras FileFluss no estaba abierto, así que los cambios no se subieron. Se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para subir tus cambios, arrastra la copia conservada a esta carpeta. |
+| `es` | `Remember password in Keychain` | windows override | Recordar la contraseña |
 | `zh-Hans` | `System Default follows the language selected in macOS.` | windows override | “跟随系统”将使用 Windows 中设置的语言。 |
 | `zh-Hans` | `Search all sources (⌘F)` | windows override | 搜索所有来源（Ctrl+F） |
 | `zh-Hans` | `Open System Settings…` | windows override | 打开 Windows 设置… |
@@ -1474,6 +1478,7 @@ were left alone and want a human decision.
 | `zh-Hans` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | “%@”将从 %@ 中删除。某些服务会将已删除的文件在其回收站中保留一段时间。 |
 | `zh-Hans` | `This Mac` | windows override | 此电脑 |
 | `zh-Hans` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@”在 FileFluss 未运行时于这台电脑上被修改，因此更改未上传。已保留编辑后的副本，并改为打开账户中的版本。要上传你的更改，请将保留的副本拖到此文件夹。 |
+| `zh-Hans` | `Remember password in Keychain` | windows override | 记住密码 |
 | `zh-Hant` | `System Default follows the language selected in macOS.` | windows override | 「跟隨系統」會使用 Windows 中設定的語言。 |
 | `zh-Hant` | `Search all sources (⌘F)` | windows override | 搜尋所有來源（Ctrl+F） |
 | `zh-Hant` | `Open System Settings…` | windows override | 開啟 Windows 設定… |
@@ -1778,3 +1783,4 @@ were left alone and want a human decision.
 | `zh-Hant` | `“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while.` | windows override | 「%@」將從 %@ 中刪除。某些服務會將已刪除的檔案在其回收區中保留一段時間。 |
 | `zh-Hant` | `This Mac` | windows override | 本機 |
 | `zh-Hant` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | 「%@」在 FileFluss 未執行時於這台電腦上被修改，因此變更未上傳。已保留編輯後的副本，並改為開啟帳戶中的版本。若要上傳你的變更，請將保留的副本拖到此資料夾。 |
+| `zh-Hant` | `Remember password in Keychain` | windows override | 記住密碼 |

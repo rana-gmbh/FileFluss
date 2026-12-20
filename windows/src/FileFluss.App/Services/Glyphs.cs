@@ -51,6 +51,8 @@ public static class Glyphs
     public const string MoveTo = "";
     public const string Pie = "";
     public const string Offline = "";
+    public const string Lock = "\uE72E";
+    public const string Unlock = "\uE785";
     public const string Star = "";
     public const string Help = "";
     public const string OpenInNew = "";

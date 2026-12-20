@@ -643,3 +643,6 @@
 "This Mac" = "Este equipo";
 "“%@” will be moved to the Trash." = "“%@” se moverá a la Papelera de reciclaje.";
 "“%@” will be deleted from %@. Some services keep deleted files in their own trash for a while." = "“%@” se eliminará de %@. Algunos servicios conservan durante un tiempo los archivos eliminados en su propia papelera.";
+
+/* Cryptomator: the password is kept in the Windows credential store, protected for this user */
+"Remember password in Keychain" = "Recordar la contraseña";

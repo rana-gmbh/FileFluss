@@ -388,6 +388,10 @@ struct CloudFileListView: View {
                 pendingUpload = nil
                 runUploadDrop(upload, isMove: true)
             }
+            Button(L10n.text("Copy Encrypted…")) {
+                pendingUpload = nil
+                requestEncryptedCopy(localURLs: upload.urls, cloudURLs: [], targetFolder: upload.targetFolder)
+            }
             Button(L10n.text("Cancel"), role: .cancel) { pendingUpload = nil }
         } message: { upload in
             let providerName = appState.syncManager.accountFor(id: accountId)?.providerType.displayName ?? L10n.text("Cloud")
@@ -407,6 +411,14 @@ struct CloudFileListView: View {
             Button(L10n.text("Move Here")) {
                 pendingCloudToCloudDrop = nil
                 runCloudToCloudDrop(drop, isMove: true)
+            }
+            Button(L10n.text("Copy Encrypted…")) {
+                pendingCloudToCloudDrop = nil
+                requestEncryptedCopy(
+                    localURLs: [],
+                    cloudURLs: AppState.cloudURLs(for: drop.sourceItems, accountId: drop.sourceAccountId),
+                    targetFolder: drop.targetFolder
+                )
             }
             Button(L10n.text("Cancel"), role: .cancel) { pendingCloudToCloudDrop = nil }
         } message: { drop in
@@ -444,7 +456,17 @@ struct CloudFileListView: View {
                 PanelFilterBar(text: Bindable(vm).searchText, isVisible: Bindable(vm).isFilterBarVisible)
                 Divider()
             }
-            cloudFileArea
+            if let lockedVault = vm.lockedVaultPath {
+                VaultLockView(accountId: accountId, vaultPath: lockedVault) {
+                    vm.showVaultEncrypted()
+                }
+            } else {
+                if let openVault = vm.unlockedVaultPath {
+                    UnlockedVaultBar(accountId: accountId, vaultPath: openVault)
+                    Divider()
+                }
+                cloudFileArea
+            }
             if showStatusBar {
                 Divider()
                 cloudStatusFooter
@@ -667,6 +689,18 @@ struct CloudFileListView: View {
                 }
             }
         }
+    }
+
+    /// Asks where in the drop folder's Cryptomator vault the items go; the
+    /// sheet then runs the copy.
+    private func requestEncryptedCopy(localURLs: [URL], cloudURLs: [URL], targetFolder: CloudFileItem?) {
+        let path = targetFolder?.path ?? vm.currentPath
+        let providerName = appState.syncManager.accountFor(id: accountId)?.providerType.displayName ?? L10n.text("Cloud")
+        let name = targetFolder?.name ?? (path == "/" ? providerName : (path as NSString).lastPathComponent)
+        appState.pendingEncryptedCopy = EncryptedCopyRequest(
+            localURLs: localURLs, cloudURLs: cloudURLs,
+            accountId: accountId, folderPath: path, folderName: name, panel: panelSide
+        )
     }
 
     private func runCloudToCloudDrop(_ drop: PendingCloudToCloudDrop, isMove: Bool) {

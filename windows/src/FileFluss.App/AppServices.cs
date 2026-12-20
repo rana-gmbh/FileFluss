@@ -4,6 +4,7 @@ using System.IO;
 using FileFluss.App.Services;
 using FileFluss.Core.Archives;
 using FileFluss.Core.Commands;
+using FileFluss.Core.Cryptomator;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
 using FileFluss.Core.Providers;
@@ -33,11 +34,13 @@ public sealed class AppServices
         Search = new SearchServices(Path.Combine(dataDirectory, "index.sqlite"), Hub);
         Mount = new MountService(SettingsStore, dataDirectory);
         Archives = new ArchiveSessions();
+        Vaults = new CryptomatorVaultSessions(Hub, SettingsStore, Credentials);
 
         // One store for the whole app: the panels show from it, and transfers and sync (in
         // Core) carry tags along through the same instance.
         TagStore.Shared = Tags = new TagStore(Path.Combine(dataDirectory, "Tags"));
         Accounts.AccountRemoved += (_, id) => Tags.RemoveAccount(id);
+        Accounts.AccountRemoved += (_, id) => Vaults.ForgetVaults(id);
         RarTool.InstallDirectory = Path.Combine(dataDirectory, "Tools", "rar");
 
         // Win32 implementations of the operations Core leaves pluggable.
@@ -85,6 +88,9 @@ public sealed class AppServices
 
     /// <summary>The archives open in the panels (browsed like folders, read-only).</summary>
     public ArchiveSessions Archives { get; }
+
+    /// <summary>The Cryptomator vaults known, unlocked, and whose passwords are kept.</summary>
+    public CryptomatorVaultSessions Vaults { get; }
 
     /// <summary>
     /// What a panel lists for a location: the disk, a connected account — or, for an account in

@@ -1561,3 +1561,57 @@
 /* Edited copies */
 "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder." = "“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.";
 "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”." = "“%@” was changed on the account after you opened it, so your changes were uploaded beside it as “%@”.";
+
+/* Cryptomator vaults */
+"The vault password is wrong." = "The vault password is wrong.";
+"This folder is not a Cryptomator vault." = "This folder is not a Cryptomator vault.";
+"This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." = "This vault uses Cryptomator vault format %d. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later.";
+"This vault uses an encryption mode FileFluss doesn't know (%@)." = "This vault uses an encryption mode FileFluss doesn't know (%@).";
+"This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." = "This vault's key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password.";
+"The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey.";
+"The vault's masterkey file (masterkey.cryptomator) is damaged." = "The vault's masterkey file (masterkey.cryptomator) is damaged.";
+"“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” in the vault is damaged or was changed outside Cryptomator.";
+"The vault itself can't be deleted from inside it." = "The vault itself can't be deleted from inside it.";
+
+/* Cryptomator: copying encrypted */
+"Copy Encrypted…" = "Copy Encrypted…";
+"Copy Encrypted" = "Copy Encrypted";
+"The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it." = "The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault's password can open it.";
+"%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them." = "%d items are encrypted with Cryptomator before they are uploaded. Only someone with the vault's password can open them.";
+"Looking for a vault in \"%@\"…" = "Looking for a vault in \"%@\"…";
+"New Vault…" = "New Vault…";
+"Use Existing Vault" = "Use Existing Vault";
+"Vault:" = "Vault:";
+"Password:" = "Password:";
+"Unlocked" = "Unlocked";
+"There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open." = "There is no vault in \"%@\" yet. FileFluss creates one that Cryptomator can open.";
+"Vault name:" = "Vault name:";
+"Repeat password:" = "Repeat password:";
+"If you forget this password, nobody can recover the files, not even with Cryptomator." = "If you forget this password, nobody can recover the files, not even with Cryptomator.";
+"Create Vault and Copy" = "Create Vault and Copy";
+"Vault" = "Vault";
+"A vault needs a folder of its own." = "A vault needs a folder of its own.";
+
+/* Cryptomator: unlocking vaults in panels */
+"Files inside a Cryptomator vault can't be shared." = "Files inside a Cryptomator vault can't be shared.";
+"\"%@\" is a Cryptomator vault." = "\"%@\" is a Cryptomator vault.";
+"Enter its password to see and change the files in it. They stay encrypted in the cloud." = "Enter its password to see and change the files in it. They stay encrypted in the cloud.";
+"Remember password in Keychain" = "Remember password in Keychain";
+"Unlock" = "Unlock";
+"Show Encrypted Files" = "Show Encrypted Files";
+"Cryptomator vault \"%@\": encrypted in the cloud" = "Cryptomator vault \"%@\": encrypted in the cloud";
+"Lock" = "Lock";
+"To open the vault on other devices, use Cryptomator." = "To open the vault on other devices, use Cryptomator.";
+"Get Cryptomator" = "Get Cryptomator";
+"Vaults" = "Vaults";
+"Cryptomator vault in %@: %@" = "Cryptomator vault in %@: %@";
+"Forget Password" = "Forget Password";
+"Remove from List" = "Remove from List";
+
+/* Cryptomator: syncing into vaults */
+"\"%@\" is a locked Cryptomator vault. Unlock it to sync its files." = "\"%@\" is a locked Cryptomator vault. Unlock it to sync its files.";
+"Encrypt with Cryptomator" = "Encrypt with Cryptomator";
+"The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them." = "The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault's password can open them.";
+"Create Vault" = "Create Vault";
+"Use Vault" = "Use Vault";
+"Unlock…" = "Unlock…";

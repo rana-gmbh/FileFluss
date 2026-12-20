@@ -99,6 +99,8 @@ final class AppState {
     /// Loopback WebDAV mounts of cloud accounts as Finder drives. Lives for
     /// the lifetime of the app; quitting tears down every active mount.
     let mountService = LoopbackMountService()
+    /// Cryptomator vaults unlocked while the app runs.
+    let cryptomatorVaults = CryptomatorVaultSessions()
 
     /// In-app file clipboard for Cmd+C / Cmd+X / Cmd+V. Tracks both the
     /// item URLs and whether it was a copy or cut so paste can move
@@ -638,6 +640,8 @@ final class AppState {
     // initiated the drag so the source VM can be looked up correctly.
     /// Set when a sidebar drop needs the user to choose copy or move.
     var pendingSidebarDrop: PendingSidebarDrop?
+    /// Set when a drop is to be copied into a Cryptomator vault.
+    var pendingEncryptedCopy: EncryptedCopyRequest?
     /// Surfaces a failure to open a terminal — there is no other feedback
     /// when an app simply doesn't launch.
     var terminalError: String?

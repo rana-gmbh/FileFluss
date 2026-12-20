@@ -4044,6 +4044,144 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="“{0}” was changed on the account after you opened it, so your changes were uploaded beside it as “{1}”." xml:space="preserve">
     <value>「{0}」在你開啟後已在帳戶中被修改，因此你的變更已以「{1}」上傳到它旁邊。</value>
   </data>
+  <data name="The vault password is wrong." xml:space="preserve">
+    <value>保險庫密碼錯誤。</value>
+  </data>
+  <data name="This folder is not a Cryptomator vault." xml:space="preserve">
+    <value>此資料夾不是 Cryptomator 保險庫。</value>
+  </data>
+  <data name="This vault uses Cryptomator vault format {0}. FileFluss can open format 8 vaults, made by Cryptomator 1.6 or later." xml:space="preserve">
+    <value>此保險庫使用 Cryptomator 保險庫格式 {0}。FileFluss 可以開啟由 Cryptomator 1.6 或更新版本建立的格式 8 保險庫。</value>
+  </data>
+  <data name="This vault uses an encryption mode FileFluss doesn&apos;t know ({0})." xml:space="preserve">
+    <value>此保險庫使用了 FileFluss 不支援的加密模式（{0}）。</value>
+  </data>
+  <data name="This vault&apos;s key is kept by Cryptomator Hub. FileFluss can only open vaults that are unlocked with a password." xml:space="preserve">
+    <value>此保險庫的金鑰由 Cryptomator Hub 管理。FileFluss 只能開啟使用密碼解鎖的保險庫。</value>
+  </data>
+  <data name="The vault&apos;s configuration file (vault.cryptomator) is damaged or doesn&apos;t match its masterkey." xml:space="preserve">
+    <value>保險庫的設定檔（vault.cryptomator）已損毀，或與其主金鑰不符。</value>
+  </data>
+  <data name="The vault&apos;s masterkey file (masterkey.cryptomator) is damaged." xml:space="preserve">
+    <value>保險庫的主金鑰檔案（masterkey.cryptomator）已損毀。</value>
+  </data>
+  <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
+    <value>保險庫中的「{0}」已損毀，或在 Cryptomator 之外被修改。</value>
+  </data>
+  <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
+    <value>無法從保險庫內部刪除保險庫本身。</value>
+  </data>
+  <data name="Copy Encrypted…" xml:space="preserve">
+    <value>加密拷貝…</value>
+  </data>
+  <data name="Copy Encrypted" xml:space="preserve">
+    <value>加密拷貝</value>
+  </data>
+  <data name="The item is encrypted with Cryptomator before it is uploaded. Only someone with the vault&apos;s password can open it." xml:space="preserve">
+    <value>該項目在上傳前會用 Cryptomator 加密。只有知道保險庫密碼的人才能打開它。</value>
+  </data>
+  <data name="{0} items are encrypted with Cryptomator before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>{0} 個項目在上傳前會用 Cryptomator 加密。只有知道保險庫密碼的人才能打開它們。</value>
+  </data>
+  <data name="Looking for a vault in &quot;{0}&quot;…" xml:space="preserve">
+    <value>正在「{0}」中尋找保險庫…</value>
+  </data>
+  <data name="New Vault…" xml:space="preserve">
+    <value>新增保險庫…</value>
+  </data>
+  <data name="Use Existing Vault" xml:space="preserve">
+    <value>使用現有保險庫</value>
+  </data>
+  <data name="Vault:" xml:space="preserve">
+    <value>保險庫：</value>
+  </data>
+  <data name="Password:" xml:space="preserve">
+    <value>密碼：</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>已解鎖</value>
+  </data>
+  <data name="There is no vault in &quot;{0}&quot; yet. FileFluss creates one that Cryptomator can open." xml:space="preserve">
+    <value>「{0}」中還沒有保險庫。FileFluss 會建立一個 Cryptomator 可以打開的保險庫。</value>
+  </data>
+  <data name="Vault name:" xml:space="preserve">
+    <value>保險庫名稱：</value>
+  </data>
+  <data name="Repeat password:" xml:space="preserve">
+    <value>重複密碼：</value>
+  </data>
+  <data name="If you forget this password, nobody can recover the files, not even with Cryptomator." xml:space="preserve">
+    <value>如果忘記此密碼，任何人都無法復原這些檔案，即使使用 Cryptomator 也不行。</value>
+  </data>
+  <data name="Create Vault and Copy" xml:space="preserve">
+    <value>建立保險庫並拷貝</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>保險庫</value>
+  </data>
+  <data name="A vault needs a folder of its own." xml:space="preserve">
+    <value>保險庫需要一個獨立的資料夾。</value>
+  </data>
+  <data name="Files inside a Cryptomator vault can&apos;t be shared." xml:space="preserve">
+    <value>Cryptomator 保險庫中的檔案無法分享。</value>
+  </data>
+  <data name="&quot;{0}&quot; is a Cryptomator vault." xml:space="preserve">
+    <value>「{0}」是一個 Cryptomator 保險庫。</value>
+  </data>
+  <data name="Enter its password to see and change the files in it. They stay encrypted in the cloud." xml:space="preserve">
+    <value>輸入它的密碼即可檢視和更改其中的檔案。檔案在雲端保持加密。</value>
+  </data>
+  <data name="Remember password in Keychain" xml:space="preserve">
+    <value>記住密碼</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>解鎖</value>
+  </data>
+  <data name="Show Encrypted Files" xml:space="preserve">
+    <value>顯示加密檔案</value>
+  </data>
+  <data name="Cryptomator vault &quot;{0}&quot;: encrypted in the cloud" xml:space="preserve">
+    <value>Cryptomator 保險庫「{0}」：在雲端加密</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>鎖定</value>
+  </data>
+  <data name="To open the vault on other devices, use Cryptomator." xml:space="preserve">
+    <value>要在其他裝置上打開保險庫，請使用 Cryptomator。</value>
+  </data>
+  <data name="Get Cryptomator" xml:space="preserve">
+    <value>取得 Cryptomator</value>
+  </data>
+  <data name="Vaults" xml:space="preserve">
+    <value>保險庫</value>
+  </data>
+  <data name="Cryptomator vault in {0}: {1}" xml:space="preserve">
+    <value>{0} 中的 Cryptomator 保險庫：{1}</value>
+  </data>
+  <data name="Forget Password" xml:space="preserve">
+    <value>忘記密碼</value>
+  </data>
+  <data name="Remove from List" xml:space="preserve">
+    <value>從列表中移除</value>
+  </data>
+  <data name="&quot;{0}&quot; is a locked Cryptomator vault. Unlock it to sync its files." xml:space="preserve">
+    <value>「{0}」是已鎖定的 Cryptomator 保險庫。請先解鎖，才能同步其中的檔案。</value>
+  </data>
+  <data name="Encrypt with Cryptomator" xml:space="preserve">
+    <value>使用 Cryptomator 加密</value>
+  </data>
+  <data name="The sync puts the files into a Cryptomator vault, encrypted before they are uploaded. Only someone with the vault&apos;s password can open them." xml:space="preserve">
+    <value>同步會將檔案放入 Cryptomator 保險庫，並在上傳前加密。只有知道保險庫密碼的人才能開啟它們。</value>
+  </data>
+  <data name="Create Vault" xml:space="preserve">
+    <value>建立保險庫</value>
+  </data>
+  <data name="Use Vault" xml:space="preserve">
+    <value>使用保險庫</value>
+  </data>
+  <data name="Unlock…" xml:space="preserve">
+    <value>解鎖…</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>檔案</value>
   </data>
