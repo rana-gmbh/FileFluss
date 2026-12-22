@@ -90,8 +90,47 @@ internal sealed class PCloudApiClient
     public Task CopyFileAsync(string path, string toPath, CancellationToken cancellationToken)
         => RequestAsync<JsonElement>("copyfile", [("path", CloudPath.Normalize(path)), ("topath", CloudPath.Normalize(toPath))], path, cancellationToken);
 
-    public Task CopyFolderAsync(string path, string toPath, CancellationToken cancellationToken)
-        => RequestAsync<JsonElement>("copyfolder", [("path", CloudPath.Normalize(path)), ("topath", CloudPath.Normalize(toPath))], path, cancellationToken);
+    /// <summary>
+    /// Copies a folder so that the copy is <paramref name="toPath"/> itself.
+    ///
+    /// <para>Unlike <c>copyfile</c> and <c>renamefolder</c>, <c>copyfolder</c> takes the folder
+    /// to copy <em>into</em>, which has to exist: naming the copy there fails with 2208 ("Target
+    /// folder does not exist"). So the new folder is made first and only the contents are copied
+    /// into it, which also lets the copy have a name of its own ("Keep both").</para>
+    /// </summary>
+    public async Task CopyFolderAsync(string path, string toPath, CancellationToken cancellationToken)
+    {
+        toPath = CloudPath.Normalize(toPath);
+        try
+        {
+            // Not createfolderifnotexists: a folder that is already there must not be mixed with
+            // the copy, or removed when that fails.
+            await RequestAsync<JsonElement>("createfolder", [("path", toPath)], toPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (CloudProviderException e) when (e.Kind == CloudErrorKind.ServerError && e.StatusCode == 2004)
+        {
+            throw CloudProviderException.CommandFailed(Localization.L("\"{0}\" already exists.", LastComponent(toPath)));
+        }
+
+        try
+        {
+            await RequestAsync<JsonElement>("copyfolder", [("path", CloudPath.Normalize(path)), ("topath", toPath), ("copycontentonly", "1")], path, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Half a copy must not pass for a whole one, a cancelled one included.
+            try
+            {
+                await DeleteFolderAsync(toPath, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                SupportLogger.Shared.Log($"[pCloud] couldn't remove the unfinished copy: {e.GetType().Name}", Category, LogLevel.Error);
+            }
+
+            throw;
+        }
+    }
 
     // MARK: - Files
 
@@ -723,6 +762,7 @@ internal sealed class PCloudApiClient
         2000 => CloudProviderException.Unauthorized(),       // Log in failed (token expired or revoked).
         2003 => CloudProviderException.Unauthorized(),       // Access denied.
         2005 => CloudProviderException.NotFound(itemPath ?? string.Empty), // Directory does not exist.
+        2208 => CloudProviderException.NotFound(itemPath ?? string.Empty), // Target folder does not exist.
         2009 => CloudProviderException.NotFound(itemPath ?? string.Empty), // File not found.
         2008 => CloudProviderException.QuotaExceeded(),
         4000 => CloudProviderException.RateLimited(),        // Too many login tries from this IP.

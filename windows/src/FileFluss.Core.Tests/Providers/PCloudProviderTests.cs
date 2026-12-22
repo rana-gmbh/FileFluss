@@ -394,16 +394,65 @@ public sealed class PCloudProviderTests : IDisposable
         _http.On(HttpMethod.Get, "/stat", (request, _) =>
             FakeHttpHandler.Json(HttpUtility.ParseQueryString(request.RequestUri!.Query)["path"] == "/Docs" ? FolderStat : FileStat));
         _http.OnJson(HttpMethod.Get, "/renamefile", Ok);
-        _http.OnJson(HttpMethod.Get, "/copyfolder", Ok);
+        _http.OnJson(HttpMethod.Get, "/copyfile", Ok);
         using var provider = Provider();
 
         await provider.MoveItemAsync("/Docs/a.txt", "/Archive/a.txt");
-        await provider.CopyItemAsync("/Docs", "/Backup/Docs");
+        await provider.CopyItemAsync("/Docs/a.txt", "/Backup/a.txt");
 
         Assert.Equal("/Archive/a.txt", Query(Call("renamefile"))["topath"]);
+        Assert.Equal("/Backup/a.txt", Query(Call("copyfile"))["topath"]);
+    }
+
+    /// <summary>
+    /// <c>copyfolder</c> copies into a folder that exists; given the copy's own path it answers
+    /// 2208. So the folder is made first, and only the contents are copied into it.
+    /// </summary>
+    [Fact]
+    public async Task CopiesAFolderIntoANewFolderOfItsOwn()
+    {
+        _http.OnJson(HttpMethod.Get, "/stat", FolderStat);
+        _http.OnJson(HttpMethod.Get, "/createfolder", Ok);
+        _http.OnJson(HttpMethod.Get, "/copyfolder", Ok);
+        using var provider = Provider();
+
+        await provider.CopyItemAsync("/temp/2026/12", "/temp/12 2");
+
+        Assert.Equal(["/stat", "/createfolder", "/copyfolder"], _http.Requests.Select(r => r.Uri.AbsolutePath));
+        Assert.Equal("/temp/12 2", Query(Call("createfolder"))["path"]);
         var copy = Query(Call("copyfolder"));
-        Assert.Equal("/Docs", copy["path"]);
-        Assert.Equal("/Backup/Docs", copy["topath"]);
+        Assert.Equal("/temp/2026/12", copy["path"]);
+        Assert.Equal("/temp/12 2", copy["topath"]);
+        Assert.Equal("1", copy["copycontentonly"]);
+    }
+
+    [Fact]
+    public async Task AFailedFolderCopyLeavesNothingBehind()
+    {
+        _http.OnJson(HttpMethod.Get, "/stat", FolderStat);
+        _http.OnJson(HttpMethod.Get, "/createfolder", Ok);
+        _http.OnJson(HttpMethod.Get, "/copyfolder", """{ "result": 2008, "error": "User is over quota." }""");
+        _http.OnJson(HttpMethod.Get, "/deletefolderrecursive", Ok);
+        using var provider = Provider();
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CopyItemAsync("/Docs", "/Backup/Docs"));
+
+        Assert.Equal(CloudErrorKind.QuotaExceeded, error.Kind);
+        Assert.Equal("/Backup/Docs", Query(Call("deletefolderrecursive"))["path"]);
+    }
+
+    [Fact]
+    public async Task AFolderCopyLeavesAnExistingFolderAlone()
+    {
+        _http.OnJson(HttpMethod.Get, "/stat", FolderStat);
+        _http.OnJson(HttpMethod.Get, "/createfolder", """{ "result": 2004, "error": "File or folder already exists." }""");
+        using var provider = Provider();
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CopyItemAsync("/Docs", "/Backup/Docs"));
+
+        Assert.Contains("Docs", error.Message);
+        Assert.Empty(Calls("copyfolder"));
+        Assert.Empty(Calls("deletefolderrecursive"));
     }
 
     [Fact]
