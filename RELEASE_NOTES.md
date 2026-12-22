@@ -19,6 +19,10 @@
 - **What a vault can't do:** files inside a vault can't be shared with a link, show no thumbnails, and their names are kept out of the offline search index.
 - **Which vaults open:** vaults with a password, made by Cryptomator 1.6 or later (vault format 8). Vaults whose key is kept by Cryptomator Hub can't be opened. FileFluss opens vaults on cloud accounts; a vault on your computer's own disk opens in Cryptomator.
 
+## Fixed
+
+- **pCloud: copying a folder to another place in the same account now works.** Until now it failed with "Server error (HTTP 2208)" and copied nothing.
+
 ## Download
 
 | | File |
