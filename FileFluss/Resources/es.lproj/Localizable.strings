@@ -293,6 +293,7 @@
 "Open iCloud Settings…" = "Abrir los ajustes de iCloud…";
 "Your browser opens so you can sign in to %@ again." = "Se abrirá tu navegador para que vuelvas a iniciar sesión en %@.";
 "Enter your %@ sign-in details again. Nothing else about the account changes." = "Vuelve a introducir tus datos de inicio de sesión de %@. No cambia nada más de la cuenta.";
+"If your sign-in to %@ has expired, sign in again here. Nothing else about the account changes." = "Si tu sesión de %@ ha caducado, vuelve a iniciar sesión aquí. No cambia nada más de la cuenta.";
 "%@ can't be signed in again from here. Remove the account in Settings and add it again." = "No es posible volver a iniciar sesión en %@ desde aquí. Elimina la cuenta en Ajustes y vuelve a añadirla.";
 "Could not download file" = "No se ha podido descargar el archivo";
 "Empty Folder" = "Carpeta vacía";

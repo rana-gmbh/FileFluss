@@ -404,6 +404,51 @@ struct ReconnectTests {
         #expect(vm.items.map(\.name) == ["hello.txt"])
     }
 
+    /// Drime answered an account that hadn't been used for long with HTTP
+    /// 500, and the panel had only Try Again: the way back was to remove the
+    /// account and add it again.
+    @Test("An unexplained server error offers to sign in again, a service that is down doesn't")
+    func serverErrorOffersSignIn() async {
+        let accountId = UUID()
+        let provider = FakeProvider(type: .drime)
+        provider.failListing(of: "/", with: .serverError(500))
+        await SyncEngine.shared.registerProvider(for: accountId, provider: provider)
+        let vm = CloudFileManagerViewModel(accountId: accountId, providerType: .drime)
+
+        await vm.loadDirectory()
+        #expect(vm.error == CloudProviderError.serverError(500).localizedDescription)
+        #expect(vm.signInMayHelp)
+        // Only a guess: the account isn't marked as signed out for it.
+        #expect(vm.needsReAuth == false)
+
+        provider.failListing(of: "/", with: .serverError(503))
+        await vm.loadDirectory()
+        #expect(vm.error != nil)
+        #expect(vm.signInMayHelp == false)
+
+        provider.failListing(of: "/", with: .notAuthenticated)
+        await vm.loadDirectory()
+        #expect(vm.needsReAuth)
+
+        provider.failListing(of: "/", with: nil)
+        await vm.loadDirectory()
+        await SyncEngine.shared.removeProvider(for: accountId)
+        #expect(vm.error == nil)
+        #expect(vm.signInMayHelp == false)
+        #expect(vm.needsReAuth == false)
+    }
+
+    @Test("Only errors that may come from the sign-in offer one")
+    func errorsThatMayBeSignInProblems() {
+        for error in [CloudProviderError.serverError(500), .serverError(400), .commandFailed("Authentication failed"), .notAuthenticated] {
+            #expect(error.mayBeSignInProblem, "\(error)")
+        }
+        for error in [CloudProviderError.serverError(502), .serverError(503), .serverError(504), .serverError(520), .serverError(522),
+                      .networkError(URLError(.notConnectedToInternet)), .notFound("/x"), .rateLimited] {
+            #expect(error.mayBeSignInProblem == false, "\(error)")
+        }
+    }
+
     @Test("Nothing saved means nothing restored")
     func restoreWithoutCredentials() async {
         let manager = SyncViewModel()

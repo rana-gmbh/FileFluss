@@ -79,6 +79,10 @@ final class CloudFileManagerViewModel {
     /// longer valid (`CloudProviderError.notAuthenticated`/`.unauthorized`).
     /// The panel's error view uses this to surface a "Sign In Again" button.
     var needsReAuth: Bool = false
+    /// The listing failed with an error that may come from an expired
+    /// sign-in, although the service didn't say so. The panel then offers to
+    /// sign in again beside Try Again; the account isn't marked.
+    private(set) var signInMayHelp = false
     var searchText: String = "" { didSet { _filteredItemsCache = nil; _listingSummaryCache = nil } }
     /// Toggled by the Edit → Quick Filter… command; when true, the panel
     /// shows an inline filter bar bound to `searchText`.
@@ -341,6 +345,7 @@ final class CloudFileManagerViewModel {
         isLoading = true
         error = nil
         needsReAuth = false
+        signInMayHelp = false
 
         do {
             var provider = await SyncEngine.shared.provider(for: accountId)
@@ -413,7 +418,7 @@ final class CloudFileManagerViewModel {
                 case .notAuthenticated, .unauthorized, .invalidCredentials:
                     self.flagNeedsReAuthentication()
                 default:
-                    break
+                    self.signInMayHelp = cpe.mayBeSignInProblem
                 }
             }
             self.isLoading = false

@@ -135,8 +135,11 @@ internal sealed class DrimeApiClient
         {
             user = await FetchUserAsync(http, token, cancellationToken).ConfigureAwait(false);
         }
-        catch (CloudProviderException e) when (e.Kind == CloudErrorKind.NotAuthenticated)
+        catch (CloudProviderException e) when (e.Kind == CloudErrorKind.NotAuthenticated
+            || (e is { Kind: CloudErrorKind.ServerError, StatusCode: 500 } && !token.Contains('|', StringComparison.Ordinal)))
         {
+            // Drime answers 401 to a token it doesn't know, but 500 to one that isn't shaped like
+            // its own ("123|…"), such as one that was copied only in part.
             throw CloudProviderException.CommandFailed(Localization.L("Drime didn't accept this token. Check that it was copied completely and hasn't been deleted."));
         }
 

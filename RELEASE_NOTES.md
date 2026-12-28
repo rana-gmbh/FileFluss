@@ -40,6 +40,7 @@ A change applies right away. Open folders, selections and running transfers stay
 ## Fixed
 
 - **pCloud: copying a folder to another place in the same account now works.** Until now it failed with "Server error (HTTP 2208)" and copied nothing.
+- **Sign in again right where the error is.** When a cloud account can't be opened and the service doesn't say why, as Drime did with "Server error (HTTP 500)", the panel now offers **Sign In Again** beside **Try Again**. You no longer have to remove the account and add it again. Its sync rules and favorites stay.
 
 ## Download
 

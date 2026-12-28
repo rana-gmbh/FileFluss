@@ -179,6 +179,18 @@ public actor DrimeAPIClient {
         )
     }
 
+    /// What a failed check of `token` means. Drime answers 401 to a token it
+    /// doesn't know, but 500 to one that isn't shaped like its own
+    /// ("123|…"), such as one that was copied only in part.
+    public static func personalTokenError(_ error: CloudProviderError, token: String) -> CloudProviderError {
+        switch error {
+        case .notAuthenticated: break
+        case .serverError(500) where !token.contains("|"): break
+        default: return error
+        }
+        return .commandFailed(L10n.text("Drime didn't accept this token. Check that it was copied completely and hasn't been deleted."))
+    }
+
     /// Checks a personal access token by asking who it belongs to — every
     /// token may read `/users/me`, whatever its permissions.
     public static func validatePersonalToken(_ token: String) async throws -> DrimeCredentials {
@@ -187,8 +199,8 @@ public actor DrimeAPIClient {
         let user: DrimeUser
         do {
             user = try await fetchUser(accessToken: token)
-        } catch CloudProviderError.notAuthenticated {
-            throw CloudProviderError.commandFailed(L10n.text("Drime didn't accept this token. Check that it was copied completely and hasn't been deleted."))
+        } catch let error as CloudProviderError {
+            throw personalTokenError(error, token: token)
         }
         return DrimeCredentials(
             kind: .personalToken,

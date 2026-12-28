@@ -293,6 +293,7 @@
 "Open iCloud Settings…" = "打开 iCloud 设置…";
 "Your browser opens so you can sign in to %@ again." = "浏览器将打开，以便你重新登录 %@。";
 "Enter your %@ sign-in details again. Nothing else about the account changes." = "请重新输入你的 %@ 登录信息。账户的其他设置保持不变。";
+"If your sign-in to %@ has expired, sign in again here. Nothing else about the account changes." = "如果你的 %@ 登录已过期，请在此重新登录。账户的其他设置保持不变。";
 "%@ can't be signed in again from here. Remove the account in Settings and add it again." = "无法在此处重新登录 %@。请在设置中移除该账户，然后重新添加。";
 "Could not download file" = "无法下载文件";
 "Empty Folder" = "空文件夹";

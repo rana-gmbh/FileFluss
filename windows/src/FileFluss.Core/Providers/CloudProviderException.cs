@@ -57,6 +57,24 @@ public sealed class CloudProviderException : Exception
     /// <summary>True for the two "sign in again" cases the panel turns into a re-auth banner.</summary>
     public bool NeedsReauthentication => Kind is CloudErrorKind.Unauthorized or CloudErrorKind.NotAuthenticated;
 
+    /// <summary>
+    /// Whether signing in again might be the way out of a failed listing although the service
+    /// didn't say so (macOS <c>mayBeSignInProblem</c>). Some answer an expired sign-in with a
+    /// plain server error (Drime: HTTP 500), so the panel offers the sign-in beside Try Again,
+    /// without claiming that it is the cause. False where it can't be: no network, a missing
+    /// folder, a service that is down or asks to slow down.
+    /// </summary>
+    public bool MayBeSignInProblem => Kind switch
+    {
+        CloudErrorKind.NotAuthenticated or CloudErrorKind.Unauthorized or CloudErrorKind.InvalidCredentials
+            or CloudErrorKind.TwoFactorRequired or CloudErrorKind.CommandFailed or CloudErrorKind.InvalidResponse => true,
+
+        // Bad gateway, unavailable, timed out, and Cloudflare's versions of them: the request
+        // never reached the service.
+        CloudErrorKind.ServerError => StatusCode is not (502 or 503 or 504 or (>= 520 and <= 530)),
+        _ => false,
+    };
+
     public static CloudProviderException NotAuthenticated()
         => new(CloudErrorKind.NotAuthenticated, Localization.L("Not authenticated. Please sign in."));
 
