@@ -12,6 +12,9 @@
 "System Default follows the language selected in macOS." = "「跟隨系統」會使用 Windows 中設定的語言。";
 "Search all sources (⌘F)" = "搜尋所有來源（Ctrl+F）";
 "Move to Trash" = "移到資源回收筒";
+"Trash" = "資源回收筒";
+"Unmount" = "中斷連線";
+"Connected, mounted in Finder" = "已連線，可作為網路磁碟機使用";
 "\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "「%@」無法移到資源回收筒，因為其所在的磁碟機沒有資源回收筒。要永久刪除嗎？此操作無法復原。";
 "%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d 個項目無法移到資源回收筒，因為其所在的磁碟機沒有資源回收筒。要永久刪除嗎？此操作無法復原。";
 "Are you sure you want to move \"%@\" to the Trash?" = "確定要將「%@」移到資源回收筒嗎？";
@@ -21,14 +24,13 @@
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "將滑鼠指標停留在工具列按鈕上，大多數按鈕都會顯示簡短說明。";
 "Open **Settings → Cloud Accounts** (⌘,)." = "開啟 **設定 → 雲端帳戶**（Ctrl+,）。";
 "Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "透過服務商的驗證流程登入。FileFluss 會將權杖儲存在 Windows 認證存放區中，並針對你的 Windows 使用者帳戶加密。";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "在 **設定 → 雲端帳戶** 中，按一下帳戶旁邊的 **移除**。";
 "Click **Search** in the toolbar, or press **⌘F**." = "按一下工具列中的 **搜尋**，或按 **Ctrl+F**。";
 "Click the round X close button, press **Esc**, or click the red traffic‑light button." = "按一下圓形的 X 關閉按鈕、按 **Esc**，或按一下視窗的關閉按鈕。";
 "**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**按兩下** 任意檔案。Word 文件會在 Word 中開啟，PDF 在你的 PDF 檢視器中開啟，影像在「相片」應用程式中開啟，依此類推。";
 "Could not mount in Finder" = "無法連線為網路磁碟機";
 "Reveal in Finder" = "在檔案總管中顯示";
 "Open this account as a drive in Finder" = "將此帳戶連線為網路磁碟機";
-"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "每個連線為網路磁碟機的雲端帳戶會在本機保留最近下載的檔案，上限為此大小，以便再次開啟同一檔案時即時完成。新值將在下次連線磁碟機時生效。";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "每個連線為網路磁碟機的雲端帳戶會在本機保留最近下載的檔案，上限為此大小，以便再次開啟同一檔案時即時完成。";
 "Eject this drive from Finder" = "中斷此網路磁碟機的連線";
 "Finder-Mount Read Cache" = "網路磁碟機讀取快取";
 "Mount in Finder" = "連線為網路磁碟機";
@@ -203,9 +205,6 @@
    --------------------------------------------------------------------------------------------- */
 
 "Files" = "檔案";
-"Sidebar" = "側邊欄";
-"Updates" = "更新";
-"Welcome" = "歡迎";
 "Show" = "顯示";
 "When FileFluss opens" = "FileFluss 啟動時";
 "Home folder" = "主資料夾";
@@ -218,20 +217,13 @@
 "Up to date" = "已是最新版本";
 "Copy direct download links when available" = "盡可能複製直接下載連結";
 "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "這樣，「複製共用連結」會複製可直接下載檔案的連結，而不是服務商的預覽頁面。不提供直接連結的服務商一律提供其自己的頁面。";
-"System Default follows the language selected in Windows." = "「跟隨系統」會使用 Windows 中設定的語言。";
-"Cloud files opened or previewed are kept here so reopening them is instant." = "開啟或預覽過的雲端檔案會保存在這裡，以便再次開啟時即時完成。";
 "Open Cache Folder" = "開啟快取資料夾";
 "Clear" = "清除";
-"Automatic management" = "自動管理";
-"At launch, delete old cached files and keep the cache under its size limit." = "啟動時刪除舊的快取檔案，並讓快取保持在大小上限以內。";
 "3 days" = "3 天";
 "1 week" = "1 週";
 "2 weeks" = "2 週";
 "1 month" = "1 個月";
 "3 months" = "3 個月";
-"Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used." = "下載內容會先暫存在此資料夾中。將其指向外接磁碟機上的資料夾，可讓傳輸到該磁碟機的大型檔案不佔用系統磁碟。如果此資料夾無法使用，則會使用系統暫存資料夾。";
-"System temporary folder" = "系統暫存資料夾";
-"Use Default" = "使用預設值";
 "Edit Account" = "編輯帳戶";
 "Remove Account" = "移除帳戶";
 "Remove from FileFluss" = "從 FileFluss 移除";
@@ -242,11 +234,9 @@
 "www.filefluss.de" = "www.filefluss.de";
 
 /* Keyboard map */
-"Preset" = "預設集";
 "Windows / Explorer Style" = "Windows / 檔案總管風格";
 "None" = "無";
 "Space" = "空白鍵";
-"Press a shortcut…" = "請按下快速鍵…";
 "Shortcut in use" = "快速鍵已被使用";
 "%@ is already used by %@. Use it for %@ instead?" = "%@ 已由「%@」使用。要改為用於「%@」嗎？";
 "Reassign" = "重新指派";

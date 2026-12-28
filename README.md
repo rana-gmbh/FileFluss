@@ -19,6 +19,14 @@ FileFluss puts a left and a right panel side by side. Each panel can show a loca
 - Per-panel sidebar with favourites, locations, and connected cloud accounts.
 - Active panel is marked with a thin accent line; toolbar actions and shortcuts target it.
 
+### Three layouts
+
+The main window comes in three layouts with the same functions. Choose one in Settings → Appearance; it applies right away, and open folders and running transfers stay as they are.
+
+- **Traditional** (the default): a sidebar beside each panel and one toolbar.
+- **Bridge**: one sidebar for the active panel, with Copy, Move, Sync, Compare and Swap between the panels.
+- **Command**: no sidebars. Favourites, drives and accounts sit above each panel; transfers, folder sizes and actions below.
+
 ### Multi-cloud, in one place
 
 Connect once in Settings → Cloud Accounts and the account appears in both panels' sidebars.
@@ -205,14 +213,15 @@ Settings → Storage shows a live cache size and offers a one-click *Clear*. Opt
 - Right-click → *Copy to Other Panel* / *Move to Other Panel* for the no-prompt version.
 - Side-by-side conflict resolution dialog with newer/older labels and Apply-to-All.
 
-### Copy Mode and Move Mode
+### On drop: Ask, Copy or Move
 
-Two toolbar toggles for when you're in the flow and don't want the *Move or Copy?* prompt every time:
+A switch for when you're in the flow and don't want the *Move or Copy?* prompt every time:
 
-- **Copy Mode** forces every drag & drop to copy.
-- **Move Mode** forces every drag & drop to move.
+- **Ask** asks each time.
+- **Copy** makes every drag & drop a copy.
+- **Move** makes every drag & drop a move.
 
-Mutually exclusive, and both reset on relaunch so a stuck Move Mode can't quietly destroy files across sessions.
+It is back on Ask after a relaunch, so a forgotten Move can't quietly move files the next time.
 
 ### Sync
 

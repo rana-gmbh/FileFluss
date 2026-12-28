@@ -151,12 +151,24 @@ public sealed class TagDots : FrameworkElement
 public static class TagIconTint
 {
     /// <summary>Tinted copies, kept for as long as the icon they were made from.</summary>
-    private static readonly ConditionalWeakTable<ImageSource, Dictionary<TagColor, ImageSource>> Cache = [];
+    private static readonly ConditionalWeakTable<ImageSource, Dictionary<Color, ImageSource>> Cache = [];
 
     /// <summary><paramref name="icon"/> recoloured, or itself when it can't be (not a bitmap).</summary>
     public static ImageSource Apply(ImageSource icon, TagColor color)
     {
-        if (color == TagColor.None || icon is not BitmapSource bitmap || bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
+        if (color == TagColor.None)
+        {
+            return icon;
+        }
+
+        var (red, green, blue) = color.Rgb();
+        return Apply(icon, Color.FromRgb(red, green, blue));
+    }
+
+    /// <summary>The same in any colour: the Bridge and Command layouts give plain folders theirs.</summary>
+    public static ImageSource Apply(ImageSource icon, Color color)
+    {
+        if (icon is not BitmapSource bitmap || bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
         {
             return icon;
         }
@@ -176,7 +188,7 @@ public static class TagIconTint
                 var stride = source.PixelWidth * 4;
                 var pixels = new byte[stride * source.PixelHeight];
                 source.CopyPixels(pixels, stride, 0);
-                TagTint.Recolour(pixels, color, premultiplied: true);
+                TagTint.Recolour(pixels, color.R, color.G, color.B, premultiplied: true);
                 var result = BitmapSource.Create(source.PixelWidth, source.PixelHeight, bitmap.DpiX, bitmap.DpiY, PixelFormats.Pbgra32, null, pixels, stride);
                 result.Freeze();
                 tinted = result;

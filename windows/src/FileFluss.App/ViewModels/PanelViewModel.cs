@@ -15,6 +15,23 @@ using static FileFluss.Core.Localization;
 
 namespace FileFluss.App.ViewModels;
 
+/// <summary>
+/// How full a panel's account or drive is, for the end of its status bar.
+/// </summary>
+/// <param name="Summary">"Dropbox: 12.3 GB of 2 TB used (1%)" or "120 GB free of 500 GB".</param>
+/// <param name="Text">"12.3 GB of 2 TB", or for a drive the same as the summary.</param>
+/// <param name="Fraction">From 0 to 1; null for an account without a limit.</param>
+/// <param name="AccountName">The account's name; null for a drive.</param>
+public sealed record PanelUsage(string Summary, string Text, double? Fraction, string? AccountName)
+{
+    /// <summary>"Dropbox: 12.3 GB of 2 TB" — the Command layout has no sidebar that would say which account it is.</summary>
+    public string NamedText => AccountName is null ? Text : $"{AccountName}: {Text}";
+
+    public bool HasMeter => Fraction is not null;
+
+    public bool IsNearlyFull => Fraction > 0.95;
+}
+
 /// <summary>One crumb of the path bar.</summary>
 public sealed record BreadcrumbSegment(string Title, PanelLocation Location, bool IsLast)
 {
@@ -70,7 +87,7 @@ public sealed class PanelViewModel : Observable
     private bool _isFilterVisible;
     private bool _showHiddenFiles;
     private FileListViewMode _viewMode;
-    private string _quotaText = string.Empty;
+    private PanelUsage? _usage;
     private long? _selectionSize;
     private bool _isCalculatingSelectionSize;
     private CancellationTokenSource? _selectionSizeCancellation;
@@ -187,6 +204,8 @@ public sealed class PanelViewModel : Observable
             if (Set(ref _lockedVaultPath, value))
             {
                 OnPropertyChanged(nameof(IsVaultLocked));
+                OnPropertyChanged(nameof(ListingText));
+                OnPropertyChanged(nameof(StatusText));
                 OnPropertyChanged(nameof(LockedVaultTitle));
                 VaultError = null;
             }
@@ -457,6 +476,15 @@ public sealed class PanelViewModel : Observable
 
     public IReadOnlyList<FileRowViewModel> AllRows => _allRows;
 
+    /// <summary>The window's layout gives folders another colour. Only the rows on screen listen and look up their icon again.</summary>
+    public void OnFolderColorChanged()
+    {
+        foreach (var row in _allRows)
+        {
+            row.OnFolderColorChanged();
+        }
+    }
+
     public bool IsEmpty => !_isLoading && _error is null && _rows.Count == 0;
 
     /// <summary>Set by the view whenever the list's selection changes.</summary>
@@ -682,21 +710,26 @@ public sealed class PanelViewModel : Observable
     /// "3 files, 2 folders — 1.2 MB" for what the list shows — "Loading..." while a folder is
     /// still being listed and nothing is shown yet, rather than a fleeting "0 files, 0 folders".
     /// </summary>
-    public string ListingText => _isLoading && _listingFiles == 0 && _listingFolders == 0
-        ? L("Loading...")
-        : StatusBarText.Listing(_listingFiles, _listingFolders, _listingBytes);
+    public string ListingText => IsVaultLocked ? L("Vault locked")
+        : _isLoading && _listingFiles == 0 && _listingFolders == 0
+            ? L("Loading...")
+            : StatusBarText.Listing(_listingFiles, _listingFolders, _listingBytes);
 
     /// <summary>"Selected: 2 items, 800 KB", "… calculating…" while folder sizes are summed, or empty.</summary>
     public string SelectionText => StatusBarText.Selection(_selection.Count, _selectionSize, _isCalculatingSelectionSize);
 
     /// <summary>"Dropbox: 12.3 GB of 2 TB used (1%)" for cloud accounts; "120 GB free of 500 GB" for local volumes.</summary>
-    public string QuotaText
+    public string QuotaText => _usage?.Summary ?? string.Empty;
+
+    /// <summary>How full the account or drive is; null while unknown, and where nobody can tell.</summary>
+    public PanelUsage? Usage
     {
-        get => _quotaText;
+        get => _usage;
         private set
         {
-            if (Set(ref _quotaText, value))
+            if (Set(ref _usage, value))
             {
+                OnPropertyChanged(nameof(QuotaText));
                 OnPropertyChanged(nameof(StatusText));
             }
         }
@@ -1552,7 +1585,7 @@ public sealed class PanelViewModel : Observable
     private async Task UpdateQuotaAsync()
     {
         var location = _location;
-        string text = string.Empty;
+        PanelUsage? usage = null;
         try
         {
             if (IsOffline || location.IsOfflineDrive)
@@ -1564,7 +1597,8 @@ public sealed class PanelViewModel : Observable
                 var quota = await _services.Accounts.QuotaAsync(id);
                 if (quota is not null)
                 {
-                    text = CloudQuotaFormatter.Summary(quota, Account?.DisplayName ?? string.Empty);
+                    var name = Account?.DisplayName ?? string.Empty;
+                    usage = new PanelUsage(CloudQuotaFormatter.Summary(quota, name), CloudQuotaFormatter.Short(quota), CloudQuotaFormatter.Fraction(quota), name);
                 }
             }
             else if (location.IsLocal && location.Path.Length > 0)
@@ -1572,7 +1606,8 @@ public sealed class PanelViewModel : Observable
                 var capacity = await Task.Run(() => VolumeCapacity(location.Path));
                 if (capacity is { } volume)
                 {
-                    text = LocalVolumeFormatter.Summary(volume.Free, volume.Total);
+                    var text = LocalVolumeFormatter.Summary(volume.Free, volume.Total);
+                    usage = new PanelUsage(text, text, volume.Total > 0 ? Math.Clamp(1 - ((double)volume.Free / volume.Total), 0, 1) : null, null);
                 }
             }
         }
@@ -1583,7 +1618,7 @@ public sealed class PanelViewModel : Observable
 
         if (location == _location)
         {
-            QuotaText = text;
+            Usage = usage;
         }
     }
 

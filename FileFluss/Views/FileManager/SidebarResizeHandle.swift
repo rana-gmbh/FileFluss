@@ -9,6 +9,7 @@ import AppKit
 struct SidebarResizeHandle: View {
     @Binding var width: Double
     let side: PanelSide
+    var showsLine = true
     let minWidth: Double
     let maxWidth: Double
     /// Width restored when the user double-clicks the handle. Matches
@@ -24,15 +25,18 @@ struct SidebarResizeHandle: View {
     let expandedSnapMinWidth: Double
 
     @State private var dragStartWidth: Double?
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        ZStack {
+        // The line touches the panel; the rest of the handle belongs to the
+        // sidebar and has its colour.
+        ZStack(alignment: side == .left ? .trailing : .leading) {
             // The visible separator.
             Rectangle()
-                .fill(Color(NSColor.separatorColor))
+                .fill(showsLine ? palette.line.ui : .clear)
                 .frame(width: 1)
             // Wider invisible hit area so the user doesn't have to
-            // pixel-hunt the divider. Centred over the separator.
+            // pixel-hunt the divider.
             Color.clear
                 .frame(width: 6)
                 .contentShape(Rectangle())
@@ -90,6 +94,7 @@ struct SidebarResizeHandle: View {
                 )
         }
         .frame(width: 6)
+        .background(showsLine ? palette.sidebar.ui : .clear, ignoresSafeAreaEdges: [])
     }
 
     /// Locks the dragged width to one of two detents below

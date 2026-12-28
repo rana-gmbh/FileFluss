@@ -97,19 +97,19 @@ public static class CacheManager
         => Task.Run(() => Maintain(null, maxSizeMB));
 
     /// <summary>The slider's value as stored: whole 50 MB steps inside the allowed range (macOS <c>commitSliderValue</c>).</summary>
-    public static int SnapSliderMB(double value)
-        => Math.Clamp((int)Math.Round(value / 50, MidpointRounding.AwayFromZero) * 50, MinSizeMB, MaxSizeMB);
+    public static int SnapSliderMB(double value, int minimum = MinSizeMB, int maximum = MaxSizeMB)
+        => Math.Clamp((int)Math.Round(value / 50, MidpointRounding.AwayFromZero) * 50, minimum, maximum);
 
     /// <summary>
     /// The MB field's text as stored: a number clamped to the allowed range, or
     /// <paramref name="current"/> when it isn't one (macOS <c>commitFieldValue</c>).
     /// </summary>
-    public static int ParseFieldMB(string text, int current)
+    public static int ParseFieldMB(string text, int current, int minimum = MinSizeMB, int maximum = MaxSizeMB)
     {
         var parsed = int.TryParse(text.Trim(), System.Globalization.NumberStyles.Integer | System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.CurrentCulture, out var value)
             ? value
             : current;
-        return Math.Clamp(parsed, MinSizeMB, MaxSizeMB);
+        return Math.Clamp(parsed, minimum, maximum);
     }
 
     /// <summary>

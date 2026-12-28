@@ -91,6 +91,9 @@ struct NativeCloudFileList: NSViewRepresentable {
     /// Rows or tiles. Fixed for the life of the view: the panel gives the
     /// list an `.id` of the mode, so switching builds the other kind afresh.
     var viewMode: FileViewMode = .list
+    /// The main window's layout. The list takes its colours from
+    /// `FileListTheme`; this is what tells it that they changed.
+    var layout: MainWindowLayout = .traditional
     /// The folder on screen. The gallery scrolls back to the top when it
     /// changes, as a fresh listing should.
     var currentPath: String = ""
@@ -101,19 +104,17 @@ struct NativeCloudFileList: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let coordinator = context.coordinator
+        coordinator.appliedLayout = layout
         if viewMode == .gallery {
             return makeGallery(coordinator: coordinator)
         }
 
         let tableView = CloudTableView()
-        tableView.style = .inset
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsMultipleSelection = true
         tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         tableView.rowHeight = FileListRowSizePrefs.current.rowHeight
         tableView.intercellSpacing = NSSize(width: 10, height: 4)
         tableView.headerView = NSTableHeaderView()
-        tableView.gridStyleMask = []
 
         let nameCol = NSTableColumn(identifier: .cloudNameColumn)
         nameCol.title = L10n.text("Name")
@@ -142,6 +143,13 @@ struct NativeCloudFileList: NSViewRepresentable {
         kindCol.sortDescriptorPrototype = NSSortDescriptor(key: "kind", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
         tableView.addTableColumn(kindCol)
 
+        for column in tableView.tableColumns {
+            FileListTheme.styleHeader(
+                of: column,
+                alignment: column === sizeCol ? .right : .left,
+                leadingInset: column === nameCol ? FileListNameColumn.leadingInset : 0
+            )
+        }
         coordinator.applyColumnVisibility(to: tableView)
 
         let headerMenu = NSMenu()
@@ -186,6 +194,7 @@ struct NativeCloudFileList: NSViewRepresentable {
 
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
+        FileListTheme.apply(to: tableView)
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
@@ -260,10 +269,14 @@ struct NativeCloudFileList: NSViewRepresentable {
 
         coordinator.items = items
 
+        let layoutChanged = coordinator.appliedLayout != layout
+        coordinator.appliedLayout = layout
+
         if let galleryView = coordinator.galleryView {
+            if layoutChanged { galleryView.applyTheme() }
             coordinator.updateGallery(
                 galleryView,
-                itemsChanged: itemsChanged || extensionPrefChanged,
+                itemsChanged: itemsChanged || extensionPrefChanged || layoutChanged,
                 selectedIDs: selectedIDs,
                 location: currentPath,
                 focusToken: focusToken
@@ -274,6 +287,7 @@ struct NativeCloudFileList: NSViewRepresentable {
             return
         }
         guard let tableView = coordinator.tableView else { return }
+        if layoutChanged { FileListTheme.restyle(tableView) }
 
         if itemsChanged || extensionPrefChanged {
             tableView.reloadData()
@@ -442,6 +456,8 @@ class CloudTableView: NSTableView {
 @MainActor
 class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
     var items: [CloudFileItem] = []
+    /// The layout whose colours the view shows.
+    var appliedLayout: MainWindowLayout = .traditional
     var selectedIDs: Binding<Set<String>>?
     var panelSide: PanelSide = .left
     /// When true, file rows render their name without the extension.
@@ -710,6 +726,10 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
 
     // MARK: - Delegate
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        LayoutRowView.make(for: tableView)
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard row < items.count, let columnID = tableColumn?.identifier else { return nil }
         let item = items[row]
@@ -722,23 +742,24 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
                 text: item.formattedDate,
                 identifier: .cloudDateColumn,
                 in: tableView,
-                color: .secondaryLabelColor
+                color: FileListTheme.palette.muted,
+                font: FileListRowSizePrefs.current.figureFont
             )
         case .cloudSizeColumn:
             return makeTextCell(
                 text: item.formattedSize,
                 identifier: .cloudSizeColumn,
                 in: tableView,
-                color: .secondaryLabelColor,
+                color: FileListTheme.palette.muted,
                 alignment: .right,
-                font: FileListRowSizePrefs.current.monospacedDigitFont
+                font: FileListRowSizePrefs.current.figureFont
             )
         case .cloudKindColumn:
             return makeTextCell(
                 text: item.kind,
                 identifier: .cloudKindColumn,
                 in: tableView,
-                color: .secondaryLabelColor
+                color: FileListTheme.palette.muted
             )
         default:
             return nil
@@ -1535,7 +1556,7 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
             cell.textField = textField
 
             NSLayoutConstraint.activate([
-                imageView.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+                imageView.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2 + FileListNameColumn.leadingInset),
                 imageView.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
                 imageView.widthAnchor.constraint(equalToConstant: 18),
                 imageView.heightAnchor.constraint(equalToConstant: 18),
@@ -1552,7 +1573,7 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         TagDotsView.find(in: cell)?.colors = itemTags.dotColors
 
         cell.textField?.stringValue = displayedName(for: item)
-        cell.textField?.textColor = .labelColor
+        cell.textField?.textColor = FileListTheme.palette.ink
         cell.textField?.font = FileListRowSizePrefs.current.systemFont
 
         if let symbol = item.symbolIconOverride,

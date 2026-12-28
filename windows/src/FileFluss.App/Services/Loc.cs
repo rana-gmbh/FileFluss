@@ -1,9 +1,13 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
 using System.ComponentModel;
+using System.Text;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
 using FileFluss.Core;
+
+using Localization = FileFluss.Core.Localization;
 
 namespace FileFluss.App.Services;
 
@@ -44,7 +48,34 @@ public sealed class LocExtension : MarkupExtension
 
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
-        var binding = new Binding($"[{Key}]") { Source = LocalizedStrings.Instance, Mode = BindingMode.OneWay };
+        var binding = new Binding(Localized.Path(Key)) { Source = LocalizedStrings.Instance, Mode = BindingMode.OneWay };
         return binding.ProvideValue(serviceProvider);
+    }
+}
+
+public static class Localized
+{
+    /// <summary>What <c>{u:Loc key}</c> does in XAML, for controls built in code: the text follows a change of language.</summary>
+    public static void SetLocalized(this FrameworkElement element, DependencyProperty property, string key)
+        => element.SetBinding(property, new Binding(Path(key)) { Source = LocalizedStrings.Instance, Mode = BindingMode.OneWay });
+
+    /// <summary>
+    /// The binding path of a text. Keys are English sentences, and a comma would start a second
+    /// index: <c>^</c> takes the next character as it is.
+    /// </summary>
+    internal static string Path(string key)
+    {
+        var path = new StringBuilder("[", key.Length + 4);
+        foreach (var character in key)
+        {
+            if (character is '^' or ',' or '[' or ']' or '(' or ')')
+            {
+                path.Append('^');
+            }
+
+            path.Append(character);
+        }
+
+        return path.Append(']').ToString();
     }
 }

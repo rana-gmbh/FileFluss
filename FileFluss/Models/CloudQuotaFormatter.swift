@@ -19,6 +19,19 @@ enum CloudQuotaFormatter {
         return L10n.format("%@: %@ of %@ used (%@)", accountDisplayName, used, totalStr, percent)
     }
 
+    /// "1.51 TB of 6.6 TB", for the status bar of the account's own panel.
+    static func short(_ quota: CloudStorageQuota) -> String {
+        let used = ByteCountFormatter.string(fromByteCount: quota.usedBytes, countStyle: .file)
+        guard let total = quota.totalBytes, total > 0 else { return L10n.format("%@ used", used) }
+        return L10n.format("%@ of %@", used, ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
+    }
+
+    /// How full the account is, from 0 to 1. Nil without a limit.
+    static func fraction(_ quota: CloudStorageQuota) -> Double? {
+        guard let total = quota.totalBytes, total > 0 else { return nil }
+        return max(0, min(1, Double(quota.usedBytes) / Double(total)))
+    }
+
     /// "28%" with 0–100 clamping. Quotas can briefly report > 100% when
     /// a soft limit is exceeded; clamping prevents the visual jolt.
     static func percentString(used: Int64, total: Int64) -> String {

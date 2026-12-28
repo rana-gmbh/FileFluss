@@ -3,47 +3,93 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:u="clr-namespace:FileFluss.App.Services"
         xmlns:v="clr-namespace:FileFluss.App.Views"
+        xmlns:l="clr-namespace:FileFluss.App.Views.Layout"
         Title="FileFluss" Width="1360" Height="820" MinWidth="760" MinHeight="420"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
     </Window.Resources>
-    <DockPanel>
-        <Menu x:Name="MainMenu" DockPanel.Dock="Top" Padding="4,0" />
+
+    <!-- One arrangement with optional parts, not one per layout: the panels keep their place in it,
+         so changing the layout doesn't cost them their scroll position or selection. ApplyLayout in
+         MainWindow.Layout.cs says which parts show, and where. -->
+    <DockPanel Background="{DynamicResource LayoutWindowBrush}" TextElement.Foreground="{DynamicResource LayoutInkBrush}">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top" Padding="4,0" Background="{DynamicResource LayoutToolbarBrush}" />
 
         <!-- Toolbar -->
-        <Grid DockPanel.Dock="Top" Margin="8,2,8,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="BackButton" Style="{StaticResource GlyphButton}" Content="&#xE72B;" Click="OnBack" ToolTip="{u:Loc Back}" AutomationProperties.Name="{u:Loc Back}" />
-                <Button x:Name="ForwardButton" Style="{StaticResource GlyphButton}" Content="&#xE72A;" Click="OnForward" ToolTip="{u:Loc Forward}" AutomationProperties.Name="{u:Loc Forward}" />
-                <Button x:Name="UpButton" Style="{StaticResource GlyphButton}" Content="&#xE74A;" Click="OnUp" ToolTip="{u:Loc 'Parent Directory'}" AutomationProperties.Name="{u:Loc 'Parent Directory'}" />
-                <TextBlock x:Name="PanelTitle" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"
-                           TextTrimming="CharacterEllipsis" MaxWidth="360" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource ToolbarButton}" Tag="&#xE72C;" Content="{u:Loc Refresh}" Click="OnRefresh" ToolTip="{u:Loc 'Refresh both panels'}" />
-                <Button Style="{StaticResource ToolbarButton}" Tag="&#xE721;" Content="{u:Loc Search}" Click="OnSearch" x:Name="SearchButton" ToolTip="{u:Loc 'Search all sources (⌘F)'}" />
-                <ToggleButton x:Name="TransfersButton" Style="{StaticResource ToolbarButton}" Tag="&#xE8AB;" Content="{u:Loc Transfers}" Checked="OnTransfers" Unchecked="OnTransfers" />
-                <ToggleButton x:Name="PanesButton" Style="{StaticResource ToolbarButton}" Tag="&#xE89A;" Content="{u:Loc 'Single Pane'}"
-                              IsChecked="{Binding SinglePaneMode}" ToolTip="{u:Loc 'Show a single pane (hides the second panel)'}" />
-                <Button x:Name="SyncButton" Style="{StaticResource ToolbarButton}" Tag="&#xE895;" Content="{u:Loc Sync}" Click="OnSync" ToolTip="{u:Loc 'Sync left and right panels'}" />
-                <Button x:Name="CompareButton" Style="{StaticResource ToolbarButton}" Tag="&#xF5A9;" Content="{u:Loc Compare}" Click="OnCompare" ToolTip="{u:Loc 'Compare the two folders side by side'}" />
-                <Button Style="{StaticResource ToolbarButton}" Tag="&#xE753;" Content="{u:Loc Cloud}" Click="OnCloudAccounts" ToolTip="{u:Loc 'Open cloud accounts settings'}" />
-                <ToggleButton x:Name="HiddenButton" Style="{StaticResource ToolbarButton}" Tag="&#xE890;" Content="{u:Loc 'Hidden Files'}"
-                              Checked="OnToggleHidden" Unchecked="OnToggleHidden" ToolTip="{u:Loc 'Show hidden files'}" />
-                <ToggleButton Style="{StaticResource ToolbarButton}" Tag="&#xE8C8;" Content="{u:Loc 'Copy Mode'}" IsChecked="{Binding IsCopyMode}"
-                              ToolTip="{u:Loc 'Force all drag &amp; drop operations to copy (skips the Move/Copy prompt)'}" />
-                <ToggleButton Style="{StaticResource ToolbarButton}" Tag="&#xE8DE;" Content="{u:Loc 'Move Mode'}" IsChecked="{Binding IsMoveMode}"
-                              ToolTip="{u:Loc 'Force all drag &amp; drop operations to move (skips the Move/Copy prompt)'}" />
-            </StackPanel>
-        </Grid>
+        <Border x:Name="Toolbar" DockPanel.Dock="Top" Padding="8,5,10,7" Background="{DynamicResource LayoutToolbarBrush}"
+                BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,0,0,1">
+            <Grid x:Name="ToolbarRow">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="NavigationGroup" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BackButton" Style="{StaticResource LayoutIconButton}" Content="&#xE72B;" Click="OnBack" ToolTip="{u:Loc Back}" AutomationProperties.Name="{u:Loc Back}" />
+                    <Button x:Name="ForwardButton" Style="{StaticResource LayoutIconButton}" Content="&#xE72A;" Click="OnForward" ToolTip="{u:Loc Forward}" AutomationProperties.Name="{u:Loc Forward}" />
+                    <Button x:Name="UpButton" Style="{StaticResource LayoutIconButton}" Content="&#xE74A;" Click="OnUp" ToolTip="{u:Loc 'Parent Directory'}" AutomationProperties.Name="{u:Loc 'Parent Directory'}" />
+                    <Image x:Name="AppIcon" Width="22" Height="22" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                </StackPanel>
 
-        <!-- Panels -->
+                <TextBlock x:Name="PanelTitle" Grid.Column="1" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0"
+                           TextTrimming="CharacterEllipsis" />
+
+                <!-- Opens the search window. In the middle in the Bridge and Command layouts, at the end of the tools in the Traditional one. -->
+                <Button x:Name="SearchButton" Grid.Column="1" Style="{StaticResource LayoutButton}" Background="{DynamicResource LayoutPanelBrush}"
+                        Foreground="{DynamicResource LayoutMutedBrush}" HorizontalContentAlignment="Stretch" Padding="9,0" Click="OnSearch"
+                        ToolTip="{u:Loc 'Search all sources (⌘F)'}" AutomationProperties.Name="{u:Loc Search}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SearchShortcut" DockPanel.Dock="Right" FontSize="11.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SearchText" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Button>
+
+                <!-- ArrangeToolbar puts these in the layout's order. -->
+                <StackPanel x:Name="ToolGroup" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="SyncButton" Style="{StaticResource LayoutButton}" Margin="3,0" Click="OnSync" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="{u:Loc Sync}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE895;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SyncText" Text="{u:Loc Sync}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CompareButton" Style="{StaticResource LayoutButton}" Margin="3,0" Click="OnCompare"
+                            ToolTip="{u:Loc 'Compare the two folders side by side'}" AutomationProperties.Name="{u:Loc Compare}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xF5A9;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CompareText" Text="{u:Loc Compare}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <l:OnDropSwitch x:Name="DropSwitch" Margin="8,0" />
+                    <ToggleButton x:Name="PanesButton" Style="{StaticResource LayoutIconButton}" Content="&#xE89A;" IsChecked="{Binding SinglePaneMode}"
+                                  ToolTip="{u:Loc 'Show a single pane (hides the second panel)'}" AutomationProperties.Name="{u:Loc 'Single Pane'}" />
+                    <ToggleButton x:Name="HiddenButton" Style="{StaticResource LayoutIconButton}" Content="&#xE890;" Checked="OnToggleHidden" Unchecked="OnToggleHidden"
+                                  ToolTip="{u:Loc 'Show hidden files'}" AutomationProperties.Name="{u:Loc 'Hidden Files'}" />
+                    <Button x:Name="RefreshButton" Style="{StaticResource LayoutIconButton}" Content="&#xE72C;" Click="OnRefresh"
+                            ToolTip="{u:Loc 'Refresh both panels'}" AutomationProperties.Name="{u:Loc Refresh}" />
+                    <Button x:Name="CloudButton" Style="{StaticResource LayoutIconButton}" Content="&#xE753;" Click="OnCloudAccounts"
+                            ToolTip="{u:Loc 'Open cloud accounts settings'}" AutomationProperties.Name="{u:Loc 'Cloud Accounts'}" />
+                    <ToggleButton x:Name="TransfersButton" Style="{StaticResource LayoutPlainButton}" Checked="OnTransfers" Unchecked="OnTransfers"
+                                  AutomationProperties.Name="{u:Loc Transfers}">
+                        <StackPanel Orientation="Horizontal">
+                            <Grid Width="20" Height="20">
+                                <l:ProgressRing x:Name="TransfersRing" />
+                                <TextBlock x:Name="TransfersIcon" Text="&#xE8AB;" FontFamily="{StaticResource IconFont}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock x:Name="TransfersText" Margin="6,0,0,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Command layout: the actions with their shortcuts, and above them transfers and folder sizes. -->
+        <l:CommandBar x:Name="Commands" DockPanel.Dock="Bottom" Visibility="Collapsed" />
+        <l:CommandDock x:Name="ActivityDock" DockPanel.Dock="Bottom" Visibility="Collapsed" />
+
+        <!-- Panels. The splitters are wider than the line they stand on, to be easy to grab. -->
         <Grid x:Name="PanelsGrid">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftSidebarColumn" Width="220" MinWidth="44" MaxWidth="420" />
@@ -56,21 +102,22 @@
             </Grid.ColumnDefinitions>
 
             <v:SidebarView x:Name="LeftSidebar" Grid.Column="0" />
-            <GridSplitter x:Name="LeftSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Center" Background="Transparent" ResizeBehavior="PreviousAndNext"
-                          v:SidebarSplitter.Side="Left"
-                          DragCompleted="OnSplitterMoved" />
-            <Border Grid.Column="2" x:Name="LeftCard" CornerRadius="8,8,0,0" Margin="0,0,1,0" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,1,0">
+            <Border x:Name="LeftLine" Grid.Column="1" Width="1" Background="{DynamicResource LayoutLineBrush}" />
+            <GridSplitter x:Name="LeftSplitter" Grid.Column="1" Width="7" Margin="-3,0" Panel.ZIndex="1" HorizontalAlignment="Center" Background="Transparent"
+                          ResizeBehavior="PreviousAndNext" v:SidebarSplitter.Side="Left" DragCompleted="OnSplitterMoved" />
+            <l:PanelCard x:Name="LeftCard" Grid.Column="2">
                 <v:PanelView x:Name="LeftPanel" />
-            </Border>
-            <GridSplitter x:Name="MiddleSplitter" Grid.Column="3" Width="5" HorizontalAlignment="Center" Background="Transparent" ResizeBehavior="PreviousAndNext" />
-            <Border Grid.Column="4" x:Name="RightCard" CornerRadius="8,8,0,0" Margin="1,0,0,0" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,1,0">
+            </l:PanelCard>
+            <Border x:Name="MiddleLine" Grid.Column="3" Width="1" Background="{DynamicResource LayoutLineBrush}" />
+            <l:BridgeColumn x:Name="Bridge" Grid.Column="3" Visibility="Collapsed" />
+            <GridSplitter x:Name="MiddleSplitter" Grid.Column="3" Width="7" Margin="-3,0" Panel.ZIndex="1" HorizontalAlignment="Center" Background="Transparent"
+                          ResizeBehavior="PreviousAndNext" />
+            <l:PanelCard x:Name="RightCard" Grid.Column="4">
                 <v:PanelView x:Name="RightPanel" />
-            </Border>
-            <GridSplitter x:Name="RightSplitter" Grid.Column="5" Width="5" HorizontalAlignment="Center" Background="Transparent" ResizeBehavior="PreviousAndNext"
-                          v:SidebarSplitter.Side="Right"
-                          DragCompleted="OnSplitterMoved" />
+            </l:PanelCard>
+            <Border x:Name="RightLine" Grid.Column="5" Width="1" Background="{DynamicResource LayoutLineBrush}" />
+            <GridSplitter x:Name="RightSplitter" Grid.Column="5" Width="7" Margin="-3,0" Panel.ZIndex="1" HorizontalAlignment="Center" Background="Transparent"
+                          ResizeBehavior="PreviousAndNext" v:SidebarSplitter.Side="Right" DragCompleted="OnSplitterMoved" />
             <v:SidebarView x:Name="RightSidebar" Grid.Column="6" />
         </Grid>
     </DockPanel>

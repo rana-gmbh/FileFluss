@@ -31,6 +31,9 @@ struct SidebarDropTarget: NSViewRepresentable {
         /// The whole row is a drop-into target and no insertion line is ever
         /// shown, because there is nothing to insert between.
         case fixedRow
+        /// A button that drops down a list of rows. It takes no drop itself;
+        /// a drag resting on it opens the list.
+        case opener
     }
 
     let panelSide: PanelSide
@@ -150,7 +153,7 @@ struct SidebarDropTarget: NSViewRepresentable {
             }
             // A fixed row has no reorder meaning, so there is nothing else
             // this drop could be.
-            if case .fixedRow = position { return false }
+            if position == .fixedRow || position == .opener { return false }
             return doDrop(at: insertIdx, pasteboard: sender.draggingPasteboard)
         }
 
@@ -221,7 +224,7 @@ struct SidebarDropTarget: NSViewRepresentable {
             case .row(let index):
                 let local = convert(screenPoint, from: nil)
                 return local.y < bounds.midY ? index : index + 1
-            case .fixedRow:
+            case .fixedRow, .opener:
                 // Not reorderable; the caller only uses this when the cursor
                 // is outside the transfer band, which can't happen here.
                 return 0
@@ -240,12 +243,17 @@ struct SidebarDropTarget: NSViewRepresentable {
             case .row:
                 let local = convert(screenPoint, from: nil)
                 return local.y > bounds.height * 0.25 && local.y < bounds.height * 0.75
-            case .header, .trailing:
+            case .header, .trailing, .opener:
                 return false
             }
         }
 
         private func updateHover(at screenPoint: NSPoint) {
+            if position == .opener {
+                if let springLoadAction { springLoad.arm(true, action: springLoadAction) }
+                return
+            }
+
             // Springing only while the cursor is over the drop-into band:
             // near the row edges the drag is a reorder, and navigating the
             // panel then would be a surprise.
@@ -277,7 +285,7 @@ struct SidebarDropTarget: NSViewRepresentable {
             // A fixed row's only meaning is "drop into it". With no
             // destination — a disconnected account — it accepts nothing,
             // rather than showing a drop cursor that would do nothing.
-            if case .fixedRow = position { return [] }
+            if position == .fixedRow || position == .opener { return [] }
             // In-app cloud drag (file-promise) — accept only if at
             // least one dragged item is a directory.
             if let app = appState, !app.cloudDragSourceItems.isEmpty {
@@ -338,13 +346,15 @@ struct SidebarDropTarget: NSViewRepresentable {
 /// with a hollow circle at the leading edge. Rendered as an overlay
 /// at the top of the favorite row that's the current insertion target.
 struct FavoritesInsertionLine: View {
+    @Environment(\.palette) private var palette
+
     var body: some View {
         HStack(spacing: 0) {
             Circle()
-                .stroke(Color.accentColor, lineWidth: 2)
+                .stroke(palette.accent.ui, lineWidth: 2)
                 .frame(width: 7, height: 7)
             Rectangle()
-                .fill(Color.accentColor)
+                .fill(palette.accent.ui)
                 .frame(height: 2)
         }
         .padding(.leading, 4)

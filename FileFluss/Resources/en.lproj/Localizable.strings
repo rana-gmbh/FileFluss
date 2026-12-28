@@ -34,10 +34,6 @@
 "Refresh both panels" = "Refresh both panels";
 "Hidden Files" = "Hidden Files";
 "Show hidden files" = "Show hidden files";
-"Copy Mode" = "Copy Mode";
-"Force all drag & drop operations to copy (skips the Move/Copy prompt)" = "Force all drag & drop operations to copy (skips the Move/Copy prompt)";
-"Move Mode" = "Move Mode";
-"Force all drag & drop operations to move (skips the Move/Copy prompt)" = "Force all drag & drop operations to move (skips the Move/Copy prompt)";
 "Sync" = "Sync";
 "It's not possible to sync with an offline folder." = "It's not possible to sync with an offline folder.";
 "Sync left and right panels" = "Sync left and right panels";
@@ -163,7 +159,6 @@
 "Two‑Panel Layout" = "Two‑Panel Layout";
 "Adding Cloud Accounts" = "Adding Cloud Accounts";
 "Copying and Moving Files" = "Copying and Moving Files";
-"Copy Mode and Move Mode" = "Copy Mode and Move Mode";
 "Opening Files" = "Opening Files";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks.";
 "At a glance" = "At a glance";
@@ -178,7 +173,6 @@
 "**Compare** — open the Compare Folders window." = "**Compare** — open the Compare Folders window.";
 "**Refresh** — reload both panels." = "**Refresh** — reload both panels.";
 "**Hidden Files** — toggle showing dotfiles in the active panel." = "**Hidden Files** — toggle showing dotfiles in the active panel.";
-"**Copy Mode** / **Move Mode** — force every drag & drop to that operation." = "**Copy Mode** / **Move Mode** — force every drag & drop to that operation.";
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.";
 "FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active." = "FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active.";
 "Switching panels" = "Switching panels";
@@ -200,7 +194,6 @@
 "Click the account in either sidebar to load it in that panel." = "Click the account in either sidebar to load it in that panel.";
 "Navigate folders the same way as local — double‑click to enter, or click breadcrumbs to go back up." = "Navigate folders the same way as local — double‑click to enter, or click breadcrumbs to go back up.";
 "Remove an account" = "Remove an account";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "In **Settings → Cloud Accounts**, click the trash icon next to the account.";
 "FileFluss disconnects the account, removes the cached login, and clears its panels." = "FileFluss disconnects the account, removes the cached login, and clears its panels.";
 "Some providers expose a sandboxed root (e.g. WordPress' media library). Behaviour like *create folder* may be unavailable for those providers — FileFluss greys out the actions that don't apply." = "Some providers expose a sandboxed root (e.g. WordPress' media library). Behaviour like *create folder* may be unavailable for those providers — FileFluss greys out the actions that don't apply.";
 "There are several ways to move or copy files between the two panels:" = "There are several ways to move or copy files between the two panels:";
@@ -214,16 +207,6 @@
 "Same effect as drag & drop, but no prompt — the action is taken immediately." = "Same effect as drag & drop, but no prompt — the action is taken immediately.";
 "Conflicts" = "Conflicts";
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip).";
-"If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section.";
-"**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted.";
-"When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped.";
-"Useful when you're duplicating a lot of files between folders or panels." = "Useful when you're duplicating a lot of files between folders or panels.";
-"When active, every drop is automatically a **move** — files are removed from the source." = "When active, every drop is automatically a **move** — files are removed from the source.";
-"Useful when re‑organising a folder." = "Useful when re‑organising a folder.";
-"Important" = "Important";
-"The two toggles are **mutually exclusive** — turning one on turns the other off." = "The two toggles are **mutually exclusive** — turning one on turns the other off.";
-"Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions." = "Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions.";
-"When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." = "When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt.";
 "**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." = "**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts.";
 "Run a sync" = "Run a sync";
 "Open one folder on the left and one on the right." = "Open one folder on the left and one on the right.";
@@ -452,15 +435,12 @@
 "Left: %@ • Right: %@ — different size" = "Left: %@ • Right: %@ — different size";
 
 /* Settings tabs + keyboard map */
-"%@ files" = "%@ files";
-"%@ folders" = "%@ folders";
 "%d MB" = "%d MB";
 "%d days" = "%d days";
 "1 day" = "1 day";
 "Add Account…" = "Add Account…";
 "Add a cloud account to get started." = "Add a cloud account to get started.";
 "All shortcuts will revert to the %@ preset." = "All shortcuts will revert to the %@ preset.";
-"Automatic Management" = "Automatic Management";
 "Automatically manage cache" = "Automatically manage cache";
 "Cache Size Limit" = "Cache Size Limit";
 "Cache Usage" = "Cache Usage";
@@ -1615,3 +1595,62 @@
 "Create Vault" = "Create Vault";
 "Use Vault" = "Use Vault";
 "Unlock…" = "Unlock…";
+
+/* Main window: layouts */
+"On drop" = "On drop";
+"Ask" = "Ask";
+"Choose whether a drop asks first, always copies or always moves" = "Choose whether a drop asks first, always copies or always moves";
+"Swap" = "Swap";
+"Trash" = "Trash";
+"Search all sources" = "Search all sources";
+"Sign in" = "Sign in";
+"Not connected" = "Not connected";
+"Choose which panel the sidebar opens folders in" = "Choose which panel the sidebar opens folders in";
+"%@ used" = "%@ used";
+"All cloud accounts" = "All cloud accounts";
+"Vault locked" = "Vault locked";
+"Move Left" = "Move Left";
+"Move Right" = "Move Right";
+
+/* Settings → Appearance */
+"Appearance" = "Appearance";
+"Main window layout" = "Main window layout";
+"Traditional" = "Traditional";
+"Bridge" = "Bridge";
+"Command" = "Command";
+"Default" = "Default";
+"Both sidebars and one toolbar, close to the window you know." = "Both sidebars and one toolbar, close to the window you know.";
+"One sidebar. Copy, Move and Sync sit between the panels." = "One sidebar. Copy, Move and Sync sit between the panels.";
+"No sidebars. Accounts sit above each panel, actions below." = "No sidebars. Accounts sit above each panel, actions below.";
+"The change applies right away. Open folders and running transfers stay as they are." = "The change applies right away. Open folders and running transfers stay as they are.";
+"Sidebars" = "Sidebars";
+"The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom.";
+
+/* Settings: other pages */
+"Show in the panels" = "Show in the panels";
+"Files and folders" = "Files and folders";
+"Updates and welcome" = "Updates and welcome";
+"Welcome screen" = "Welcome screen";
+"Connected" = "Connected";
+"Connected, mounted in Finder" = "Connected, mounted in Finder";
+"Limit per account" = "Limit per account";
+"Source" = "Source";
+"Last indexed" = "Last indexed";
+"Files" = "Files";
+"Erase All Indexes…" = "Erase All Indexes…";
+
+/* Help: layouts and On drop */
+"**On drop** — choose whether a drop asks first, always copies or always moves." = "**On drop** — choose whether a drop asks first, always copies or always moves.";
+"Layouts" = "Layouts";
+"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "The main window has three layouts with the same functions. Choose one in **Settings → Appearance**.";
+"**Traditional** — a sidebar beside each panel and one toolbar." = "**Traditional** — a sidebar beside each panel and one toolbar.";
+"**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels.";
+"**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below.";
+"In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**." = "In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**.";
+"If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section." = "If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section.";
+"What a Drop Does" = "What a Drop Does";
+"**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels." = "**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels.";
+"**Ask** — FileFluss asks *Move or Copy?* each time." = "**Ask** — FileFluss asks *Move or Copy?* each time.";
+"**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels.";
+"**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder.";
+"FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time.";

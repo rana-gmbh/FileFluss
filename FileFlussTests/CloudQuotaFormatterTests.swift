@@ -53,4 +53,22 @@ struct CloudQuotaFormatterTests {
         let percent = CloudQuotaFormatter.percentString(used: 1234, total: 0)
         #expect(percent == "0%")
     }
+
+    @Test("The status bar text leaves out the name and the percentage")
+    func short() {
+        let limited = CloudQuotaFormatter.short(CloudStorageQuota(usedBytes: 4_000_000_000, totalBytes: 16_000_000_000))
+        #expect(limited.contains("4 GB"))
+        #expect(limited.contains("16 GB"))
+        #expect(limited.contains("%") == false)
+        let unlimited = CloudQuotaFormatter.short(CloudStorageQuota(usedBytes: 4_000_000_000, totalBytes: nil))
+        #expect(unlimited.contains("4 GB"))
+    }
+
+    @Test("The meter stays between empty and full, and is left out without a limit")
+    func fraction() {
+        #expect(CloudQuotaFormatter.fraction(CloudStorageQuota(usedBytes: 4, totalBytes: 16)) == 0.25)
+        #expect(CloudQuotaFormatter.fraction(CloudStorageQuota(usedBytes: 20, totalBytes: 16)) == 1)
+        #expect(CloudQuotaFormatter.fraction(CloudStorageQuota(usedBytes: 4, totalBytes: nil)) == nil)
+        #expect(CloudQuotaFormatter.fraction(CloudStorageQuota(usedBytes: 4, totalBytes: 0)) == nil)
+    }
 }

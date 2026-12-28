@@ -26,6 +26,7 @@ struct OfflineSourceView: View {
     @State private var source: SearchIndex.IndexedSource?
     @State private var pathStack: [String] = []
     @State private var isLoading = false
+    @Environment(\.palette) private var palette
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -38,7 +39,7 @@ struct OfflineSourceView: View {
         VStack(spacing: 0) {
             offlineBanner
             pathBar
-            Divider()
+            LayoutDivider()
             if rows.isEmpty && !isLoading {
                 emptyState
             } else {
@@ -87,15 +88,15 @@ struct OfflineSourceView: View {
             }
             Spacer()
             LText("Read only")
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Color.secondary.opacity(0.18), in: Capsule())
-                .foregroundStyle(.secondary)
+                .background(palette.segment.ui, in: Capsule())
+                .foregroundStyle(palette.muted.ui)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(.thinMaterial)
+        .background(palette.header.ui)
     }
 
     private var pathBar: some View {
@@ -105,12 +106,12 @@ struct OfflineSourceView: View {
             } label: {
                 Image(systemName: "chevron.left")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(LayoutIconButtonStyle(size: CGSize(width: 26, height: 22)))
             .disabled(pathStack.isEmpty)
             .help(L10n.text("Go back"))
 
             Text(path)
-                .font(.callout)
+                .font(.system(size: 12.5))
                 .lineLimit(1)
                 .truncationMode(.head)
                 .foregroundStyle(.secondary)
@@ -118,7 +119,8 @@ struct OfflineSourceView: View {
             Spacer()
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, 5)
+        .background(palette.header.ui)
     }
 
     private var emptyState: some View {
@@ -135,6 +137,7 @@ struct OfflineSourceView: View {
                 .padding(.horizontal, 30)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.panel.ui)
     }
 
     private var list: some View {
@@ -173,6 +176,8 @@ struct OfflineSourceView: View {
             }
             .width(min: 120, ideal: 160)
         }
+        .scrollContentBackground(.hidden)
+        .background(palette.panel.ui)
         .opacity(0.92)
     }
 

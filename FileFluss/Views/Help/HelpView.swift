@@ -47,7 +47,7 @@ enum HelpSection: String, CaseIterable, Hashable {
         case .panels: return "Two‑Panel Layout"
         case .addingCloudAccounts: return "Adding Cloud Accounts"
         case .copyMove: return "Copying and Moving Files"
-        case .dragDropModes: return "Copy Mode and Move Mode"
+        case .dragDropModes: return "What a Drop Does"
         case .sync: return "Sync"
         case .compare: return "Compare Folders"
         case .search: return "Search"
@@ -157,7 +157,7 @@ private struct HelpOverviewSection: View {
             HelpBullet("**Compare** — open the Compare Folders window.")
             HelpBullet("**Refresh** — reload both panels.")
             HelpBullet("**Hidden Files** — toggle showing dotfiles in the active panel.")
-            HelpBullet("**Copy Mode** / **Move Mode** — force every drag & drop to that operation.")
+            HelpBullet("**On drop** — choose whether a drop asks first, always copies or always moves.")
             HelpTip("Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.")
         }
     }
@@ -167,6 +167,11 @@ private struct HelpPanelsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HelpParagraph("FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active.")
+            HelpHeading("Layouts")
+            HelpParagraph("The main window has three layouts with the same functions. Choose one in **Settings → Appearance**.")
+            HelpBullet("**Traditional** — a sidebar beside each panel and one toolbar.")
+            HelpBullet("**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels.")
+            HelpBullet("**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below.")
             HelpHeading("Switching panels")
             HelpBullet("Click anywhere inside a panel to make it active.")
             HelpBullet("The sidebar of each panel is independent — choose a different favourite, location, or cloud account on each side.")
@@ -198,7 +203,7 @@ private struct HelpCloudAccountsSection: View {
             HelpBullet("Click the account in either sidebar to load it in that panel.")
             HelpBullet("Navigate folders the same way as local — double‑click to enter, or click breadcrumbs to go back up.")
             HelpHeading("Remove an account")
-            HelpBullet("In **Settings → Cloud Accounts**, click the trash icon next to the account.")
+            HelpBullet("In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**.")
             HelpBullet("FileFluss disconnects the account, removes the cached login, and clears its panels.")
             HelpTip("Some providers expose a sandboxed root (e.g. WordPress' media library). Behaviour like *create folder* may be unavailable for those providers — FileFluss greys out the actions that don't apply.")
         }
@@ -219,7 +224,7 @@ private struct HelpCopyMoveSection: View {
             HelpBullet("Same effect as drag & drop, but no prompt — the action is taken immediately.")
             HelpHeading("Conflicts")
             HelpParagraph("If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip).")
-            HelpTip("If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section.")
+            HelpTip("If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section.")
         }
     }
 }
@@ -227,17 +232,11 @@ private struct HelpCopyMoveSection: View {
 private struct HelpDragDropModesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HelpParagraph("**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted.")
-            HelpHeading("Copy Mode")
-            HelpBullet("When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped.")
-            HelpBullet("Useful when you're duplicating a lot of files between folders or panels.")
-            HelpHeading("Move Mode")
-            HelpBullet("When active, every drop is automatically a **move** — files are removed from the source.")
-            HelpBullet("Useful when re‑organising a folder.")
-            HelpHeading("Important")
-            HelpBullet("The two toggles are **mutually exclusive** — turning one on turns the other off.")
-            HelpBullet("Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions.")
-            HelpTip("When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt.")
+            HelpParagraph("**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels.")
+            HelpBullet("**Ask** — FileFluss asks *Move or Copy?* each time.")
+            HelpBullet("**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels.")
+            HelpBullet("**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder.")
+            HelpTip("FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time.")
         }
     }
 }

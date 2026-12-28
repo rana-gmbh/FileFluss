@@ -28,7 +28,11 @@ enum FileTypeIcon {
     /// `tint` colours the folder like its tag, as Finder does since macOS 26.
     static func folderIcon(pointSize: CGFloat = rasterPointSize, tint: TagColor? = nil) -> NSImage {
         guard let tint, tint != .none else {
-            return cached(key: "__folder", pointSize: pointSize) { NSWorkspace.shared.icon(for: .folder) }
+            // The Bridge and Command layouts colour plain folders to match
+            // their accent; Traditional keeps macOS's own.
+            let layoutTint = FileListTheme.palette.folderTint
+            let key = layoutTint == nil ? "__folder" : "__folder|\(FileListTheme.layout.rawValue)"
+            return cached(key: key, pointSize: pointSize, tint: layoutTint) { NSWorkspace.shared.icon(for: .folder) }
         }
         return cached(key: "__folder|tag\(tint.rawValue)", pointSize: pointSize, tint: tint.nsColor) {
             NSWorkspace.shared.icon(for: .folder)

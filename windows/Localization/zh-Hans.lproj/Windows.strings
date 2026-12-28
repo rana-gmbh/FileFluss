@@ -11,6 +11,9 @@
 "System Default follows the language selected in macOS." = "“跟随系统”将使用 Windows 中设置的语言。";
 "Search all sources (⌘F)" = "搜索所有来源（Ctrl+F）";
 "Move to Trash" = "移到回收站";
+"Trash" = "回收站";
+"Unmount" = "断开";
+"Connected, mounted in Finder" = "已连接，已映射为网络驱动器";
 "\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "“%@”无法移到回收站，因为其所在的驱动器没有回收站。要永久删除吗？此操作无法撤销。";
 "%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d 个项目无法移到回收站，因为其所在的驱动器没有回收站。要永久删除吗？此操作无法撤销。";
 "Are you sure you want to move \"%@\" to the Trash?" = "确定要将“%@”移到回收站吗？";
@@ -20,14 +23,13 @@
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "将鼠标悬停在工具栏按钮上，大多数按钮都会显示简短说明。";
 "Open **Settings → Cloud Accounts** (⌘,)." = "打开 **设置 → 云账户**（Ctrl+,）。";
 "Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "通过服务商的认证流程登录。FileFluss 会将令牌存储在 Windows 凭据存储中，并针对你的 Windows 用户账户加密。";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "在 **设置 → 云账户** 中，单击账户旁边的 **移除**。";
 "Click **Search** in the toolbar, or press **⌘F**." = "单击工具栏中的 **搜索**，或按 **Ctrl+F**。";
 "Click the round X close button, press **Esc**, or click the red traffic‑light button." = "单击圆形的 X 关闭按钮、按 **Esc**，或单击窗口的关闭按钮。";
 "**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**双击** 任意文件。Word 文档会在 Word 中打开，PDF 在你的 PDF 阅读器中打开，图像在“照片”应用中打开，依此类推。";
 "Could not mount in Finder" = "无法映射为网络驱动器";
 "Reveal in Finder" = "在文件资源管理器中显示";
 "Open this account as a drive in Finder" = "将此账户映射为网络驱动器";
-"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。新值将在下次映射驱动器时生效。";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。";
 "Eject this drive from Finder" = "断开此网络驱动器";
 "Finder-Mount Read Cache" = "网络驱动器读取缓存";
 "Mount in Finder" = "映射为网络驱动器";
@@ -202,9 +204,6 @@
    --------------------------------------------------------------------------------------------- */
 
 "Files" = "文件";
-"Sidebar" = "侧边栏";
-"Updates" = "更新";
-"Welcome" = "欢迎";
 "Show" = "显示";
 "When FileFluss opens" = "FileFluss 启动时";
 "Home folder" = "主文件夹";
@@ -217,20 +216,13 @@
 "Up to date" = "已是最新版本";
 "Copy direct download links when available" = "尽可能复制直接下载链接";
 "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "这样，“复制共享链接”会复制一个可直接下载文件的链接，而不是服务商的预览页面。不提供直接链接的服务商始终给出其自己的页面。";
-"System Default follows the language selected in Windows." = "“跟随系统”将使用 Windows 中设置的语言。";
-"Cloud files opened or previewed are kept here so reopening them is instant." = "打开或预览过的云文件会保存在这里，以便再次打开时即时完成。";
 "Open Cache Folder" = "打开缓存文件夹";
 "Clear" = "清除";
-"Automatic management" = "自动管理";
-"At launch, delete old cached files and keep the cache under its size limit." = "启动时删除旧的缓存文件，并使缓存保持在大小上限以内。";
 "3 days" = "3 天";
 "1 week" = "1 周";
 "2 weeks" = "2 周";
 "1 month" = "1 个月";
 "3 months" = "3 个月";
-"Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used." = "下载内容会先暂存在此文件夹中。将其指向外部驱动器上的文件夹，可使传输到该驱动器的大文件不占用系统磁盘。如果此文件夹不可用，则使用系统临时文件夹。";
-"System temporary folder" = "系统临时文件夹";
-"Use Default" = "使用默认值";
 "Edit Account" = "编辑账户";
 "Remove Account" = "移除账户";
 "Remove from FileFluss" = "从 FileFluss 中移除";
@@ -241,11 +233,9 @@
 "www.filefluss.de" = "www.filefluss.de";
 
 /* Keyboard map */
-"Preset" = "预设";
 "Windows / Explorer Style" = "Windows / 文件资源管理器风格";
 "None" = "无";
 "Space" = "空格键";
-"Press a shortcut…" = "请按快捷键…";
 "Shortcut in use" = "快捷键已被占用";
 "%@ is already used by %@. Use it for %@ instead?" = "%@ 已被“%@”使用。要改为用于“%@”吗？";
 "Reassign" = "重新分配";

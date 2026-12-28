@@ -105,7 +105,11 @@ enum FileListNameColumn {
     /// Width that an icon + intercell padding contribute to a Name cell
     /// on top of the rendered text width — measured empirically against
     /// the local/cloud list row layout.
-    static let iconAndPaddingWidth: CGFloat = 32
+    static let iconAndPaddingWidth: CGFloat = 32 + leadingInset
+
+    /// Space before the icon, so the names line up with the path above
+    /// them.
+    static let leadingInset: CGFloat = 6
 
     /// Room after the name for its tag dots — up to three, overlapping —
     /// so that with Auto Resize on, the longest name isn't the one that
@@ -132,8 +136,9 @@ enum FileListNameColumn {
 
         let visibleOthers = tableView.tableColumns.filter { $0.identifier != nameColumnID && !$0.isHidden }
         let othersWidth = visibleOthers.reduce(CGFloat(0)) { $0 + $1.width }
-        // Gaps between the (N other + 1 name) visible columns = visibleOthers.count.
-        let spacing = tableView.intercellSpacing.width * CGFloat(visibleOthers.count)
+        // Every visible column, the first and the last too, has half a gap on
+        // either side.
+        let spacing = tableView.intercellSpacing.width * CGFloat(visibleOthers.count + 1)
 
         let effectiveFloor = max(minWidth, floorOverride ?? 0)
         nameCol.minWidth = effectiveFloor

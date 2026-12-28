@@ -149,30 +149,11 @@ public sealed partial class MainViewModel : Observable
 
     public SidebarViewModel Sidebar(PanelSide side) => side == PanelSide.Left ? LeftSidebar : RightSidebar;
 
-    /// <summary>Copy Mode / Move Mode: session-only, so a stuck Move Mode can't destroy files next launch.</summary>
+    /// <summary>What a drop does — ask, copy or move. Session-only, so a forgotten "Move" can't destroy files next launch.</summary>
     public DragDropMode DragDropMode
     {
         get => _dragDropMode;
-        set
-        {
-            if (Set(ref _dragDropMode, value))
-            {
-                OnPropertyChanged(nameof(IsCopyMode));
-                OnPropertyChanged(nameof(IsMoveMode));
-            }
-        }
-    }
-
-    public bool IsCopyMode
-    {
-        get => _dragDropMode == DragDropMode.Copy;
-        set => DragDropMode = value ? DragDropMode.Copy : DragDropMode.Ask;
-    }
-
-    public bool IsMoveMode
-    {
-        get => _dragDropMode == DragDropMode.Move;
-        set => DragDropMode = value ? DragDropMode.Move : DragDropMode.Ask;
+        set => Set(ref _dragDropMode, value);
     }
 
     public bool SinglePaneMode
@@ -1875,8 +1856,9 @@ public sealed partial class MainViewModel : Observable
     /// "Map as Network Drive" (macOS "Mount in Finder"): serves the account through a local
     /// WebDAV server mapped to a drive letter. Null when it failed — the user has been told why.
     /// </summary>
-    public async Task<MountInfo?> MountAccountAsync(CloudAccount account)
+    public async Task<MountInfo?> MountAccountAsync(CloudAccount account, Window? owner = null)
     {
+        owner ??= Shell.Window;
         if (_services.Mount.MountFor(account.Id) is { } existing)
         {
             return existing;
@@ -1884,7 +1866,7 @@ public sealed partial class MainViewModel : Observable
 
         if (_services.Hub.Get(account.Id) is not { } provider || account.IsOfflineMode)
         {
-            MessageDialog.Error(Shell.Window, L("Could not mount in Finder"), L("Cloud account not connected"));
+            MessageDialog.Error(owner, L("Could not mount in Finder"), L("Cloud account not connected"));
             return null;
         }
 
@@ -1898,7 +1880,7 @@ public sealed partial class MainViewModel : Observable
             if (mount.FileSizeLimitNotice is { } notice && !_services.Settings.GetFlag("mount.sizeNoticeShown"))
             {
                 _services.Settings.SetFlag("mount.sizeNoticeShown", true);
-                MessageDialog.Info(Shell.Window, L("Mount in Finder"), notice);
+                MessageDialog.Info(owner, L("Mount in Finder"), notice);
             }
 
             return mount;
@@ -1906,7 +1888,7 @@ public sealed partial class MainViewModel : Observable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             SupportLogger.Shared.Log($"Mapping {account.DisplayName} failed: {e.Message}", "Mount", LogLevel.Error);
-            MessageDialog.Error(Shell.Window, L("Could not mount in Finder"), e.Message);
+            MessageDialog.Error(owner, L("Could not mount in Finder"), e.Message);
             return null;
         }
         finally

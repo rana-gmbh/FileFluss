@@ -31,8 +31,10 @@ enum FileListRowSize: String, CaseIterable {
         .systemFont(ofSize: fontSize)
     }
 
-    var monospacedDigitFont: NSFont {
-        .monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
+    /// For dates and sizes.
+    @MainActor
+    var figureFont: NSFont {
+        FileListTheme.figureFont(ofSize: fontSize)
     }
 }
 

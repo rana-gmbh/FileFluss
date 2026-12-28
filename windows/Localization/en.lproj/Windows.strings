@@ -12,6 +12,9 @@
 "System Default follows the language selected in macOS." = "System Default follows the language selected in Windows.";
 "Search all sources (⌘F)" = "Search all sources (Ctrl+F)";
 "Move to Trash" = "Move to Recycle Bin";
+"Trash" = "Recycle Bin";
+"Unmount" = "Disconnect";
+"Connected, mounted in Finder" = "Connected, mapped as a network drive";
 "\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "\"%@\" can't be moved to the Recycle Bin because its drive doesn't have one. Delete it permanently? This can't be undone.";
 "%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d items can't be moved to the Recycle Bin because their drive doesn't have one. Delete them permanently? This can't be undone.";
 "Are you sure you want to move \"%@\" to the Trash?" = "Are you sure you want to move \"%@\" to the Recycle Bin?";
@@ -21,14 +24,13 @@
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "Most toolbar buttons explain themselves in a tooltip when you hover over them.";
 "Open **Settings → Cloud Accounts** (⌘,)." = "Open **Settings → Cloud Accounts** (Ctrl+,).";
 "Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "Sign in via the provider's authentication flow. FileFluss stores the tokens in the Windows credential store, encrypted for your Windows user account.";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "In **Settings → Cloud Accounts**, click **Remove** next to the account.";
 "Click **Search** in the toolbar, or press **⌘F**." = "Click **Search** in the toolbar, or press **Ctrl+F**.";
 "Click the round X close button, press **Esc**, or click the red traffic‑light button." = "Click the round X close button, press **Esc**, or click the window's close button.";
 "**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**Double‑click** any file. Word documents open in Word, PDFs in your PDF viewer, images in Photos, and so on.";
 "Could not mount in Finder" = "Could not map as a network drive";
 "Reveal in Finder" = "Show in Explorer";
 "Open this account as a drive in Finder" = "Map this account as a network drive";
-"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. A new value applies the next time a drive is mapped.";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant.";
 "Eject this drive from Finder" = "Disconnect this network drive";
 "Finder-Mount Read Cache" = "Network Drive Read Cache";
 "Mount in Finder" = "Map as Network Drive";
@@ -203,9 +205,6 @@
    --------------------------------------------------------------------------------------------- */
 
 "Files" = "Files";
-"Sidebar" = "Sidebar";
-"Updates" = "Updates";
-"Welcome" = "Welcome";
 "Show" = "Show";
 "When FileFluss opens" = "When FileFluss opens";
 "Home folder" = "Home folder";
@@ -218,20 +217,13 @@
 "Up to date" = "Up to date";
 "Copy direct download links when available" = "Copy direct download links when available";
 "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page.";
-"System Default follows the language selected in Windows." = "System Default follows the language selected in Windows.";
-"Cloud files opened or previewed are kept here so reopening them is instant." = "Cloud files opened or previewed are kept here so reopening them is instant.";
 "Open Cache Folder" = "Open Cache Folder";
 "Clear" = "Clear";
-"Automatic management" = "Automatic management";
-"At launch, delete old cached files and keep the cache under its size limit." = "At launch, delete old cached files and keep the cache under its size limit.";
 "3 days" = "3 days";
 "1 week" = "1 week";
 "2 weeks" = "2 weeks";
 "1 month" = "1 month";
 "3 months" = "3 months";
-"Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used." = "Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used.";
-"System temporary folder" = "System temporary folder";
-"Use Default" = "Use Default";
 "Edit Account" = "Edit Account";
 "Remove Account" = "Remove Account";
 "Remove from FileFluss" = "Remove from FileFluss";
@@ -242,11 +234,9 @@
 "www.filefluss.de" = "www.filefluss.de";
 
 /* Keyboard map */
-"Preset" = "Preset";
 "Windows / Explorer Style" = "Windows / Explorer Style";
 "None" = "None";
 "Space" = "Space";
-"Press a shortcut…" = "Press a shortcut…";
 "Shortcut in use" = "Shortcut in use";
 "%@ is already used by %@. Use it for %@ instead?" = "%@ is already used by %@. Use it for %@ instead?";
 "Reassign" = "Reassign";

@@ -36,10 +36,11 @@ struct FileFlussApp: App {
             LocalizedRoot {
                 SettingsView()
                     .environment(appState)
-                    .frame(minWidth: 480, minHeight: 400)
+                    .frame(minWidth: 860, minHeight: 480)
             }
         }
-        .defaultSize(width: 760, height: 820)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 960, height: 900)
         .windowResizability(.contentMinSize)
 
         // Search and Compare run as separate, movable, modeless windows so

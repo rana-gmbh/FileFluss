@@ -19,6 +19,19 @@ using static FileFluss.Core.Localization;
 
 namespace FileFluss.App.Views;
 
+/// <summary>Where a list of sources stands, and so which part of it shows.</summary>
+public enum SidebarMode
+{
+    /// <summary>A sidebar: every section, with transfers and folder sizes at the foot.</summary>
+    Full,
+
+    /// <summary>One section, dropped down from the strip above a panel of the Command layout.</summary>
+    Section,
+
+    /// <summary>The cloud accounts side by side in that strip.</summary>
+    Tiles,
+}
+
 public partial class SidebarView : UserControl
 {
     private const string FavoriteFormat = "FileFluss.Favorite";
@@ -34,7 +47,7 @@ public partial class SidebarView : UserControl
     private InsertionLineAdorner? _insertion;
     private Point _dragStart;
     private SidebarEntry? _dragCandidate;
-    private SidebarViewModel? _observed;
+    private bool _servesBothPanels;
     private (IDataObject Data, bool HasFolders)? _folderCheck;
 
     public SidebarView()
@@ -59,77 +72,222 @@ public partial class SidebarView : UserControl
         DataContextChanged += (_, _) => OnViewModelChanged();
     }
 
+    public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(
+        nameof(IsCompact), typeof(bool), typeof(SidebarView), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsPanelActiveProperty = DependencyProperty.Register(
+        nameof(IsPanelActive), typeof(bool), typeof(SidebarView), new PropertyMetadata(true));
+
+    /// <summary>A source was opened; a drop-down has done its work then.</summary>
+    public event EventHandler? Chosen;
+
+    /// <summary>True while one of the rows is dragged to another place. The drag takes the mouse from a drop-down, which must not close it.</summary>
+    public event EventHandler<bool>? RowDragChanged;
+
     public MainViewModel Main { get; set; } = null!;
+
+    public SidebarMode Mode { get; private set; }
+
+    /// <summary>Icons without names.</summary>
+    public bool IsCompact
+    {
+        get => (bool)GetValue(IsCompactProperty);
+        private set => SetValue(IsCompactProperty, value);
+    }
+
+    /// <summary>Whether the panel these sources open in is the active one; its selection stands out more.</summary>
+    public bool IsPanelActive
+    {
+        get => (bool)GetValue(IsPanelActiveProperty);
+        set => SetValue(IsPanelActiveProperty, value);
+    }
+
+    /// <summary>
+    /// The Bridge layout's one sidebar: it acts on the active panel, says which that is, and
+    /// shows both panels' transfers. Its data context follows the active panel.
+    /// </summary>
+    public bool ServesBothPanels
+    {
+        get => _servesBothPanels;
+        set
+        {
+            if (_servesBothPanels != value)
+            {
+                _servesBothPanels = value;
+                ApplyActivityFrame();
+                UpdateInfoSections();
+            }
+        }
+    }
 
     private SidebarViewModel? Vm => DataContext as SidebarViewModel;
 
     private PanelViewModel Panel => Main.Panel(Vm!.Side);
 
-    public void Attach(MainViewModel main)
+    /// <summary>Puts the view to work; <paramref name="section"/> names the one a drop-down shows: "favorites", "drives", "cloud" or "vaults".</summary>
+    public void Attach(MainViewModel main, SidebarMode mode = SidebarMode.Full, string? section = null)
     {
         Main = main;
+        Mode = mode;
+        if (mode != SidebarMode.Full)
+        {
+            ShowOnly(mode == SidebarMode.Tiles ? "cloud" : section!);
+            return;
+        }
+
+        // The keyboard has to follow, or arrow keys drive one panel while F5 and Ctrl+C act on the other.
+        SideSwitch.Chosen += (_, _) => Main.Shell.FocusPanel(SideSwitch.Selected == 1 ? PanelSide.Right : PanelSide.Left);
         main.Transfers.All.CollectionChanged += (_, _) => UpdateInfoSections();
         main.Services.SettingsStore.Changed += (_, _) => UpdateInfoSections();
+        main.LeftSidebar.PropertyChanged += OnViewModelPropertyChanged;
+        main.RightSidebar.PropertyChanged += OnViewModelPropertyChanged;
         UpdateInfoSections();
+    }
+
+    /// <summary>One section without its title: the button it drops down from says what it is.</summary>
+    private void ShowOnly(string section)
+    {
+        foreach (var header in new[] { FavoritesHeader, DrivesHeader, CloudHeader, VaultsHeader })
+        {
+            header.Visibility = Visibility.Collapsed;
+        }
+
+        FavoritesList.Visibility = Shown("favorites");
+        DrivesList.Visibility = Shown("drives");
+        CloudSection.Visibility = Shown("cloud");
+        VaultsSection.Visibility = Shown("vaults");
+
+        // Folded in the sidebar of another layout, perhaps; here there is no title to unfold it by.
+        VaultsList.Visibility = Visibility.Visible;
+        Root.Background = System.Windows.Media.Brushes.Transparent;
+
+        if (Mode == SidebarMode.Tiles)
+        {
+            AddAccountButton.Visibility = Visibility.Collapsed;
+            AccountsList.ItemsPanel = (ItemsPanelTemplate)Resources["TilePanel"];
+            AccountsList.ItemContainerStyle = (Style)Resources["TileItemStyle"];
+            AccountsList.ItemTemplate = (DataTemplate)Resources["TileTemplate"];
+            Sources.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            Sources.Padding = new Thickness(0);
+            return;
+        }
+
+        // Without sidebars there is no other place that offers it, whatever the setting says.
+        AddAccountButton.Visibility = Visibility.Visible;
+        Sources.Padding = new Thickness(0, 6, 0, 6);
+
+        // Room to drop the first favourite on.
+        FavoritesList.MinHeight = 28;
+
+        Visibility Shown(string name) => name == section ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnViewModelChanged()
     {
-        if (_observed is not null)
+        if (Vm is { } vm && Mode == SidebarMode.Full)
         {
-            _observed.PropertyChanged -= OnViewModelPropertyChanged;
-        }
-
-        _observed = Vm;
-        if (_observed is not null)
-        {
-            _observed.PropertyChanged += OnViewModelPropertyChanged;
-
-            // The popups open towards the panel, away from the window edge.
-            var placement = _observed.Side == PanelSide.Left ? PlacementMode.Right : PlacementMode.Left;
+            // The popups open towards the panel, away from the window edge. The Bridge layout's
+            // one sidebar is on the left whichever panel it serves.
+            var placement = _servesBothPanels || vm.Side == PanelSide.Left ? PlacementMode.Right : PlacementMode.Left;
             TransfersPopup.Placement = placement;
             FolderSizesPopup.Placement = placement;
+            ApplySectionState();
+            UpdateInfoSections();
         }
-
-        ApplySectionState();
-        UpdateInfoSections();
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is null or "" or nameof(SidebarViewModel.IsCompact) or nameof(SidebarViewModel.ShowFolderSizes) or nameof(SidebarViewModel.ShowTransfers))
+        if ((_servesBothPanels || sender == Vm)
+            && e.PropertyName is null or "" or nameof(SidebarViewModel.IsCompact) or nameof(SidebarViewModel.ShowFolderSizes) or nameof(SidebarViewModel.ShowTransfers))
         {
             UpdateInfoSections();
         }
     }
 
-    // MARK: - Transfers and folder sizes: full sections, or badges in icon-only mode (macOS collapsedInfoRow)
+    // MARK: - Transfers and folder sizes: at the foot, or badges in icon-only mode (macOS SidebarActivity)
 
     private void UpdateInfoSections()
     {
-        if (Vm is not { } vm || Main is null)
+        if (Vm is not { } vm || Main is null || Mode != SidebarMode.Full)
         {
             return;
         }
 
-        var compact = vm.IsCompact;
-        var transfers = Main.Transfers.For(vm.Side).ToList();
-        TransfersList.ItemsSource = transfers;
-        TransfersPopupList.ItemsSource = transfers;
-        var showTransfers = vm.ShowTransfers && transfers.Count > 0;
-        TransfersSection.Visibility = showTransfers && !compact ? Visibility.Visible : Visibility.Collapsed;
-        UpdateBadge(TransfersBadge, TransfersPopup, TransfersCountBadge, TransfersCountText, showTransfers && compact, transfers.Count,
+        // The Bridge layout's sidebar takes the left one's width, and with it its icon-only mode.
+        var compact = _servesBothPanels ? Main.LeftSidebar.IsCompact : vm.IsCompact;
+        IsCompact = compact;
+        UpdateSideSwitch(vm);
+
+        List<TransferProgress> transfers = !vm.ShowTransfers ? [] : _servesBothPanels ? [.. Main.Transfers.All] : [.. Main.Transfers.For(vm.Side)];
+        Show(TransfersList, transfers);
+        Show(TransfersPopupList, transfers);
+        TransfersSection.Visibility = transfers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBadge(TransfersBadge, TransfersPopup, TransfersCountBadge, TransfersCountText, compact && transfers.Count > 0, transfers.Count,
             transfers.Count == 1 ? L("1 transfer — click for details") : L("{0} transfers — click for details", transfers.Count));
 
-        var sizes = vm.FolderSizes.Count;
-        FolderSizesSection.Visibility = vm.ShowFolderSizes && !compact ? Visibility.Visible : Visibility.Collapsed;
-        UpdateBadge(FolderSizesBadge, FolderSizesPopup, FolderSizesCountBadge, FolderSizesCountText, vm.ShowFolderSizes && compact, sizes,
-            sizes == 1 ? L("1 folder size — click for details") : L("{0} folder sizes — click for details", sizes));
+        List<FolderSizeEntry> sizes = !Main.Services.Settings.ShowSidebarFolderSizes ? []
+            : _servesBothPanels ? [.. Main.LeftSidebar.FolderSizes, .. Main.RightSidebar.FolderSizes] : [.. vm.FolderSizes];
+        Show(FolderSizesList, sizes);
+        Show(FolderSizesPopupList, sizes);
+        FolderSizesSection.Visibility = sizes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBadge(FolderSizesBadge, FolderSizesPopup, FolderSizesCountBadge, FolderSizesCountText, compact && sizes.Count > 0, sizes.Count,
+            sizes.Count == 1 ? L("1 folder size — click for details") : L("{0} folder sizes — click for details", sizes.Count));
 
-        CompactInfo.Visibility = TransfersBadge.Visibility == Visibility.Visible || FolderSizesBadge.Visibility == Visibility.Visible
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        ActivityLine.Visibility = _servesBothPanels && transfers.Count > 0 && sizes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var any = transfers.Count > 0 || sizes.Count > 0;
+        Activity.Visibility = any && !compact ? Visibility.Visible : Visibility.Collapsed;
+        CompactInfo.Visibility = any && compact ? Visibility.Visible : Visibility.Collapsed;
+
+        // A list that is the same as before keeps its rows: this runs on every settings change.
+        static void Show<T>(ItemsControl list, List<T> items)
+        {
+            if (list.ItemsSource is not List<T> shown || !shown.SequenceEqual(items))
+            {
+                list.ItemsSource = items;
+            }
+        }
     }
+
+    /// <summary>The Bridge layout frames them as a card, whose rows explain themselves without titles.</summary>
+    private void ApplyActivityFrame()
+    {
+        TransfersTitle.Visibility = FolderSizesTitle.Visibility = _servesBothPanels ? Visibility.Collapsed : Visibility.Visible;
+        Activity.Margin = _servesBothPanels ? new Thickness(10) : default;
+        Activity.CornerRadius = new CornerRadius(_servesBothPanels ? 10 : 0);
+        Activity.BorderThickness = _servesBothPanels ? new Thickness(1) : new Thickness(0, 1, 0, 0);
+        ActivityContent.Margin = _servesBothPanels ? new Thickness(12, 11, 12, 4) : new Thickness(16, 11, 16, 4);
+        if (_servesBothPanels)
+        {
+            Activity.SetResourceReference(Border.BackgroundProperty, "LayoutPanelBrush");
+        }
+        else
+        {
+            Activity.ClearValue(Border.BackgroundProperty);
+        }
+    }
+
+    private void UpdateSideSwitch(SidebarViewModel vm)
+    {
+        SideSwitch.Visibility = _servesBothPanels && !Main.SinglePaneMode ? Visibility.Visible : Visibility.Collapsed;
+        if (SideSwitch.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        // In icon-only mode the names don't fit; arrows stand in for them, one above the other.
+        if (_sideSwitchLook != (IsCompact, Culture.Name))
+        {
+            _sideSwitchLook = (IsCompact, Culture.Name);
+            SideSwitch.Orientation = IsCompact ? Orientation.Vertical : Orientation.Horizontal;
+            SideSwitch.Margin = IsCompact ? new Thickness(6, 9, 6, 2) : new Thickness(10, 9, 10, 2);
+            SideSwitch.SetOptions([L("Left"), L("Right")], IsCompact ? [Glyphs.Back, Glyphs.Forward] : null);
+        }
+
+        SideSwitch.Selected = vm.Side == PanelSide.Right ? 1 : 0;
+    }
+
+    private (bool IsCompact, string Language)? _sideSwitchLook;
 
     private static void UpdateBadge(ToggleButton badge, Popup popup, Border countBadge, TextBlock countText, bool visible, int count, string toolTip)
     {
@@ -166,7 +324,7 @@ public partial class SidebarView : UserControl
 
     private void ApplySectionState()
     {
-        if (Vm is not { } vm)
+        if (Vm is not { } vm || Mode != SidebarMode.Full)
         {
             return;
         }
@@ -203,6 +361,12 @@ public partial class SidebarView : UserControl
         var list = (ListBox)sender;
         var entry = EntryAt(list, e.GetPosition(list));
         _dragCandidate = null;
+        if (entry is { OffersSignIn: true, Account: { } account } && e.OriginalSource is FrameworkElement { Tag: "SignIn" })
+        {
+            Reauthentication.Reconnect(Window.GetWindow(this), Main, account.Id);
+            return;
+        }
+
         await ActivateAsync(entry);
     }
 
@@ -247,6 +411,7 @@ public partial class SidebarView : UserControl
             return;
         }
 
+        Chosen?.Invoke(this, EventArgs.Empty);
         Main.ActiveSide = vm.Side;
         if (entry.Account is { } account)
         {
@@ -266,7 +431,12 @@ public partial class SidebarView : UserControl
         await panel.NavigateAsync(PanelLocation.Cloud(account.Id, account.EffectiveRootPath));
     }
 
-    private void OnAddAccount(object sender, RoutedEventArgs e) => AccountDialog.Add(Window.GetWindow(this), Main.Services);
+    private void OnAddAccount(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        Chosen?.Invoke(this, EventArgs.Empty);
+        AccountDialog.Add(owner, Main.Services);
+    }
 
     // MARK: - Context menus
 
@@ -355,6 +525,10 @@ public partial class SidebarView : UserControl
                 }
 
                 AddAccountIndexItems(menu, account);
+                if (Mode == SidebarMode.Tiles)
+                {
+                    AddOrderItems(menu, vm, entry, account);
+                }
 
                 if (Main.Services.Settings.AllowSidebarRemoveAccount)
                 {
@@ -382,6 +556,20 @@ public partial class SidebarView : UserControl
         menu.PlacementTarget = list;
         menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    /// <summary>Tiles can't be dragged into another order; a sidebar's rows can.</summary>
+    private static void AddOrderItems(ContextMenu menu, SidebarViewModel vm, SidebarEntry entry, CloudAccount account)
+    {
+        // An insertion index counts the gaps, so one place to the right is two gaps on.
+        var index = vm.Accounts.IndexOf(entry);
+        var left = ContextMenus.Item(L("Move Left"), null, null, () => vm.MoveAccount(account.Id, index - 1));
+        left.IsEnabled = index > 0;
+        var right = ContextMenus.Item(L("Move Right"), null, null, () => vm.MoveAccount(account.Id, index + 2));
+        right.IsEnabled = index >= 0 && index < vm.Accounts.Count - 1;
+        menu.Items.Add(new Separator());
+        menu.Items.Add(left);
+        menu.Items.Add(right);
     }
 
     /// <summary>macOS vault row menu: Lock, Forget Password, Remove from List.</summary>
@@ -596,7 +784,8 @@ public partial class SidebarView : UserControl
 
     private void OnEntryMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is not { Kind: SidebarEntryKind.Favorite or SidebarEntryKind.Account } entry)
+        if (e.LeftButton != MouseButtonState.Pressed || Mode == SidebarMode.Tiles
+            || _dragCandidate is not { Kind: SidebarEntryKind.Favorite or SidebarEntryKind.Account } entry)
         {
             return;
         }
@@ -610,12 +799,20 @@ public partial class SidebarView : UserControl
 
         _dragCandidate = null;
         var data = new DataObject(entry.Kind == SidebarEntryKind.Favorite ? FavoriteFormat : AccountFormat, entry);
-        DragDrop.DoDragDrop(list, data, DragDropEffects.Move);
-        ClearHover();
+        RowDragChanged?.Invoke(this, true);
+        try
+        {
+            DragDrop.DoDragDrop(list, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            RowDragChanged?.Invoke(this, false);
+            ClearHover();
+        }
     }
 
     /// <summary>The format a list's own rows are dragged under, or null for a list that can't be reordered.</summary>
-    private string? ReorderFormat(ListBox list) => list == FavoritesList ? FavoriteFormat : list == AccountsList ? AccountFormat : null;
+    private string? ReorderFormat(ListBox list) => list == FavoritesList ? FavoriteFormat : list == AccountsList && Mode != SidebarMode.Tiles ? AccountFormat : null;
 
     /// <summary>The row being dragged to reorder, when the drag is one.</summary>
     private static (string Format, SidebarEntry Entry)? DraggedRow(IDataObject data)
@@ -645,7 +842,8 @@ public partial class SidebarView : UserControl
         var hit = list.InputHitTest(point) as DependencyObject;
         while (hit is not null and not ListBoxItem)
         {
-            hit = VisualTreeHelper.GetParent(hit);
+            // A name in two shades is made of runs, which are not visuals.
+            hit = hit is Visual ? VisualTreeHelper.GetParent(hit) : LogicalTreeHelper.GetParent(hit);
         }
 
         return hit as ListBoxItem;
@@ -800,10 +998,15 @@ public partial class SidebarView : UserControl
     private async void OnSpringTimer(object? sender, EventArgs e)
     {
         _springTimer.Stop();
-        if (_springEntry?.Location is { } location)
+        if (_springEntry is { Location: { } location } entry)
         {
             _springEntry = null;
-            await Panel.NavigateAsync(location);
+
+            // The tile of the account on screen: it is open already, perhaps at a folder further down.
+            if (Mode != SidebarMode.Tiles || !entry.IsPanelAccount)
+            {
+                await Panel.NavigateAsync(location);
+            }
         }
     }
 
@@ -942,43 +1145,5 @@ public partial class SidebarView : UserControl
         }
 
         vm.AddFavorites(DroppedFolders(e.Data), 0);
-    }
-
-    // MARK: - Transfers and folder sizes
-
-    private void OnTransferClicked(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TransferProgress transfer })
-        {
-            TransferDetailsWindow.Show(Window.GetWindow(this), transfer);
-        }
-    }
-
-    private void OnTransferDismiss(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (sender is FrameworkElement { DataContext: TransferProgress transfer })
-        {
-            if (transfer.IsRunning)
-            {
-                if (MessageDialog.Confirm(Window.GetWindow(this), L("Cancel Transfer"),
-                        L("Files already transferred will remain. Any partial file currently in flight will be discarded."), L("Cancel Transfer"), destructive: true))
-                {
-                    transfer.Cancel();
-                }
-            }
-            else
-            {
-                Main.Transfers.Remove(transfer);
-            }
-        }
-    }
-
-    private void OnFolderSizeRemove(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: FolderSizeEntry entry })
-        {
-            Vm?.RemoveFolderSize(entry);
-        }
     }
 }

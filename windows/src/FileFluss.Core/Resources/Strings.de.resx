@@ -116,18 +116,6 @@
   <data name="Show hidden files" xml:space="preserve">
     <value>Versteckte Dateien anzeigen</value>
   </data>
-  <data name="Copy Mode" xml:space="preserve">
-    <value>Kopiermodus</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to copy (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>Erzwingt bei allen Drag-&amp;-Drop-Vorgängen das Kopieren (überspringt die Verschieben/Kopieren-Abfrage)</value>
-  </data>
-  <data name="Move Mode" xml:space="preserve">
-    <value>Verschiebemodus</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to move (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>Erzwingt bei allen Drag-&amp;-Drop-Vorgängen das Verschieben (überspringt die Verschieben/Kopieren-Abfrage)</value>
-  </data>
   <data name="Sync" xml:space="preserve">
     <value>Synchronisieren</value>
   </data>
@@ -467,9 +455,6 @@
   <data name="Copying and Moving Files" xml:space="preserve">
     <value>Dateien kopieren und bewegen</value>
   </data>
-  <data name="Copy Mode and Move Mode" xml:space="preserve">
-    <value>Kopiermodus und Verschiebemodus</value>
-  </data>
   <data name="Opening Files" xml:space="preserve">
     <value>Dateien öffnen</value>
   </data>
@@ -511,9 +496,6 @@
   </data>
   <data name="**Hidden Files** — toggle showing dotfiles in the active panel." xml:space="preserve">
     <value>**Versteckte Dateien** – blendet Dot-Dateien im aktiven Bereich ein/aus.</value>
-  </data>
-  <data name="**Copy Mode** / **Move Mode** — force every drag &amp; drop to that operation." xml:space="preserve">
-    <value>**Kopiermodus** / **Verschiebemodus** – erzwingt für jedes Drag &amp; Drop diesen Vorgang.</value>
   </data>
   <data name="Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." xml:space="preserve">
     <value>Die meisten Schaltflächen der Symbolleiste erklären sich in einer QuickInfo, wenn du mit der Maus darauf zeigst.</value>
@@ -578,9 +560,6 @@
   <data name="Remove an account" xml:space="preserve">
     <value>Konto entfernen</value>
   </data>
-  <data name="In **Settings → Cloud Accounts**, click the trash icon next to the account." xml:space="preserve">
-    <value>Klicke unter **Einstellungen → Cloud-Konten** neben dem Konto auf **Entfernen**.</value>
-  </data>
   <data name="FileFluss disconnects the account, removes the cached login, and clears its panels." xml:space="preserve">
     <value>FileFluss trennt das Konto, entfernt die gespeicherte Anmeldung und leert dessen Bereiche.</value>
   </data>
@@ -619,36 +598,6 @@
   </data>
   <data name="If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." xml:space="preserve">
     <value>Wenn am Ziel bereits eine Datei mit demselben Namen existiert, fragt FileFluss, wie der Konflikt gelöst werden soll (ersetzen, beide behalten, überspringen).</value>
-  </data>
-  <data name="If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." xml:space="preserve">
-    <value>Wenn dir die Abfrage *Bewegen oder kopieren?* zu häufig erscheint, aktiviere **Kopiermodus** oder **Verschiebemodus** in der Symbolleiste – siehe nächster Abschnitt.</value>
-  </data>
-  <data name="**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag &amp; drop is interpreted." xml:space="preserve">
-    <value>**Kopiermodus** und **Verschiebemodus** sind zwei Schalter in der Symbolleiste, die ändern, wie jedes Drag &amp; Drop interpretiert wird.</value>
-  </data>
-  <data name="When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." xml:space="preserve">
-    <value>Wenn aktiv, ist jedes Ablegen automatisch ein **Kopieren** – die Abfrage *Bewegen oder kopieren?* wird übersprungen.</value>
-  </data>
-  <data name="Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
-    <value>Nützlich, wenn du viele Dateien zwischen Ordnern oder Bereichen duplizierst.</value>
-  </data>
-  <data name="When active, every drop is automatically a **move** — files are removed from the source." xml:space="preserve">
-    <value>Wenn aktiv, ist jedes Ablegen automatisch ein **Verschieben** – die Dateien werden von der Quelle entfernt.</value>
-  </data>
-  <data name="Useful when re‑organising a folder." xml:space="preserve">
-    <value>Nützlich beim Neuordnen eines Ordners.</value>
-  </data>
-  <data name="Important" xml:space="preserve">
-    <value>Wichtig</value>
-  </data>
-  <data name="The two toggles are **mutually exclusive** — turning one on turns the other off." xml:space="preserve">
-    <value>Die beiden Schalter schließen sich **gegenseitig aus** – wird einer aktiviert, wird der andere deaktiviert.</value>
-  </data>
-  <data name="Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can&apos;t silently destroy files across sessions." xml:space="preserve">
-    <value>Beide werden beim Neustart von FileFluss zurückgesetzt, damit ein hängengebliebener *Verschiebemodus* nicht unbemerkt über Sitzungen hinweg Dateien zerstört.</value>
-  </data>
-  <data name="When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." xml:space="preserve">
-    <value>Ist kein Modus aktiv, greift FileFluss auf die normale Abfrage *Bewegen oder kopieren?* zurück.</value>
   </data>
   <data name="**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." xml:space="preserve">
     <value>**Synchronisieren** gleicht den Zielordner gemäß der gewählten Regel an den Quellordner an. Verwende es für einmalige Replikationen zwischen lokal und Cloud oder zwischen zwei Cloud-Konten.</value>
@@ -1280,12 +1229,6 @@
   <data name="Left: {0} • Right: {1} — different size" xml:space="preserve">
     <value>Links: {0} • Rechts: {1} — unterschiedliche Größe</value>
   </data>
-  <data name="{0} files" xml:space="preserve">
-    <value>{0} Dateien</value>
-  </data>
-  <data name="{0} folders" xml:space="preserve">
-    <value>{0} Ordner</value>
-  </data>
   <data name="{0} MB" xml:space="preserve">
     <value>{0} MB</value>
   </data>
@@ -1303,9 +1246,6 @@
   </data>
   <data name="All shortcuts will revert to the {0} preset." xml:space="preserve">
     <value>Alle Kurzbefehle werden auf die Voreinstellung {0} zurückgesetzt.</value>
-  </data>
-  <data name="Automatic Management" xml:space="preserve">
-    <value>Automatische Verwaltung</value>
   </data>
   <data name="Automatically manage cache" xml:space="preserve">
     <value>Cache automatisch verwalten</value>
@@ -1350,7 +1290,7 @@
     <value>Laufwerk</value>
   </data>
   <data name="Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." xml:space="preserve">
-    <value>Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt. Ein neuer Wert gilt ab der nächsten Verbindung eines Laufwerks.</value>
+    <value>Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt.</value>
   </data>
   <data name="Edit…" xml:space="preserve">
     <value>Bearbeiten …</value>
@@ -1431,7 +1371,7 @@
     <value>Dies entfernt den Offline-Suchindex für jedes Laufwerk und Cloud-Konto. Die Indizierung kann später erneut durchgeführt werden.</value>
   </data>
   <data name="Unmount" xml:space="preserve">
-    <value>Auswerfen</value>
+    <value>Trennen</value>
   </data>
   <data name="When the cache exceeds this size, the oldest files are removed first. Applied on launch and when this value changes." xml:space="preserve">
     <value>Wenn der Cache diese Größe überschreitet, werden die ältesten Dateien zuerst entfernt. Wird beim Start und bei Änderung dieses Werts angewendet.</value>
@@ -2869,8 +2809,14 @@ RAR ist Testsoftware von RARLAB: Sie darf bis zu 40 Tage genutzt werden, danach 
   <data name="1 folder" xml:space="preserve">
     <value>1 Ordner</value>
   </data>
+  <data name="{0} folders" xml:space="preserve">
+    <value>{0} Ordner</value>
+  </data>
   <data name="1 file" xml:space="preserve">
     <value>1 Datei</value>
+  </data>
+  <data name="{0} files" xml:space="preserve">
+    <value>{0} Dateien</value>
   </data>
   <data name="1 item" xml:space="preserve">
     <value>1 Objekt</value>
@@ -4182,6 +4128,159 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Unlock…" xml:space="preserve">
     <value>Entsperren…</value>
   </data>
+  <data name="On drop" xml:space="preserve">
+    <value>Beim Ablegen</value>
+  </data>
+  <data name="Ask" xml:space="preserve">
+    <value>Fragen</value>
+  </data>
+  <data name="Choose whether a drop asks first, always copies or always moves" xml:space="preserve">
+    <value>Wähle, ob beim Ablegen gefragt, immer kopiert oder immer bewegt wird</value>
+  </data>
+  <data name="Swap" xml:space="preserve">
+    <value>Tauschen</value>
+  </data>
+  <data name="Trash" xml:space="preserve">
+    <value>Papierkorb</value>
+  </data>
+  <data name="Search all sources~2" xml:space="preserve">
+    <value>Alle Quellen durchsuchen</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Anmelden</value>
+  </data>
+  <data name="Not connected" xml:space="preserve">
+    <value>Nicht verbunden</value>
+  </data>
+  <data name="Choose which panel the sidebar opens folders in" xml:space="preserve">
+    <value>Wähle, in welchem Bereich die Seitenleiste Ordner öffnet</value>
+  </data>
+  <data name="{0} used" xml:space="preserve">
+    <value>{0} belegt</value>
+  </data>
+  <data name="All cloud accounts" xml:space="preserve">
+    <value>Alle Cloud-Konten</value>
+  </data>
+  <data name="Vault locked" xml:space="preserve">
+    <value>Tresor gesperrt</value>
+  </data>
+  <data name="Move Left" xml:space="preserve">
+    <value>Nach links bewegen</value>
+  </data>
+  <data name="Move Right" xml:space="preserve">
+    <value>Nach rechts bewegen</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="Main window layout" xml:space="preserve">
+    <value>Aufteilung des Hauptfensters</value>
+  </data>
+  <data name="Traditional" xml:space="preserve">
+    <value>Traditionell</value>
+  </data>
+  <data name="Bridge" xml:space="preserve">
+    <value>Brücke</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Kommando</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Both sidebars and one toolbar, close to the window you know." xml:space="preserve">
+    <value>Beide Seitenleisten und eine Symbolleiste, nah am bisherigen Fenster.</value>
+  </data>
+  <data name="One sidebar. Copy, Move and Sync sit between the panels." xml:space="preserve">
+    <value>Eine Seitenleiste. Kopieren, Bewegen und Synchronisieren liegen zwischen den Bereichen.</value>
+  </data>
+  <data name="No sidebars. Accounts sit above each panel, actions below." xml:space="preserve">
+    <value>Keine Seitenleisten. Konten stehen über jedem Bereich, Aktionen darunter.</value>
+  </data>
+  <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
+    <value>Die Änderung gilt sofort. Geöffnete Ordner und laufende Übertragungen bleiben, wie sie sind.</value>
+  </data>
+  <data name="Sidebars" xml:space="preserve">
+    <value>Seitenleisten</value>
+  </data>
+  <data name="The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." xml:space="preserve">
+    <value>„Kommando“ hat keine Seitenleisten. „Konto hinzufügen“ steht dort immer über den Bereichen, Übertragungen und Ordnergrößen stehen unten.</value>
+  </data>
+  <data name="Show in the panels" xml:space="preserve">
+    <value>In den Bereichen anzeigen</value>
+  </data>
+  <data name="Files and folders" xml:space="preserve">
+    <value>Dateien und Ordner</value>
+  </data>
+  <data name="Updates and welcome" xml:space="preserve">
+    <value>Updates und Willkommen</value>
+  </data>
+  <data name="Welcome screen" xml:space="preserve">
+    <value>Willkommensbildschirm</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Verbunden</value>
+  </data>
+  <data name="Connected, mounted in Finder" xml:space="preserve">
+    <value>Verbunden, als Netzlaufwerk verfügbar</value>
+  </data>
+  <data name="Limit per account" xml:space="preserve">
+    <value>Limit pro Konto</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="Last indexed" xml:space="preserve">
+    <value>Zuletzt indiziert</value>
+  </data>
+  <data name="Files" xml:space="preserve">
+    <value>Dateien</value>
+  </data>
+  <data name="Erase All Indexes…" xml:space="preserve">
+    <value>Alle Indizes löschen …</value>
+  </data>
+  <data name="**On drop** — choose whether a drop asks first, always copies or always moves." xml:space="preserve">
+    <value>**Beim Ablegen** – legt fest, ob beim Ablegen gefragt, immer kopiert oder immer bewegt wird.</value>
+  </data>
+  <data name="Layouts" xml:space="preserve">
+    <value>Aufteilungen</value>
+  </data>
+  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
+    <value>Das Hauptfenster hat drei Aufteilungen mit denselben Funktionen. Wähle eine unter **Einstellungen → Darstellung**.</value>
+  </data>
+  <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
+    <value>**Traditionell** – eine Seitenleiste neben jedem Bereich und eine Symbolleiste.</value>
+  </data>
+  <data name="**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." xml:space="preserve">
+    <value>**Brücke** – eine Seitenleiste für den aktiven Bereich. Kopieren, Bewegen, Synchronisieren, Vergleichen und Tauschen liegen zwischen den Bereichen.</value>
+  </data>
+  <data name="**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." xml:space="preserve">
+    <value>**Kommando** – keine Seitenleisten. Favoriten, Laufwerke und Konten stehen über jedem Bereich; Übertragungen, Ordnergrößen und Aktionen darunter.</value>
+  </data>
+  <data name="In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**." xml:space="preserve">
+    <value>Klicke unter **Einstellungen → Cloud-Konten** auf **…** neben dem Konto und wähle **Entfernen**.</value>
+  </data>
+  <data name="If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section." xml:space="preserve">
+    <value>Wenn dir die Abfrage *Bewegen oder kopieren?* zu häufig erscheint, stelle **Beim Ablegen** auf **Kopieren** oder **Bewegen** – siehe nächster Abschnitt.</value>
+  </data>
+  <data name="What a Drop Does" xml:space="preserve">
+    <value>Was beim Ablegen geschieht</value>
+  </data>
+  <data name="**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels." xml:space="preserve">
+    <value>**Beim Ablegen** bestimmt, was geschieht, wenn du Dateien irgendwo ablegst. Der Schalter ist in der Symbolleiste, bei der Aufteilung „Brücke“ zwischen den Bereichen.</value>
+  </data>
+  <data name="**Ask** — FileFluss asks *Move or Copy?* each time." xml:space="preserve">
+    <value>**Fragen** – FileFluss fragt jedes Mal *Bewegen oder kopieren?*.</value>
+  </data>
+  <data name="**Copy** — every drop is a copy, without asking. Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
+    <value>**Kopieren** – jedes Ablegen kopiert, ohne zu fragen. Praktisch, wenn du viele Dateien zwischen Ordnern oder Bereichen duplizierst.</value>
+  </data>
+  <data name="**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." xml:space="preserve">
+    <value>**Bewegen** – jedes Ablegen bewegt, ohne zu fragen: Die Dateien werden an der Quelle entfernt. Praktisch, wenn du einen Ordner neu ordnest.</value>
+  </data>
+  <data name="FileFluss always starts with **Ask**, so a forgotten **Move** can&apos;t silently move files the next time." xml:space="preserve">
+    <value>FileFluss startet immer mit **Fragen**, damit ein vergessenes **Bewegen** beim nächsten Mal nicht unbemerkt Dateien verschiebt.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>
   </data>
@@ -4245,9 +4344,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="{0} bytes" xml:space="preserve">
     <value>{0} Bytes</value>
   </data>
-  <data name="{0} used" xml:space="preserve">
-    <value>{0} belegt</value>
-  </data>
   <data name="{0} of {1} used" xml:space="preserve">
     <value>{0} von {1} belegt</value>
   </data>
@@ -4305,9 +4401,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Ersetzen oder überspringen</value>
   </data>
-  <data name="Source" xml:space="preserve">
-    <value>Quelle</value>
-  </data>
   <data name="Destination" xml:space="preserve">
     <value>Ziel</value>
   </data>
@@ -4347,18 +4440,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="&quot;{0}&quot; is offline. Its indexed contents can be browsed and searched, but not opened, copied or changed." xml:space="preserve">
     <value>„{0}“ ist offline. Die indizierten Inhalte lassen sich durchblättern und durchsuchen, aber nicht öffnen, kopieren oder ändern.</value>
   </data>
-  <data name="Files" xml:space="preserve">
-    <value>Dateien</value>
-  </data>
-  <data name="Sidebar" xml:space="preserve">
-    <value>Seitenleiste</value>
-  </data>
-  <data name="Updates" xml:space="preserve">
-    <value>Updates</value>
-  </data>
-  <data name="Welcome" xml:space="preserve">
-    <value>Willkommen</value>
-  </data>
   <data name="Programs" xml:space="preserve">
     <value>Programme</value>
   </data>
@@ -4368,23 +4449,11 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Up to date" xml:space="preserve">
     <value>Auf dem neuesten Stand</value>
   </data>
-  <data name="System Default follows the language selected in Windows." xml:space="preserve">
-    <value>„Systemstandard“ folgt der in Windows eingestellten Sprache.</value>
-  </data>
-  <data name="Cloud files opened or previewed are kept here so reopening them is instant." xml:space="preserve">
-    <value>Geöffnete oder in der Vorschau angezeigte Cloud-Dateien werden hier aufbewahrt, damit sie sich sofort wieder öffnen lassen.</value>
-  </data>
   <data name="Open Cache Folder" xml:space="preserve">
     <value>Cache-Ordner öffnen</value>
   </data>
   <data name="Clear" xml:space="preserve">
     <value>Leeren</value>
-  </data>
-  <data name="Automatic management~2" xml:space="preserve">
-    <value>Automatische Verwaltung</value>
-  </data>
-  <data name="At launch, delete old cached files and keep the cache under its size limit." xml:space="preserve">
-    <value>Beim Start alte Cache-Dateien löschen und den Cache unter seiner Größenbeschränkung halten.</value>
   </data>
   <data name="3 days" xml:space="preserve">
     <value>3 Tage</value>
@@ -4400,15 +4469,6 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="3 months" xml:space="preserve">
     <value>3 Monate</value>
-  </data>
-  <data name="Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn&apos;t available, the system temporary folder is used." xml:space="preserve">
-    <value>Downloads werden über diesen Ordner zwischengespeichert. Wähle einen Ordner auf einem externen Laufwerk, damit große Übertragungen auf dieses Laufwerk deinen Systemdatenträger nicht belasten. Ist der Ordner nicht verfügbar, wird der temporäre Systemordner verwendet.</value>
-  </data>
-  <data name="System temporary folder" xml:space="preserve">
-    <value>Temporärer Systemordner</value>
-  </data>
-  <data name="Use Default" xml:space="preserve">
-    <value>Standard verwenden</value>
   </data>
   <data name="Edit Account" xml:space="preserve">
     <value>Konto bearbeiten</value>
@@ -4434,17 +4494,11 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="www.filefluss.de" xml:space="preserve">
     <value>www.filefluss.de</value>
   </data>
-  <data name="Preset" xml:space="preserve">
-    <value>Vorlage</value>
-  </data>
   <data name="Windows / Explorer Style" xml:space="preserve">
     <value>Windows- / Explorer-Stil</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>Keine</value>
-  </data>
-  <data name="Press a shortcut…" xml:space="preserve">
-    <value>Tastenkombination drücken…</value>
   </data>
   <data name="Shortcut in use" xml:space="preserve">
     <value>Tastenkombination belegt</value>

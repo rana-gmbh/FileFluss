@@ -30,7 +30,6 @@ public partial class MainWindow : Window, IShell
 
     private readonly MainViewModel _vm;
     private readonly AppServices _services;
-    private Popup? _transfersPopup;
 
     public MainWindow(MainViewModel vm, AppServices services)
     {
@@ -48,6 +47,12 @@ public partial class MainWindow : Window, IShell
         RightSidebar.DataContext = vm.RightSidebar;
         LeftSidebar.Attach(vm);
         RightSidebar.Attach(vm);
+        LeftCard.Attach(vm, PanelSide.Left);
+        RightCard.Attach(vm, PanelSide.Right);
+        DropSwitch.Attach(vm);
+        Bridge.Attach(vm);
+        Commands.Attach(vm);
+        ActivityDock.Attach(vm);
 
         vm.PropertyChanged += OnViewModelChanged;
         vm.Left.PropertyChanged += OnPanelChanged;
@@ -59,11 +64,17 @@ public partial class MainWindow : Window, IShell
             if (name is null or nameof(AppSettings.CustomBindings) or nameof(AppSettings.KeyboardPreset))
             {
                 BuildMenu();
+                LabelToolbar();
             }
 
-            if (name is null or nameof(AppSettings.SinglePaneMode))
+            if (name is null or nameof(AppSettings.MainWindowLayout))
+            {
+                ApplyLayout();
+            }
+            else if (name is nameof(AppSettings.SinglePaneMode))
             {
                 ApplyPaneMode();
+                ApplyActivePanel();
             }
 
             if (name is null or nameof(AppSettings.RowSize))
@@ -81,8 +92,16 @@ public partial class MainWindow : Window, IShell
             BuildMenu();
             vm.NotifyLanguageChanged();
             UpdateToolbar();
+            LabelToolbar();
         };
 
+        Toolbar.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                FitToolbar();
+            }
+        };
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) =>
         {
@@ -103,7 +122,7 @@ public partial class MainWindow : Window, IShell
         RestorePlacement();
         ApplySidebarWidths();
         BuildMenu();
-        ApplyPaneMode();
+        ApplyLayout();
         ApplyRowSize();
         ApplyStatusBar();
         UpdateToolbar();
@@ -448,26 +467,6 @@ public partial class MainWindow : Window, IShell
 
     // MARK: - Layout
 
-    private void ApplyPaneMode()
-    {
-        var single = _vm.SinglePaneMode;
-        var showLeft = !single || _vm.ActiveSide == PanelSide.Left;
-        var showRight = !single || _vm.ActiveSide == PanelSide.Right;
-        LeftSidebarColumn.Width = showLeft ? new GridLength(_services.Settings.LeftSidebarWidth) : new GridLength(0);
-        LeftSidebarColumn.MinWidth = showLeft ? 44 : 0;
-        LeftPanelColumn.Width = showLeft ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        LeftPanelColumn.MinWidth = showLeft ? 200 : 0;
-        RightPanelColumn.Width = showRight ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        RightPanelColumn.MinWidth = showRight ? 200 : 0;
-        RightSidebarColumn.Width = showRight ? new GridLength(_services.Settings.RightSidebarWidth) : new GridLength(0);
-        RightSidebarColumn.MinWidth = showRight ? 44 : 0;
-        LeftSidebar.Visibility = LeftCard.Visibility = showLeft ? Visibility.Visible : Visibility.Collapsed;
-        RightSidebar.Visibility = RightCard.Visibility = showRight ? Visibility.Visible : Visibility.Collapsed;
-        MiddleSplitter.Visibility = single ? Visibility.Collapsed : Visibility.Visible;
-        PanesButton.IsChecked = single;
-        UpdateToolbar();
-    }
-
     /// <summary>Stored widths, snapped to the icon-only / narrowest detents; icon-only mode follows the width.</summary>
     private void ApplySidebarWidths()
     {
@@ -547,20 +546,15 @@ public partial class MainWindow : Window, IShell
     private void OnPanelChanged(object? sender, PropertyChangedEventArgs e)
     {
         // Only what the toolbar shows: selection and status-line changes fire many times a second.
-        if (sender == _vm.ActivePanel && e.PropertyName is null or "" or nameof(PanelViewModel.Title) or nameof(PanelViewModel.Location)
+        // Sync needs both panels online; the rest is about the active one.
+        if (e.PropertyName is nameof(PanelViewModel.IsOffline) || (sender == _vm.ActivePanel
+            && e.PropertyName is null or "" or nameof(PanelViewModel.Title) or nameof(PanelViewModel.Location)
                 or nameof(PanelViewModel.Provider) or nameof(PanelViewModel.CanGoBack) or nameof(PanelViewModel.CanGoForward)
                 or nameof(PanelViewModel.CanGoUp) or nameof(PanelViewModel.ShowHiddenFiles) or nameof(PanelViewModel.IsReadOnly)
-                or nameof(PanelViewModel.Account) or nameof(PanelViewModel.IsOffline))
+                or nameof(PanelViewModel.Account)))
         {
             UpdateToolbar();
         }
-    }
-
-    private void ApplyActivePanel()
-    {
-        LeftPanel.SetActive(!_vm.SinglePaneMode && _vm.ActiveSide == PanelSide.Left);
-        RightPanel.SetActive(!_vm.SinglePaneMode && _vm.ActiveSide == PanelSide.Right);
-        UpdateToolbar();
     }
 
     private void UpdateToolbar()
@@ -573,16 +567,11 @@ public partial class MainWindow : Window, IShell
         UpButton.IsEnabled = panel.CanGoUp;
         HiddenButton.IsChecked = panel.ShowHiddenFiles;
         var dual = !_vm.SinglePaneMode;
-        SyncButton.IsEnabled = dual && !_vm.Left.IsReadOnly || dual && !_vm.Right.IsReadOnly;
+        var offline = _vm.Left.IsOffline || _vm.Right.IsOffline;
+        SyncButton.IsEnabled = dual && !offline && (!_vm.Left.IsReadOnly || !_vm.Right.IsReadOnly);
+        SyncButton.ToolTip = offline ? L("It's not possible to sync with an offline folder.") : L("Sync left and right panels");
         CompareButton.IsEnabled = dual;
         UpdateTransfersButton();
-    }
-
-    private void UpdateTransfersButton()
-    {
-        var transfers = _services.Transfers;
-        TransfersButton.ToolTip = transfers.ToolbarText;
-        TransfersButton.Content = transfers.RunningFraction is { } fraction ? $"{(int)Math.Round(fraction * 100)}%" : L("Transfers");
     }
 
     // MARK: - Toolbar handlers
@@ -622,21 +611,6 @@ public partial class MainWindow : Window, IShell
         }
     }
 
-    private void OnTransfers(object sender, RoutedEventArgs e)
-    {
-        var open = TransfersButton.IsChecked == true;
-        if (_transfersPopup is null && !open)
-        {
-            return;
-        }
-
-        _transfersPopup ??= TransfersPopup.Create(this, _services.Transfers, TransfersButton);
-        if (_transfersPopup.IsOpen != open)
-        {
-            _transfersPopup.IsOpen = open;
-        }
-    }
-
     // MARK: - IShell
 
     public void FocusPanel(PanelSide side)
@@ -651,7 +625,7 @@ public partial class MainWindow : Window, IShell
 
     public void ShowGoToFolder() => View(_vm.ActiveSide).BeginEditPath();
 
-    public void ShowSettings(string? page = null) => Views.Settings.SettingsWindow.ShowPage(this, _services, page);
+    public void ShowSettings(string? page = null) => Views.Settings.SettingsWindow.ShowPage(this, _vm, page);
 
     public void ShowAddAccount() => AccountDialog.Add(this, _services);
 

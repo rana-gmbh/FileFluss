@@ -1,8 +1,12 @@
 import SwiftUI
 import FileFlussCore
 
+/// The main window's toolbar. Each layout arranges it differently and keeps
+/// its own customization, see `LayoutToolbar`.
 struct FileToolbar: CustomizableToolbarContent {
     @Environment(AppState.self) private var appState
+
+    private var layout: MainWindowLayout { appState.mainWindowLayout }
 
     private var activeCloudVM: CloudFileManagerViewModel? {
         guard let id = appState.cloudAccountId(for: appState.activePanel) else { return nil }
@@ -17,13 +21,32 @@ struct FileToolbar: CustomizableToolbarContent {
         activeCloudVM?.canGoForward ?? appState.activeFileManager.canGoForward
     }
 
-    // Split in two because `ToolbarContentBuilder` takes at most ten items
-    // per block. Xcode 27 accepts more, Xcode 26 — which builds the release —
+    // Split up because `ToolbarContentBuilder` takes at most ten items per
+    // block. Xcode 27 accepts more, Xcode 26 — which builds the release —
     // does not, so the eleventh item compiled here and failed in CI with
     // "extra argument in call". Keep each group under ten.
     var body: some CustomizableToolbarContent {
         navigationItems
-        actionItems
+        searchInTheMiddle
+        panelItems
+        // Bridge starts with the transfers, the other two end with them.
+        if layout == .bridge {
+            transfersItem
+            cloudAccountsItem
+            hiddenFilesItem
+            refreshItem
+            singlePaneItem
+        } else {
+            singlePaneItem
+            hiddenFilesItem
+            refreshItem
+            cloudAccountsItem
+            // Command shows its transfers below the panels at all times.
+            if layout == .traditional {
+                transfersItem
+                searchAtTheEnd
+            }
+        }
     }
 
     @ToolbarContentBuilder
@@ -38,11 +61,13 @@ struct FileToolbar: CustomizableToolbarContent {
                     Task { await appState.activeFileManager.navigateBack() }
                 }
             } label: {
-                Image(systemName: "chevron.left")
+                Label(L10n.text("Back"), systemImage: "chevron.left")
             }
+            .buttonStyle(LayoutIconButtonStyle())
             .disabled(!canGoBack)
         }
         .customizationBehavior(.disabled)
+        .withoutToolbarGlass()
 
         ToolbarItem(id: "navigation.forward", placement: .navigation) {
             Button {
@@ -52,116 +77,182 @@ struct FileToolbar: CustomizableToolbarContent {
                     Task { await appState.activeFileManager.navigateForward() }
                 }
             } label: {
-                Image(systemName: "chevron.right")
+                Label(L10n.text("Forward"), systemImage: "chevron.right")
             }
+            .buttonStyle(LayoutIconButtonStyle())
             .disabled(!canGoForward)
         }
         .customizationBehavior(.disabled)
+        .withoutToolbarGlass()
+
+        if layout == .bridge {
+            ToolbarItem(id: "appIcon", placement: .navigation) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 22, height: 22)
+                    .padding(.leading, 6)
+                    .accessibilityHidden(true)
+            }
+            .customizationBehavior(.disabled)
+            .withoutToolbarGlass()
+        }
     }
 
+    /// Bridge and Command put the search in the middle; Traditional has it
+    /// at the end, where it always was.
     @ToolbarContentBuilder
-    private var actionItems: some CustomizableToolbarContent {
-        ToolbarItem(id: "search", placement: .primaryAction) {
-            OpenWindowToolbarButton(
-                windowId: "search",
-                label: L10n.text("Search"),
-                systemImage: "magnifyingglass",
-                help: L10n.text("Search all sources (⌘F)")
-            )
-            .keyboardShortcut("f", modifiers: .command)
-        }
-
-        ToolbarItem(id: "transfers", placement: .primaryAction) {
-            TransfersToolbarButton()
-        }
-
-        ToolbarItem(id: "singlePane", placement: .primaryAction) {
-            Toggle(isOn: Binding(
-                get: { appState.singlePaneMode },
-                set: { appState.singlePaneMode = $0 }
-            )) {
-                Label(L10n.text("Single Pane"), systemImage: "rectangle.split.2x1")
+    private var searchInTheMiddle: some CustomizableToolbarContent {
+        if layout != .traditional {
+            ToolbarItem(id: "searchField", placement: .principal) {
+                SearchFieldButton(title: L10n.text("Search all sources"))
+                    .frame(minWidth: 180, idealWidth: searchWidth, maxWidth: searchWidth)
             }
-            .help(L10n.text("Show a single pane (hides the second panel)"))
+            .withoutToolbarGlass()
         }
+    }
 
-        // Sync and Compare act on both panels, so hide them in single-pane mode.
-        if !appState.singlePaneMode {
+    /// Narrower where the "On drop" switch needs room beside it.
+    private var searchWidth: CGFloat {
+        layout == .bridge && !appState.singlePaneMode ? 420 : 300
+    }
+
+    /// What acts on both panels. Bridge has Sync and Compare between the
+    /// panels, Command below them.
+    @ToolbarContentBuilder
+    private var panelItems: some CustomizableToolbarContent {
+        if layout == .traditional, !appState.singlePaneMode {
             ToolbarItem(id: "sync", placement: .primaryAction) {
-                SyncToolbarButton()
+                SyncToolbarButton().buttonStyle(LayoutButtonStyle()).padding(.horizontal, 3)
             }
+            .withoutToolbarGlass()
 
             ToolbarItem(id: "compare", placement: .primaryAction) {
-                CompareToolbarButton()
+                CompareToolbarButton().buttonStyle(LayoutButtonStyle()).padding(.horizontal, 3)
             }
+            .withoutToolbarGlass()
         }
-
-        ToolbarItem(id: "cloudAccounts", placement: .primaryAction) {
-            CloudAccountsToolbarButton()
+        // With one pane, Bridge has no middle column to hold the switch.
+        if layout != .bridge || appState.singlePaneMode {
+            ToolbarItem(id: "onDrop", placement: .primaryAction) {
+                OnDropSwitch().padding(.horizontal, 6)
+            }
+            .withoutToolbarGlass()
         }
+    }
 
+    private var singlePaneItem: some CustomizableToolbarContent {
+        ToolbarItem(id: "singlePane", placement: .primaryAction) {
+            Button {
+                appState.singlePaneMode.toggle()
+            } label: {
+                Label(L10n.text("Single Pane"), systemImage: "rectangle.split.2x1")
+            }
+            .buttonStyle(LayoutIconButtonStyle(isOn: appState.singlePaneMode))
+            .accessibilityAddTraits(appState.singlePaneMode ? .isSelected : [])
+            .help(L10n.text("Show a single pane (hides the second panel)"))
+        }
+        .withoutToolbarGlass()
+    }
+
+    private var hiddenFilesItem: some CustomizableToolbarContent {
+        ToolbarItem(id: "hiddenFiles", placement: .primaryAction) {
+            HiddenFilesToolbarButton(cloudVM: activeCloudVM)
+        }
+        .withoutToolbarGlass()
+    }
+
+    private var refreshItem: some CustomizableToolbarContent {
         ToolbarItem(id: "refresh", placement: .primaryAction) {
             Button {
                 Task { await appState.refreshVisiblePanels() }
             } label: {
                 Label(L10n.text("Refresh"), systemImage: "arrow.clockwise")
             }
+            .buttonStyle(LayoutIconButtonStyle())
             .help(L10n.text("Refresh both panels"))
         }
+        .withoutToolbarGlass()
+    }
 
-        ToolbarItem(id: "hiddenFiles", placement: .primaryAction) {
-            // Binds to whichever panel is active — cloud OR local. Toggling
-            // updates that panel's VM and triggers a refresh.
-            Toggle(isOn: Binding(
-                get: {
-                    if let cloud = activeCloudVM { return cloud.showHiddenFiles }
-                    return appState.activeFileManager.showHiddenFiles
-                },
-                set: { newValue in
-                    if let cloud = activeCloudVM {
-                        cloud.showHiddenFiles = newValue
-                    } else {
-                        appState.activeFileManager.showHiddenFiles = newValue
-                        Task { await appState.activeFileManager.refresh() }
-                    }
-                }
-            )) {
-                Label {
-                    LText("Hidden Files")
-                } icon: {
-                    // Custom asset images in a toolbar Label don't pick
-                    // up SF Symbol auto-sizing, so the SVG would render
-                    // at its intrinsic 800pt — fix to 16pt to match the
-                    // surrounding system symbols.
-                    Image("HiddenFilesIcon")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 16, height: 16)
-                }
-            }
-            .help(L10n.text("Show hidden files"))
+    private var cloudAccountsItem: some CustomizableToolbarContent {
+        ToolbarItem(id: "cloudAccounts", placement: .primaryAction) {
+            CloudAccountsToolbarButton().buttonStyle(LayoutIconButtonStyle())
         }
+        .withoutToolbarGlass()
+    }
 
-        ToolbarItem(id: "copyMode", placement: .primaryAction) {
-            Toggle(isOn: Binding(
-                get: { appState.dragDropMode == .copy },
-                set: { appState.dragDropMode = $0 ? .copy : .ask }
-            )) {
-                Label(L10n.text("Copy Mode"), systemImage: "plus.square.on.square")
-            }
-            .help(L10n.text("Force all drag & drop operations to copy (skips the Move/Copy prompt)"))
+    private var transfersItem: some CustomizableToolbarContent {
+        ToolbarItem(id: "transfers", placement: .primaryAction) {
+            TransfersToolbarButton(showsTitle: layout == .bridge)
+                .padding(.horizontal, 3)
         }
+        .withoutToolbarGlass()
+    }
 
-        ToolbarItem(id: "moveMode", placement: .primaryAction) {
-            Toggle(isOn: Binding(
-                get: { appState.dragDropMode == .move },
-                set: { appState.dragDropMode = $0 ? .move : .ask }
-            )) {
-                Label(L10n.text("Move Mode"), systemImage: "arrow.right.square")
-            }
-            .help(L10n.text("Force all drag & drop operations to move (skips the Move/Copy prompt)"))
+    private var searchAtTheEnd: some CustomizableToolbarContent {
+        ToolbarItem(id: "search", placement: .primaryAction) {
+            SearchFieldButton(title: L10n.text("Search"))
+                .frame(width: 128)
+                .padding(.trailing, 6)
         }
+        .withoutToolbarGlass()
+    }
+}
+
+private extension CustomizableToolbarContent {
+    /// macOS 26 groups toolbar buttons in glass capsules. The layouts bring
+    /// their own buttons, which would sit as frames inside frames.
+    @ToolbarContentBuilder
+    func withoutToolbarGlass() -> some CustomizableToolbarContent {
+        if #available(macOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+/// Carries the toolbar, apart from the panels: every layout has its own,
+/// with its own saved arrangement, so changing the layout replaces it. The
+/// panels beside it are left as they are.
+struct LayoutToolbar: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Color.clear
+            .toolbar(id: "mainWindow.\(appState.mainWindowLayout.rawValue)") {
+                FileToolbar()
+            }
+            // A new toolbar brings its own background, which would cover the
+            // layout's colour in the title bar (see `WindowTint`).
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            .id(appState.mainWindowLayout)
+    }
+}
+
+/// Shows or hides hidden files in whichever panel is active, cloud or local.
+private struct HiddenFilesToolbarButton: View {
+    let cloudVM: CloudFileManagerViewModel?
+    @Environment(AppState.self) private var appState
+
+    private var isOn: Bool {
+        cloudVM?.showHiddenFiles ?? appState.activeFileManager.showHiddenFiles
+    }
+
+    var body: some View {
+        Button {
+            if let cloudVM {
+                cloudVM.showHiddenFiles.toggle()
+            } else {
+                appState.activeFileManager.showHiddenFiles.toggle()
+                Task { await appState.activeFileManager.refresh() }
+            }
+        } label: {
+            Label(L10n.text("Hidden Files"), systemImage: isOn ? "eye" : "eye.slash")
+        }
+        .buttonStyle(LayoutIconButtonStyle(isOn: isOn))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .help(L10n.text("Show hidden files"))
     }
 }
 
@@ -183,26 +274,6 @@ private struct SyncToolbarButton: View {
         .help(blocked
               ? L10n.text("It's not possible to sync with an offline folder.")
               : L10n.text("Sync left and right panels"))
-    }
-}
-
-/// Wrapper that pulls `openWindow` out of the SwiftUI environment so we can
-/// invoke it from a toolbar button (CustomizableToolbarContent can't read
-/// `@Environment` directly).
-private struct OpenWindowToolbarButton: View {
-    @Environment(\.openWindow) private var openWindow
-    let windowId: String
-    let label: String
-    let systemImage: String
-    let help: String
-
-    var body: some View {
-        Button {
-            openWindow(id: windowId)
-        } label: {
-            Label(label, systemImage: systemImage)
-        }
-        .help(help)
     }
 }
 
@@ -251,6 +322,7 @@ struct PanelFilterBar: View {
     @Binding var text: String
     @Binding var isVisible: Bool
     @FocusState private var focused: Bool
+    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 6) {
@@ -283,9 +355,9 @@ struct PanelFilterBar: View {
             .controlSize(.small)
             .help(L10n.text("Close filter (Esc)"))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color(NSColor.windowBackgroundColor))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background(palette.sidebar.ui)
         .onAppear { focused = true }
     }
 }

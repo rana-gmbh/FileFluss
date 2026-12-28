@@ -392,16 +392,10 @@ final class MarkingCursorOutline: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let table, row >= 0 else { return }
-        // On a selected row of the focused table the selection is the accent
-        // colour, which an accent outline would vanish into.
-        let onEmphasizedSelection = table.isRowSelected(row)
-            && table.window?.isKeyWindow == true
-            && table.window?.firstResponder === table
-        let colour: NSColor = onEmphasizedSelection ? .alternateSelectedControlTextColor : .controlAccentColor
+        guard table != nil, row >= 0 else { return }
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: Self.cornerRadius, yRadius: Self.cornerRadius)
         path.lineWidth = 2
-        colour.setStroke()
+        FileListTheme.palette.accent.setStroke()
         path.stroke()
     }
 }

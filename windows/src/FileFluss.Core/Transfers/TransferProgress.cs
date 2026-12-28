@@ -516,6 +516,9 @@ public sealed class TransferProgress : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Something failed, but not everything: what arrived is there.</summary>
+    public bool HasPartialSuccess => HasErrors && (SuccessCount > 0 || PartialCount > 0);
+
     /// <summary>Every attempted item succeeded and nothing was skipped or cancelled.</summary>
     public bool CompletedCleanly => !HasErrors && !IsCancelled && SkippedCount == 0;
 
@@ -562,6 +565,9 @@ public sealed class TransferProgress : INotifyPropertyChanged
             return remaining > 0 ? TimeSpan.FromSeconds(remaining / speed) : null;
         }
     }
+
+    /// <summary>"42%".</summary>
+    public string PercentText => $"{(int)Math.Round(Fraction * 100)}%";
 
     public TimeSpan Duration => (EndTime ?? DateTimeOffset.Now) - StartTime;
 

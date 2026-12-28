@@ -247,6 +247,14 @@ struct FileCommands: Commands {
                 .keyboardShortcut("/", modifiers: [.command, .shift])
             Toggle(L10n.text("Hide File Extensions"), isOn: $hideFileExtensions)
 
+            // Also in the toolbar and between the panels; here it stays in
+            // reach when the toolbar is too narrow to show it.
+            Picker(L10n.text("On drop"), selection: Bindable(appState).dragDropMode) {
+                Text(L10n.text("Ask")).tag(DragDropMode.ask)
+                Text(L10n.text("Copy")).tag(DragDropMode.copy)
+                Text(L10n.text("Move")).tag(DragDropMode.move)
+            }
+
             Divider()
 
             // Finder/Preview-style row scaling. Bound to Cmd+Plus and

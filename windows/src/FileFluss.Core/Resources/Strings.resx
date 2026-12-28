@@ -116,18 +116,6 @@
   <data name="Show hidden files" xml:space="preserve">
     <value>Show hidden files</value>
   </data>
-  <data name="Copy Mode" xml:space="preserve">
-    <value>Copy Mode</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to copy (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>Force all drag &amp; drop operations to copy (skips the Move/Copy prompt)</value>
-  </data>
-  <data name="Move Mode" xml:space="preserve">
-    <value>Move Mode</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to move (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>Force all drag &amp; drop operations to move (skips the Move/Copy prompt)</value>
-  </data>
   <data name="Sync" xml:space="preserve">
     <value>Sync</value>
   </data>
@@ -467,9 +455,6 @@
   <data name="Copying and Moving Files" xml:space="preserve">
     <value>Copying and Moving Files</value>
   </data>
-  <data name="Copy Mode and Move Mode" xml:space="preserve">
-    <value>Copy Mode and Move Mode</value>
-  </data>
   <data name="Opening Files" xml:space="preserve">
     <value>Opening Files</value>
   </data>
@@ -511,9 +496,6 @@
   </data>
   <data name="**Hidden Files** — toggle showing dotfiles in the active panel." xml:space="preserve">
     <value>**Hidden Files** — toggle showing dotfiles in the active panel.</value>
-  </data>
-  <data name="**Copy Mode** / **Move Mode** — force every drag &amp; drop to that operation." xml:space="preserve">
-    <value>**Copy Mode** / **Move Mode** — force every drag &amp; drop to that operation.</value>
   </data>
   <data name="Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." xml:space="preserve">
     <value>Most toolbar buttons explain themselves in a tooltip when you hover over them.</value>
@@ -578,9 +560,6 @@
   <data name="Remove an account" xml:space="preserve">
     <value>Remove an account</value>
   </data>
-  <data name="In **Settings → Cloud Accounts**, click the trash icon next to the account." xml:space="preserve">
-    <value>In **Settings → Cloud Accounts**, click **Remove** next to the account.</value>
-  </data>
   <data name="FileFluss disconnects the account, removes the cached login, and clears its panels." xml:space="preserve">
     <value>FileFluss disconnects the account, removes the cached login, and clears its panels.</value>
   </data>
@@ -619,36 +598,6 @@
   </data>
   <data name="If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." xml:space="preserve">
     <value>If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip).</value>
-  </data>
-  <data name="If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." xml:space="preserve">
-    <value>If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section.</value>
-  </data>
-  <data name="**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag &amp; drop is interpreted." xml:space="preserve">
-    <value>**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag &amp; drop is interpreted.</value>
-  </data>
-  <data name="When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." xml:space="preserve">
-    <value>When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped.</value>
-  </data>
-  <data name="Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
-    <value>Useful when you're duplicating a lot of files between folders or panels.</value>
-  </data>
-  <data name="When active, every drop is automatically a **move** — files are removed from the source." xml:space="preserve">
-    <value>When active, every drop is automatically a **move** — files are removed from the source.</value>
-  </data>
-  <data name="Useful when re‑organising a folder." xml:space="preserve">
-    <value>Useful when re‑organising a folder.</value>
-  </data>
-  <data name="Important" xml:space="preserve">
-    <value>Important</value>
-  </data>
-  <data name="The two toggles are **mutually exclusive** — turning one on turns the other off." xml:space="preserve">
-    <value>The two toggles are **mutually exclusive** — turning one on turns the other off.</value>
-  </data>
-  <data name="Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can&apos;t silently destroy files across sessions." xml:space="preserve">
-    <value>Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions.</value>
-  </data>
-  <data name="When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." xml:space="preserve">
-    <value>When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt.</value>
   </data>
   <data name="**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." xml:space="preserve">
     <value>**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts.</value>
@@ -1280,12 +1229,6 @@
   <data name="Left: {0} • Right: {1} — different size" xml:space="preserve">
     <value>Left: {0} • Right: {1} — different size</value>
   </data>
-  <data name="{0} files" xml:space="preserve">
-    <value>{0} files</value>
-  </data>
-  <data name="{0} folders" xml:space="preserve">
-    <value>{0} folders</value>
-  </data>
   <data name="{0} MB" xml:space="preserve">
     <value>{0} MB</value>
   </data>
@@ -1303,9 +1246,6 @@
   </data>
   <data name="All shortcuts will revert to the {0} preset." xml:space="preserve">
     <value>All shortcuts will revert to the {0} preset.</value>
-  </data>
-  <data name="Automatic Management" xml:space="preserve">
-    <value>Automatic Management</value>
   </data>
   <data name="Automatically manage cache" xml:space="preserve">
     <value>Automatically manage cache</value>
@@ -1350,7 +1290,7 @@
     <value>Drive</value>
   </data>
   <data name="Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." xml:space="preserve">
-    <value>Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. A new value applies the next time a drive is mapped.</value>
+    <value>Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant.</value>
   </data>
   <data name="Edit…" xml:space="preserve">
     <value>Edit…</value>
@@ -1431,7 +1371,7 @@
     <value>This removes the offline search index for every drive and cloud account. Indexing can be redone later.</value>
   </data>
   <data name="Unmount" xml:space="preserve">
-    <value>Unmount</value>
+    <value>Disconnect</value>
   </data>
   <data name="When the cache exceeds this size, the oldest files are removed first. Applied on launch and when this value changes." xml:space="preserve">
     <value>When the cache exceeds this size, the oldest files are removed first. Applied on launch and when this value changes.</value>
@@ -2869,8 +2809,14 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   <data name="1 folder" xml:space="preserve">
     <value>1 folder</value>
   </data>
+  <data name="{0} folders" xml:space="preserve">
+    <value>{0} folders</value>
+  </data>
   <data name="1 file" xml:space="preserve">
     <value>1 file</value>
+  </data>
+  <data name="{0} files" xml:space="preserve">
+    <value>{0} files</value>
   </data>
   <data name="1 item" xml:space="preserve">
     <value>1 item</value>
@@ -4182,6 +4128,159 @@ Trust this key and connect?</value>
   <data name="Unlock…" xml:space="preserve">
     <value>Unlock…</value>
   </data>
+  <data name="On drop" xml:space="preserve">
+    <value>On drop</value>
+  </data>
+  <data name="Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="Choose whether a drop asks first, always copies or always moves" xml:space="preserve">
+    <value>Choose whether a drop asks first, always copies or always moves</value>
+  </data>
+  <data name="Swap" xml:space="preserve">
+    <value>Swap</value>
+  </data>
+  <data name="Trash" xml:space="preserve">
+    <value>Recycle Bin</value>
+  </data>
+  <data name="Search all sources~2" xml:space="preserve">
+    <value>Search all sources</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Not connected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="Choose which panel the sidebar opens folders in" xml:space="preserve">
+    <value>Choose which panel the sidebar opens folders in</value>
+  </data>
+  <data name="{0} used" xml:space="preserve">
+    <value>{0} used</value>
+  </data>
+  <data name="All cloud accounts" xml:space="preserve">
+    <value>All cloud accounts</value>
+  </data>
+  <data name="Vault locked" xml:space="preserve">
+    <value>Vault locked</value>
+  </data>
+  <data name="Move Left" xml:space="preserve">
+    <value>Move Left</value>
+  </data>
+  <data name="Move Right" xml:space="preserve">
+    <value>Move Right</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Main window layout" xml:space="preserve">
+    <value>Main window layout</value>
+  </data>
+  <data name="Traditional" xml:space="preserve">
+    <value>Traditional</value>
+  </data>
+  <data name="Bridge" xml:space="preserve">
+    <value>Bridge</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Both sidebars and one toolbar, close to the window you know." xml:space="preserve">
+    <value>Both sidebars and one toolbar, close to the window you know.</value>
+  </data>
+  <data name="One sidebar. Copy, Move and Sync sit between the panels." xml:space="preserve">
+    <value>One sidebar. Copy, Move and Sync sit between the panels.</value>
+  </data>
+  <data name="No sidebars. Accounts sit above each panel, actions below." xml:space="preserve">
+    <value>No sidebars. Accounts sit above each panel, actions below.</value>
+  </data>
+  <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
+    <value>The change applies right away. Open folders and running transfers stay as they are.</value>
+  </data>
+  <data name="Sidebars" xml:space="preserve">
+    <value>Sidebars</value>
+  </data>
+  <data name="The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." xml:space="preserve">
+    <value>The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom.</value>
+  </data>
+  <data name="Show in the panels" xml:space="preserve">
+    <value>Show in the panels</value>
+  </data>
+  <data name="Files and folders" xml:space="preserve">
+    <value>Files and folders</value>
+  </data>
+  <data name="Updates and welcome" xml:space="preserve">
+    <value>Updates and welcome</value>
+  </data>
+  <data name="Welcome screen" xml:space="preserve">
+    <value>Welcome screen</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Connected, mounted in Finder" xml:space="preserve">
+    <value>Connected, mapped as a network drive</value>
+  </data>
+  <data name="Limit per account" xml:space="preserve">
+    <value>Limit per account</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Last indexed" xml:space="preserve">
+    <value>Last indexed</value>
+  </data>
+  <data name="Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="Erase All Indexes…" xml:space="preserve">
+    <value>Erase All Indexes…</value>
+  </data>
+  <data name="**On drop** — choose whether a drop asks first, always copies or always moves." xml:space="preserve">
+    <value>**On drop** — choose whether a drop asks first, always copies or always moves.</value>
+  </data>
+  <data name="Layouts" xml:space="preserve">
+    <value>Layouts</value>
+  </data>
+  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
+    <value>The main window has three layouts with the same functions. Choose one in **Settings → Appearance**.</value>
+  </data>
+  <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
+    <value>**Traditional** — a sidebar beside each panel and one toolbar.</value>
+  </data>
+  <data name="**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." xml:space="preserve">
+    <value>**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels.</value>
+  </data>
+  <data name="**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." xml:space="preserve">
+    <value>**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below.</value>
+  </data>
+  <data name="In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**." xml:space="preserve">
+    <value>In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**.</value>
+  </data>
+  <data name="If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section." xml:space="preserve">
+    <value>If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section.</value>
+  </data>
+  <data name="What a Drop Does" xml:space="preserve">
+    <value>What a Drop Does</value>
+  </data>
+  <data name="**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels." xml:space="preserve">
+    <value>**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels.</value>
+  </data>
+  <data name="**Ask** — FileFluss asks *Move or Copy?* each time." xml:space="preserve">
+    <value>**Ask** — FileFluss asks *Move or Copy?* each time.</value>
+  </data>
+  <data name="**Copy** — every drop is a copy, without asking. Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
+    <value>**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels.</value>
+  </data>
+  <data name="**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." xml:space="preserve">
+    <value>**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder.</value>
+  </data>
+  <data name="FileFluss always starts with **Ask**, so a forgotten **Move** can&apos;t silently move files the next time." xml:space="preserve">
+    <value>FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time.</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>
@@ -4245,9 +4344,6 @@ Trust this key and connect?</value>
   <data name="{0} bytes" xml:space="preserve">
     <value>{0} bytes</value>
   </data>
-  <data name="{0} used" xml:space="preserve">
-    <value>{0} used</value>
-  </data>
   <data name="{0} of {1} used" xml:space="preserve">
     <value>{0} of {1} used</value>
   </data>
@@ -4305,9 +4401,6 @@ Trust this key and connect?</value>
   <data name="Replace or Skip" xml:space="preserve">
     <value>Replace or Skip</value>
   </data>
-  <data name="Source" xml:space="preserve">
-    <value>Source</value>
-  </data>
   <data name="Destination" xml:space="preserve">
     <value>Destination</value>
   </data>
@@ -4347,18 +4440,6 @@ Trust this key and connect?</value>
   <data name="&quot;{0}&quot; is offline. Its indexed contents can be browsed and searched, but not opened, copied or changed." xml:space="preserve">
     <value>"{0}" is offline. Its indexed contents can be browsed and searched, but not opened, copied or changed.</value>
   </data>
-  <data name="Files" xml:space="preserve">
-    <value>Files</value>
-  </data>
-  <data name="Sidebar" xml:space="preserve">
-    <value>Sidebar</value>
-  </data>
-  <data name="Updates" xml:space="preserve">
-    <value>Updates</value>
-  </data>
-  <data name="Welcome" xml:space="preserve">
-    <value>Welcome</value>
-  </data>
   <data name="Programs" xml:space="preserve">
     <value>Programs</value>
   </data>
@@ -4368,23 +4449,11 @@ Trust this key and connect?</value>
   <data name="Up to date" xml:space="preserve">
     <value>Up to date</value>
   </data>
-  <data name="System Default follows the language selected in Windows." xml:space="preserve">
-    <value>System Default follows the language selected in Windows.</value>
-  </data>
-  <data name="Cloud files opened or previewed are kept here so reopening them is instant." xml:space="preserve">
-    <value>Cloud files opened or previewed are kept here so reopening them is instant.</value>
-  </data>
   <data name="Open Cache Folder" xml:space="preserve">
     <value>Open Cache Folder</value>
   </data>
   <data name="Clear" xml:space="preserve">
     <value>Clear</value>
-  </data>
-  <data name="Automatic management~2" xml:space="preserve">
-    <value>Automatic management</value>
-  </data>
-  <data name="At launch, delete old cached files and keep the cache under its size limit." xml:space="preserve">
-    <value>At launch, delete old cached files and keep the cache under its size limit.</value>
   </data>
   <data name="3 days" xml:space="preserve">
     <value>3 days</value>
@@ -4400,15 +4469,6 @@ Trust this key and connect?</value>
   </data>
   <data name="3 months" xml:space="preserve">
     <value>3 months</value>
-  </data>
-  <data name="Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn&apos;t available, the system temporary folder is used." xml:space="preserve">
-    <value>Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used.</value>
-  </data>
-  <data name="System temporary folder" xml:space="preserve">
-    <value>System temporary folder</value>
-  </data>
-  <data name="Use Default" xml:space="preserve">
-    <value>Use Default</value>
   </data>
   <data name="Edit Account" xml:space="preserve">
     <value>Edit Account</value>
@@ -4434,17 +4494,11 @@ Trust this key and connect?</value>
   <data name="www.filefluss.de" xml:space="preserve">
     <value>www.filefluss.de</value>
   </data>
-  <data name="Preset" xml:space="preserve">
-    <value>Preset</value>
-  </data>
   <data name="Windows / Explorer Style" xml:space="preserve">
     <value>Windows / Explorer Style</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>None</value>
-  </data>
-  <data name="Press a shortcut…" xml:space="preserve">
-    <value>Press a shortcut…</value>
   </data>
   <data name="Shortcut in use" xml:space="preserve">
     <value>Shortcut in use</value>
