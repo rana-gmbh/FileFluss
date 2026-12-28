@@ -2,6 +2,8 @@
 
 **FileFluss now encrypts files with Cryptomator,** on the Mac and on Windows. Drop files on a cloud folder and choose **Copy Encrypted…**, or tick **Encrypt with Cryptomator** in the Sync window: they go into a Cryptomator vault, encrypted before they leave your computer. **Vaults made with Cryptomator open right in the panel** once you enter their password. Cryptomator itself doesn't have to be installed.
 
+**The main window has a new look, in three layouts to choose from,** and Settings has been redesigned.
+
 - **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.9.0.dmg` below.
 - **On Windows:** Help → Check for Updates… offers 1.9.0. Or download the installer or the portable version below.
 
@@ -18,6 +20,22 @@
 - **Passwords are kept only if you tick Remember password:** on the Mac in the Keychain, on Windows encrypted for your Windows user account. Every vault is locked when FileFluss starts; a vault whose password is kept opens by itself when you open its folder. If a kept password no longer works, because it was changed in Cryptomator, FileFluss forgets it and asks again.
 - **What a vault can't do:** files inside a vault can't be shared with a link, show no thumbnails, and their names are kept out of the offline search index.
 - **Which vaults open:** vaults with a password, made by Cryptomator 1.6 or later (vault format 8). Vaults whose key is kept by Cryptomator Hub can't be opened. FileFluss opens vaults on cloud accounts; a vault on your computer's own disk opens in Cryptomator.
+
+## New main window
+
+The window is calmer and easier to read, in light and in dark mode, and everything it could do it still does. Choose between three layouts in **Settings → Appearance**, on the Mac and on Windows:
+
+- **Traditional**, the default, is close to the window you know: a sidebar beside each panel and one toolbar.
+- **Bridge** has one sidebar, which goes with the active panel. Copy, Move, Sync, Compare and Swap sit between the two panels.
+- **Command** has no sidebars. Favorites, drives, cloud accounts and vaults sit above each panel; transfers, folder sizes and a row of actions with their shortcuts sit below.
+
+A change applies right away. Open folders, selections and running transfers stay as they are.
+
+- **On drop: Ask, Copy or Move.** One switch replaces the two buttons Copy Mode and Move Mode. FileFluss still starts with Ask every time. On the Mac the switch is in the menu bar as well.
+- **How full an account or drive is** shows as a small bar at the foot of each panel.
+- **An account that needs signing in again says so:** click **Sign in** beside its name.
+- **Settings are easier to find your way in.** The pages are General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. To remove an account, click **…** next to it.
+- **If you had arranged the toolbar yourself** (Mac): each layout has a toolbar of its own, so please arrange it once more with a right-click → Customize Toolbar….
 
 ## Download
 
