@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Threading;
 
 namespace FileFluss.App.Tests.Support;
 
@@ -50,7 +51,11 @@ public static class Bench
         return elapsed;
     }
 
-    /// <summary>Runs <paramref name="body"/> on a fresh STA thread, as the WPF UI thread is.</summary>
+    /// <summary>
+    /// Runs <paramref name="body"/> on a fresh STA thread, as the WPF UI thread is, and ends the
+    /// thread's dispatcher after it: what windows and text boxes registered there is let go of
+    /// only then, and what is left keeps the test process from exiting.
+    /// </summary>
     public static void OnSta(Action body)
     {
         Exception? failure = null;
@@ -58,7 +63,14 @@ public static class Bench
         {
             try
             {
-                body();
+                try
+                {
+                    body();
+                }
+                finally
+                {
+                    Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown();
+                }
             }
             catch (Exception e)
             {
