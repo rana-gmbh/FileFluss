@@ -4485,8 +4485,8 @@ Ahora: {2}
   <data name="Remove &quot;{0}&quot; from FileFluss? Files in the account are not touched." xml:space="preserve">
     <value>¿Quitar “{0}” de FileFluss? Los archivos de la cuenta no se modifican.</value>
   </data>
-  <data name="App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
-    <value>Icono de la aplicación de @JohnnyFireOne · iconos de tipos de archivo de redbooth/free-file-icons (MIT)</value>
+  <data name="App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
+    <value>Icono de la aplicación basado en un diseño de @JohnnyFireOne · iconos de tipos de archivo de redbooth/free-file-icons (MIT)</value>
   </data>
   <data name="GNU General Public License v3.0 ↗" xml:space="preserve">
     <value>Licencia Pública General de GNU v3.0 ↗</value>

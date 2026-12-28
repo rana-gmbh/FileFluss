@@ -4485,8 +4485,8 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Remove &quot;{0}&quot; from FileFluss? Files in the account are not touched." xml:space="preserve">
     <value>„{0}“ aus FileFluss entfernen? Die Dateien im Konto bleiben unverändert.</value>
   </data>
-  <data name="App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
-    <value>App-Symbol von @JohnnyFireOne · Dateityp-Symbole von redbooth/free-file-icons (MIT)</value>
+  <data name="App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
+    <value>App-Symbol nach einem Entwurf von @JohnnyFireOne · Dateityp-Symbole von redbooth/free-file-icons (MIT)</value>
   </data>
   <data name="GNU General Public License v3.0 ↗" xml:space="preserve">
     <value>GNU General Public License v3.0 ↗</value>

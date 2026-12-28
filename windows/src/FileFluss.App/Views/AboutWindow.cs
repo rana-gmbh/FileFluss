@@ -52,7 +52,7 @@ public sealed class AboutWindow : Window
         stack.Children.Add(Centered(Link(L("GNU General Public License v3.0 ↗"), "https://www.gnu.org/licenses/gpl-3.0.html")));
         stack.Children.Add(Centered(new TextBlock
         {
-            Text = L("App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)"),
+            Text = L("App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)"),
             FontSize = 11,
             Opacity = 0.6,
             Margin = new Thickness(0, 14, 0, 0),

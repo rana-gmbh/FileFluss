@@ -32,6 +32,7 @@ The window is calmer and easier to read, in light and in dark mode, and everythi
 A change applies right away. Open folders, selections and running transfers stay as they are.
 
 - **On drop: Ask, Copy or Move.** One switch replaces the two buttons Copy Mode and Move Mode. FileFluss still starts with Ask every time. On the Mac the switch is in the menu bar as well.
+- **FileFluss has a new icon,** lighter than the old one: a cloud of frosted glass in front of a green folder. On the Mac it still follows light and dark mode.
 - **How full an account or drive is** shows as a small bar at the foot of each panel.
 - **An account that needs signing in again says so:** click **Sign in** beside its name.
 - **Settings are easier to find your way in.** The pages are General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. To remove an account, click **…** next to it.

@@ -223,7 +223,7 @@
 "Remove Account" = "Konto entfernen";
 "Remove from FileFluss" = "Aus FileFluss entfernen";
 "Remove \"%@\" from FileFluss? Files in the account are not touched." = "„%@“ aus FileFluss entfernen? Die Dateien im Konto bleiben unverändert.";
-"App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" = "App-Symbol von @JohnnyFireOne · Dateityp-Symbole von redbooth/free-file-icons (MIT)";
+"App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" = "App-Symbol nach einem Entwurf von @JohnnyFireOne · Dateityp-Symbole von redbooth/free-file-icons (MIT)";
 "GNU General Public License v3.0 ↗" = "GNU General Public License v3.0 ↗";
 "github.com/rana-gmbh/filefluss" = "github.com/rana-gmbh/filefluss";
 "www.filefluss.de" = "www.filefluss.de";

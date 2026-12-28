@@ -228,7 +228,7 @@
 "Remove Account" = "移除帳戶";
 "Remove from FileFluss" = "從 FileFluss 移除";
 "Remove \"%@\" from FileFluss? Files in the account are not touched." = "要從 FileFluss 移除「%@」嗎？帳戶中的檔案不受影響。";
-"App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" = "應用程式圖示由 @JohnnyFireOne 設計 · 檔案類型圖示來自 redbooth/free-file-icons（MIT）";
+"App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" = "應用程式圖示以 @JohnnyFireOne 的設計為基礎 · 檔案類型圖示來自 redbooth/free-file-icons（MIT）";
 "GNU General Public License v3.0 ↗" = "GNU 通用公共授權條款 v3.0 ↗";
 "github.com/rana-gmbh/filefluss" = "github.com/rana-gmbh/filefluss";
 "www.filefluss.de" = "www.filefluss.de";
