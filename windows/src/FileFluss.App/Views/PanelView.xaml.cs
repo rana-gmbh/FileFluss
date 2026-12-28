@@ -49,9 +49,20 @@ public partial class PanelView : UserControl
     private FileRowViewModel? _hoverRow;
     private bool _committingRename;
 
+    public static readonly DependencyProperty LayoutProperty = DependencyProperty.Register(
+        nameof(Layout), typeof(MainWindowLayout), typeof(PanelView), new PropertyMetadata(MainWindowLayout.Traditional));
+
     public PanelView()
     {
         InitializeComponent();
+        ViewSwitch.Chosen += (_, _) => SwitchViewMode(ViewSwitch.Selected == 1 ? FileListViewMode.Gallery : FileListViewMode.List);
+        LabelViewSwitch();
+        Localization.LanguageChanged += (_, _) => LabelViewSwitch();
+        LayoutTheme.Changed += (_, _) =>
+        {
+            ShowSourceIcon();
+            Vm?.OnFolderColorChanged();
+        };
         _springTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
         _springTimer.Tick += OnSpringTimer;
         DataContextChanged += OnDataContextChanged;
@@ -89,6 +100,9 @@ public partial class PanelView : UserControl
         }
 
         ApplyViewMode();
+        ShowSourceIcon();
+        ShowPath();
+        ShowHeaderButtons();
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -110,10 +124,18 @@ public partial class PanelView : UserControl
                 }
 
                 break;
+            case nameof(PanelViewModel.Account):
+                ShowSourceIcon();
+                break;
             case nameof(PanelViewModel.Breadcrumbs):
+                ShowPath();
                 Dispatcher.BeginInvoke(() => CrumbScroller.ScrollToRightEnd(), DispatcherPriority.Loaded);
                 break;
+            case nameof(PanelViewModel.IsOffline):
+                ShowHeaderButtons();
+                break;
             case nameof(PanelViewModel.IsFilterVisible):
+                FilterButton.IsChecked = Vm?.IsFilterVisible == true;
                 if (Vm?.IsFilterVisible == true)
                 {
                     Dispatcher.BeginInvoke(() => FilterBox.Focus(), DispatcherPriority.Input);
@@ -143,8 +165,7 @@ public partial class PanelView : UserControl
     private void ApplyViewMode()
     {
         var gallery = Vm?.IsGallery == true;
-        ListModeButton.IsChecked = !gallery;
-        GalleryModeButton.IsChecked = gallery;
+        ViewSwitch.Selected = gallery ? 1 : 0;
         var shown = Shown;
         var hidden = gallery ? (ListBox)List : Gallery;
         if (shown.Visibility == Visibility.Visible && hidden.Visibility != Visibility.Visible)
@@ -169,26 +190,104 @@ public partial class PanelView : UserControl
         }
     }
 
-    private void OnListModeClick(object sender, RoutedEventArgs e) => SwitchViewMode(FileListViewMode.List);
-
-    private void OnGalleryModeClick(object sender, RoutedEventArgs e) => SwitchViewMode(FileListViewMode.Gallery);
-
     private void SwitchViewMode(FileListViewMode mode)
     {
         if (Vm is { } vm)
         {
             Main.SetViewMode(vm, mode);
         }
-
-        // A click on the mode already shown toggles the button off; put it back.
-        ListModeButton.IsChecked = Vm?.IsGallery != true;
-        GalleryModeButton.IsChecked = Vm?.IsGallery == true;
     }
+
+    private void LabelViewSwitch() => ViewSwitch.SetOptions([L("List"), L("Gallery")], [Glyphs.List, Glyphs.Gallery]);
 
     private ScrollViewer? _scroller;
     private double? _offsetBeforeRows;
 
-    public void SetActive(bool active) => ActiveLine.Opacity = active ? 1 : 0;
+    // MARK: - Header
+
+    /// <summary>The main window's layout; what the header and the footer show depends on it.</summary>
+    public MainWindowLayout Layout
+    {
+        get => (MainWindowLayout)GetValue(LayoutProperty);
+        set => SetValue(LayoutProperty, value);
+    }
+
+    public void ApplyLayout(MainWindowLayout layout)
+    {
+        Layout = layout;
+        var bridge = layout == MainWindowLayout.Bridge;
+        Header.Height = bridge ? 56 : 40;
+        HeaderTitle.Visibility = bridge ? Visibility.Visible : Visibility.Collapsed;
+        SourceIcon.Visibility = layout == MainWindowLayout.Command ? Visibility.Collapsed : Visibility.Visible;
+        SourceIcon.Width = SourceIcon.Height = bridge ? 28 : 17;
+
+        // The first crumb's own padding stands in for the gap to the edge.
+        PathRow.Margin = new Thickness(layout == MainWindowLayout.Command ? -6 : bridge ? 2 : 0, 0, 0, 0);
+        ShowSourceIcon();
+        ShowPath();
+    }
+
+    /// <summary>Marks the panel the menus and shortcuts act on; <paramref name="single"/> when there is no other to tell it from.</summary>
+    public void SetActive(bool active, bool single)
+    {
+        Header.SetResourceReference(Border.BackgroundProperty, active && !single ? "LayoutActiveHeaderBrush" : "LayoutHeaderBrush");
+        HeaderTitle.SetResourceReference(TextBlock.ForegroundProperty, active || single ? "LayoutInkBrush" : "LayoutMutedBrush");
+    }
+
+    /// <summary>At the root of an account or drive the Bridge layout's title says it all.</summary>
+    private void ShowPath()
+        => PathRow.Visibility = Layout != MainWindowLayout.Bridge || Vm?.Breadcrumbs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The account's logo, or a folder in the layout's colour.</summary>
+    private async void ShowSourceIcon()
+    {
+        if (Vm is not { } vm || Layout == MainWindowLayout.Command)
+        {
+            return;
+        }
+
+        if (vm.Account is { } account)
+        {
+            var asset = account.ProviderType.LogoAssetName();
+            if (!IconCache.TryGetLogo(asset, out var logo))
+            {
+                SourceIcon.Source = null;
+                logo = await IconCache.LogoAsync(asset);
+                if (Vm?.Account?.Id != account.Id)
+                {
+                    return;
+                }
+            }
+
+            SourceIcon.Source = logo;
+            return;
+        }
+
+        var folder = IconCache.Folder(SourceIcon.Width);
+        SourceIcon.Source = folder is not null && LayoutTheme.FolderTint is { } tint ? TagIconTint.Apply(folder, tint) : folder;
+    }
+
+    /// <summary>The offline view lists the index, which Quick Filter doesn't reach (macOS too).</summary>
+    private void ShowHeaderButtons() => FilterButton.Visibility = Vm?.IsOffline == true ? Visibility.Collapsed : Visibility.Visible;
+
+    private void OnFilterToggled(object sender, RoutedEventArgs e)
+    {
+        var show = FilterButton.IsChecked == true;
+        if (Vm is not { } vm || vm.IsFilterVisible == show)
+        {
+            return;
+        }
+
+        Main.ActiveSide = vm.Side;
+        if (show)
+        {
+            vm.IsFilterVisible = true;
+        }
+        else
+        {
+            OnCloseFilter(sender, e);
+        }
+    }
 
     // MARK: - Selection and focus
 
@@ -756,7 +855,7 @@ public partial class PanelView : UserControl
 
         PathEditor.Text = vm.IsCloud ? vm.CurrentPath : vm.CurrentPath;
         PathEditor.Visibility = Visibility.Visible;
-        CrumbScroller.Visibility = Visibility.Hidden;
+        HeaderTexts.Visibility = Visibility.Hidden;
         PathEditor.Focus();
         PathEditor.SelectAll();
     }
@@ -764,7 +863,7 @@ public partial class PanelView : UserControl
     private void EndEditPath()
     {
         PathEditor.Visibility = Visibility.Collapsed;
-        CrumbScroller.Visibility = Visibility.Visible;
+        HeaderTexts.Visibility = Visibility.Visible;
     }
 
     private async void OnPathEditorKeyDown(object sender, KeyEventArgs e)

@@ -15,12 +15,15 @@ public static class ThemeBrushes
 {
     public static bool IsDark { get; private set; }
 
+    /// <summary>The theme or accent colour changed, and the brushes here with it.</summary>
+    public static event EventHandler? Changed;
+
     public static void Install(Application application)
     {
         Apply(application);
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
-            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
+            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle or UserPreferenceCategory.Accessibility)
             {
                 application.Dispatcher.BeginInvoke(() => Apply(application));
             }
@@ -37,9 +40,8 @@ public static class ThemeBrushes
         resources["RowFocusBrush"] = Frozen(Color.FromArgb(0x70, accent.R, accent.G, accent.B));
         resources["AccentTextBrush"] = Frozen(IsDark ? SystemColors.AccentColorLight2 : SystemColors.AccentColorDark1);
         resources["ActivePanelBrush"] = Frozen(accent);
-        resources["ConnectedBrush"] = Frozen(Color.FromRgb(0x2E, 0xB8, 0x4F));
-        resources["DisconnectedBrush"] = Frozen(Color.FromRgb(0x9A, 0x9A, 0x9A));
         resources["DangerBrush"] = Frozen(IsDark ? Color.FromRgb(0xFF, 0x99, 0xA4) : Color.FromRgb(0xC4, 0x2B, 0x1C));
+        Changed?.Invoke(null, EventArgs.Empty);
     }
 
     private static SolidColorBrush Frozen(Color color)

@@ -30,10 +30,21 @@ public sealed class SidebarEntry : Observable
     private string? _trailing;
     private string? _toolTip;
     private ImageSource? _image;
+    private bool _isPanelAccount;
+    private bool _isTileVisible = true;
 
     public required SidebarEntryKind Kind { get; init; }
 
     public required string Title { get; set; }
+
+    /// <summary>"kDrive" of the account "kDrive Office"; any other title whole.</summary>
+    public string TitleStart => TitleSplit is { } at ? Title[..at] : Title;
+
+    /// <summary>" Office" of the account "kDrive Office", shown fainter; otherwise empty.</summary>
+    public string TitleEnd => TitleSplit is { } at ? Title[at..] : string.Empty;
+
+    private int? TitleSplit
+        => Account?.ProviderType.DisplayName() is { } service && Title.StartsWith(service + " ", StringComparison.Ordinal) ? service.Length : null;
 
     public PanelLocation? Location { get; init; }
 
@@ -73,13 +84,46 @@ public sealed class SidebarEntry : Observable
     public string? ToolTip
     {
         get => _toolTip;
-        set => Set(ref _toolTip, value);
+        set
+        {
+            if (Set(ref _toolTip, value))
+            {
+                OnPropertyChanged(nameof(TileToolTip));
+            }
+        }
     }
 
-    /// <summary>Green when connected, grey when not; null hides the dot.</summary>
+    /// <summary>The hover text of the account's tile, which has no room for "Offline" or "Sign in".</summary>
+    public string? TileToolTip
+        => IsOffline ? $"{ToolTip} — {L("Offline")}" : NeedsSignIn ? $"{ToolTip} — {L("Not connected")}" : ToolTip;
+
+    /// <summary>An account's sign-in works; null for rows that need none.</summary>
     public bool? IsConnected { get; init; }
 
     public bool IsOffline { get; init; }
+
+    /// <summary>The account's sign-in stopped working, or none could be read at launch.</summary>
+    public bool NeedsSignIn => IsConnected == false && !IsOffline;
+
+    /// <summary>FileFluss can ask for the sign-in itself, so the row offers it. Elsewhere it only says that something is wrong.</summary>
+    public bool OffersSignIn => NeedsSignIn && Account?.ProviderType.ReconnectMethod() is ReconnectMethod.Browser or ReconnectMethod.Credentials;
+
+    /// <summary>Drawn faintly: nothing can be fetched from it now.</summary>
+    public bool IsDimmed => IsOffline || IsConnected == false;
+
+    /// <summary>The account the panel shows, in whichever folder: its tile stands out in the Command layout.</summary>
+    public bool IsPanelAccount
+    {
+        get => _isPanelAccount;
+        set => Set(ref _isPanelAccount, value);
+    }
+
+    /// <summary>False while there is no room for the account's tile (<see cref="AccountTileFit"/>).</summary>
+    public bool IsTileVisible
+    {
+        get => _isTileVisible;
+        set => Set(ref _isTileVisible, value);
+    }
 
     public bool IsSelected
     {
@@ -115,6 +159,11 @@ public sealed class FolderSizeEntry : Observable
 
     public required PanelLocation Location { get; init; }
 
+    /// <summary>The sidebar whose list it is on.</summary>
+    public required SidebarViewModel Owner { get; init; }
+
+    public void Remove() => Owner.RemoveFolderSize(this);
+
     public long? Size
     {
         get => _size;
@@ -142,6 +191,9 @@ public sealed class SidebarViewModel : Observable
     private readonly AppServices _services;
     private readonly PanelViewModel _panel;
     private int _drivesGeneration;
+
+    /// <summary>Which entry is highlighted may have changed.</summary>
+    public event EventHandler? SelectionUpdated;
 
     public SidebarViewModel(PanelSide side, PanelViewModel panel, AppServices services)
     {
@@ -590,6 +642,7 @@ public sealed class SidebarViewModel : Observable
         foreach (var entry in Favorites.Concat(Drives).Concat(Accounts).Concat(Vaults))
         {
             entry.IsSelected = false;
+            entry.IsPanelAccount = entry.Account is { } account && account.Id == location.AccountId;
             if (entry.Location is not { } target || target.AccountId != location.AccountId || target.IsOfflineDrive != location.IsOfflineDrive)
             {
                 continue;
@@ -611,6 +664,8 @@ public sealed class SidebarViewModel : Observable
         {
             best.IsSelected = true;
         }
+
+        SelectionUpdated?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool IsSameOrParentLocal(string candidate, string path)
@@ -635,7 +690,7 @@ public sealed class SidebarViewModel : Observable
             return;
         }
 
-        var entry = new FolderSizeEntry { Name = folder.Name, Location = location };
+        var entry = new FolderSizeEntry { Name = folder.Name, Location = location, Owner = this };
         FolderSizes.Insert(0, entry);
         OnPropertyChanged(nameof(ShowFolderSizes));
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;

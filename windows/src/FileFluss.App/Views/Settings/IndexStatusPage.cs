@@ -20,7 +20,7 @@ namespace FileFluss.App.Views.Settings;
 internal sealed class IndexStatusPage : ContentControl
 {
     private readonly AppServices _services;
-    private readonly StackPanel _rows = new();
+    private readonly ContentControl _list = new() { Focusable = false, Margin = new Thickness(0, 0, 0, 24) };
     private readonly Button _refreshAll;
     private readonly Button _eraseAll;
 
@@ -34,20 +34,23 @@ internal sealed class IndexStatusPage : ContentControl
     public IndexStatusPage(AppServices services)
     {
         _services = services;
-        _refreshAll = SettingsKit.Button(L("Refresh All"), RefreshAll);
-        _eraseAll = SettingsKit.Button(L("Erase All Indexes"), EraseAll);
-        _eraseAll.SetResourceReference(ForegroundProperty, "DangerBrush");
+        _refreshAll = SettingsKit.Button(L("Refresh All"), RefreshAll, glyph: Glyphs.Refresh);
+        _eraseAll = SettingsKit.Button(L("Erase All Indexes…"), EraseAll, ButtonLook.Destructive);
 
         // Enabled once the first status arrives, as the rows decide.
         _refreshAll.IsEnabled = false;
         _eraseAll.IsEnabled = false;
-
-        var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        DockPanel.SetDock(_eraseAll, Dock.Right);
-        footer.Children.Add(_eraseAll);
-        footer.Children.Add(new Border { Child = _refreshAll, HorizontalAlignment = HorizontalAlignment.Left });
-
-        Content = new StackPanel { Children = { _rows, footer } };
+        Focusable = false;
+        Content = new StackPanel
+        {
+            Children =
+            {
+                _list,
+                Card(SettingsKit.Row(L("Erase All Indexes"), _eraseAll,
+                    L("This removes the offline search index for every drive and cloud account. Indexing can be redone later."))),
+                new Border { Height = 24 },
+            },
+        };
 
         var indexing = services.Search.Indexing;
         EventHandler<IndexingFinishedEventArgs> finished = (_, _) => Load();
@@ -65,6 +68,8 @@ internal sealed class IndexStatusPage : ContentControl
             ReleaseJobs();
         };
     }
+
+    public SettingsPage Page => new("Index Status", this, Accessory: _refreshAll);
 
     private void ReleaseJobs()
     {
@@ -126,32 +131,61 @@ internal sealed class IndexStatusPage : ContentControl
     private void Show(IReadOnlyList<IndexStatusEntry> entries)
     {
         ReleaseJobs();
-        _rows.Children.Clear();
-        if (entries.Count == 0)
-        {
-            var empty = new StackPanel { Margin = new Thickness(0, 40, 0, 40), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 380 };
-            var icon = Glyph(Glyphs.Search, 34);
-            icon.HorizontalAlignment = HorizontalAlignment.Center;
-            icon.Margin = new Thickness(0, 0, 0, 12);
-            icon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-            empty.Children.Add(icon);
-            empty.Children.Add(new TextBlock { Text = L("No Indexed Sources"), FontSize = 16, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center });
-            var caption = Caption(L("Index a drive or cloud account from its sidebar context menu to make its contents searchable while offline."));
-            caption.TextAlignment = TextAlignment.Center;
-            empty.Children.Add(caption);
-            _rows.Children.Add(empty);
-        }
-
-        foreach (var entry in entries)
-        {
-            _rows.Children.Add(Row(entry));
-        }
+        var hint = L("Index a drive or cloud account from its sidebar context menu to make its contents searchable while offline.");
+        _list.Content = entries.Count == 0
+            ? Empty(Glyphs.Search, L("No Indexed Sources"), hint)
+            : Group(null, [ColumnTitles(), .. entries.Select(SourceRow)], null, hint);
 
         _refreshAll.IsEnabled = entries.Any(CanRefresh);
         _eraseAll.IsEnabled = entries.Count > 0;
     }
 
-    private Border Row(IndexStatusEntry entry)
+    // MARK: - Table
+
+    /// <summary>A row of the table: the source, then when it was indexed, files, folders and the re-index button.</summary>
+    private static Grid Columns(params UIElement[] cells)
+    {
+        var row = new Grid();
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(150), new GridLength(84), new GridLength(84), new GridLength(38) })
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        }
+
+        for (var i = 0; i < cells.Length; i++)
+        {
+            Grid.SetColumn(cells[i], i);
+            row.Children.Add(cells[i]);
+        }
+
+        return row;
+    }
+
+    private static TextBlock Cell(string text, bool isMuted = false, bool isFigure = false)
+    {
+        var cell = isMuted ? Muted(text, 13) : new TextBlock { Text = text, FontSize = 13 };
+        cell.VerticalAlignment = VerticalAlignment.Center;
+        cell.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (isFigure)
+        {
+            cell.TextAlignment = TextAlignment.Right;
+            System.Windows.Documents.Typography.SetNumeralAlignment(cell, FontNumeralAlignment.Tabular);
+        }
+
+        return cell;
+    }
+
+    private static Border ColumnTitles()
+    {
+        TextBlock[] titles = [Cell(L("Source"), true), Cell(L("Last indexed"), true), Cell(L("Files"), true, true), Cell(L("Folders"), true, true)];
+        foreach (var title in titles)
+        {
+            title.FontWeight = FontWeights.Medium;
+        }
+
+        return SettingsKit.Row(Columns(titles), minHeight: 32);
+    }
+
+    private Border SourceRow(IndexStatusEntry entry)
     {
         var account = entry.AccountId is { } id ? _services.Accounts.Find(id) : null;
 
@@ -160,68 +194,59 @@ internal sealed class IndexStatusPage : ContentControl
         var kind = entry.IsCloud
             ? account?.ProviderType.DisplayName() ?? L("Cloud")
             : (entry.DriveKind ?? DriveKind.External).DisplayName();
-        var when = entry.LastIndexed is { } date
-            ? L("Indexed {0}", date.LocalDateTime.ToString("g", Culture))
-            : L("Never indexed");
 
-        FrameworkElement icon = account is not null && IconCache.Logo(account.ProviderType) is { } logo
-            ? new Image { Source = logo, Width = 20, Height = 20 }
-            : Glyph(entry.IsCloud ? Glyphs.Cloud : entry.DriveKind == DriveKind.Network ? Glyphs.NetworkDrive : Glyphs.HardDrive, 18);
-        icon.Margin = new Thickness(0, 0, 12, 0);
-        icon.VerticalAlignment = VerticalAlignment.Center;
+        FrameworkElement? icon = account is null ? null : IconCache.LogoTile(account.ProviderType, 26);
+        if (icon is null)
+        {
+            var symbol = Glyph(entry.IsCloud ? Glyphs.Cloud : entry.DriveKind == DriveKind.Network ? Glyphs.NetworkDrive : Glyphs.HardDrive, 18);
+            symbol.SetResourceReference(TextBlock.ForegroundProperty, "LayoutMutedBrush");
+            symbol.HorizontalAlignment = HorizontalAlignment.Center;
+            icon = symbol;
+        }
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        var detail = Caption($"{kind} · {when}");
-        detail.Margin = new Thickness(0, 2, 0, 0);
-        text.Children.Add(detail);
+        var title = Cell(name);
+        title.FontWeight = FontWeights.Medium;
+        title.ToolTip = name;
+        var source = new DockPanel { Margin = new Thickness(0, 0, 10, 0) };
+        source.Children.Add(new Border { Width = 26, Margin = new Thickness(0, 0, 12, 0), Child = icon });
+        source.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, Muted(kind) } });
 
-        var counts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) };
-        counts.Children.Add(new TextBlock { Text = L("{0} files", entry.TotalFiles.ToString("N0", Culture)), HorizontalAlignment = HorizontalAlignment.Right });
-        var folders = Caption(L("{0} folders", entry.TotalFolders.ToString("N0", Culture)));
-        folders.HorizontalAlignment = HorizontalAlignment.Right;
-        folders.Margin = new Thickness(0);
-        counts.Children.Add(folders);
-
-        FrameworkElement action;
+        FrameworkElement when;
+        UIElement action;
         if (_services.Search.Indexing.ActiveJob(entry.SourceId) is { } job)
         {
-            var progress = new StackPanel { Width = 96, VerticalAlignment = VerticalAlignment.Center };
-            progress.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 4 });
-            var processed = Caption(job.FilesProcessed.ToString("N0", Culture));
-            processed.HorizontalAlignment = HorizontalAlignment.Center;
-            System.ComponentModel.PropertyChangedEventHandler changed = (_, _) => processed.Text = job.FilesProcessed.ToString("N0", Culture);
+            var processed = Muted(string.Empty);
+            void ShowProgress() => processed.Text = L("{0} files", job.FilesProcessed.ToString("N0", Culture));
+            ShowProgress();
+            System.ComponentModel.PropertyChangedEventHandler changed = (_, _) => ShowProgress();
             job.PropertyChanged += changed;
             _jobSubscriptions.Add(() => job.PropertyChanged -= changed);
-            progress.Children.Add(processed);
-            action = progress;
+            when = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { new ProgressBar { IsIndeterminate = true, Height = 4, Margin = new Thickness(0, 2, 12, 4) }, processed },
+            };
+            action = new Border();
         }
         else
         {
-            var refresh = new Button
-            {
-                Content = Glyph(Glyphs.Refresh, 14),
-                ToolTip = L("Re-index this source"),
-                IsEnabled = CanRefresh(entry),
-                Width = 36,
-                Height = 32,
-                Padding = new Thickness(0),
-            };
+            when = Cell(entry.LastIndexed is { } date ? date.LocalDateTime.ToString("g", Culture) : L("Never indexed"), isMuted: true);
+            var refresh = IconButton(Glyphs.Refresh, L("Re-index this source"), () => Refresh(entry));
+            refresh.HorizontalAlignment = HorizontalAlignment.Right;
+            refresh.IsEnabled = CanRefresh(entry);
             AutomationProperties.SetName(refresh, L("Re-index this source") + " — " + name);
-            refresh.Click += (_, _) => Refresh(entry);
             action = refresh;
         }
 
-        var row = new DockPanel();
-        DockPanel.SetDock(icon, Dock.Left);
-        DockPanel.SetDock(action, Dock.Right);
-        DockPanel.SetDock(counts, Dock.Right);
-        row.Children.Add(icon);
-        row.Children.Add(action);
-        row.Children.Add(counts);
-        row.Children.Add(text);
-        return Wrap(row);
+        return SettingsKit.Row(Columns(
+            source,
+            when,
+            Cell(entry.TotalFiles.ToString("N0", Culture), isFigure: true),
+            Cell(entry.TotalFolders.ToString("N0", Culture), isMuted: true, isFigure: true),
+            action), minHeight: 54);
     }
+
+    // MARK: - Actions
 
     private bool CanRefresh(IndexStatusEntry entry)
     {

@@ -7,6 +7,9 @@
 "System Default follows the language selected in macOS." = "„Systemstandard“ folgt der in Windows eingestellten Sprache.";
 "Search all sources (⌘F)" = "Alle Quellen durchsuchen (Strg+F)";
 "Move to Trash" = "In den Papierkorb verschieben";
+"Trash" = "Papierkorb";
+"Unmount" = "Trennen";
+"Connected, mounted in Finder" = "Verbunden, als Netzlaufwerk verfügbar";
 "\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "„%@“ kann nicht in den Papierkorb verschoben werden, weil das Laufwerk keinen Papierkorb hat. Endgültig löschen? Dies kann nicht rückgängig gemacht werden.";
 "%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d Objekte können nicht in den Papierkorb verschoben werden, weil das Laufwerk keinen Papierkorb hat. Endgültig löschen? Dies kann nicht rückgängig gemacht werden.";
 "Are you sure you want to move \"%@\" to the Trash?" = "Möchtest du „%@“ wirklich in den Papierkorb verschieben?";
@@ -16,14 +19,13 @@
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "Die meisten Schaltflächen der Symbolleiste erklären sich in einer QuickInfo, wenn du mit der Maus darauf zeigst.";
 "Open **Settings → Cloud Accounts** (⌘,)." = "Öffne **Einstellungen → Cloud-Konten** (Strg+,).";
 "Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "Melde dich über den Authentifizierungsablauf des Anbieters an. FileFluss speichert die Tokens im Windows-Anmeldedatenspeicher, verschlüsselt für dein Windows-Benutzerkonto.";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "Klicke unter **Einstellungen → Cloud-Konten** neben dem Konto auf **Entfernen**.";
 "Click **Search** in the toolbar, or press **⌘F**." = "Klicke in der Symbolleiste auf **Suchen** oder drücke **Strg+F**.";
 "Click the round X close button, press **Esc**, or click the red traffic‑light button." = "Klicke auf den runden X-Schließknopf, drücke **Esc** oder klicke auf die Schließen-Schaltfläche des Fensters.";
 "**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**Doppelklick** auf eine beliebige Datei. Word-Dokumente öffnen sich in Word, PDFs in deinem PDF-Viewer, Bilder in der Fotos-App usw.";
 "Could not mount in Finder" = "Konnte nicht als Netzlaufwerk verbunden werden";
 "Reveal in Finder" = "Im Explorer anzeigen";
 "Open this account as a drive in Finder" = "Dieses Konto als Netzlaufwerk verbinden";
-"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt. Ein neuer Wert gilt ab der nächsten Verbindung eines Laufwerks.";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt.";
 "Eject this drive from Finder" = "Dieses Netzlaufwerk trennen";
 "Finder-Mount Read Cache" = "Lese-Cache für Netzlaufwerke";
 "Mount in Finder" = "Als Netzlaufwerk verbinden";
@@ -198,9 +200,6 @@
    --------------------------------------------------------------------------------------------- */
 
 "Files" = "Dateien";
-"Sidebar" = "Seitenleiste";
-"Updates" = "Updates";
-"Welcome" = "Willkommen";
 "Show" = "Anzeigen";
 "When FileFluss opens" = "Beim Start von FileFluss";
 "Home folder" = "Benutzerordner";
@@ -213,20 +212,13 @@
 "Up to date" = "Auf dem neuesten Stand";
 "Copy direct download links when available" = "Direkte Download-Links kopieren, sofern verfügbar";
 "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "„Freigabelink kopieren“ kopiert dann einen Link, der die Datei sofort herunterlädt, statt der Vorschauseite des Anbieters. Anbieter ohne direkten Link liefern immer ihre eigene Seite.";
-"System Default follows the language selected in Windows." = "„Systemstandard“ folgt der in Windows eingestellten Sprache.";
-"Cloud files opened or previewed are kept here so reopening them is instant." = "Geöffnete oder in der Vorschau angezeigte Cloud-Dateien werden hier aufbewahrt, damit sie sich sofort wieder öffnen lassen.";
 "Open Cache Folder" = "Cache-Ordner öffnen";
 "Clear" = "Leeren";
-"Automatic management" = "Automatische Verwaltung";
-"At launch, delete old cached files and keep the cache under its size limit." = "Beim Start alte Cache-Dateien löschen und den Cache unter seiner Größenbeschränkung halten.";
 "3 days" = "3 Tage";
 "1 week" = "1 Woche";
 "2 weeks" = "2 Wochen";
 "1 month" = "1 Monat";
 "3 months" = "3 Monate";
-"Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used." = "Downloads werden über diesen Ordner zwischengespeichert. Wähle einen Ordner auf einem externen Laufwerk, damit große Übertragungen auf dieses Laufwerk deinen Systemdatenträger nicht belasten. Ist der Ordner nicht verfügbar, wird der temporäre Systemordner verwendet.";
-"System temporary folder" = "Temporärer Systemordner";
-"Use Default" = "Standard verwenden";
 "Edit Account" = "Konto bearbeiten";
 "Remove Account" = "Konto entfernen";
 "Remove from FileFluss" = "Aus FileFluss entfernen";
@@ -237,11 +229,9 @@
 "www.filefluss.de" = "www.filefluss.de";
 
 /* Keyboard map */
-"Preset" = "Vorlage";
 "Windows / Explorer Style" = "Windows- / Explorer-Stil";
 "None" = "Keine";
 "Space" = "Leertaste";
-"Press a shortcut…" = "Tastenkombination drücken…";
 "Shortcut in use" = "Tastenkombination belegt";
 "%@ is already used by %@. Use it for %@ instead?" = "%@ wird bereits von %@ verwendet. Stattdessen für %@ verwenden?";
 "Reassign" = "Neu zuweisen";

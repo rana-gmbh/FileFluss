@@ -116,18 +116,6 @@
   <data name="Show hidden files" xml:space="preserve">
     <value>显示隐藏文件</value>
   </data>
-  <data name="Copy Mode" xml:space="preserve">
-    <value>复制模式</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to copy (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>强制所有拖放操作执行复制（跳过移动/复制提示）</value>
-  </data>
-  <data name="Move Mode" xml:space="preserve">
-    <value>移动模式</value>
-  </data>
-  <data name="Force all drag &amp; drop operations to move (skips the Move/Copy prompt)" xml:space="preserve">
-    <value>强制所有拖放操作执行移动（跳过移动/复制提示）</value>
-  </data>
   <data name="Sync" xml:space="preserve">
     <value>同步</value>
   </data>
@@ -467,9 +455,6 @@
   <data name="Copying and Moving Files" xml:space="preserve">
     <value>复制和移动文件</value>
   </data>
-  <data name="Copy Mode and Move Mode" xml:space="preserve">
-    <value>复制模式和移动模式</value>
-  </data>
   <data name="Opening Files" xml:space="preserve">
     <value>打开文件</value>
   </data>
@@ -511,9 +496,6 @@
   </data>
   <data name="**Hidden Files** — toggle showing dotfiles in the active panel." xml:space="preserve">
     <value>**隐藏文件**——在活动面板中切换显示点文件。</value>
-  </data>
-  <data name="**Copy Mode** / **Move Mode** — force every drag &amp; drop to that operation." xml:space="preserve">
-    <value>**复制模式** / **移动模式**——强制每次拖放都执行该操作。</value>
   </data>
   <data name="Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." xml:space="preserve">
     <value>将鼠标悬停在工具栏按钮上，大多数按钮都会显示简短说明。</value>
@@ -578,9 +560,6 @@
   <data name="Remove an account" xml:space="preserve">
     <value>移除账户</value>
   </data>
-  <data name="In **Settings → Cloud Accounts**, click the trash icon next to the account." xml:space="preserve">
-    <value>在 **设置 → 云账户** 中，单击账户旁边的 **移除**。</value>
-  </data>
   <data name="FileFluss disconnects the account, removes the cached login, and clears its panels." xml:space="preserve">
     <value>FileFluss 会断开该账户、移除缓存的登录信息并清空其面板。</value>
   </data>
@@ -619,36 +598,6 @@
   </data>
   <data name="If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." xml:space="preserve">
     <value>如果目标位置已存在同名文件，FileFluss 会询问如何解决冲突（替换、两者都保留、跳过）。</value>
-  </data>
-  <data name="If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." xml:space="preserve">
-    <value>如果你觉得 *移动还是复制？* 提示太频繁，可在工具栏中启用 **复制模式** 或 **移动模式**——见下一节。</value>
-  </data>
-  <data name="**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag &amp; drop is interpreted." xml:space="preserve">
-    <value>**复制模式** 和 **移动模式** 是工具栏中的两个开关，用于改变每次拖放的解释方式。</value>
-  </data>
-  <data name="When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." xml:space="preserve">
-    <value>启用后，每次放下都会自动执行**复制**——会跳过 *移动还是复制？* 提示。</value>
-  </data>
-  <data name="Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
-    <value>在文件夹或面板之间复制大量文件时很有用。</value>
-  </data>
-  <data name="When active, every drop is automatically a **move** — files are removed from the source." xml:space="preserve">
-    <value>启用后，每次放下都会自动执行**移动**——文件会从来源中移除。</value>
-  </data>
-  <data name="Useful when re‑organising a folder." xml:space="preserve">
-    <value>重新整理文件夹时很有用。</value>
-  </data>
-  <data name="Important" xml:space="preserve">
-    <value>重要</value>
-  </data>
-  <data name="The two toggles are **mutually exclusive** — turning one on turns the other off." xml:space="preserve">
-    <value>这两个开关**互斥**——开启其中一个会关闭另一个。</value>
-  </data>
-  <data name="Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can&apos;t silently destroy files across sessions." xml:space="preserve">
-    <value>二者都会在 FileFluss 重新启动时重置为关闭，因此卡住的 *移动模式* 不会在多次会话中悄悄破坏文件。</value>
-  </data>
-  <data name="When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." xml:space="preserve">
-    <value>当两种模式都未开启时，FileFluss 会回退到标准的 *移动还是复制？* 提示。</value>
   </data>
   <data name="**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." xml:space="preserve">
     <value>**同步** 会根据你选择的规则使目标文件夹与来源文件夹一致。可用于本地与云、或两个云账户之间的一次性复制。</value>
@@ -1280,12 +1229,6 @@
   <data name="Left: {0} • Right: {1} — different size" xml:space="preserve">
     <value>左：{0} • 右：{1} — 大小不同</value>
   </data>
-  <data name="{0} files" xml:space="preserve">
-    <value>{0} 个文件</value>
-  </data>
-  <data name="{0} folders" xml:space="preserve">
-    <value>{0} 个文件夹</value>
-  </data>
   <data name="{0} MB" xml:space="preserve">
     <value>{0} MB</value>
   </data>
@@ -1303,9 +1246,6 @@
   </data>
   <data name="All shortcuts will revert to the {0} preset." xml:space="preserve">
     <value>所有快捷键都将恢复为“{0}”预设。</value>
-  </data>
-  <data name="Automatic Management" xml:space="preserve">
-    <value>自动管理</value>
   </data>
   <data name="Automatically manage cache" xml:space="preserve">
     <value>自动管理缓存</value>
@@ -1350,7 +1290,7 @@
     <value>驱动器</value>
   </data>
   <data name="Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." xml:space="preserve">
-    <value>每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。新值将在下次映射驱动器时生效。</value>
+    <value>每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。</value>
   </data>
   <data name="Edit…" xml:space="preserve">
     <value>编辑…</value>
@@ -1431,7 +1371,7 @@
     <value>这会移除每个驱动器和云账户的离线搜索索引。索引稍后可以重新建立。</value>
   </data>
   <data name="Unmount" xml:space="preserve">
-    <value>卸载</value>
+    <value>断开</value>
   </data>
   <data name="When the cache exceeds this size, the oldest files are removed first. Applied on launch and when this value changes." xml:space="preserve">
     <value>当缓存超过此大小时，会先移除最旧的文件。在启动时以及此值更改时应用。</value>
@@ -2869,8 +2809,14 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="1 folder" xml:space="preserve">
     <value>1 个文件夹</value>
   </data>
+  <data name="{0} folders" xml:space="preserve">
+    <value>{0} 个文件夹</value>
+  </data>
   <data name="1 file" xml:space="preserve">
     <value>1 个文件</value>
+  </data>
+  <data name="{0} files" xml:space="preserve">
+    <value>{0} 个文件</value>
   </data>
   <data name="1 item" xml:space="preserve">
     <value>1 个项目</value>
@@ -4182,6 +4128,159 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Unlock…" xml:space="preserve">
     <value>解锁…</value>
   </data>
+  <data name="On drop" xml:space="preserve">
+    <value>拖放时</value>
+  </data>
+  <data name="Ask" xml:space="preserve">
+    <value>询问</value>
+  </data>
+  <data name="Choose whether a drop asks first, always copies or always moves" xml:space="preserve">
+    <value>选择拖放时先询问、始终复制还是始终移动</value>
+  </data>
+  <data name="Swap" xml:space="preserve">
+    <value>交换</value>
+  </data>
+  <data name="Trash" xml:space="preserve">
+    <value>回收站</value>
+  </data>
+  <data name="Search all sources~2" xml:space="preserve">
+    <value>搜索所有来源</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>登录</value>
+  </data>
+  <data name="Not connected" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="Choose which panel the sidebar opens folders in" xml:space="preserve">
+    <value>选择边栏在哪个面板中打开文件夹</value>
+  </data>
+  <data name="{0} used" xml:space="preserve">
+    <value>已用 {0}</value>
+  </data>
+  <data name="All cloud accounts" xml:space="preserve">
+    <value>所有云账户</value>
+  </data>
+  <data name="Vault locked" xml:space="preserve">
+    <value>保险库已锁定</value>
+  </data>
+  <data name="Move Left" xml:space="preserve">
+    <value>左移</value>
+  </data>
+  <data name="Move Right" xml:space="preserve">
+    <value>右移</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="Main window layout" xml:space="preserve">
+    <value>主窗口布局</value>
+  </data>
+  <data name="Traditional" xml:space="preserve">
+    <value>传统</value>
+  </data>
+  <data name="Bridge" xml:space="preserve">
+    <value>桥接</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>指挥</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="Both sidebars and one toolbar, close to the window you know." xml:space="preserve">
+    <value>两个边栏和一个工具栏，与你熟悉的窗口相近。</value>
+  </data>
+  <data name="One sidebar. Copy, Move and Sync sit between the panels." xml:space="preserve">
+    <value>一个边栏。拷贝、移动和同步位于两个面板之间。</value>
+  </data>
+  <data name="No sidebars. Accounts sit above each panel, actions below." xml:space="preserve">
+    <value>无边栏。账户位于各面板上方，操作位于下方。</value>
+  </data>
+  <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
+    <value>更改立即生效。已打开的文件夹和正在进行的传输保持不变。</value>
+  </data>
+  <data name="Sidebars" xml:space="preserve">
+    <value>边栏</value>
+  </data>
+  <data name="The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." xml:space="preserve">
+    <value>“指挥”布局没有边栏。它始终在面板上方显示“添加账户”，在底部显示传输和文件夹大小。</value>
+  </data>
+  <data name="Show in the panels" xml:space="preserve">
+    <value>在面板中显示</value>
+  </data>
+  <data name="Files and folders" xml:space="preserve">
+    <value>文件和文件夹</value>
+  </data>
+  <data name="Updates and welcome" xml:space="preserve">
+    <value>更新与欢迎</value>
+  </data>
+  <data name="Welcome screen" xml:space="preserve">
+    <value>欢迎界面</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="Connected, mounted in Finder" xml:space="preserve">
+    <value>已连接，已映射为网络驱动器</value>
+  </data>
+  <data name="Limit per account" xml:space="preserve">
+    <value>每个账户的上限</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>源</value>
+  </data>
+  <data name="Last indexed" xml:space="preserve">
+    <value>上次索引</value>
+  </data>
+  <data name="Files" xml:space="preserve">
+    <value>文件</value>
+  </data>
+  <data name="Erase All Indexes…" xml:space="preserve">
+    <value>清除所有索引…</value>
+  </data>
+  <data name="**On drop** — choose whether a drop asks first, always copies or always moves." xml:space="preserve">
+    <value>**拖放时**——选择拖放时先询问、始终复制还是始终移动。</value>
+  </data>
+  <data name="Layouts" xml:space="preserve">
+    <value>布局</value>
+  </data>
+  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
+    <value>主窗口有三种布局，功能相同。可在 **设置 → 外观** 中选择。</value>
+  </data>
+  <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
+    <value>**传统**——每个面板旁各有一个边栏，加上一个工具栏。</value>
+  </data>
+  <data name="**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." xml:space="preserve">
+    <value>**桥接**——当前面板共用一个边栏。拷贝、移动、同步、比较和交换位于两个面板之间。</value>
+  </data>
+  <data name="**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." xml:space="preserve">
+    <value>**指挥**——无边栏。收藏、驱动器和账户位于各面板上方；传输、文件夹大小和操作位于下方。</value>
+  </data>
+  <data name="In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**." xml:space="preserve">
+    <value>在 **设置 → 云账户** 中，点按账户旁边的 **…**，然后选择 **移除**。</value>
+  </data>
+  <data name="If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section." xml:space="preserve">
+    <value>如果你觉得 *移动还是复制？* 提示太频繁，可将 **拖放时** 设为 **拷贝** 或 **移动**——见下一节。</value>
+  </data>
+  <data name="What a Drop Does" xml:space="preserve">
+    <value>拖放的作用</value>
+  </data>
+  <data name="**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels." xml:space="preserve">
+    <value>**拖放时** 决定你把文件放到某处时会发生什么。该开关位于工具栏中；在“桥接”布局中位于两个面板之间。</value>
+  </data>
+  <data name="**Ask** — FileFluss asks *Move or Copy?* each time." xml:space="preserve">
+    <value>**询问**——FileFluss 每次都会提示 *移动还是复制？*。</value>
+  </data>
+  <data name="**Copy** — every drop is a copy, without asking. Useful when you&apos;re duplicating a lot of files between folders or panels." xml:space="preserve">
+    <value>**拷贝**——每次拖放都会复制，不再询问。适合在文件夹或面板之间复制大量文件。</value>
+  </data>
+  <data name="**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." xml:space="preserve">
+    <value>**移动**——每次拖放都会移动，不再询问：文件会从来源中移除。适合重新整理文件夹。</value>
+  </data>
+  <data name="FileFluss always starts with **Ask**, so a forgotten **Move** can&apos;t silently move files the next time." xml:space="preserve">
+    <value>FileFluss 每次启动都从 **询问** 开始，因此忘记关闭的 **移动** 不会在下次悄悄移动文件。</value>
+  </data>
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>
@@ -4245,9 +4344,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="{0} bytes" xml:space="preserve">
     <value>{0} 字节</value>
   </data>
-  <data name="{0} used" xml:space="preserve">
-    <value>已用 {0}</value>
-  </data>
   <data name="{0} of {1} used" xml:space="preserve">
     <value>已用 {0}，共 {1}</value>
   </data>
@@ -4305,9 +4401,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Replace or Skip" xml:space="preserve">
     <value>替换或跳过</value>
   </data>
-  <data name="Source" xml:space="preserve">
-    <value>源</value>
-  </data>
   <data name="Destination" xml:space="preserve">
     <value>目标</value>
   </data>
@@ -4347,18 +4440,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="&quot;{0}&quot; is offline. Its indexed contents can be browsed and searched, but not opened, copied or changed." xml:space="preserve">
     <value>“{0}”处于离线状态。可以浏览和搜索其已索引的内容，但无法打开、复制或更改。</value>
   </data>
-  <data name="Files" xml:space="preserve">
-    <value>文件</value>
-  </data>
-  <data name="Sidebar" xml:space="preserve">
-    <value>侧边栏</value>
-  </data>
-  <data name="Updates" xml:space="preserve">
-    <value>更新</value>
-  </data>
-  <data name="Welcome" xml:space="preserve">
-    <value>欢迎</value>
-  </data>
   <data name="Programs" xml:space="preserve">
     <value>程序</value>
   </data>
@@ -4368,23 +4449,11 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Up to date" xml:space="preserve">
     <value>已是最新版本</value>
   </data>
-  <data name="System Default follows the language selected in Windows." xml:space="preserve">
-    <value>“跟随系统”将使用 Windows 中设置的语言。</value>
-  </data>
-  <data name="Cloud files opened or previewed are kept here so reopening them is instant." xml:space="preserve">
-    <value>打开或预览过的云文件会保存在这里，以便再次打开时即时完成。</value>
-  </data>
   <data name="Open Cache Folder" xml:space="preserve">
     <value>打开缓存文件夹</value>
   </data>
   <data name="Clear" xml:space="preserve">
     <value>清除</value>
-  </data>
-  <data name="Automatic management~2" xml:space="preserve">
-    <value>自动管理</value>
-  </data>
-  <data name="At launch, delete old cached files and keep the cache under its size limit." xml:space="preserve">
-    <value>启动时删除旧的缓存文件，并使缓存保持在大小上限以内。</value>
   </data>
   <data name="3 days" xml:space="preserve">
     <value>3 天</value>
@@ -4400,15 +4469,6 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="3 months" xml:space="preserve">
     <value>3 个月</value>
-  </data>
-  <data name="Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn&apos;t available, the system temporary folder is used." xml:space="preserve">
-    <value>下载内容会先暂存在此文件夹中。将其指向外部驱动器上的文件夹，可使传输到该驱动器的大文件不占用系统磁盘。如果此文件夹不可用，则使用系统临时文件夹。</value>
-  </data>
-  <data name="System temporary folder" xml:space="preserve">
-    <value>系统临时文件夹</value>
-  </data>
-  <data name="Use Default" xml:space="preserve">
-    <value>使用默认值</value>
   </data>
   <data name="Edit Account" xml:space="preserve">
     <value>编辑账户</value>
@@ -4434,17 +4494,11 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="www.filefluss.de" xml:space="preserve">
     <value>www.filefluss.de</value>
   </data>
-  <data name="Preset" xml:space="preserve">
-    <value>预设</value>
-  </data>
   <data name="Windows / Explorer Style" xml:space="preserve">
     <value>Windows / 文件资源管理器风格</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>无</value>
-  </data>
-  <data name="Press a shortcut…" xml:space="preserve">
-    <value>请按快捷键…</value>
   </data>
   <data name="Shortcut in use" xml:space="preserve">
     <value>快捷键已被占用</value>

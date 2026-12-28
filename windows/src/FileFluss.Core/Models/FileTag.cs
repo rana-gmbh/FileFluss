@@ -205,12 +205,16 @@ public static class TagTint
     /// </summary>
     public static void Recolour(Span<byte> bgra, TagColor color, bool premultiplied = true)
     {
-        if (color == TagColor.None)
+        if (color != TagColor.None)
         {
-            return;
+            var (red, green, blue) = color.Rgb();
+            Recolour(bgra, red, green, blue, premultiplied);
         }
+    }
 
-        var (red, green, blue) = color.Rgb();
+    /// <summary>The same for any colour: the Bridge and Command layouts give plain folders one of their own.</summary>
+    public static void Recolour(Span<byte> bgra, byte red, byte green, byte blue, bool premultiplied = true)
+    {
         for (var i = 0; i + 3 < bgra.Length; i += 4)
         {
             var alpha = bgra[i + 3];

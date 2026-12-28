@@ -25,7 +25,6 @@ were left alone and want a human decision.
 | `en` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | Most toolbar buttons explain themselves in a tooltip when you hover over them. |
 | `en` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Open **Settings → Cloud Accounts** (Ctrl+,). |
 | `en` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Sign in via the provider's authentication flow. FileFluss stores the tokens in the Windows credential store, encrypted for your Windows user account. |
-| `en` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | In **Settings → Cloud Accounts**, click **Remove** next to the account. |
 | `en` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Click **Search** in the toolbar, or press **Ctrl+F**. |
 | `en` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Click the round X close button, press **Esc**, or click the window's close button. |
 | `en` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **Double‑click** any file. Word documents open in Word, PDFs in your PDF viewer, images in Photos, and so on. |
@@ -35,10 +34,11 @@ were left alone and want a human decision.
 | `en` | `Could not mount in Finder` | windows override | Could not map as a network drive |
 | `en` | `Reveal in Finder` | windows override | Show in Explorer |
 | `en` | `Open this account as a drive in Finder` | windows override | Map this account as a network drive |
-| `en` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. A new value applies the next time a drive is mapped. |
+| `en` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Each cloud account you map as a network drive keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. |
 | `en` | `Eject this drive from Finder` | windows override | Disconnect this network drive |
 | `en` | `Finder-Mount Read Cache` | windows override | Network Drive Read Cache |
 | `en` | `Mount in Finder` | windows override | Map as Network Drive |
+| `en` | `Unmount` | windows override | Disconnect |
 | `en` | `macOS / Finder Style` | windows override | Windows / Explorer Style |
 | `en` | `Open in Finder` | windows override | Open in Explorer |
 | `en` | `Do you want to mount “%@” in Finder?` | windows override | Do you want to map “%@” as a network drive? |
@@ -302,6 +302,11 @@ were left alone and want a human decision.
 | `en` | `This Mac` | windows override | This PC |
 | `en` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@” was changed on this PC while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder. |
 | `en` | `Remember password in Keychain` | windows override | Remember password |
+| `en` | `Trash` | windows override | Recycle Bin |
+| `en` | `%@ used` | windows override | %@ used |
+| `en` | `Connected, mounted in Finder` | windows override | Connected, mapped as a network drive |
+| `en` | `Source` | windows override | Source |
+| `en` | `Files` | windows override | Files |
 | `de` | `System Default follows the language selected in macOS.` | windows override | „Systemstandard“ folgt der in Windows eingestellten Sprache. |
 | `de` | `Search all sources (⌘F)` | windows override | Alle Quellen durchsuchen (Strg+F) |
 | `de` | `Open System Settings…` | windows override | Windows-Einstellungen öffnen … |
@@ -317,7 +322,6 @@ were left alone and want a human decision.
 | `de` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | Die meisten Schaltflächen der Symbolleiste erklären sich in einer QuickInfo, wenn du mit der Maus darauf zeigst. |
 | `de` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Öffne **Einstellungen → Cloud-Konten** (Strg+,). |
 | `de` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Melde dich über den Authentifizierungsablauf des Anbieters an. FileFluss speichert die Tokens im Windows-Anmeldedatenspeicher, verschlüsselt für dein Windows-Benutzerkonto. |
-| `de` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | Klicke unter **Einstellungen → Cloud-Konten** neben dem Konto auf **Entfernen**. |
 | `de` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Klicke in der Symbolleiste auf **Suchen** oder drücke **Strg+F**. |
 | `de` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Klicke auf den runden X-Schließknopf, drücke **Esc** oder klicke auf die Schließen-Schaltfläche des Fensters. |
 | `de` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **Doppelklick** auf eine beliebige Datei. Word-Dokumente öffnen sich in Word, PDFs in deinem PDF-Viewer, Bilder in der Fotos-App usw. |
@@ -327,10 +331,11 @@ were left alone and want a human decision.
 | `de` | `Could not mount in Finder` | windows override | Konnte nicht als Netzlaufwerk verbunden werden |
 | `de` | `Reveal in Finder` | windows override | Im Explorer anzeigen |
 | `de` | `Open this account as a drive in Finder` | windows override | Dieses Konto als Netzlaufwerk verbinden |
-| `de` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt. Ein neuer Wert gilt ab der nächsten Verbindung eines Laufwerks. |
+| `de` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Jedes als Netzlaufwerk verbundene Cloud-Konto behält kürzlich geladene Dateien lokal bis zu dieser Größe, sodass das erneute Öffnen derselben Datei sofort erfolgt. |
 | `de` | `Eject this drive from Finder` | windows override | Dieses Netzlaufwerk trennen |
 | `de` | `Finder-Mount Read Cache` | windows override | Lese-Cache für Netzlaufwerke |
 | `de` | `Mount in Finder` | windows override | Als Netzlaufwerk verbinden |
+| `de` | `Unmount` | windows override | Trennen |
 | `de` | `macOS / Finder Style` | windows override | Windows- / Explorer-Stil |
 | `de` | `Open in Finder` | windows override | Im Explorer öffnen |
 | `de` | `Do you want to mount “%@” in Finder?` | windows override | Möchtest du „%@“ als Netzlaufwerk verbinden? |
@@ -591,6 +596,11 @@ were left alone and want a human decision.
 | `de` | `This Mac` | windows override | Dieser PC |
 | `de` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | „%@“ wurde auf diesem PC geändert, während FileFluss nicht lief, deshalb wurden die Änderungen nicht hochgeladen. Die bearbeitete Kopie wurde behalten und stattdessen die Version aus dem Konto geöffnet. Um deine Änderungen hochzuladen, zieh die behaltene Kopie in diesen Ordner. |
 | `de` | `Remember password in Keychain` | windows override | Passwort merken |
+| `de` | `Trash` | windows override | Papierkorb |
+| `de` | `%@ used` | windows override | %@ belegt |
+| `de` | `Connected, mounted in Finder` | windows override | Verbunden, als Netzlaufwerk verfügbar |
+| `de` | `Source` | windows override | Quelle |
+| `de` | `Files` | windows override | Dateien |
 | `fr` | `System Default follows the language selected in macOS.` | windows override | L’option « Valeur par défaut du système » suit la langue sélectionnée dans Windows. |
 | `fr` | `Search all sources (⌘F)` | windows override | Rechercher dans toutes les sources (Ctrl+F) |
 | `fr` | `Open System Settings…` | windows override | Ouvrir les Paramètres Windows… |
@@ -606,7 +616,6 @@ were left alone and want a human decision.
 | `fr` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | La plupart des boutons de la barre d’outils affichent une info-bulle explicative lorsque vous les survolez. |
 | `fr` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Ouvrez **Réglages → Comptes cloud** (Ctrl+,). |
 | `fr` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Connectez-vous via le processus d’authentification du fournisseur. FileFluss enregistre les jetons dans le gestionnaire d’identification Windows, chiffrés pour votre compte d’utilisateur Windows. |
-| `fr` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | Dans **Réglages → Comptes cloud**, cliquez sur **Retirer** à côté du compte. |
 | `fr` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Cliquez sur **Rechercher** dans la barre d’outils ou appuyez sur **Ctrl+F**. |
 | `fr` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Cliquez sur le bouton de fermeture rond (X), appuyez sur **Esc** ou cliquez sur le bouton de fermeture de la fenêtre. |
 | `fr` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **Double‑cliquez** sur n’importe quel fichier. Les documents Word s’ouvrent dans Word, les PDF dans votre lecteur PDF, les images dans Photos, etc. |
@@ -616,10 +625,11 @@ were left alone and want a human decision.
 | `fr` | `Could not mount in Finder` | windows override | Impossible de connecter comme lecteur réseau |
 | `fr` | `Reveal in Finder` | windows override | Afficher dans l’Explorateur de fichiers |
 | `fr` | `Open this account as a drive in Finder` | windows override | Connecter ce compte comme lecteur réseau |
-| `fr` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Chaque compte cloud que vous connectez comme lecteur réseau conserve localement les fichiers récemment téléchargés jusqu’à cette taille, afin que leur réouverture soit instantanée. Une nouvelle valeur s’applique à la prochaine connexion d’un lecteur. |
+| `fr` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Chaque compte cloud que vous connectez comme lecteur réseau conserve localement les fichiers récemment téléchargés jusqu’à cette taille, afin que leur réouverture soit instantanée. |
 | `fr` | `Eject this drive from Finder` | windows override | Déconnecter ce lecteur réseau |
 | `fr` | `Finder-Mount Read Cache` | windows override | Cache de lecture des lecteurs réseau |
 | `fr` | `Mount in Finder` | windows override | Connecter comme lecteur réseau |
+| `fr` | `Unmount` | windows override | Déconnecter |
 | `fr` | `macOS / Finder Style` | windows override | Style Windows / Explorateur de fichiers |
 | `fr` | `Open in Finder` | windows override | Ouvrir dans l’Explorateur de fichiers |
 | `fr` | `Do you want to mount “%@” in Finder?` | windows override | Voulez-vous connecter « %@ » comme lecteur réseau ? |
@@ -883,6 +893,11 @@ were left alone and want a human decision.
 | `fr` | `This Mac` | windows override | Ce PC |
 | `fr` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | « %@ » a été modifié sur ce PC alors que FileFluss n’était pas ouvert, donc les modifications n’ont pas été envoyées. La copie modifiée a été conservée et la version du compte a été ouverte à la place. Pour envoyer vos modifications, faites glisser la copie conservée dans ce dossier. |
 | `fr` | `Remember password in Keychain` | windows override | Mémoriser le mot de passe |
+| `fr` | `Trash` | windows override | Corbeille |
+| `fr` | `%@ used` | windows override | %@ utilisés |
+| `fr` | `Connected, mounted in Finder` | windows override | Connecté, disponible comme lecteur réseau |
+| `fr` | `Source` | windows override | Source |
+| `fr` | `Files` | windows override | Fichiers |
 | `es` | `System Default follows the language selected in macOS.` | windows override | La opción Predeterminado del sistema usa el idioma seleccionado en Windows. |
 | `es` | `Search all sources (⌘F)` | windows override | Buscar en todas las fuentes (Ctrl+F) |
 | `es` | `Open System Settings…` | windows override | Abrir Configuración de Windows… |
@@ -898,7 +913,6 @@ were left alone and want a human decision.
 | `es` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | La mayoría de los botones de la barra de herramientas muestran una descripción al pasar el puntero sobre ellos. |
 | `es` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | Abre **Ajustes → Cuentas en la nube** (Ctrl+,). |
 | `es` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | Inicia sesión mediante el proceso de autenticación del proveedor. FileFluss guarda los tokens en el almacén de credenciales de Windows, cifrados para tu cuenta de usuario de Windows. |
-| `es` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | En **Ajustes → Cuentas en la nube**, haz clic en **Eliminar** junto a la cuenta. |
 | `es` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | Haz clic en **Buscar** en la barra de herramientas o presiona **Ctrl+F**. |
 | `es` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | Haz clic en el botón redondo de cierre (X), presiona **Esc** o haz clic en el botón de cierre de la ventana. |
 | `es` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | Haz **doble clic** en cualquier archivo. Los documentos de Word se abren en Word, los PDF en tu visor de PDF, las imágenes en Fotos, etc. |
@@ -908,10 +922,11 @@ were left alone and want a human decision.
 | `es` | `Could not mount in Finder` | windows override | No se pudo conectar como unidad de red |
 | `es` | `Reveal in Finder` | windows override | Mostrar en el Explorador de archivos |
 | `es` | `Open this account as a drive in Finder` | windows override | Conectar esta cuenta como unidad de red |
-| `es` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Cada cuenta en la nube que conectas como unidad de red guarda localmente los archivos descargados recientemente hasta este tamaño, de modo que volver a abrir el mismo archivo es instantáneo. Un valor nuevo se aplica la próxima vez que se conecte una unidad. |
+| `es` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | Cada cuenta en la nube que conectas como unidad de red guarda localmente los archivos descargados recientemente hasta este tamaño, de modo que volver a abrir el mismo archivo es instantáneo. |
 | `es` | `Eject this drive from Finder` | windows override | Desconectar esta unidad de red |
 | `es` | `Finder-Mount Read Cache` | windows override | Caché de lectura de unidades de red |
 | `es` | `Mount in Finder` | windows override | Conectar a unidad de red |
+| `es` | `Unmount` | windows override | Desconectar |
 | `es` | `macOS / Finder Style` | windows override | Estilo Windows / Explorador de archivos |
 | `es` | `Open in Finder` | windows override | Abrir en el Explorador de archivos |
 | `es` | `Do you want to mount “%@” in Finder?` | windows override | ¿Quieres conectar “%@” como unidad de red? |
@@ -1175,6 +1190,11 @@ were left alone and want a human decision.
 | `es` | `This Mac` | windows override | Este equipo |
 | `es` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@” se modificó en este equipo mientras FileFluss no estaba abierto, así que los cambios no se subieron. Se ha conservado la copia editada y se ha abierto en su lugar la versión de la cuenta. Para subir tus cambios, arrastra la copia conservada a esta carpeta. |
 | `es` | `Remember password in Keychain` | windows override | Recordar la contraseña |
+| `es` | `Trash` | windows override | Papelera |
+| `es` | `%@ used` | windows override | %@ usados |
+| `es` | `Connected, mounted in Finder` | windows override | Conectada, disponible como unidad de red |
+| `es` | `Source` | windows override | Origen |
+| `es` | `Files` | windows override | Archivos |
 | `zh-Hans` | `System Default follows the language selected in macOS.` | windows override | “跟随系统”将使用 Windows 中设置的语言。 |
 | `zh-Hans` | `Search all sources (⌘F)` | windows override | 搜索所有来源（Ctrl+F） |
 | `zh-Hans` | `Open System Settings…` | windows override | 打开 Windows 设置… |
@@ -1192,7 +1212,6 @@ were left alone and want a human decision.
 | `zh-Hans` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | 将鼠标悬停在工具栏按钮上，大多数按钮都会显示简短说明。 |
 | `zh-Hans` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | 打开 **设置 → 云账户**（Ctrl+,）。 |
 | `zh-Hans` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | 通过服务商的认证流程登录。FileFluss 会将令牌存储在 Windows 凭据存储中，并针对你的 Windows 用户账户加密。 |
-| `zh-Hans` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | 在 **设置 → 云账户** 中，单击账户旁边的 **移除**。 |
 | `zh-Hans` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | 单击工具栏中的 **搜索**，或按 **Ctrl+F**。 |
 | `zh-Hans` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | 单击圆形的 X 关闭按钮、按 **Esc**，或单击窗口的关闭按钮。 |
 | `zh-Hans` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **双击** 任意文件。Word 文档会在 Word 中打开，PDF 在你的 PDF 阅读器中打开，图像在“照片”应用中打开，依此类推。 |
@@ -1202,10 +1221,11 @@ were left alone and want a human decision.
 | `zh-Hans` | `Could not mount in Finder` | windows override | 无法映射为网络驱动器 |
 | `zh-Hans` | `Reveal in Finder` | windows override | 在文件资源管理器中显示 |
 | `zh-Hans` | `Open this account as a drive in Finder` | windows override | 将此账户映射为网络驱动器 |
-| `zh-Hans` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | 每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。新值将在下次映射驱动器时生效。 |
+| `zh-Hans` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | 每个映射为网络驱动器的云账户会在本地保留最近下载的文件，上限为此大小，以便再次打开同一文件时即时完成。 |
 | `zh-Hans` | `Eject this drive from Finder` | windows override | 断开此网络驱动器 |
 | `zh-Hans` | `Finder-Mount Read Cache` | windows override | 网络驱动器读取缓存 |
 | `zh-Hans` | `Mount in Finder` | windows override | 映射为网络驱动器 |
+| `zh-Hans` | `Unmount` | windows override | 断开 |
 | `zh-Hans` | `macOS / Finder Style` | windows override | Windows / 文件资源管理器风格 |
 | `zh-Hans` | `Open in Finder` | windows override | 在文件资源管理器中打开 |
 | `zh-Hans` | `Do you want to mount “%@” in Finder?` | windows override | 是否要将“%@”映射为网络驱动器？ |
@@ -1479,6 +1499,11 @@ were left alone and want a human decision.
 | `zh-Hans` | `This Mac` | windows override | 此电脑 |
 | `zh-Hans` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | “%@”在 FileFluss 未运行时于这台电脑上被修改，因此更改未上传。已保留编辑后的副本，并改为打开账户中的版本。要上传你的更改，请将保留的副本拖到此文件夹。 |
 | `zh-Hans` | `Remember password in Keychain` | windows override | 记住密码 |
+| `zh-Hans` | `Trash` | windows override | 回收站 |
+| `zh-Hans` | `%@ used` | windows override | 已用 %@ |
+| `zh-Hans` | `Connected, mounted in Finder` | windows override | 已连接，已映射为网络驱动器 |
+| `zh-Hans` | `Source` | windows override | 源 |
+| `zh-Hans` | `Files` | windows override | 文件 |
 | `zh-Hant` | `System Default follows the language selected in macOS.` | windows override | 「跟隨系統」會使用 Windows 中設定的語言。 |
 | `zh-Hant` | `Search all sources (⌘F)` | windows override | 搜尋所有來源（Ctrl+F） |
 | `zh-Hant` | `Open System Settings…` | windows override | 開啟 Windows 設定… |
@@ -1497,7 +1522,6 @@ were left alone and want a human decision.
 | `zh-Hant` | `Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons.` | windows override | 將滑鼠指標停留在工具列按鈕上，大多數按鈕都會顯示簡短說明。 |
 | `zh-Hant` | `Open **Settings → Cloud Accounts** (⌘,).` | windows override | 開啟 **設定 → 雲端帳戶**（Ctrl+,）。 |
 | `zh-Hant` | `Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain.` | windows override | 透過服務商的驗證流程登入。FileFluss 會將權杖儲存在 Windows 認證存放區中，並針對你的 Windows 使用者帳戶加密。 |
-| `zh-Hant` | `In **Settings → Cloud Accounts**, click the trash icon next to the account.` | windows override | 在 **設定 → 雲端帳戶** 中，按一下帳戶旁邊的 **移除**。 |
 | `zh-Hant` | `Click **Search** in the toolbar, or press **⌘F**.` | windows override | 按一下工具列中的 **搜尋**，或按 **Ctrl+F**。 |
 | `zh-Hant` | `Click the round X close button, press **Esc**, or click the red traffic‑light button.` | windows override | 按一下圓形的 X 關閉按鈕、按 **Esc**，或按一下視窗的關閉按鈕。 |
 | `zh-Hant` | `**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on.` | windows override | **按兩下** 任意檔案。Word 文件會在 Word 中開啟，PDF 在你的 PDF 檢視器中開啟，影像在「相片」應用程式中開啟，依此類推。 |
@@ -1507,10 +1531,11 @@ were left alone and want a human decision.
 | `zh-Hant` | `Could not mount in Finder` | windows override | 無法連線為網路磁碟機 |
 | `zh-Hant` | `Reveal in Finder` | windows override | 在檔案總管中顯示 |
 | `zh-Hant` | `Open this account as a drive in Finder` | windows override | 將此帳戶連線為網路磁碟機 |
-| `zh-Hant` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | 每個連線為網路磁碟機的雲端帳戶會在本機保留最近下載的檔案，上限為此大小，以便再次開啟同一檔案時即時完成。新值將在下次連線磁碟機時生效。 |
+| `zh-Hant` | `Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount.` | windows override | 每個連線為網路磁碟機的雲端帳戶會在本機保留最近下載的檔案，上限為此大小，以便再次開啟同一檔案時即時完成。 |
 | `zh-Hant` | `Eject this drive from Finder` | windows override | 中斷此網路磁碟機的連線 |
 | `zh-Hant` | `Finder-Mount Read Cache` | windows override | 網路磁碟機讀取快取 |
 | `zh-Hant` | `Mount in Finder` | windows override | 連線為網路磁碟機 |
+| `zh-Hant` | `Unmount` | windows override | 中斷連線 |
 | `zh-Hant` | `macOS / Finder Style` | windows override | Windows / 檔案總管風格 |
 | `zh-Hant` | `Open in Finder` | windows override | 在檔案總管中開啟 |
 | `zh-Hant` | `Do you want to mount “%@” in Finder?` | windows override | 是否要將「%@」連線為網路磁碟機？ |
@@ -1784,3 +1809,8 @@ were left alone and want a human decision.
 | `zh-Hant` | `This Mac` | windows override | 本機 |
 | `zh-Hant` | `“%@” was changed on this Mac while FileFluss wasn't running, so the changes weren't uploaded. The edited copy has been kept and the version from the account opened instead. To upload your changes, drag the kept copy into this folder.` | windows override | 「%@」在 FileFluss 未執行時於這台電腦上被修改，因此變更未上傳。已保留編輯後的副本，並改為開啟帳戶中的版本。若要上傳你的變更，請將保留的副本拖到此資料夾。 |
 | `zh-Hant` | `Remember password in Keychain` | windows override | 記住密碼 |
+| `zh-Hant` | `Trash` | windows override | 資源回收筒 |
+| `zh-Hant` | `%@ used` | windows override | 已使用 %@ |
+| `zh-Hant` | `Connected, mounted in Finder` | windows override | 已連線，可作為網路磁碟機使用 |
+| `zh-Hant` | `Source` | windows override | 來源 |
+| `zh-Hant` | `Files` | windows override | 檔案 |

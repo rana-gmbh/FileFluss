@@ -14,6 +14,13 @@ public static class Glyphs
     public const string Forward = "";
     public const string Refresh = "";
     public const string Search = "";
+    public const string Add = "\uE710";
+    public const string More = "\uE712";
+    public const string Personalize = "\uE771";
+    public const string Keyboard = "\uE765";
+    public const string Undo = "\uE7A7";
+    public const string Close = "\uE8BB";
+    public const string Swap = "\uE8AB";
     public const string Sync = "";
     public const string Compare = "";
     public const string Settings = "";

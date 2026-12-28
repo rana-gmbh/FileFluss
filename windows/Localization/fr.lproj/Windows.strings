@@ -12,6 +12,9 @@
 "System Default follows the language selected in macOS." = "L’option « Valeur par défaut du système » suit la langue sélectionnée dans Windows.";
 "Search all sources (⌘F)" = "Rechercher dans toutes les sources (Ctrl+F)";
 "Move to Trash" = "Déplacer vers la Corbeille";
+"Trash" = "Corbeille";
+"Unmount" = "Déconnecter";
+"Connected, mounted in Finder" = "Connecté, disponible comme lecteur réseau";
 "\"%@\" can't be moved to the Trash because its volume doesn't have one. Delete it permanently? This can't be undone." = "« %@ » ne peut pas être déplacé vers la Corbeille, car son lecteur n’en possède pas. Le supprimer définitivement ? Cette action est irréversible.";
 "%d items can't be moved to the Trash because their volume doesn't have one. Delete them permanently? This can't be undone." = "%d éléments ne peuvent pas être déplacés vers la Corbeille, car leur lecteur n’en possède pas. Les supprimer définitivement ? Cette action est irréversible.";
 "Are you sure you want to move \"%@\" to the Trash?" = "Voulez-vous vraiment déplacer « %@ » vers la Corbeille ?";
@@ -21,14 +24,13 @@
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "La plupart des boutons de la barre d’outils affichent une info-bulle explicative lorsque vous les survolez.";
 "Open **Settings → Cloud Accounts** (⌘,)." = "Ouvrez **Réglages → Comptes cloud** (Ctrl+,).";
 "Sign in via the provider's authentication flow. FileFluss stores the tokens securely in your macOS Keychain." = "Connectez-vous via le processus d’authentification du fournisseur. FileFluss enregistre les jetons dans le gestionnaire d’identification Windows, chiffrés pour votre compte d’utilisateur Windows.";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "Dans **Réglages → Comptes cloud**, cliquez sur **Retirer** à côté du compte.";
 "Click **Search** in the toolbar, or press **⌘F**." = "Cliquez sur **Rechercher** dans la barre d’outils ou appuyez sur **Ctrl+F**.";
 "Click the round X close button, press **Esc**, or click the red traffic‑light button." = "Cliquez sur le bouton de fermeture rond (X), appuyez sur **Esc** ou cliquez sur le bouton de fermeture de la fenêtre.";
 "**Double‑click** any file. Word documents open in Word, PDFs in Preview, images in your image viewer, and so on." = "**Double‑cliquez** sur n’importe quel fichier. Les documents Word s’ouvrent dans Word, les PDF dans votre lecteur PDF, les images dans Photos, etc.";
 "Could not mount in Finder" = "Impossible de connecter comme lecteur réseau";
 "Reveal in Finder" = "Afficher dans l’Explorateur de fichiers";
 "Open this account as a drive in Finder" = "Connecter ce compte comme lecteur réseau";
-"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Chaque compte cloud que vous connectez comme lecteur réseau conserve localement les fichiers récemment téléchargés jusqu’à cette taille, afin que leur réouverture soit instantanée. Une nouvelle valeur s’applique à la prochaine connexion d’un lecteur.";
+"Each cloud account you mount in Finder keeps recently-downloaded files locally up to this size, so re-opening the same file is instant. New value applies to the next mount." = "Chaque compte cloud que vous connectez comme lecteur réseau conserve localement les fichiers récemment téléchargés jusqu’à cette taille, afin que leur réouverture soit instantanée.";
 "Eject this drive from Finder" = "Déconnecter ce lecteur réseau";
 "Finder-Mount Read Cache" = "Cache de lecture des lecteurs réseau";
 "Mount in Finder" = "Connecter comme lecteur réseau";
@@ -203,9 +205,6 @@
    --------------------------------------------------------------------------------------------- */
 
 "Files" = "Fichiers";
-"Sidebar" = "Barre latérale";
-"Updates" = "Mises à jour";
-"Welcome" = "Bienvenue";
 "Show" = "Afficher";
 "When FileFluss opens" = "Au démarrage de FileFluss";
 "Home folder" = "Dossier personnel";
@@ -218,20 +217,13 @@
 "Up to date" = "À jour";
 "Copy direct download links when available" = "Copier des liens de téléchargement direct si disponibles";
 "\"Copy Share Link\" then copies a link that downloads the file straight away, instead of the provider's preview page. Providers that offer no direct link always give their own page." = "« Copier le lien de partage » copie alors un lien qui télécharge directement le fichier, au lieu de la page d’aperçu du fournisseur. Les fournisseurs qui ne proposent pas de lien direct donnent toujours leur propre page.";
-"System Default follows the language selected in Windows." = "L’option « Valeur par défaut du système » suit la langue sélectionnée dans Windows.";
-"Cloud files opened or previewed are kept here so reopening them is instant." = "Les fichiers cloud ouverts ou prévisualisés sont conservés ici pour que leur réouverture soit instantanée.";
 "Open Cache Folder" = "Ouvrir le dossier du cache";
 "Clear" = "Vider";
-"Automatic management" = "Gestion automatique";
-"At launch, delete old cached files and keep the cache under its size limit." = "Au lancement, supprimer les anciens fichiers en cache et maintenir le cache sous sa taille limite.";
 "3 days" = "3 jours";
 "1 week" = "1 semaine";
 "2 weeks" = "2 semaines";
 "1 month" = "1 mois";
 "3 months" = "3 mois";
-"Downloads are staged through this folder. Point it at a folder on an external drive to keep big transfers to that drive off your system disk. If the folder isn't available, the system temporary folder is used." = "Les téléchargements transitent par ce dossier. Indiquez un dossier sur un disque externe pour que les gros transferts vers ce disque ne passent pas par votre disque système. Si le dossier n’est pas disponible, le dossier temporaire du système est utilisé.";
-"System temporary folder" = "Dossier temporaire du système";
-"Use Default" = "Utiliser la valeur par défaut";
 "Edit Account" = "Modifier le compte";
 "Remove Account" = "Supprimer le compte";
 "Remove from FileFluss" = "Retirer de FileFluss";
@@ -242,11 +234,9 @@
 "www.filefluss.de" = "www.filefluss.de";
 
 /* Keyboard map */
-"Preset" = "Préréglage";
 "Windows / Explorer Style" = "Style Windows / Explorateur de fichiers";
 "None" = "Aucun";
 "Space" = "Espace";
-"Press a shortcut…" = "Appuyez sur un raccourci…";
 "Shortcut in use" = "Raccourci déjà utilisé";
 "%@ is already used by %@. Use it for %@ instead?" = "%@ est déjà utilisé par %@. L’utiliser plutôt pour %@ ?";
 "Reassign" = "Réattribuer";

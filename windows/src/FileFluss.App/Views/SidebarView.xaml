@@ -3,35 +3,83 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:u="clr-namespace:FileFluss.App.Services"
              xmlns:vm="clr-namespace:FileFluss.App.ViewModels"
-             xmlns:t="clr-namespace:FileFluss.Core.Transfers;assembly=FileFluss.Core">
+             xmlns:local="clr-namespace:FileFluss.App.Views"
+             xmlns:l="clr-namespace:FileFluss.App.Views.Layout">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
 
         <!-- Icon-only mode (macOS CollapsibleSidebarLabelStyle): names and section titles go. -->
         <Style x:Key="HideWhenCompact" TargetType="FrameworkElement">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:SidebarView}}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
+        <!-- Rows. The selection is stronger while the panel this list belongs to is the active one. -->
+        <Style x:Key="SidebarItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="6,0" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource LayoutInkBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=OneWay}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutSidebarInactiveSelectionBrush}" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected}" Value="True" />
+                                    <Condition Binding="{Binding IsPanelActive, RelativeSource={RelativeSource AncestorType=local:SidebarView}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutSidebarSelectionBrush}" />
+                            </MultiDataTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutDropBrush}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="EntryTemplate" DataType="{x:Type vm:SidebarEntry}">
             <Grid x:Name="Row" Margin="8,0,6,0" ToolTip="{Binding ToolTip}" Background="Transparent">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="18" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="Glyph" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"
-                           HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                           HorizontalAlignment="Center" Foreground="{DynamicResource LayoutMutedBrush}" />
                 <Image x:Name="Picture" Source="{Binding Image}" Width="16" Height="16" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Title}" Margin="8,0,4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="Trailing" Grid.Column="2" Text="{Binding Trailing}" FontSize="10.5" Margin="4,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <Ellipse x:Name="Dot" Grid.Column="3" Width="7" Height="7" Margin="4,0,2,0" VerticalAlignment="Center" Visibility="Collapsed"
-                         Fill="{DynamicResource DisconnectedBrush}" />
+                <TextBlock x:Name="Title" Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"><Run Text="{Binding TitleStart, Mode=OneWay}" /><Run Text="{Binding TitleEnd, Mode=OneWay}" FontWeight="Normal" Foreground="{DynamicResource LayoutMutedBrush}" /></TextBlock>
+                <TextBlock x:Name="Trailing" Grid.Column="2" Text="{Binding Trailing}" FontSize="11" Margin="4,0,2,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource LayoutMutedBrush}" />
+
+                <!-- An account whose sign-in stopped working. OnEntryMouseUp takes a click on "Sign in". -->
+                <TextBlock x:Name="SignIn" Tag="SignIn" Grid.Column="3" Text="{u:Loc 'Sign in'}" FontSize="11.5" FontWeight="SemiBold" Margin="4,0,2,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource LayoutWarningBrush}" ToolTip="{u:Loc 'Sign In Again'}" Visibility="Collapsed" />
+                <TextBlock x:Name="Attention" Grid.Column="3" Text="{x:Static u:Glyphs.Error}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="4,0,2,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource LayoutWarningBrush}" ToolTip="{u:Loc 'Not connected'}" Visibility="Collapsed" />
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
@@ -40,12 +88,19 @@
                 <DataTrigger Binding="{Binding Glyph}" Value="{x:Null}">
                     <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                    <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource ConnectedBrush}" />
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Title" Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                    <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                    <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource LayoutMutedBrush}" />
+                    <Setter TargetName="Picture" Property="Opacity" Value="0.55" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding NeedsSignIn}" Value="True">
+                    <Setter TargetName="Attention" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OffersSignIn}" Value="True">
+                    <Setter TargetName="Attention" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="SignIn" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Account">
                     <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
@@ -53,16 +108,90 @@
                 <DataTrigger Binding="{Binding Kind}" Value="Drive">
                     <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
-                <!-- Last, so it wins over the dot: icon-only rows show the icon, centred, and nothing else. -->
-                <DataTrigger Binding="{Binding DataContext.IsCompact, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                <!-- Last, so it wins: icon-only rows show the icon, centred, and nothing else. -->
+                <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:SidebarView}}" Value="True">
                     <Setter TargetName="Row" Property="HorizontalAlignment" Value="Center" />
                     <Setter TargetName="Row" Property="Margin" Value="0" />
                     <Setter TargetName="Title" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="Trailing" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="SignIn" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Attention" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Accounts as tiles, in the strip above a panel of the Command layout. The one the panel shows has its name. -->
+        <Style x:Key="TileItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Foreground" Value="{DynamicResource LayoutInkBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=OneWay}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Padding="5.5,0"
+                                ToolTip="{Binding TileToolTip}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsPanelAccount}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutSidebarInactiveSelectionBrush}" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsPanelAccount}" Value="True" />
+                                    <Condition Binding="{Binding IsPanelActive, RelativeSource={RelativeSource AncestorType=local:SidebarView}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutSidebarSelectionBrush}" />
+                            </MultiDataTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutDropBrush}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsTileVisible}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="TileTemplate" DataType="{x:Type vm:SidebarEntry}">
+            <StackPanel Orientation="Horizontal">
+                <Grid>
+                    <Image x:Name="Picture" Source="{Binding Image}" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource LayoutWarningBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                             Margin="0,-3,-4,0" Visibility="Collapsed" />
+                </Grid>
+                <TextBlock x:Name="Name" Margin="7,0,0,0" MaxWidth="140" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Visibility="Collapsed"><Run Text="{Binding TitleStart, Mode=OneWay}" /><Run Text="{Binding TitleEnd, Mode=OneWay}" FontWeight="Normal" Foreground="{DynamicResource LayoutMutedBrush}" /></TextBlock>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPanelAccount}" Value="True">
+                    <Setter TargetName="Name" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                    <Setter TargetName="Picture" Property="Opacity" Value="0.55" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding NeedsSignIn}" Value="True">
+                    <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="TilePanel">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
 
         <Style x:Key="SidebarList" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent" />
@@ -77,64 +206,104 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBox">
-                        <ItemsPresenter />
+                        <Border Background="{TemplateBinding Background}">
+                            <ItemsPresenter />
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <DataTemplate x:Key="TransferTemplate" DataType="{x:Type t:TransferProgress}">
-            <Border Margin="8,2,8,4" Padding="8,6" CornerRadius="5" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                    Cursor="Hand" MouseLeftButtonUp="OnTransferClicked">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource GlyphButton}" Width="20" Height="20" FontSize="9"
-                                Content="&#xE711;" Click="OnTransferDismiss" ToolTip="{u:Loc 'Cancel this transfer'}" AutomationProperties.Name="{u:Loc 'Cancel this transfer'}" />
-                        <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" FontSize="11.5" VerticalAlignment="Center"
-                                   ToolTip="{Binding StatusText}" />
-                    </DockPanel>
-                    <ProgressBar Height="4" Margin="0,5,0,3" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" x:Name="Bar" />
-                    <TextBlock Text="{Binding LiveDetailLine}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextTrimming="CharacterEllipsis" x:Name="Detail" />
-                </StackPanel>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsComplete}" Value="True">
-                    <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="Detail" Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-
-        <DataTemplate x:Key="FolderSizeTemplate" DataType="{x:Type vm:FolderSizeEntry}">
-            <DockPanel Margin="14,2,8,2">
-                <Button DockPanel.Dock="Right" Style="{StaticResource GlyphButton}" Width="20" Height="20" FontSize="9"
-                        Content="&#xE711;" Click="OnFolderSizeRemove" AutomationProperties.Name="{u:Loc Remove}" />
-                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="11.5" Margin="6,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <TextBlock Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            </DockPanel>
-        </DataTemplate>
-
-        <!-- Icon-only stand-in for the Transfers / Folder Sizes sections (macOS collapsedInfoRow). -->
-        <Style x:Key="CompactInfoButton" TargetType="ToggleButton">
+        <!-- Collapsible section header: caption text with a chevron. -->
+        <Style x:Key="SectionToggle" TargetType="ToggleButton">
+            <Setter Property="IsChecked" Value="True" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Margin" Value="4,0" />
-            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource LayoutMutedBrush}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" Padding="15,11,14,4">
+                            <DockPanel>
+                                <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8"
+                                           VerticalAlignment="Center" Opacity="0" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chevron" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="False">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE76C;" />
+                                <Setter TargetName="Chevron" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chevron" Property="Opacity" Value="1" />
+                                <Setter Property="Foreground" Value="{DynamicResource LayoutAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SidebarAddButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource LayoutMutedBrush}" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="6,0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6" Padding="9,0,6,0">
+                            <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=local:SidebarView}}" Value="True">
+                                <Setter TargetName="Chrome" Property="Padding" Value="0" />
+                                <Setter TargetName="Content" Property="HorizontalAlignment" Value="Center" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource LayoutAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="TransferTemplate">
+            <l:TransferRow Margin="0,0,0,8" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="FolderSizeTemplate">
+            <l:FolderSizeRow />
+        </DataTemplate>
+
+        <!-- Icon-only stand-in for the Transfers / Folder Sizes sections (macOS collapsedButton). -->
+        <Style x:Key="CompactInfoButton" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="6,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource LayoutPressedBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -143,7 +312,7 @@
         </Style>
 
         <Style x:Key="CountBadge" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource ActivePanelBrush}" />
+            <Setter Property="Background" Value="{DynamicResource LayoutButtonBrush}" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="MinWidth" Value="12" />
             <Setter Property="Height" Value="12" />
@@ -153,23 +322,79 @@
             <Setter Property="Margin" Value="12,-5,0,0" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
-
-        <Style x:Key="PopupCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrokeColorFlyoutBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Margin" Value="12" />
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.25" />
-                </Setter.Value>
-            </Setter>
-        </Style>
     </UserControl.Resources>
 
-    <DockPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,4,0,8">
+    <DockPanel x:Name="Root" Background="{DynamicResource LayoutSidebarBrush}">
+        <!-- Bridge layout: which panel its one sidebar acts on. The same thing as the active panel. -->
+        <l:SegmentedSwitch x:Name="SideSwitch" DockPanel.Dock="Top" Margin="10,9,10,2" Prominent="True" KeepsFocus="True" Visibility="Collapsed"
+                           ToolTip="{u:Loc 'Choose which panel the sidebar opens folders in'}" />
+
+        <!-- Icon-only mode: transfers and folder sizes become a badge each, with the list in a popup. -->
+        <StackPanel x:Name="CompactInfo" DockPanel.Dock="Bottom" Margin="0,8" Visibility="Collapsed">
+            <ToggleButton x:Name="TransfersBadge" Style="{StaticResource CompactInfoButton}" AutomationProperties.Name="{u:Loc Transfers}"
+                          Click="OnInfoBadgeClicked">
+                <Grid>
+                    <TextBlock Text="&#xE8AB;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource LayoutAccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border x:Name="TransfersCountBadge" Style="{StaticResource CountBadge}">
+                        <TextBlock x:Name="TransfersCountText" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource LayoutOnButtonBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+            </ToggleButton>
+            <Popup x:Name="TransfersPopup" PlacementTarget="{Binding ElementName=TransfersBadge}" StaysOpen="False" AllowsTransparency="True"
+                   Closed="OnInfoPopupClosed">
+                <Border Style="{StaticResource PopupCard}" Width="340">
+                    <StackPanel Margin="14,10,14,6">
+                        <TextBlock Text="{u:Loc Transfers}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="TransfersPopupList" ItemTemplate="{StaticResource TransferTemplate}" Focusable="False" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <ToggleButton x:Name="FolderSizesBadge" Style="{StaticResource CompactInfoButton}" AutomationProperties.Name="{u:Loc 'Folder Sizes'}"
+                          Click="OnInfoBadgeClicked">
+                <Grid>
+                    <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource LayoutAccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border x:Name="FolderSizesCountBadge" Style="{StaticResource CountBadge}">
+                        <TextBlock x:Name="FolderSizesCountText" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource LayoutOnButtonBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+            </ToggleButton>
+            <Popup x:Name="FolderSizesPopup" PlacementTarget="{Binding ElementName=FolderSizesBadge}" StaysOpen="False" AllowsTransparency="True"
+                   Closed="OnInfoPopupClosed">
+                <Border Style="{StaticResource PopupCard}" Width="300">
+                    <StackPanel Margin="14,10,14,10">
+                        <TextBlock Text="{u:Loc 'Folder Sizes'}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="FolderSizesPopupList" ItemTemplate="{StaticResource FolderSizeTemplate}" Focusable="False" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </StackPanel>
+
+        <!-- Transfers and folder sizes at the foot (macOS SidebarActivity): in view however long the
+             list of sources is. A line above them, or in the Bridge layout a card around them. -->
+        <Border x:Name="Activity" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,1,0,0" Visibility="Collapsed">
+            <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel x:Name="ActivityContent" Margin="16,11,16,4">
+                    <StackPanel x:Name="TransfersSection" Visibility="Collapsed">
+                        <TextBlock x:Name="TransfersTitle" Style="{StaticResource LayoutGroupTitle}" Text="{u:Loc Transfers}" Margin="0,0,0,6" />
+                        <ItemsControl x:Name="TransfersList" ItemTemplate="{StaticResource TransferTemplate}" Focusable="False" />
+                    </StackPanel>
+                    <Border x:Name="ActivityLine" Height="1" Background="{DynamicResource LayoutLineBrush}" Margin="0,0,0,6" Visibility="Collapsed" />
+                    <StackPanel x:Name="FolderSizesSection" Margin="0,0,0,7" Visibility="Collapsed">
+                        <TextBlock x:Name="FolderSizesTitle" Style="{StaticResource LayoutGroupTitle}" Text="{u:Loc 'Folder Sizes'}" Margin="0,0,0,3" />
+                        <ItemsControl x:Name="FolderSizesList" ItemTemplate="{StaticResource FolderSizeTemplate}" Focusable="False" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <ScrollViewer x:Name="Sources" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,2,0,8" Focusable="False">
             <StackPanel>
                 <!-- Favorites. Dropping a folder on the header inserts it at the top. -->
                 <ToggleButton x:Name="FavoritesHeader" Style="{StaticResource SectionToggle}" Tag="favorites" AutomationProperties.Name="{u:Loc Favorites}"
@@ -196,8 +421,8 @@
                     <Button x:Name="AddAccountButton" Style="{StaticResource SidebarAddButton}" Click="OnAddAccount" AutomationProperties.Name="{u:Loc 'Add Cloud Account…'}"
                             ToolTip="{u:Loc 'Add Cloud Account…'}" Visibility="{Binding ShowAddAccount, Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" Width="20" TextAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock x:Name="AddAccountText" Text="{u:Loc 'Add Cloud Account…'}" Margin="8,0,0,0" VerticalAlignment="Center"
+                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="AddAccountText" Text="{u:Loc 'Add Cloud Account…'}" Margin="9,0,0,0" VerticalAlignment="Center"
                                        Style="{StaticResource HideWhenCompact}" />
                         </StackPanel>
                     </Button>
@@ -209,65 +434,6 @@
                         <TextBlock Text="{u:Loc Vaults}" Style="{StaticResource HideWhenCompact}" />
                     </ToggleButton>
                     <ListBox x:Name="VaultsList" Style="{StaticResource SidebarList}" ItemsSource="{Binding Vaults}" Tag="vaults" AutomationProperties.Name="{u:Loc Vaults}" />
-                </StackPanel>
-
-                <!-- Transfers -->
-                <StackPanel x:Name="TransfersSection" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="{u:Loc Transfers}" />
-                    <ItemsControl x:Name="TransfersList" ItemTemplate="{StaticResource TransferTemplate}" />
-                </StackPanel>
-
-                <!-- Folder sizes -->
-                <StackPanel x:Name="FolderSizesSection" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="{u:Loc 'Folder Sizes'}" />
-                    <ItemsControl ItemsSource="{Binding FolderSizes}" ItemTemplate="{StaticResource FolderSizeTemplate}" />
-                </StackPanel>
-
-                <!-- Icon-only mode: the two sections above become a badge each, with the list in a popup. -->
-                <StackPanel x:Name="CompactInfo" Margin="0,8,0,0" Visibility="Collapsed">
-                    <ToggleButton x:Name="TransfersBadge" Style="{StaticResource CompactInfoButton}" AutomationProperties.Name="{u:Loc Transfers}"
-                                  Click="OnInfoBadgeClicked">
-                        <Grid>
-                            <TextBlock Text="&#xE8AB;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentTextBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border x:Name="TransfersCountBadge" Style="{StaticResource CountBadge}">
-                                <TextBlock x:Name="TransfersCountText" FontSize="9" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
-                    <Popup x:Name="TransfersPopup" PlacementTarget="{Binding ElementName=TransfersBadge}" StaysOpen="False" AllowsTransparency="True"
-                           Closed="OnInfoPopupClosed">
-                        <Border Style="{StaticResource PopupCard}" Width="340">
-                            <StackPanel>
-                                <TextBlock Text="{u:Loc Transfers}" FontSize="14" FontWeight="SemiBold" Margin="12,10,12,4" />
-                                <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl x:Name="TransfersPopupList" ItemTemplate="{StaticResource TransferTemplate}" Margin="0,0,0,8" />
-                                </ScrollViewer>
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-
-                    <ToggleButton x:Name="FolderSizesBadge" Style="{StaticResource CompactInfoButton}" AutomationProperties.Name="{u:Loc 'Folder Sizes'}"
-                                  Click="OnInfoBadgeClicked">
-                        <Grid>
-                            <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentTextBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border x:Name="FolderSizesCountBadge" Style="{StaticResource CountBadge}">
-                                <TextBlock x:Name="FolderSizesCountText" FontSize="9" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
-                    <Popup x:Name="FolderSizesPopup" PlacementTarget="{Binding ElementName=FolderSizesBadge}" StaysOpen="False" AllowsTransparency="True"
-                           Closed="OnInfoPopupClosed">
-                        <Border Style="{StaticResource PopupCard}" Width="300">
-                            <StackPanel>
-                                <TextBlock Text="{u:Loc 'Folder Sizes'}" FontSize="14" FontWeight="SemiBold" Margin="12,10,12,4" />
-                                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl ItemsSource="{Binding FolderSizes}" ItemTemplate="{StaticResource FolderSizeTemplate}" Margin="0,0,0,8" />
-                                </ScrollViewer>
-                            </StackPanel>
-                        </Border>
-                    </Popup>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -20,6 +20,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     public const int DefaultCacheAutoDeleteDays = 7;
 
     private AppLanguage _language = AppLanguage.System;
+    private MainWindowLayout _mainWindowLayout = MainWindowLayout.Traditional;
     private bool _showHiddenFiles;
     private bool _confirmDelete = true;
     private bool _showSidebarAddAccount = true;
@@ -78,6 +79,10 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     [JsonPropertyName("appLanguage")]
     public AppLanguage Language { get => _language; set => Set(ref _language, value); }
+
+    /// <summary>How the main window is arranged; the window follows a change at once.</summary>
+    [JsonPropertyName("mainWindowLayout")]
+    public MainWindowLayout MainWindowLayout { get => _mainWindowLayout; set => Set(ref _mainWindowLayout, value); }
 
     public bool ShowHiddenFiles { get => _showHiddenFiles; set => Set(ref _showHiddenFiles, value); }
 

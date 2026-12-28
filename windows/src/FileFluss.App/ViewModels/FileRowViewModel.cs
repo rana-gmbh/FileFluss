@@ -110,10 +110,26 @@ public sealed class FileRowViewModel : Observable
     public IReadOnlyList<TagColor> TagColors => _tagColors;
 
     /// <summary>The colour an ordinary folder is drawn in; drives and synthetic rows keep their own icon.</summary>
-    private TagColor? FolderTint => Item.IsDirectory && !IsDrive && Item.IconOverride is null ? _tags.FolderTint() : null;
+    private TagColor? FolderTint => IsPlainFolder ? _tags.FolderTint() : null;
 
+    private bool IsPlainFolder => Item.IsDirectory && !IsDrive && Item.IconOverride is null;
+
+    /// <summary>A folder in its tag's colour, or without one in the colour the window's layout gives folders.</summary>
     private ImageSource? Tinted(ImageSource? icon)
-        => icon is not null && FolderTint is { } tint ? Views.TagIconTint.Apply(icon, tint) : icon;
+        => icon is null ? null
+            : FolderTint is { } tag ? Views.TagIconTint.Apply(icon, tag)
+            : LayoutTheme.FolderTint is { } tint && IsPlainFolder ? Views.TagIconTint.Apply(icon, tint)
+            : icon;
+
+    /// <summary>The window's layout changed the colour of folders.</summary>
+    public void OnFolderColorChanged()
+    {
+        if (IsPlainFolder)
+        {
+            OnPropertyChanged(nameof(Icon));
+            OnPropertyChanged(nameof(TileImage));
+        }
+    }
 
     /// <summary>
     /// The type icon, or — for local images and PDFs, as on macOS — a content thumbnail once

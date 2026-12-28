@@ -4,66 +4,84 @@
              xmlns:u="clr-namespace:FileFluss.App.Services"
              xmlns:vm="clr-namespace:FileFluss.App.ViewModels"
              xmlns:local="clr-namespace:FileFluss.App.Views"
+             xmlns:l="clr-namespace:FileFluss.App.Views.Layout"
              AllowDrop="True">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
     </UserControl.Resources>
     <DockPanel>
-        <!-- Active panel marker: a thin accent line, as on macOS. -->
-        <Border x:Name="ActiveLine" DockPanel.Dock="Top" Height="2" Background="{DynamicResource ActivePanelBrush}" Opacity="0" />
+        <!-- Header (macOS PanelHeader): where the panel is, Quick Filter, and list or gallery. The
+             Bridge layout has room for the folder's name above the path. ApplyLayout sets the sizes. -->
+        <Border x:Name="Header" DockPanel.Dock="Top" Height="40" Padding="12,0,10,0" Background="{DynamicResource LayoutHeaderBrush}"
+                BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Image x:Name="SourceIcon" Width="17" Height="17" Margin="0,0,4,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel x:Name="HeaderTexts" Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderTitle" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,0"
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                    <Grid x:Name="PathRow">
+                        <ScrollViewer x:Name="CrumbScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl x:Name="Crumbs" ItemsSource="{Binding Breadcrumbs}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:BreadcrumbSegment}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="Crumb" Style="{StaticResource CrumbButton}" Click="OnCrumbClick" Tag="{Binding}"
+                                                    DragEnter="OnCrumbDragOver" DragOver="OnCrumbDragOver" DragLeave="OnCrumbDragLeave" Drop="OnCrumbDrop">
+                                                <TextBlock x:Name="Text" Text="{Binding Title}" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource LayoutMutedBrush}" />
+                                            </Button>
+                                            <TextBlock x:Name="Chevron" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="8" VerticalAlignment="Center"
+                                                       Margin="1,1,1,0" Foreground="{DynamicResource LayoutMutedBrush}" />
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                                <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
+                                                <Setter TargetName="Text" Property="FontWeight" Value="SemiBold" />
+                                                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource LayoutInkBrush}" />
+                                            </DataTrigger>
+                                            <!-- The Bridge layout names the folder above the path already. -->
+                                            <DataTrigger Binding="{Binding Layout, RelativeSource={RelativeSource AncestorType=local:PanelView}}" Value="Bridge">
+                                                <Setter TargetName="Crumb" Property="Padding" Value="4,0,4,1" />
+                                                <Setter TargetName="Text" Property="FontSize" Value="11.5" />
+                                                <Setter TargetName="Text" Property="FontWeight" Value="Normal" />
+                                                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource LayoutMutedBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </StackPanel>
+                <TextBox x:Name="PathEditor" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         KeyDown="OnPathEditorKeyDown" LostKeyboardFocus="OnPathEditorLostFocus" />
+                <ProgressBar Grid.Column="2" Width="60" Height="3" Margin="6,0" IsIndeterminate="True" VerticalAlignment="Center"
+                             Visibility="{Binding IsLoading, Converter={StaticResource Visible}}" />
+                <ToggleButton x:Name="FilterButton" Grid.Column="3" Style="{StaticResource LayoutIconButton}" Width="28" Height="26" FontSize="13" Margin="6,0,0,0"
+                              Focusable="False" Content="{x:Static u:Glyphs.Filter}" Checked="OnFilterToggled" Unchecked="OnFilterToggled"
+                              ToolTip="{u:Loc 'Quick Filter…'}" AutomationProperties.Name="{u:Loc 'Quick Filter…'}" />
 
-        <!-- Path bar -->
-        <Grid DockPanel.Dock="Top" Margin="6,4,6,2" MinHeight="32">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <ScrollViewer x:Name="CrumbScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="Crumbs" ItemsSource="{Binding Breadcrumbs}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:BreadcrumbSegment}">
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource CrumbButton}" Click="OnCrumbClick" Tag="{Binding}"
-                                        DragEnter="OnCrumbDragOver" DragOver="OnCrumbDragOver" DragLeave="OnCrumbDragLeave" Drop="OnCrumbDrop">
-                                    <TextBlock x:Name="Text" Text="{Binding Title}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                                </Button>
-                                <TextBlock x:Name="Chevron" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="9" VerticalAlignment="Center"
-                                           Margin="1,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsLast}" Value="True">
-                                    <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="Text" Property="FontWeight" Value="SemiBold" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-            <TextBox x:Name="PathEditor" Visibility="Collapsed" VerticalContentAlignment="Center"
-                     KeyDown="OnPathEditorKeyDown" LostKeyboardFocus="OnPathEditorLostFocus" />
-            <ProgressBar Grid.Column="1" Width="60" Height="3" Margin="6,0" IsIndeterminate="True" VerticalAlignment="Center"
-                         Visibility="{Binding IsLoading, Converter={StaticResource Visible}}" />
-
-            <!-- List / gallery switch (macOS: at the right end of each panel's path bar). It belongs
-                 to its panel, so it is obvious which side it changes. -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,0,0"
-                        ToolTip="{u:Loc 'Show this panel as a list or as a gallery'}">
-                <ToggleButton x:Name="ListModeButton" Style="{StaticResource GlyphButton}" Width="28" Height="26" FontSize="13" IsTabStop="False"
-                              Content="{x:Static u:Glyphs.List}" Click="OnListModeClick" AutomationProperties.Name="{u:Loc List}" />
-                <ToggleButton x:Name="GalleryModeButton" Style="{StaticResource GlyphButton}" Width="28" Height="26" FontSize="13" IsTabStop="False"
-                              Content="{x:Static u:Glyphs.Gallery}" Click="OnGalleryModeClick" AutomationProperties.Name="{u:Loc Gallery}" />
-            </StackPanel>
-        </Grid>
+                <!-- List or gallery. It belongs to its panel, so it is obvious which side it changes. -->
+                <l:SegmentedSwitch x:Name="ViewSwitch" Grid.Column="4" Margin="6,0,0,0" VerticalAlignment="Center" KeepsFocus="True"
+                                   ToolTip="{u:Loc 'Show this panel as a list or as a gallery'}" />
+            </Grid>
+        </Border>
 
         <!-- Offline view: an offline account or unplugged drive, browsed from the index -->
-        <Border DockPanel.Dock="Top" Margin="8,2,8,4" Padding="10,5" CornerRadius="5" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+        <Border DockPanel.Dock="Top" Padding="14,6" Background="{DynamicResource LayoutSidebarBrush}"
+                BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,0,0,1"
                 Visibility="{Binding IsOffline, Converter={StaticResource Visible}}">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{x:Static u:Glyphs.Offline}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -74,10 +92,11 @@
         </Border>
 
         <!-- Inside an unlocked Cryptomator vault: what is written here is encrypted (macOS UnlockedVaultBar) -->
-        <Border DockPanel.Dock="Top" Margin="8,2,8,4" Padding="10,3,4,3" CornerRadius="5" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+        <Border DockPanel.Dock="Top" Padding="14,4,10,4" Background="{DynamicResource LayoutSidebarBrush}"
+                BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,0,0,1"
                 Visibility="{Binding IsInUnlockedVault, Converter={StaticResource Visible}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{u:Loc Lock}" Click="OnLockVault" Padding="10,2" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LayoutButton}" Height="24" FontSize="12.5" Content="{u:Loc Lock}" Click="OnLockVault" />
                 <TextBlock Text="{x:Static u:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <TextBlock Text="{Binding UnlockedVaultBanner}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -86,7 +105,7 @@
         </Border>
 
         <!-- Quick filter (macOS PanelFilterBar): placeholder, clear, close; Esc closes. -->
-        <Grid DockPanel.Dock="Top" Margin="8,2,8,4" Visibility="{Binding IsFilterVisible, Converter={StaticResource Visible}}">
+        <Grid DockPanel.Dock="Top" Margin="12,4,10,4" Visibility="{Binding IsFilterVisible, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -125,10 +144,57 @@
                     Content="{x:Static u:Glyphs.Cancel}" Click="OnCloseFilter" ToolTip="{u:Loc 'Close filter (Esc)'}" AutomationProperties.Name="{u:Loc 'Close filter (Esc)'}" />
         </Grid>
 
-        <!-- Status bar: listing · selection · free space or quota (macOS statusFooter) -->
-        <DockPanel DockPanel.Dock="Bottom" Margin="10,3,10,5" x:Name="StatusBar">
-            <TextBlock Text="{Binding StatusText}" ToolTip="{Binding StatusText}" Style="{StaticResource Caption}" />
-        </DockPanel>
+        <!-- Footer (macOS PanelFooter): what is listed and selected, and how full the account or drive is. -->
+        <Border DockPanel.Dock="Bottom" x:Name="StatusBar" Height="28" Padding="14,0" Background="{DynamicResource LayoutHeaderBrush}"
+                BorderBrush="{DynamicResource LayoutLineBrush}" BorderThickness="0,1,0,0" ToolTip="{Binding StatusText}">
+            <l:PanelFooter TextElement.FontSize="11.5">
+                <TextBlock Text="{Binding ListingText}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource LayoutMutedBrush}" />
+                <TextBlock Text=" · " Foreground="{DynamicResource LayoutMutedBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectionText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource LayoutInkBrush}" />
+                <l:MeterBar Fraction="{Binding Usage.Fraction, FallbackValue=0, TargetNullValue=0, Mode=OneWay}">
+                    <l:MeterBar.Style>
+                        <Style TargetType="l:MeterBar">
+                            <Setter Property="Width" Value="34" />
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="Fill" Value="{DynamicResource LayoutProgressBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Usage.HasMeter}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Usage.IsNearlyFull}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource LayoutWarningBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Layout, RelativeSource={RelativeSource AncestorType=local:PanelView}}" Value="Command">
+                                    <Setter Property="Width" Value="72" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </l:MeterBar.Style>
+                </l:MeterBar>
+                <TextBlock Foreground="{DynamicResource LayoutMutedBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{Binding Usage.Text}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layout, RelativeSource={RelativeSource AncestorType=local:PanelView}}" Value="Command">
+                                    <Setter Property="Text" Value="{Binding Usage.NamedText}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </l:PanelFooter>
+        </Border>
 
         <Grid>
             <ListView x:Name="List"
@@ -198,7 +264,7 @@
                             </GridViewColumn.Header>
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:FileRowViewModel}">
-                                    <TextBlock Text="{Binding DateText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="{Binding Opacity}" />
+                                    <TextBlock Text="{Binding DateText}" Style="{DynamicResource FigureText}" Opacity="{Binding Opacity}" />
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
@@ -208,7 +274,7 @@
                             </GridViewColumn.Header>
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:FileRowViewModel}">
-                                    <TextBlock Text="{Binding CreatedText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="{Binding Opacity}" />
+                                    <TextBlock Text="{Binding CreatedText}" Style="{DynamicResource FigureText}" Opacity="{Binding Opacity}" />
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
@@ -219,7 +285,7 @@
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:FileRowViewModel}">
                                     <TextBlock Text="{Binding SizeText}" TextAlignment="Right" HorizontalAlignment="Stretch" Margin="0,0,8,0"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Opacity="{Binding Opacity}" />
+                                               Style="{DynamicResource FigureText}" Opacity="{Binding Opacity}" />
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
