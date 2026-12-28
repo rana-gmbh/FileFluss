@@ -37,6 +37,10 @@ A change applies right away. Open folders, selections and running transfers stay
 - **Settings are easier to find your way in.** The pages are General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. To remove an account, click **…** next to it.
 - **If you had arranged the toolbar yourself** (Mac): each layout has a toolbar of its own, so please arrange it once more with a right-click → Customize Toolbar….
 
+## Fixed
+
+- **pCloud: copying a folder to another place in the same account now works.** Until now it failed with "Server error (HTTP 2208)" and copied nothing.
+
 ## Download
 
 | | File |
