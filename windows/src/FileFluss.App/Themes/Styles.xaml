@@ -276,7 +276,7 @@
     </Style>
 
     <!--
-        The Settings window, which has the default layout's colours (LayoutTheme.UseDefaultIn).
+        The Settings window and the account windows, which have the default layout's colours (LayoutTheme.UseDefaultIn).
     -->
 
     <!-- An entry of the page list. -->
@@ -292,6 +292,8 @@
                         <DockPanel VerticalAlignment="Center">
                             <TextBlock x:Name="Icon" Text="{Binding Glyph}" Width="20" FontFamily="{StaticResource IconFont}" FontSize="15"
                                        TextAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource LayoutMutedBrush}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource LayoutMutedBrush}" />
                             <TextBlock x:Name="Text" Text="{Binding Label}" Margin="11,0,0,0" FontSize="13" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" Foreground="{DynamicResource LayoutInkBrush}" />
                         </DockPanel>
@@ -307,6 +309,40 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A service to choose in the Add Cloud Account window. -->
+    <Style x:Key="ProviderTile" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource LayoutPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LayoutLineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource LayoutInkBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
+                        <Grid>
+                            <Border x:Name="Shade" CornerRadius="9" Background="{DynamicResource LayoutAccentBrush}" Opacity="0" />
+                            <ContentPresenter />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LayoutAccentBrush}" />
+                            <Setter TargetName="Shade" Property="Opacity" Value="0.05" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shade" Property="Opacity" Value="0.12" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

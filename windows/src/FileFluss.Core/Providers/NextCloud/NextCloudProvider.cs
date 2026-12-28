@@ -71,10 +71,10 @@ public sealed class NextCloudProvider : WebDavProviderBase
                 BrowserMode,
                 "Browser Login",
                 [
-                    serverUrl,
                     ConnectField.Info(editing
                         ? "Click Re-authorize to open your server's login page in the browser. A new app password is issued and replaces the stored one."
                         : "Click Connect to open your Nextcloud server's login page in the browser. Sign in there with your normal username and password (2FA supported); FileFluss receives an app-specific password back automatically."),
+                    serverUrl,
                 ])
             {
                 OpensBrowser = true,
@@ -82,7 +82,7 @@ public sealed class NextCloudProvider : WebDavProviderBase
 
             ConnectField[] manualFields = editing
                 ? [serverUrl, username, appPassword]
-                : [serverUrl, ConnectField.Info("Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions."), username, appPassword];
+                : [ConnectField.Info("Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions."), serverUrl, username, appPassword];
 
             return new ConnectSpec([browser, new ConnectMode(AppPasswordMode, "App Password", manualFields)]);
         }

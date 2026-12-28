@@ -594,7 +594,6 @@
 "SSH Key" = "Clé SSH";
 "Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too." = "Seafile ne prend pas en charge l’OAuth via le navigateur — le mot de passe est échangé une seule fois contre un jeton d’API de longue durée, puis il est effacé. Les serveurs auto-hébergés fonctionnent aussi.";
 "Secret Access Key" = "Clé d’accès secrète";
-"Select a cloud provider to connect:" = "Sélectionnez le fournisseur cloud à connecter :";
 "Server (e.g. ftp.example.com)" = "Serveur (p. ex. ftp.example.com)";
 "Server URL (e.g. https://cloud.example.com)" = "URL du serveur (p. ex. https://cloud.example.com)";
 "Server URL (e.g. https://dav.example.com/files)" = "URL du serveur (p. ex. https://dav.example.com/files)";
@@ -880,10 +879,7 @@
 "Public repository (archived)" = "Dépôt public (archivé)";
 "Branch: %@" = "Branche : %@";
 "Snapshot archive (no history)" = "Archive instantanée (sans historique)";
-"Cloud Storage Providers" = "Fournisseurs de stockage cloud";
 "Other Protocols" = "Autres protocoles";
-"Code Hosting" = "Hébergement de code";
-"Cameras & Devices" = "Caméras et appareils";
 "Personal Access Token" = "Jeton d’accès personnel";
 "Open GitHub token settings" = "Ouvrir les réglages des jetons GitHub";
 "Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories." = "Créez un jeton d’accès personnel sur GitHub, puis collez-le ci-dessous. Un jeton à granularité fine nécessite un accès en lecture à Contents et Metadata ; un jeton classique nécessite la portée repo pour voir les dépôts privés.";
@@ -1654,3 +1650,21 @@
 "**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**Copier** — chaque dépôt est une copie, sans question. Pratique pour dupliquer de nombreux fichiers entre dossiers ou panneaux.";
 "**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**Déplacer** — chaque dépôt est un déplacement, sans question : les fichiers sont supprimés de la source. Pratique pour réorganiser un dossier.";
 "FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss démarre toujours avec **Demander**, afin qu’un **Déplacer** oublié ne déplace pas de fichiers à votre insu la fois suivante.";
+
+/* Add Cloud Account: sections, search and what each service is */
+"Cloud Storage" = "Stockage cloud";
+"Code & Devices" = "Code et appareils";
+"Find a service" = "Rechercher un service";
+"No service matches “%@”. Many others can be connected with WebDAV, SFTP or S3." = "Aucun service ne correspond à « %@ ». Beaucoup d’autres peuvent être connectés via WebDAV, SFTP ou S3.";
+"With your ADM account, over WebDAV" = "Avec votre compte ADM, via WebDAV";
+"With your QTS account" = "Avec votre compte QTS";
+"With your DSM account, also over QuickConnect" = "Avec votre compte DSM, également via QuickConnect";
+"With your UGOS account, over WebDAV" = "Avec votre compte UGOS, via WebDAV";
+"Plain FTP, or encrypted with FTPS" = "FTP simple, ou chiffré avec FTPS";
+"Buckets at Amazon, with an access key" = "Compartiments chez Amazon, avec une clé d’accès";
+"Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" = "Par exemple Hetzner, MinIO, Wasabi, Backblaze B2 ou Cloudflare R2";
+"Servers over SSH, with a password or a key" = "Serveurs via SSH, avec un mot de passe ou une clé";
+"Any server that offers WebDAV" = "Tout serveur qui propose WebDAV";
+"Your website, with an application password" = "Votre site web, avec un mot de passe d’application";
+"Browse repositories and copy files out, read-only" = "Parcourir les dépôts et en copier des fichiers, en lecture seule";
+"Over USB, the camera's Wi-Fi or your home network" = "Via USB, le Wi-Fi de la caméra ou votre réseau domestique";

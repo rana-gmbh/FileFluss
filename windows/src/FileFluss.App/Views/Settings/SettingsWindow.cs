@@ -49,8 +49,6 @@ public sealed class SettingsWindow : Window
     private bool _focusExclusionField;
     private bool _cloudPageIsStale;
 
-    private sealed record PageItem(string Key, string Glyph, string Label);
-
     private static readonly (string Key, string Glyph, string Label)[] Pages =
     [
         ("general", Glyphs.Settings, "General"),
@@ -81,9 +79,9 @@ public sealed class SettingsWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(_pages, L("FileFluss Settings"));
         _pages.SelectionChanged += (_, _) =>
         {
-            if (_pages.SelectedItem is PageItem item && item.Key != _current)
+            if (_pages.SelectedItem is PageListItem { Key: string page } && page != _current)
             {
-                ShowPage(item.Key);
+                ShowPage(page);
             }
         };
         ListPages();
@@ -158,9 +156,9 @@ public sealed class SettingsWindow : Window
 
     private void ListPages()
     {
-        var items = Pages.Select(p => new PageItem(p.Key, p.Glyph, L(p.Label))).ToList();
+        var items = Pages.Select(p => new PageListItem(p.Key, p.Glyph, L(p.Label))).ToList();
         _pages.ItemsSource = items;
-        _pages.SelectedItem = items.First(i => i.Key == _current);
+        _pages.SelectedItem = items.First(i => _current.Equals(i.Key));
     }
 
     private void OnAccountsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => RefreshCloudPage();
@@ -200,7 +198,7 @@ public sealed class SettingsWindow : Window
     {
         var isAnother = key != _current;
         _current = key;
-        _pages.SelectedItem = _pages.Items.Cast<PageItem>().First(i => i.Key == key);
+        _pages.SelectedItem = _pages.Items.Cast<PageListItem>().First(i => key.Equals(i.Key));
 
         var page = key switch
         {

@@ -594,7 +594,6 @@
 "SSH Key" = "SSH 密钥";
 "Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too." = "Seafile 不支持浏览器 OAuth——密码会被一次性换成一个长期有效的 API 令牌，然后被丢弃。自托管服务器同样可用。";
 "Secret Access Key" = "Secret Access Key";
-"Select a cloud provider to connect:" = "选择要连接的云服务商：";
 "Server (e.g. ftp.example.com)" = "服务器（例如 ftp.example.com）";
 "Server URL (e.g. https://cloud.example.com)" = "服务器 URL（例如 https://cloud.example.com）";
 "Server URL (e.g. https://dav.example.com/files)" = "服务器 URL（例如 https://dav.example.com/files）";
@@ -880,10 +879,7 @@
 "Public repository (archived)" = "公开仓库（已归档）";
 "Branch: %@" = "分支：%@";
 "Snapshot archive (no history)" = "快照归档（不含历史记录）";
-"Cloud Storage Providers" = "云存储服务商";
 "Other Protocols" = "其他协议";
-"Code Hosting" = "代码托管";
-"Cameras & Devices" = "相机与设备";
 "Personal Access Token" = "个人访问令牌";
 "Open GitHub token settings" = "打开 GitHub 令牌设置";
 "Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories." = "在 GitHub 上创建一个个人访问令牌，然后粘贴到下方。细粒度令牌需要 Contents 和 Metadata 的读取权限；经典令牌需要 repo 权限范围才能看到私有仓库。";
@@ -1654,3 +1650,21 @@
 "**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**拷贝**——每次拖放都会复制，不再询问。适合在文件夹或面板之间复制大量文件。";
 "**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**移动**——每次拖放都会移动，不再询问：文件会从来源中移除。适合重新整理文件夹。";
 "FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss 每次启动都从 **询问** 开始，因此忘记关闭的 **移动** 不会在下次悄悄移动文件。";
+
+/* Add Cloud Account: sections, search and what each service is */
+"Cloud Storage" = "云存储";
+"Code & Devices" = "代码与设备";
+"Find a service" = "查找服务";
+"No service matches “%@”. Many others can be connected with WebDAV, SFTP or S3." = "没有与“%@”匹配的服务。许多其他服务可以通过 WebDAV、SFTP 或 S3 连接。";
+"With your ADM account, over WebDAV" = "使用你的 ADM 账户，通过 WebDAV";
+"With your QTS account" = "使用你的 QTS 账户";
+"With your DSM account, also over QuickConnect" = "使用你的 DSM 账户，也可通过 QuickConnect";
+"With your UGOS account, over WebDAV" = "使用你的 UGOS 账户，通过 WebDAV";
+"Plain FTP, or encrypted with FTPS" = "普通 FTP，或使用 FTPS 加密";
+"Buckets at Amazon, with an access key" = "Amazon 上的存储桶，使用访问密钥";
+"Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" = "例如 Hetzner、MinIO、Wasabi、Backblaze B2 或 Cloudflare R2";
+"Servers over SSH, with a password or a key" = "通过 SSH 连接服务器，使用密码或密钥";
+"Any server that offers WebDAV" = "任何提供 WebDAV 的服务器";
+"Your website, with an application password" = "你的网站，使用应用专用密码";
+"Browse repositories and copy files out, read-only" = "浏览仓库并复制出文件，只读";
+"Over USB, the camera's Wi-Fi or your home network" = "通过 USB、相机的 Wi-Fi 或你的家庭网络";

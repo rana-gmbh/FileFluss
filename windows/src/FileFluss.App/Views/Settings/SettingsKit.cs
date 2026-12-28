@@ -13,6 +13,9 @@ namespace FileFluss.App.Views.Settings;
 /// <summary>One page of the Settings window: what stands beside its title, below it, and at the foot of the window.</summary>
 internal sealed record SettingsPage(string Title, FrameworkElement Content, FrameworkElement? Accessory = null, FrameworkElement? Footer = null);
 
+/// <summary>An entry of a page list, drawn by the style "SettingsPageItem"; <paramref name="Count"/> is how many things the page has.</summary>
+internal sealed record PageListItem(object Key, string Glyph, string Label, string Count = "");
+
 /// <summary>What the pages are made of (macOS <c>SettingsKit</c>): titled groups, each a card of rows, and captions below.</summary>
 internal static class SettingsKit
 {
@@ -132,10 +135,16 @@ internal static class SettingsKit
     public static Border Toggle(string title, bool isOn, Action<bool> set, string? detail = null)
     {
         var toggle = new CheckBox { IsChecked = isOn };
-        toggle.SetResourceReference(FrameworkElement.StyleProperty, "SwitchStyle");
-        AutomationProperties.SetName(toggle, title);
         toggle.Checked += (_, _) => set(true);
         toggle.Unchecked += (_, _) => set(false);
+        return Toggle(title, toggle, detail);
+    }
+
+    /// <summary>The same around a check box the caller keeps, such as a sign-in form's.</summary>
+    public static Border Toggle(string title, CheckBox toggle, string? detail = null)
+    {
+        toggle.SetResourceReference(FrameworkElement.StyleProperty, "SwitchStyle");
+        AutomationProperties.SetName(toggle, title);
         var row = Row(title, toggle, detail);
         row.MouseLeftButtonUp += (_, e) =>
         {

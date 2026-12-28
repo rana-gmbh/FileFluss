@@ -247,9 +247,7 @@
    Add / edit account
    --------------------------------------------------------------------------------------------- */
 
-"Cloud Storage Providers" = "Cloud-Speicheranbieter";
 "Other Protocols" = "Andere Protokolle";
-"Cameras & Devices" = "Kameras & Geräte";
 "(optional)" = "(optional)";
 "Continue" = "Weiter";
 "Save Changes" = "Änderungen speichern";

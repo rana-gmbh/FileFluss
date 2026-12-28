@@ -208,3 +208,48 @@ struct SettingsPathRow<Buttons: View>: View {
         .settingsRow()
     }
 }
+
+/// An entry of a page list, such as the one of the Settings window.
+struct PageListButton: View {
+    let title: String
+    let systemImage: String
+    /// How many things the page has, at the far end.
+    var count: Int?
+    let isSelected: Bool
+    let select: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 11) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14))
+                    .foregroundStyle(isSelected ? palette.accent.ui : palette.muted.ui)
+                    .frame(width: 20)
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(palette.ink.ui)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let count {
+                        Text(count, format: .number)
+                            .font(.system(size: 12))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.muted.ui)
+                    }
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 32)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(palette.sidebarSelection.ui)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

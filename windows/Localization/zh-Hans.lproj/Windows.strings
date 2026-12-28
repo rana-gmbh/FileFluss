@@ -251,9 +251,7 @@
    Add / edit account
    --------------------------------------------------------------------------------------------- */
 
-"Cloud Storage Providers" = "云存储服务商";
 "Other Protocols" = "其他协议";
-"Cameras & Devices" = "相机和设备";
 "(optional)" = "（可选）";
 "Continue" = "继续";
 "Save Changes" = "保存更改";

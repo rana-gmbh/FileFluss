@@ -2,13 +2,18 @@
 
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FileFluss.App.Services;
 using FileFluss.App.Views.Dialogs;
+using FileFluss.App.Views.Layout;
+using FileFluss.App.Views.Settings;
+using FileFluss.Core;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.Models;
 using FileFluss.Core.Net;
@@ -16,34 +21,45 @@ using FileFluss.Core.Providers;
 using Microsoft.Win32;
 using static FileFluss.Core.Localization;
 
+using Glyphs = FileFluss.App.Services.Glyphs;
+using Localization = FileFluss.Core.Localization;
+
 namespace FileFluss.App.Views.Accounts;
 
 /// <summary>
-/// Add Cloud Account and Edit Account. The provider grid mirrors the macOS sheet (Cloud
-/// Storage Providers / NAS / Other Protocols / Cameras &amp; Devices); the sign-in form is generated
-/// from the provider's <see cref="ConnectSpec"/>, so every provider gets the same behaviour:
-/// Connect stays disabled until required fields are filled, errors appear inline, browser
-/// sign-ins can be cancelled, and nothing is saved unless sign-in succeeded.
+/// Add Cloud Account, Edit Account and Reconnect. Adding shows the services by section, with a
+/// search over all of them (macOS <c>AddCloudAccountView</c>), and then the sign-in form in the
+/// same window; the other two are the form alone. The form is generated from the provider's
+/// <see cref="ConnectSpec"/>, so every provider gets the same behaviour: Connect stays disabled
+/// until required fields are filled, errors appear inline, a sign-in can be cancelled, and
+/// nothing is saved unless it succeeded.
 /// </summary>
 public sealed class AccountDialog : Window, IConnectPrompt
 {
     private readonly AppServices _services;
     private readonly Guid? _editingId;
-    private readonly ContentControl _host = new();
+    private readonly ContentControl _host = new() { Focusable = false };
+    private readonly ScrollViewer _scroller;
+    private readonly DockPanel _footer = new() { LastChildFill = false, Margin = new Thickness(24, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<string, Func<string>> _readers = [];
-    private readonly List<(ConnectField Field, Control Control)> _requiredControls = [];
+
+    // The left side, only when adding.
+    private readonly ListBox _sections = new();
+    private readonly TextBox _search = new();
+    private ProviderSection _section = ProviderSection.CloudStorage;
+
+    /// <summary>The section list or the search field is being set by code, not by the user.</summary>
+    private bool _updating;
 
     /// <summary>The current mode's address field, which a <see cref="ConnectField.DefaultFollowsAddress"/> checkbox follows.</summary>
     private TextBox? _addressBox;
 
     private CloudProvider? _provider;
-    private ConnectSpec? _spec;
     private ConnectMode? _mode;
     private TextBlock? _status;
     private TextBlock? _error;
+    private StackPanel? _fields;
     private Button? _connect;
-    private Button? _back;
-    private ProgressBar? _busy;
     private CancellationTokenSource? _connecting;
 
     /// <summary>
@@ -53,39 +69,81 @@ public sealed class AccountDialog : Window, IConnectPrompt
     /// </summary>
     private bool _reconnecting;
 
-    private AccountDialog(AppServices services, Guid? editingId)
+    private bool IsAdding => _editingId is null;
+
+    internal AccountDialog(AppServices services, Guid? editingId)
     {
         _services = services;
         _editingId = editingId;
-        Title = editingId is null ? L("Add Cloud Account") : L("Edit Account");
-        Width = 640;
-        Height = 720;
-        MinWidth = 520;
-        MinHeight = 420;
+        Title = IsAdding ? L("Add Cloud Account") : L("Edit Account");
+
+        // Adding: room for every cloud storage service without scrolling.
+        Width = IsAdding ? 996 : 640;
+        Height = Math.Min(IsAdding ? 624 : 680, Math.Max(460, SystemParameters.WorkArea.Height - 40));
+        MinWidth = IsAdding ? 776 : 520;
+        MinHeight = 460;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Content = new ScrollViewer { Content = _host, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(24, 16, 24, 20) };
+        LayoutTheme.UseDefaultIn(this);
+
+        _scroller = new ScrollViewer
+        {
+            Content = _host,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Focusable = false,
+        };
+        var bar = new Border { Height = 56, BorderThickness = new Thickness(0, 1, 0, 0), Child = _footer };
+        bar.SetResourceReference(Border.BorderBrushProperty, "LayoutLineBrush");
+        DockPanel.SetDock(bar, Dock.Bottom);
+
+        var root = new DockPanel();
+        root.SetResourceReference(Panel.BackgroundProperty, "LayoutPanelBrush");
+        root.SetResourceReference(TextElement.ForegroundProperty, "LayoutInkBrush");
+        if (IsAdding)
+        {
+            var side = BuildSide();
+            DockPanel.SetDock(side, Dock.Left);
+            root.Children.Add(side);
+        }
+
+        root.Children.Add(bar);
+        root.Children.Add(_scroller);
+        Content = root;
+
         Closing += (_, _) => _connecting?.Cancel();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
             {
-                Close();
+                // As on macOS, Esc stops a sign-in first. Once more closes the window, should
+                // the sign-in take its time to stop.
+                if (_connecting is { IsCancellationRequested: false })
+                {
+                    CancelSignIn();
+                }
+                else
+                {
+                    Close();
+                }
+
+                e.Handled = true;
             }
         };
     }
 
-    /// <summary>Shows the provider grid, then the form. True when an account was added.</summary>
+    /// <summary>Shows the services, then the form. True when an account was added.</summary>
     public static bool Add(Window? owner, AppServices services, CloudProviderType? preselect = null)
     {
         var dialog = new AccountDialog(services, null) { Owner = MessageDialog.OwnerOrMain(owner) };
+        dialog.ShowSection(ProviderSection.CloudStorage);
         if (preselect is { } type)
         {
             dialog.ShowForm(type);
         }
         else
         {
-            dialog.ShowPicker();
+            dialog.Loaded += (_, _) => dialog._search.Focus();
         }
 
         return dialog.ShowDialog() == true;
@@ -122,127 +180,281 @@ public sealed class AccountDialog : Window, IConnectPrompt
         return dialog.ShowDialog() == true;
     }
 
-    // MARK: - Provider grid
+    // MARK: - Sections and search
 
-    private void ShowPicker()
+    private static readonly (ProviderSection Section, string Glyph)[] SectionGlyphs =
+    [
+        (ProviderSection.CloudStorage, Glyphs.Cloud),
+        (ProviderSection.Nas, Glyphs.NetworkDrive),
+        (ProviderSection.Protocols, Glyphs.Terminal),
+        (ProviderSection.CodeAndDevices, Glyphs.Camera),
+    ];
+
+    private Border BuildSide()
     {
-        var root = new StackPanel();
-        root.Children.Add(new TextBlock { Text = L("Add Cloud Account"), FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-        root.Children.Add(new TextBlock { Text = L("Select a cloud provider to connect:"), Style = (Style)FindResource("Caption"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 8) });
-        var sections = new List<(TextBlock Heading, WrapPanel Grid)>();
+        var title = new TextBlock { Text = L("Add Cloud Account"), FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(9, 0, 9, 14) };
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
 
-        foreach (var (category, title) in new[]
-                 {
-                     (ProviderCategory.CloudStorage, "Cloud Storage Providers"),
-                     (ProviderCategory.Nas, "NAS"),
-                     (ProviderCategory.OtherProtocols, "Other Protocols"),
-                     (ProviderCategory.CodeHosting, "Code Hosting"),
-                     (ProviderCategory.Devices, "Cameras & Devices"),
-                 })
+        _search.Padding = new Thickness(26, 5, 6, 5);
+        _search.VerticalContentAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(_search, L("Find a service"));
+        _search.TextChanged += (_, _) =>
         {
-            var types = Enum.GetValues<CloudProviderType>()
-                .Where(t => t.Category() == category && CloudProviderRegistry.IsAvailable(t))
-                .OrderBy(t => t.DisplayName(), StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-            if (types.Count == 0)
+            if (_updating)
             {
-                continue;
+                return;
             }
 
-            var heading = new TextBlock { Text = L(title), FontWeight = FontWeights.SemiBold, Margin = new Thickness(TileSpacing / 2, 18, 0, 6), Style = (Style)FindResource("Caption") };
-            var grid = new WrapPanel { ItemWidth = TileWidth + TileSpacing, ItemHeight = TileHeight + TileSpacing, HorizontalAlignment = HorizontalAlignment.Center };
-            foreach (var type in types)
+            if (string.IsNullOrWhiteSpace(_search.Text))
             {
-                grid.Children.Add(Tile(type));
+                ShowSection(_section);
             }
-
-            sections.Add((heading, grid));
-            root.Children.Add(heading);
-            root.Children.Add(grid);
-        }
-
-        // Every section uses the same columns, as many whole tiles as fit, centred as one block:
-        // tiles line up across sections, and resizing the window reflows them without stretching.
-        void Arrange()
+            else
+            {
+                ShowMatches(_search.Text);
+            }
+        };
+        _search.PreviewKeyDown += (_, e) =>
         {
-            var available = Math.Max(0, root.ActualWidth);
-            // At most six across: a maximised window shows a compact block, not one endless row.
-            var columns = Math.Clamp((int)(available / (TileWidth + TileSpacing)), 1, 6);
-            var width = columns * (TileWidth + TileSpacing);
-            foreach (var (heading, grid) in sections)
+            if (e.Key == Key.Enter && ProviderCatalog.Matching(_search.Text) is [var first, ..])
             {
-                grid.Width = width;
-                heading.Width = width;
-                heading.HorizontalAlignment = HorizontalAlignment.Center;
+                e.Handled = true;
+                ShowForm(first);
             }
-        }
+        };
+        var magnifier = SettingsKit.Glyph(Glyphs.Search, 12);
+        magnifier.Margin = new Thickness(9, 0, 0, 0);
+        magnifier.HorizontalAlignment = HorizontalAlignment.Left;
+        magnifier.IsHitTestVisible = false;
+        magnifier.SetResourceReference(TextBlock.ForegroundProperty, "LayoutMutedBrush");
+        var search = WithPlaceholder(_search, L("Find a service"), 28);
+        search.Children.Add(magnifier);
+        search.Margin = new Thickness(0, 0, 0, 10);
 
-        root.SizeChanged += (_, _) => Arrange();
+        _sections.BorderThickness = new Thickness(0);
+        _sections.Background = Brushes.Transparent;
+        _sections.Padding = new Thickness(0);
+        _sections.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "SettingsPageItem");
+        AutomationProperties.SetName(_sections, L("Add Cloud Account"));
+        _sections.ItemsSource = SectionGlyphs
+            .Select(s => new PageListItem(s.Section, s.Glyph, s.Section.Title(), s.Section.Providers().Count.ToString(Localization.Culture)))
+            .ToList();
+        _sections.SelectionChanged += (_, _) => ShowSelectedSection();
 
-        var cancel = new Button { Content = L("Cancel"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0), MinWidth = 100, IsCancel = true };
-        cancel.Click += (_, _) => Close();
-        root.Children.Add(cancel);
-        _host.Content = root;
+        // The section a form or a search came from is a click away as well.
+        _sections.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (_mode is not null && ItemsControl.ContainerFromElement(_sections, (DependencyObject)e.OriginalSource) is ListBoxItem { IsSelected: true })
+            {
+                ShowSelectedSection();
+            }
+        };
+
+        var stack = new StackPanel { Children = { title, search, _sections } };
+        var side = new Border { Width = 220, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10, 18, 10, 10), Child = stack };
+        side.SetResourceReference(Border.BackgroundProperty, "LayoutSidebarBrush");
+        side.SetResourceReference(Border.BorderBrushProperty, "LayoutLineBrush");
+        return side;
     }
 
-    private const double TileWidth = 124;
-    private const double TileHeight = 112;
-    private const double TileSpacing = 10;
-    private const double LogoBox = 44;
-
-    /// <summary>One provider: the logo in a fixed square, the name on up to two lines below — every tile the same size.</summary>
-    private Button Tile(CloudProviderType type)
+    private void ShowSelectedSection()
     {
-        var layout = new Grid { Width = TileWidth - 16 };
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(LogoBox) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(10) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        FrameworkElement logo = IconCache.LogoTile(type, LogoBox, TileWidth - 28) as FrameworkElement ?? new TextBlock
+        if (!_updating && _sections.SelectedItem is PageListItem { Key: ProviderSection section })
         {
-            Text = Glyphs.Cloud,
-            FontFamily = new FontFamily(Glyphs.FontFamily),
-            FontSize = 30,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        layout.Children.Add(logo);
+            ShowSection(section);
+        }
+    }
 
+    internal void ShowSection(ProviderSection section)
+    {
+        LeaveForm();
+        SelectSection(section);
+        ShowProviders(section.Title(), section.Providers(), describe: section != ProviderSection.CloudStorage);
+    }
+
+    private void ShowMatches(string text)
+    {
+        LeaveForm();
+        _updating = true;
+        _sections.SelectedItem = null;
+        _updating = false;
+        var found = ProviderCatalog.Matching(text);
+        if (found.Count > 0)
+        {
+            ShowProviders(L("Search"), found, describe: false);
+            return;
+        }
+
+        var none = SettingsKit.Muted(L("No service matches “{0}”. Many others can be connected with WebDAV, SFTP or S3.", text.Trim()), 13);
+        none.TextWrapping = TextWrapping.Wrap;
+        none.TextAlignment = TextAlignment.Center;
+        none.MaxWidth = 420;
+        none.Margin = new Thickness(24, 180, 24, 24);
+        Show(none);
+    }
+
+    /// <summary>Marks the section in the list and ends a search, without reacting to either.</summary>
+    private void SelectSection(ProviderSection section)
+    {
+        _section = section;
+        _updating = true;
+        _sections.SelectedItem = _sections.Items.Cast<PageListItem>().FirstOrDefault(i => section.Equals(i.Key));
+        _search.Text = string.Empty;
+        _updating = false;
+    }
+
+    private void Show(UIElement content)
+    {
+        _host.Content = content;
+        _scroller.ScrollToTop();
+        UpdateFooter();
+    }
+
+    // MARK: - Services
+
+    private const double TileMinWidth = 104;
+    private const double TileSpacing = 10;
+    private const double CardSpacing = 12;
+
+    /// <summary>
+    /// The services as tiles, as many beside each other as fit; or, for a section with few of
+    /// them, two columns of cards that say what each one is.
+    /// </summary>
+    private void ShowProviders(string title, IReadOnlyList<CloudProviderType> types, bool describe)
+    {
+        var heading = new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 16) };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+
+        var connected = _services.Accounts.Accounts.Select(a => a.ProviderType).ToHashSet();
+        var spacing = describe ? CardSpacing : TileSpacing;
+        var grid = new UniformGrid { Columns = describe ? 2 : 6, Margin = new Thickness(-spacing / 2), HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var type in types)
+        {
+            var tile = ProviderButton(type, describe ? Card(type) : Tile(type), connected.Contains(type));
+            tile.Margin = new Thickness(spacing / 2);
+            grid.Children.Add(tile);
+        }
+
+        if (!describe)
+        {
+            grid.SizeChanged += (_, e) => grid.Columns = Math.Max(1, (int)(e.NewSize.Width / (TileMinWidth + TileSpacing)));
+        }
+
+        Show(new StackPanel { Margin = new Thickness(24, 18, 24, 20), Children = { heading, grid } });
+    }
+
+    private Button ProviderButton(CloudProviderType type, FrameworkElement content, bool isConnected)
+    {
+        var layers = new Grid { Children = { content } };
+        var button = new Button { Content = layers };
+        button.SetResourceReference(StyleProperty, "ProviderTile");
+        if (ThemeBrushes.IsDark)
+        {
+            button.SetResourceReference(BackgroundProperty, "LayoutSidebarBrush");
+        }
+
+        AutomationProperties.SetName(button, type.LocalizedName());
+        if (type.Summary() is { } summary)
+        {
+            AutomationProperties.SetHelpText(button, summary);
+        }
+
+        if (isConnected)
+        {
+            // One account doesn't rule out another with the same service.
+            var check = SettingsKit.Glyph(Glyphs.CheckMark, 9);
+            check.HorizontalAlignment = HorizontalAlignment.Center;
+            check.SetResourceReference(TextBlock.ForegroundProperty, "LayoutPanelBrush");
+            var badge = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 7, 7, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = check };
+            badge.SetResourceReference(Border.BackgroundProperty, "LayoutGoodBrush");
+            layers.Children.Add(badge);
+            button.ToolTip = L("Connected");
+            AutomationProperties.SetItemStatus(button, L("Connected"));
+        }
+
+        button.Click += (_, _) => ShowForm(type);
+        return button;
+    }
+
+    /// <summary>The logo, and the name on up to two lines below: every tile the same size.</summary>
+    private static Grid Tile(CloudProviderType type)
+    {
+        var label = RemarkedLabel.Of(type.LocalizedName());
         var name = new TextBlock
         {
-            Text = type.DisplayName(),
-            FontWeight = FontWeights.SemiBold,
+            Text = label.Name,
             FontSize = 12.5,
+            FontWeight = FontWeights.Medium,
             TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxHeight = 36,
-            VerticalAlignment = VerticalAlignment.Top,
-            ToolTip = type.DisplayName(),
+            MaxHeight = 35,
         };
-        Grid.SetRow(name, 2);
-        layout.Children.Add(name);
-
-        var tile = new Button
+        var text = new StackPanel { Margin = new Thickness(0, 9, 0, 0), Children = { name } };
+        if (label.Remark is { } remark)
         {
-            Content = layout,
-            Width = TileWidth,
-            Height = TileHeight,
-            Padding = new Thickness(8, 12, 8, 8),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-        };
-        System.Windows.Automation.AutomationProperties.SetName(tile, type.DisplayName());
-        tile.Click += (_, _) => ShowForm(type);
-        return tile;
+            var below = SettingsKit.Muted(remark, 11);
+            below.TextAlignment = TextAlignment.Center;
+            below.TextTrimming = TextTrimming.CharacterEllipsis;
+            below.ToolTip = remark;
+            text.Children.Add(below);
+        }
+
+        return new Grid { Height = 98, Children = { new StackPanel { Margin = new Thickness(3, 14, 3, 0), Children = { Logo(type, 38, 78), text } } } };
+    }
+
+    /// <summary>The logo, and beside it the name and what the service is.</summary>
+    private static DockPanel Card(CloudProviderType type)
+    {
+        var logo = Logo(type, 48, 78);
+        logo.Margin = new Thickness(0, 0, 14, 0);
+        DockPanel.SetDock(logo, Dock.Left);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = type.LocalizedName(), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap } } };
+        if (type.Summary() is { } summary)
+        {
+            var sentence = SettingsKit.Muted(summary);
+            sentence.TextWrapping = TextWrapping.Wrap;
+            sentence.Margin = new Thickness(0, 3, 0, 0);
+            text.Children.Add(sentence);
+        }
+
+        return new DockPanel { MinHeight = 90, Margin = new Thickness(16, 0, 16, 0), Children = { logo, text } };
+    }
+
+    /// <summary>Logos with black or dark blue lettering, or a white background of their own. In dark mode they stand on a light plate.</summary>
+    private static readonly HashSet<CloudProviderType> NeedsLightPlate =
+    [
+        CloudProviderType.Filen, CloudProviderType.GmxCloud, CloudProviderType.Internxt, CloudProviderType.Jottacloud,
+        CloudProviderType.PCloud, CloudProviderType.SynologyC2, CloudProviderType.Ftp, CloudProviderType.Sftp,
+        CloudProviderType.WebDav, CloudProviderType.S3Compatible, CloudProviderType.GitHub, CloudProviderType.GoPro,
+    ];
+
+    private static FrameworkElement Logo(CloudProviderType type, double height, double width)
+    {
+        FrameworkElement logo;
+        if (ThemeBrushes.IsDark && NeedsLightPlate.Contains(type) && IconCache.LogoTile(type, height - 8, width - 14) is { } dark)
+        {
+            logo = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = dark };
+        }
+        else if (IconCache.LogoTile(type, height, width) is { } image)
+        {
+            logo = image;
+        }
+        else
+        {
+            var glyph = SettingsKit.Glyph(Glyphs.Cloud, height * 0.7);
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            logo = glyph;
+        }
+
+        return new Grid { Width = width, Height = height, Children = { logo } };
     }
 
     // MARK: - Sign-in form
 
-    private void ShowForm(CloudProviderType type)
+    internal void ShowForm(CloudProviderType type)
     {
-        _provider?.Dispose();
-        _provider = null;
+        LeaveForm();
         try
         {
             _provider = _services.Accounts.CreateProvider(type, _editingId ?? Guid.NewGuid());
@@ -259,12 +471,29 @@ public sealed class AccountDialog : Window, IConnectPrompt
             return;
         }
 
-        _spec = _provider.ConnectSpec;
+        if (IsAdding)
+        {
+            SelectSection(type.Section());
+        }
+
+        var spec = _provider.ConnectSpec;
         var prefill = _editingId is { } editingId ? EditPrefill(editingId, _provider) : _services.Accounts.NewAccountPrefill(type, _provider);
-        _mode = prefill.TryGetValue(ConnectSpec.ModeKey, out var modeId) && _spec.Modes.FirstOrDefault(m => m.Id == modeId) is { } saved
+        _mode = prefill.TryGetValue(ConnectSpec.ModeKey, out var modeId) && spec.Modes.FirstOrDefault(m => m.Id == modeId) is { } saved
             ? saved
-            : _spec.Modes[0];
-        BuildForm(type, prefill);
+            : spec.Modes[0];
+        BuildForm(type, spec, prefill);
+    }
+
+    /// <summary>Forgets the form on screen; nothing typed for one service is kept for the next.</summary>
+    private void LeaveForm()
+    {
+        _provider?.Dispose();
+        _provider = null;
+        _mode = null;
+        _readers.Clear();
+        _addressBox = null;
+        _status = _error = null;
+        _fields = null;
     }
 
     /// <summary>
@@ -294,166 +523,177 @@ public sealed class AccountDialog : Window, IConnectPrompt
         return values;
     }
 
-    private void BuildForm(CloudProviderType type, IReadOnlyDictionary<string, string> prefill)
+    private void BuildForm(CloudProviderType type, ConnectSpec spec, IReadOnlyDictionary<string, string> prefill)
     {
-        var root = new StackPanel { MaxWidth = 480 };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 14) };
-        if (IconCache.Logo(type) is { } logo)
+        var root = new StackPanel { MaxWidth = 560, Margin = new Thickness(24, 28, 24, 24) };
+        root.Children.Add(Logo(type, 56, 110));
+        var heading = new TextBlock
         {
-            header.Children.Add(new Image { Source = logo, Width = 28, Height = 28, Margin = new Thickness(0, 0, 10, 0) });
-        }
+            Text = _reconnecting && _services.Accounts.Find(_editingId!.Value) is { } account
+                ? L("Reconnect {0}", account.DisplayName)
+                : L("Sign in to {0}", type.LocalizedName()),
+            FontSize = 20,
+            FontWeight = FontWeights.Bold,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 14, 0, 0),
+        };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        root.Children.Add(heading);
 
-        var heading = _reconnecting && _services.Accounts.Find(_editingId!.Value) is { } account
-            ? L("Reconnect {0}", account.DisplayName)
-            : L("Sign in to {0}", type.DisplayName());
-        header.Children.Add(new TextBlock { Text = heading, FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
-        root.Children.Add(header);
+        // Everything that must not change while a sign-in runs.
+        _fields = new StackPanel();
+        root.Children.Add(_fields);
         if (_reconnecting)
         {
-            root.Children.Add(new TextBlock
-            {
-                Text = L("FileFluss can no longer sign in to this account. Sign in again below — your folders, sync rules and favorites stay as they are."),
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, -6, 0, 14),
-            });
+            _fields.Children.Add(Note(L("FileFluss can no longer sign in to this account. Sign in again below — your folders, sync rules and favorites stay as they are.")));
         }
 
-        if (_spec!.Modes.Count > 1)
+        if (spec.Modes.Count > 1)
         {
-            var switcher = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
-            foreach (var mode in _spec.Modes)
+            var switcher = new SegmentedSwitch { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
+            switcher.SetOptions([.. spec.Modes.Select(m => L(m.Title))]);
+            switcher.Selected = spec.Modes.ToList().IndexOf(_mode!);
+            switcher.Chosen += (_, _) =>
             {
-                var option = new RadioButton { Content = L(mode.Title), IsChecked = mode == _mode, Margin = new Thickness(8, 0, 8, 0), GroupName = "mode" };
-                option.Checked += (_, _) =>
-                {
-                    if (_mode != mode)
-                    {
-                        var current = CurrentValues().AsDictionary();
-                        _mode = mode;
-                        BuildForm(type, current);
-                    }
-                };
-                switcher.Children.Add(option);
-            }
-
-            root.Children.Add(switcher);
+                var current = CurrentValues().AsDictionary();
+                _mode = spec.Modes[switcher.Selected];
+                BuildForm(type, spec, current);
+            };
+            _fields.Children.Add(switcher);
         }
 
         _readers.Clear();
-        _requiredControls.Clear();
         _addressBox = null;
-        foreach (var field in _mode!.Fields)
-        {
-            root.Children.Add(BuildField(field, prefill));
-        }
+        BuildFields(_fields, _mode!.Fields, prefill);
 
-        _status = new TextBlock { Style = (Style)FindResource("Caption"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
-        _error = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
-        _error.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
-        _busy = new ProgressBar { IsIndeterminate = true, Height = 3, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        _status = Note(string.Empty);
+        _status.Visibility = Visibility.Collapsed;
+        _error = Note(string.Empty);
+        _error.SetResourceReference(TextBlock.ForegroundProperty, "LayoutDangerBrush");
+        _error.Visibility = Visibility.Collapsed;
         root.Children.Add(_status);
         root.Children.Add(_error);
-        root.Children.Add(_busy);
 
-        var buttons = new DockPanel { Margin = new Thickness(0, 20, 0, 0), LastChildFill = false };
-        _back = new Button { Content = _editingId is null ? L("Back") : L("Cancel"), MinWidth = 96 };
-        _back.Click += (_, _) =>
-        {
-            _connecting?.Cancel();
-            if (_editingId is null)
-            {
-                ShowPicker();
-            }
-            else
-            {
-                Close();
-            }
-        };
-        DockPanel.SetDock(_back, Dock.Left);
-        buttons.Children.Add(_back);
-
-        // As on macOS: editing a browser sign-in has nothing to save, so the button runs the
-        // flow again and says Re-authorize; a form opened to reconnect an account says Reconnect.
-        var browser = _mode?.OpensBrowser == true;
-        var primary = _editingId is null ? L("Connect")
-            : browser ? L("Re-authorize")
-            : _reconnecting ? L("Reconnect")
-            : L("Save");
-        _connect = new Button { Content = primary, MinWidth = 110, IsDefault = true };
-        if (TryFindResource("AccentButtonStyle") is Style accent)
-        {
-            _connect.Style = accent;
-        }
-
-        _connect.Click += async (_, _) => await ConnectAsync();
-        DockPanel.SetDock(_connect, Dock.Right);
-        buttons.Children.Add(_connect);
-        root.Children.Add(buttons);
-
-        _host.Content = root;
-        UpdateConnectEnabled();
+        Show(root);
         Dispatcher.BeginInvoke(() => FirstInput(root)?.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }
 
-    private static Control? FirstInput(Panel root)
-        => root.Children.OfType<FrameworkElement>()
-            .SelectMany(c => c is Panel p ? p.Children.OfType<FrameworkElement>() : [c])
-            .OfType<Control>()
-            .FirstOrDefault(c => c is TextBox or PasswordBox);
-
-    private FrameworkElement BuildField(ConnectField field, IReadOnlyDictionary<string, string> prefill)
+    /// <summary>What to do, centred above the fields.</summary>
+    private static TextBlock Note(string text)
     {
-        var initial = prefill.GetValueOrDefault(field.Key) ?? field.DefaultValue ?? string.Empty;
-        var margin = new Thickness(0, 0, 0, 10);
-        switch (field.Kind)
+        var note = SettingsKit.Muted(text, 13);
+        note.TextWrapping = TextWrapping.Wrap;
+        note.TextAlignment = TextAlignment.Center;
+        note.MaxWidth = 480;
+        note.Margin = new Thickness(0, 14, 0, 0);
+        return note;
+    }
+
+    /// <summary>
+    /// The inputs as the rows of one card. What the provider explains before the first of them
+    /// stands above the card, the rest below it, along with the remarks on single fields.
+    /// </summary>
+    private void BuildFields(StackPanel form, IReadOnlyList<ConnectField> fields, IReadOnlyDictionary<string, string> prefill)
+    {
+        var rows = new List<FrameworkElement>();
+        var below = new List<FrameworkElement>();
+        foreach (var field in fields)
         {
-            case ConnectFieldKind.Info:
-                return new TextBlock { Text = L(field.Label), TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption"), TextTrimming = TextTrimming.None, Margin = margin };
-            case ConnectFieldKind.Warning:
-                var warning = new TextBlock { Text = L(field.Label), TextWrapping = TextWrapping.Wrap, Margin = margin, FontWeight = FontWeights.SemiBold };
-                warning.Foreground = new SolidColorBrush(Color.FromRgb(0xD0, 0x7A, 0x00));
-                return warning;
-            case ConnectFieldKind.Link:
-                var link = new TextBlock { Margin = margin };
-                var hyperlink = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(L(field.Label)));
-                hyperlink.Click += (_, _) => BrowserLauncher.Open(field.Url!);
-                link.Inlines.Add(hyperlink);
-                return link;
-            case ConnectFieldKind.Checkbox:
-                var check = new CheckBox { Content = L(field.Label), IsChecked = bool.TryParse(initial, out var on) && on, Margin = margin, ToolTip = field.Help is null ? null : L(field.Help) };
-                _readers[field.Key] = () => (check.IsChecked == true).ToString();
-                if (field.DefaultFollowsAddress && !prefill.ContainsKey(field.Key) && _addressBox is { } addressField)
+            if (field.HasValue)
+            {
+                rows.Add(BuildRow(field, prefill, below));
+                if (field.Help is { } help && field.Kind != ConnectFieldKind.Checkbox)
                 {
-                    // On a new account the box follows the address — on for a NAS on the local
-                    // network, off for a public name — until the user decides for themselves.
-                    var decided = false;
-                    check.Click += (_, _) => decided = true;
-                    void Follow()
-                    {
-                        if (!decided)
-                        {
-                            check.IsChecked = CredentialScope.IsLocalAddress(addressField.Text);
-                        }
-                    }
-
-                    addressField.TextChanged += (_, _) => Follow();
-                    Follow();
+                    below.Add(SettingsKit.Caption(L(help)));
                 }
-
-                return check;
+            }
+            else if (rows.Count == 0)
+            {
+                form.Children.Add(Text(field, isAbove: true));
+            }
+            else
+            {
+                below.Add(Text(field, isAbove: false));
+            }
         }
 
-        var stack = new StackPanel { Margin = margin };
-        stack.Children.Add(new TextBlock { Text = L(field.Label) + (field.Required ? string.Empty : " " + L("(optional)")), Margin = new Thickness(0, 0, 0, 4) });
-        Control input;
+        if (rows.Count > 0)
+        {
+            var card = SettingsKit.Card(rows);
+            card.Margin = new Thickness(0, 16, 0, 4);
+            form.Children.Add(card);
+        }
+
+        foreach (var element in below)
+        {
+            form.Children.Add(element);
+        }
+    }
+
+    /// <summary>A line of the form without a value: an explanation, a warning or a link.</summary>
+    private static TextBlock Text(ConnectField field, bool isAbove)
+    {
+        var block = isAbove ? Note(L(field.Label)) : SettingsKit.Caption(L(field.Label));
         switch (field.Kind)
         {
+            case ConnectFieldKind.Warning:
+                block.SetResourceReference(TextBlock.ForegroundProperty, "LayoutWarningBrush");
+                break;
+            case ConnectFieldKind.Link:
+                var link = new Hyperlink(new Run(block.Text));
+                link.SetResourceReference(TextElement.ForegroundProperty, "LayoutAccentBrush");
+                link.Click += (_, _) => BrowserLauncher.Open(field.Url!);
+                block.Text = string.Empty;
+                block.Inlines.Add(link);
+                break;
+        }
+
+        return block;
+    }
+
+    private static Control? FirstInput(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is TextBox or PasswordBox)
+            {
+                return (Control)child;
+            }
+
+            if (FirstInput(child) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A field of the form: its name, and the input beside it. Adds what belongs to it below the card to <paramref name="below"/>.</summary>
+    private Border BuildRow(ConnectField field, IReadOnlyDictionary<string, string> prefill, List<FrameworkElement> below)
+    {
+        var initial = prefill.GetValueOrDefault(field.Key) ?? field.DefaultValue ?? string.Empty;
+        var label = RemarkedLabel.Of(L(field.Label));
+
+        // "Server URL (e.g. https://…)": what stands in brackets is shown in the empty field.
+        var placeholder = field.Placeholder is null ? default : RemarkedLabel.Of(L(field.Placeholder));
+        var remark = placeholder.Remark
+            ?? (placeholder.Name == label.Name ? null : placeholder.Name)
+            ?? label.Remark
+            ?? (field.Required ? null : L("(optional)").Trim('(', ')', '（', '）'));
+
+        FrameworkElement input;
+        switch (field.Kind)
+        {
+            case ConnectFieldKind.Checkbox:
+                return BuildToggle(field, label.Name, initial, followsAddress: field.DefaultFollowsAddress && !prefill.ContainsKey(field.Key));
             case ConnectFieldKind.Password:
                 var password = new PasswordBox { Password = initial };
                 password.PasswordChanged += (_, _) => UpdateConnectEnabled();
                 _readers[field.Key] = () => password.Password;
-                input = password;
+                input = WithPlaceholder(password, remark);
+                AutomationProperties.SetName(password, label.Name);
                 break;
             case ConnectFieldKind.Choice:
                 var combo = new ComboBox { IsEditable = field.AllowsCustomValue, DisplayMemberPath = "Label", SelectedValuePath = "Value", ItemsSource = field.Choices.Select(c => new ConnectChoice(c.Value, L(c.Label))).ToList() };
@@ -466,109 +706,212 @@ public sealed class AccountDialog : Window, IConnectPrompt
                 combo.SelectionChanged += (_, _) => UpdateConnectEnabled();
                 combo.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => UpdateConnectEnabled()));
                 _readers[field.Key] = () => combo.SelectedValue as string ?? (field.AllowsCustomValue ? combo.Text : string.Empty);
+                combo.ToolTip = field.Placeholder is null ? null : L(field.Placeholder);
+                AutomationProperties.SetName(combo, label.Name);
                 input = combo;
                 break;
             case ConnectFieldKind.FileContents:
-                var row = new DockPanel();
-                var name = new TextBlock { Text = string.IsNullOrEmpty(initial) ? L("No file chosen") : L("Saved private key"), VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("Caption") };
-                var contents = initial;
-                var choose = new Button { Content = L("Choose File…"), Margin = new Thickness(0, 0, 10, 0) };
-                choose.Click += (_, _) =>
-                {
-                    var dialog = new OpenFileDialog { Filter = field.FileFilter ?? L("All files") + "|*.*" };
-                    var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
-                    if (Directory.Exists(ssh))
-                    {
-                        dialog.InitialDirectory = ssh;
-                    }
-
-                    if (dialog.ShowDialog(this) == true)
-                    {
-                        try
-                        {
-                            contents = File.ReadAllText(dialog.FileName);
-                            name.Text = Path.GetFileName(dialog.FileName);
-                            UpdateConnectEnabled();
-                        }
-                        catch (IOException e)
-                        {
-                            ShowError(L("Could not read key file: {0}", e.Message));
-                        }
-                    }
-                };
-                DockPanel.SetDock(choose, Dock.Left);
-                row.Children.Add(choose);
-                row.Children.Add(name);
-                stack.Children.Add(row);
-                _readers[field.Key] = () => contents;
-                if (field.Help is not null)
-                {
-                    stack.Children.Add(new TextBlock { Text = L(field.Help), TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption"), TextTrimming = TextTrimming.None, Margin = new Thickness(0, 4, 0, 0) });
-                }
-
-                if (field.Required)
-                {
-                    _requiredControls.Add((field, choose));
-                }
-
-                return stack;
+                input = BuildFileChooser(field, initial);
+                break;
             default:
-                var text = new TextBox { Text = initial };
-                if (field.Kind == ConnectFieldKind.Number)
-                {
-                    text.HorizontalAlignment = HorizontalAlignment.Left;
-                    text.Width = 100;
-                }
-
-                if (field.Placeholder is not null)
-                {
-                    text.ToolTip = L(field.Placeholder);
-                }
-
+                var text = new TextBox { Text = initial, ToolTip = remark };
                 text.TextChanged += (_, _) => UpdateConnectEnabled();
                 _readers[field.Key] = () => text.Text;
-                input = text;
+                AutomationProperties.SetName(text, label.Name);
+                input = WithPlaceholder(text, remark);
+                if (field.Kind == ConnectFieldKind.Url)
+                {
+                    _addressBox ??= text;
+                    below.Add(PlainHttpWarning(text));
+                }
+
                 break;
         }
 
-        System.Windows.Automation.AutomationProperties.SetName(input, L(field.Label));
-        stack.Children.Add(input);
-        if (field.Placeholder is not null && field.Kind is not (ConnectFieldKind.Password or ConnectFieldKind.Choice))
-        {
-            stack.Children.Add(new TextBlock { Text = L(field.Placeholder), Style = (Style)FindResource("Caption"), Margin = new Thickness(0, 3, 0, 0) });
-        }
+        var name = new TextBlock { Text = label.Name, FontSize = 13, Width = 176, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+        input.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(name, Dock.Left);
+        return SettingsKit.Row(new DockPanel { Children = { name, input } });
+    }
 
-        if (field.Help is not null)
+    private Border BuildToggle(ConnectField field, string name, string initial, bool followsAddress)
+    {
+        var check = new CheckBox { IsChecked = bool.TryParse(initial, out var on) && on };
+        _readers[field.Key] = () => (check.IsChecked == true).ToString();
+        if (followsAddress && _addressBox is { } address)
         {
-            stack.Children.Add(new TextBlock { Text = L(field.Help), TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Caption"), TextTrimming = TextTrimming.None, Margin = new Thickness(0, 3, 0, 0) });
-        }
-
-        if (field.Kind == ConnectFieldKind.Url && input is TextBox address)
-        {
-            _addressBox ??= address;
-
-            // macOS 1.6: a password sent to a plain-HTTP address beyond the local network
-            // crosses it unencrypted, and nothing said so.
-            var plainHttp = new TextBlock
+            // On a new account the switch follows the address — on for a NAS on the local
+            // network, off for a public name — until the user decides for themselves.
+            var decided = false;
+            var following = false;
+            void Changed()
             {
-                Text = "⚠ " + L("This address uses plain HTTP, so your password would cross the network unencrypted. Use https:// unless you trust every network in between."),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 0),
-                Foreground = new SolidColorBrush(Color.FromRgb(0xD0, 0x7A, 0x00)),
-            };
-            System.Windows.Automation.AutomationProperties.SetAutomationId(plainHttp, "PlainHttpWarning");
-            void Update() => plainHttp.Visibility = CredentialScope.ExposesPassword(address.Text) ? Visibility.Visible : Visibility.Collapsed;
-            address.TextChanged += (_, _) => Update();
-            Update();
-            stack.Children.Add(plainHttp);
+                decided |= !following;
+            }
+
+            void Follow()
+            {
+                if (!decided)
+                {
+                    following = true;
+                    check.IsChecked = CredentialScope.IsLocalAddress(address.Text);
+                    following = false;
+                }
+            }
+
+            check.Checked += (_, _) => Changed();
+            check.Unchecked += (_, _) => Changed();
+            address.TextChanged += (_, _) => Follow();
+            Follow();
         }
 
-        if (field.Required)
+        var row = SettingsKit.Toggle(name, check);
+        row.ToolTip = field.Help is null ? null : L(field.Help);
+        return row;
+    }
+
+    /// <summary>"Choose File…" and the name of the chosen one; the value is what the file contains.</summary>
+    private DockPanel BuildFileChooser(ConnectField field, string initial)
+    {
+        var name = SettingsKit.Muted(string.IsNullOrEmpty(initial) ? L("No file chosen") : L("Saved private key"));
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var contents = initial;
+        _readers[field.Key] = () => contents;
+        var choose = SettingsKit.Button(L("Choose File…"), () =>
         {
-            _requiredControls.Add((field, input));
+            var dialog = new OpenFileDialog { Filter = field.FileFilter ?? L("All files") + "|*.*" };
+            var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+            if (Directory.Exists(ssh))
+            {
+                dialog.InitialDirectory = ssh;
+            }
+
+            if (dialog.ShowDialog(this) == true)
+            {
+                try
+                {
+                    contents = File.ReadAllText(dialog.FileName);
+                    name.Text = Path.GetFileName(dialog.FileName);
+                    UpdateConnectEnabled();
+                }
+                catch (IOException e)
+                {
+                    ShowError(L("Could not read key file: {0}", e.Message));
+                }
+            }
+        });
+        choose.Margin = new Thickness(0, 0, 10, 0);
+        DockPanel.SetDock(choose, Dock.Left);
+        return new DockPanel { Children = { choose, name } };
+    }
+
+    /// <summary>
+    /// macOS 1.6: a password sent to a plain-HTTP address beyond the local network crosses it
+    /// unencrypted, and nothing said so.
+    /// </summary>
+    private static TextBlock PlainHttpWarning(TextBox address)
+    {
+        var warning = SettingsKit.Caption("⚠ " + L("This address uses plain HTTP, so your password would cross the network unencrypted. Use https:// unless you trust every network in between."));
+        warning.SetResourceReference(TextBlock.ForegroundProperty, "LayoutWarningBrush");
+        AutomationProperties.SetAutomationId(warning, "PlainHttpWarning");
+        void Update() => warning.Visibility = CredentialScope.ExposesPassword(address.Text) ? Visibility.Visible : Visibility.Collapsed;
+        address.TextChanged += (_, _) => Update();
+        Update();
+        return warning;
+    }
+
+    /// <summary>A text or password field with a hint in it for as long as it is empty.</summary>
+    private static Grid WithPlaceholder(Control field, string? hint, double inset = 12)
+    {
+        var layers = new Grid { Children = { field } };
+        if (hint is null)
+        {
+            return layers;
         }
 
-        return stack;
+        var placeholder = SettingsKit.Muted(hint, 13);
+        placeholder.Opacity = 0.75;
+        placeholder.IsHitTestVisible = false;
+        placeholder.VerticalAlignment = VerticalAlignment.Center;
+        placeholder.TextTrimming = TextTrimming.CharacterEllipsis;
+        placeholder.Margin = new Thickness(inset, 0, 8, 0);
+        AutomationProperties.SetHelpText(field, hint);
+        void Update() => placeholder.Visibility = field is TextBox { Text.Length: 0 } or PasswordBox { SecurePassword.Length: 0 } ? Visibility.Visible : Visibility.Collapsed;
+        switch (field)
+        {
+            case TextBox text:
+                text.TextChanged += (_, _) => Update();
+                break;
+            case PasswordBox password:
+                password.PasswordChanged += (_, _) => Update();
+                break;
+        }
+
+        Update();
+        layers.Children.Add(placeholder);
+        return layers;
+    }
+
+    // MARK: - Buttons
+
+    /// <summary>
+    /// Back at the left, the window's buttons at the right; while a sign-in runs, only what stops
+    /// it. As on macOS: editing a browser sign-in has nothing to save, so the button runs the
+    /// flow again and says Re-authorize; a form opened to reconnect an account says Reconnect.
+    /// </summary>
+    private void UpdateFooter()
+    {
+        _footer.Children.Clear();
+        _connect = null;
+        var busy = _connecting is not null;
+        var hasForm = _mode is not null;
+        if (IsAdding && hasForm)
+        {
+            var back = SettingsKit.Button(L("Back"), () => ShowSection(_section), glyph: Glyphs.Back);
+            back.IsEnabled = !busy;
+            _footer.Children.Add(back);
+        }
+
+        var end = new List<UIElement>();
+        if (busy)
+        {
+            end.Add(new ProgressBar { IsIndeterminate = true, Width = 90, Height = 3, VerticalAlignment = VerticalAlignment.Center });
+            var stop = SettingsKit.Button(L("Cancel Sign-In"), CancelSignIn, SettingsKit.ButtonLook.Destructive);
+            stop.IsEnabled = !_connecting!.IsCancellationRequested;
+            end.Add(stop);
+        }
+        else
+        {
+            end.Add(SettingsKit.Button(L("Cancel"), Close));
+            if (hasForm)
+            {
+                var primary = IsAdding ? L("Connect")
+                    : _mode!.OpensBrowser ? L("Re-authorize")
+                    : _reconnecting ? L("Reconnect")
+                    : L("Save");
+                _connect = SettingsKit.Button(primary, () => { }, SettingsKit.ButtonLook.Prominent);
+                _connect.IsDefault = true;
+                _connect.Click += async (_, _) => await ConnectAsync();
+                end.Add(_connect);
+            }
+        }
+
+        var buttons = SettingsKit.Buttons(end);
+        DockPanel.SetDock(buttons, Dock.Right);
+        _footer.Children.Add(buttons);
+        UpdateConnectEnabled();
+    }
+
+    private void CancelSignIn()
+    {
+        _connecting?.Cancel();
+
+        // A sign-in that stopped at once has the form's buttons back already.
+        if (_connecting is not null)
+        {
+            UpdateFooter();
+        }
     }
 
     private ConnectValues CurrentValues()
@@ -601,10 +944,6 @@ public sealed class AccountDialog : Window, IConnectPrompt
         if (_mode.OpensBrowser)
         {
             ShowStatus(L("Waiting for sign-in in browser…"));
-            if (_back is not null)
-            {
-                _back.Content = L("Cancel Sign-In");
-            }
         }
 
         var provider = _provider;
@@ -631,6 +970,8 @@ public sealed class AccountDialog : Window, IConnectPrompt
                     }
                 }
 
+                ShowStatus(null);
+                RenewProvider(provider);
                 return;
             }
 
@@ -652,14 +993,12 @@ public sealed class AccountDialog : Window, IConnectPrompt
 
             DialogResult = true;
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or CloudProviderException { Kind: CloudErrorKind.Cancelled } || connecting.IsCancellationRequested)
         {
+            // Cancelled here, or the user closed the browser flow (e.g. the Google folder
+            // picker): stay on the form quietly, whatever the sign-in broke off with.
             ShowStatus(null);
-        }
-        catch (CloudProviderException e) when (e.Kind == CloudErrorKind.Cancelled)
-        {
-            // The user closed the browser flow (e.g. the Google folder picker): stay on the form quietly.
-            ShowStatus(null);
+            RenewProvider(provider);
         }
         catch (Exception e)
         {
@@ -673,10 +1012,6 @@ public sealed class AccountDialog : Window, IConnectPrompt
             if (!_closed)
             {
                 SetBusy(false);
-                if (_back is not null)
-                {
-                    _back.Content = _editingId is null ? L("Back") : L("Cancel");
-                }
             }
         }
     }
@@ -701,22 +1036,16 @@ public sealed class AccountDialog : Window, IConnectPrompt
         }
     }
 
+    /// <summary>While a sign-in runs, what it uses stays as it is: the form, and the way to another service.</summary>
     private void SetBusy(bool busy)
     {
-        if (_busy is not null)
+        _sections.IsEnabled = _search.IsEnabled = !busy;
+        if (_fields is not null)
         {
-            _busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            _fields.IsEnabled = !busy;
         }
 
-        if (_connect is not null)
-        {
-            _connect.IsEnabled = !busy;
-        }
-
-        if (!busy)
-        {
-            UpdateConnectEnabled();
-        }
+        UpdateFooter();
     }
 
     private void ShowError(string? message)

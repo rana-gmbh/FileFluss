@@ -173,7 +173,7 @@ public sealed class NextCloudProviderTests
         Assert.False(adding.ConnectSpec.SupportsInlineReauthentication);
 
         using var editing = Connected();
-        Assert.StartsWith("Click Re-authorize", editing.ConnectSpec.Modes[0].Fields[1].Label);
+        Assert.StartsWith("Click Re-authorize", editing.ConnectSpec.Modes[0].Fields[0].Label);
         Assert.Equal(new Dictionary<string, string> { ["serverUrl"] = Server, ["username"] = "jane@example.com" }, editing.GetEditableConnectValues());
     }
 

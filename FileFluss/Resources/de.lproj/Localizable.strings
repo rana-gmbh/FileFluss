@@ -594,7 +594,6 @@
 "SSH Key" = "SSH-Schlüssel";
 "Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too." = "Seafile unterstützt kein Browser-OAuth — das Passwort wird einmalig gegen ein langlebiges API-Token getauscht und dann verworfen. Selbst gehostete Server funktionieren ebenfalls.";
 "Secret Access Key" = "Secret Access Key";
-"Select a cloud provider to connect:" = "Wähle einen Cloud-Anbieter zum Verbinden:";
 "Server (e.g. ftp.example.com)" = "Server (z. B. ftp.example.com)";
 "Server URL (e.g. https://cloud.example.com)" = "Server-URL (z. B. https://cloud.example.com)";
 "Server URL (e.g. https://dav.example.com/files)" = "Server-URL (z. B. https://dav.example.com/files)";
@@ -880,10 +879,7 @@
 "Public repository (archived)" = "Öffentliches Repository (archiviert)";
 "Branch: %@" = "Branch: %@";
 "Snapshot archive (no history)" = "Snapshot-Archiv (ohne Historie)";
-"Cloud Storage Providers" = "Cloud-Speicheranbieter";
 "Other Protocols" = "Weitere Protokolle";
-"Code Hosting" = "Code-Hosting";
-"Cameras & Devices" = "Kameras & Geräte";
 "Personal Access Token" = "Personal Access Token";
 "Open GitHub token settings" = "GitHub-Token-Einstellungen öffnen";
 "Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories." = "Erstelle auf GitHub ein Personal Access Token und füge es unten ein. Ein fein abgestuftes Token braucht Leserechte für Contents und Metadata; ein klassisches Token braucht den Scope „repo“, um private Repositories zu sehen.";
@@ -1654,3 +1650,21 @@
 "**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**Kopieren** – jedes Ablegen kopiert, ohne zu fragen. Praktisch, wenn du viele Dateien zwischen Ordnern oder Bereichen duplizierst.";
 "**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**Bewegen** – jedes Ablegen bewegt, ohne zu fragen: Die Dateien werden an der Quelle entfernt. Praktisch, wenn du einen Ordner neu ordnest.";
 "FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss startet immer mit **Fragen**, damit ein vergessenes **Bewegen** beim nächsten Mal nicht unbemerkt Dateien verschiebt.";
+
+/* Add Cloud Account: sections, search and what each service is */
+"Cloud Storage" = "Cloud-Speicher";
+"Code & Devices" = "Code & Geräte";
+"Find a service" = "Dienst suchen";
+"No service matches “%@”. Many others can be connected with WebDAV, SFTP or S3." = "Kein Dienst passt zu „%@“. Mit WebDAV, SFTP oder S3 lassen sich viele weitere verbinden.";
+"With your ADM account, over WebDAV" = "Mit deinem ADM-Konto über WebDAV";
+"With your QTS account" = "Mit deinem QTS-Konto";
+"With your DSM account, also over QuickConnect" = "Mit deinem DSM-Konto, auch über QuickConnect";
+"With your UGOS account, over WebDAV" = "Mit deinem UGOS-Konto über WebDAV";
+"Plain FTP, or encrypted with FTPS" = "Einfaches FTP oder verschlüsselt über FTPS";
+"Buckets at Amazon, with an access key" = "Buckets bei Amazon, mit einem Zugriffsschlüssel";
+"Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" = "Etwa Hetzner, MinIO, Wasabi, Backblaze B2 oder Cloudflare R2";
+"Servers over SSH, with a password or a key" = "Server über SSH, mit Passwort oder Schlüssel";
+"Any server that offers WebDAV" = "Jeder Server, der WebDAV anbietet";
+"Your website, with an application password" = "Deine Website, mit einem App-Passwort";
+"Browse repositories and copy files out, read-only" = "Repositories durchsuchen und Dateien herauskopieren, nur lesend";
+"Over USB, the camera's Wi-Fi or your home network" = "Über USB, das WLAN der Kamera oder dein Heimnetz";

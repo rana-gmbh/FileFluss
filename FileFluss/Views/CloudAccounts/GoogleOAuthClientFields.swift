@@ -69,32 +69,25 @@ struct GoogleOAuthClientFields: View {
     var onSubmit: () -> Void
 
     @State private var showsSteps = false
+    @Environment(\.signInFieldsAreRows) private var areRows
 
     var body: some View {
-        VStack(spacing: 12) {
-            LText("Full access to your whole Drive needs your own Google OAuth client. It's free, takes about five minutes to set up, and has no user limit.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 14) {
+            SignInNote(L10n.text("Full access to your whole Drive needs your own Google OAuth client. It's free, takes about five minutes to set up, and has no user limit."))
 
-            TextField(L10n.text("Client ID"), text: $clientId)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isDisabled)
-
-            SecureField(L10n.text("Client Secret"), text: $clientSecret)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isDisabled)
-                .onSubmit(onSubmit)
+            SignInCard {
+                SignInField(L10n.text("Client ID"), text: $clientId, isFirst: true)
+                SignInField(L10n.text("Client Secret"), text: $clientSecret, isSecure: true)
+            }
+            .disabled(isDisabled)
+            .onSubmit(onSubmit)
 
             if showsClientIdHint {
                 Label(L10n.text("A Client ID ends in .apps.googleusercontent.com."), systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(areRows ? .system(size: 12) : .caption)
+                    .foregroundStyle(LayoutPalette.traditional.warning.ui)
             } else if let filledInFrom {
-                Text(L10n.format("Filled in from %@.", filledInFrom))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SignInFootnote(L10n.format("Filled in from %@.", filledInFrom))
             }
 
             DisclosureGroup(isExpanded: $showsSteps) {
@@ -110,12 +103,12 @@ struct GoogleOAuthClientFields: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.caption)
+                .font(areRows ? .system(size: 12) : .caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)
             } label: {
                 LText("How do I get a Client ID and Secret?")
-                    .font(.caption.weight(.semibold))
+                    .font(areRows ? .system(size: 13, weight: .semibold) : .caption.weight(.semibold))
             }
         }
     }
@@ -131,18 +124,16 @@ struct GoogleFileFlussClientNotice: View {
     /// The Add sheet's "Click Connect" line; the Edit sheet has its own.
     var includesConnectHint = true
 
+    @Environment(\.signInFieldsAreRows) private var areRows
+
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             if includesConnectHint {
-                LText("Click Connect to sign in with your Google account. Your browser will open for authentication.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                SignInNote(L10n.text("Click Connect to sign in with your Google account. Your browser will open for authentication."))
             }
             LText("FileFluss's own Google client has reached Google's limit of 100 users. It only works for Google accounts that were connected with it before.")
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .font(areRows ? .system(size: 13) : .caption)
+                .foregroundStyle(LayoutPalette.traditional.warning.ui)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }

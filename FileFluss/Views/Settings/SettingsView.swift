@@ -62,7 +62,9 @@ struct SettingsView: View {
     private var pageList: some View {
         VStack(spacing: 2) {
             ForEach(SettingsTab.allCases) { tab in
-                PageButton(tab: tab, isSelected: tab == selectedTab) { selectedTab = tab }
+                PageListButton(title: L10n.text(tab.title), systemImage: tab.systemImage, isSelected: tab == selectedTab) {
+                    selectedTab = tab
+                }
             }
             Spacer(minLength: 0)
         }
@@ -94,39 +96,5 @@ struct SettingsView: View {
         guard let tab = appState.requestedSettingsTab else { return }
         selectedTab = tab
         appState.requestedSettingsTab = nil
-    }
-}
-
-/// An entry of the page list.
-private struct PageButton: View {
-    let tab: SettingsTab
-    let isSelected: Bool
-    let select: () -> Void
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Button(action: select) {
-            HStack(spacing: 11) {
-                Image(systemName: tab.systemImage)
-                    .font(.system(size: 14))
-                    .foregroundStyle(isSelected ? palette.accent.ui : palette.muted.ui)
-                    .frame(width: 20)
-                Text(L10n.text(tab.title))
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(palette.ink.ui)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 9)
-            .frame(height: 32)
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(palette.sidebarSelection.ui)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
