@@ -18,20 +18,29 @@ final class SpringLoadTimer {
     /// deliberately pausing feels answered.
     static let delay: Duration = .milliseconds(650)
 
+    /// Calls back once, after the given time.
+    typealias Schedule = @MainActor (Duration, @escaping @MainActor () -> Void) -> Void
+
+    private let schedule: Schedule
     private var armedTarget: AnyHashable?
     private var generation = 0
+
+    /// `schedule` is only ever passed by tests, which let the time go by
+    /// themselves instead of racing a busy main actor.
+    init(schedule: @escaping Schedule = SpringLoadTimer.afterSleeping) {
+        self.schedule = schedule
+    }
 
     /// Arms for `target`, cancelling anything armed for a different one.
     /// Passing the target that is already armed is deliberately a no-op.
     func arm(_ target: AnyHashable?, action: @escaping @MainActor () -> Void) {
         guard target != armedTarget else { return }
         armedTarget = target
-        // Invalidates any pending fire: the sleeping task checks this back.
+        // Invalidates any pending fire: the scheduled callback checks this back.
         generation += 1
         guard target != nil else { return }
         let scheduled = generation
-        Task { [weak self] in
-            try? await Task.sleep(for: Self.delay)
+        schedule(Self.delay) { [weak self] in
             guard let self, self.generation == scheduled else { return }
             action()
         }
@@ -40,5 +49,12 @@ final class SpringLoadTimer {
     /// Cancels a pending open — the drag left, or was dropped.
     func disarm() {
         arm(nil, action: {})
+    }
+
+    static func afterSleeping(_ delay: Duration, fire: @escaping @MainActor () -> Void) {
+        Task {
+            try? await Task.sleep(for: delay)
+            fire()
+        }
     }
 }
