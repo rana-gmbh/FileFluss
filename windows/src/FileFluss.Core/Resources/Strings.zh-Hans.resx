@@ -4482,8 +4482,8 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Remove &quot;{0}&quot; from FileFluss? Files in the account are not touched." xml:space="preserve">
     <value>要从 FileFluss 中移除“{0}”吗？账户中的文件不受影响。</value>
   </data>
-  <data name="App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
-    <value>应用图标由 @JohnnyFireOne 设计 · 文件类型图标来自 redbooth/free-file-icons（MIT）</value>
+  <data name="App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)" xml:space="preserve">
+    <value>应用图标基于 @JohnnyFireOne 的设计 · 文件类型图标来自 redbooth/free-file-icons（MIT）</value>
   </data>
   <data name="GNU General Public License v3.0 ↗" xml:space="preserve">
     <value>GNU 通用公共许可证 v3.0 ↗</value>

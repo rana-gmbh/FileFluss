@@ -87,8 +87,7 @@ struct FileToolbar: CustomizableToolbarContent {
 
         if layout == .bridge {
             ToolbarItem(id: "appIcon", placement: .navigation) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
+                ToolbarAppIcon()
                     .frame(width: 22, height: 22)
                     .padding(.leading, 6)
                     .accessibilityHidden(true)
@@ -359,5 +358,17 @@ struct PanelFilterBar: View {
         .padding(.vertical, 5)
         .background(palette.sidebar.ui)
         .onAppear { focused = true }
+    }
+}
+
+/// The app's icon, which `AppDelegate` changes with the appearance.
+private struct ToolbarAppIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            // Drawn anew when the appearance changes, as nothing else tells of the new icon.
+            .id(colorScheme)
     }
 }

@@ -338,7 +338,7 @@ The Windows app (C#, .NET, WPF) lives in [`windows/`](windows/); see [windows/RE
 
 ## Credits
 
-- App icon (Light & Dark variants) — thanks to [@JohnnyFireOne](https://github.com/JohnnyFireOne).
+- App icon (Light & Dark variants) after a design by [@JohnnyFireOne](https://github.com/JohnnyFireOne) — thank you.
 - File-type icons — [redbooth/free-file-icons](https://github.com/redbooth/free-file-icons), © 2009 Teambox Technologies, S.L. (MIT License).
 
 ## Support

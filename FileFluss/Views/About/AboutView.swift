@@ -92,7 +92,7 @@ struct AboutView: View {
                 .buttonStyle(.borderless)
                 .foregroundStyle(Color.accentColor)
                 .font(.caption)
-                Text("App icon by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)")
+                Text("App icon after a design by @JohnnyFireOne · file-type icons by redbooth/free-file-icons (MIT)")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
