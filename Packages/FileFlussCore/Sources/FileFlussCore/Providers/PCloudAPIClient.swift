@@ -39,9 +39,13 @@ public actor PCloudAPIClient {
     private let session: URLSession
 
     public init(credentials: PCloudCredentials) {
+        self.init(credentials: credentials, session: URLSession(configuration: URLSessionConfiguration.fileTransfer()))
+    }
+
+    /// The seam tests use to answer requests themselves.
+    init(credentials: PCloudCredentials, session: URLSession) {
         self.credentials = credentials
-        let config = URLSessionConfiguration.fileTransfer()
-        self.session = URLSession(configuration: config)
+        self.session = session
     }
 
     private var baseURL: String { "https://\(credentials.hostname)" }
@@ -206,9 +210,31 @@ public actor PCloudAPIClient {
         let _: PCloudBasicResponse = try await request("copyfile", params: params)
     }
 
+    /// Copies a folder so that the copy is `toPath` itself.
+    ///
+    /// Unlike `copyfile` and `renamefolder`, `copyfolder` takes the folder to
+    /// copy *into*, which has to exist: naming the copy there fails with 2208
+    /// ("Target folder does not exist"). So the new folder is made first and
+    /// only the contents are copied into it, which also lets the copy have a
+    /// name of its own ("Keep Both").
     public func copyFolder(path: String, toPath: String) async throws {
-        let params = ["path": path, "topath": toPath]
-        let _: PCloudBasicResponse = try await request("copyfolder", params: params)
+        do {
+            // Not `createfolderifnotexists`: a folder that is already there
+            // must not be mixed with the copy, or removed when that fails.
+            let _: PCloudBasicResponse = try await request("createfolder", params: ["path": toPath])
+        } catch CloudProviderError.serverError(2004) {
+            throw CloudProviderError.commandFailed(
+                L10n.format("\"%@\" already exists.", (toPath as NSString).lastPathComponent))
+        }
+        do {
+            let params = ["path": path, "topath": toPath, "copycontentonly": "1"]
+            let _: PCloudBasicResponse = try await request("copyfolder", params: params)
+        } catch {
+            // Half a copy must not pass for a whole one. In a task of its
+            // own, so that it also happens when this one was cancelled.
+            await Task { try? await self.deleteFolder(path: toPath) }.value
+            throw error
+        }
     }
 
     // MARK: - File Operations
@@ -811,7 +837,7 @@ public actor PCloudAPIClient {
         case 1000: return .notAuthenticated
         case 2000: return .unauthorized
         case 2003: return .unauthorized
-        case 2005: return .notFound(L10n.text("Directory not found"))
+        case 2005, 2208: return .notFound(L10n.text("Directory not found"))
         case 2009: return .notFound(L10n.text("File not found"))
         case 2008: return .quotaExceeded
         case 4000: return .rateLimited
