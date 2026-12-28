@@ -6,87 +6,103 @@ import FileFlussCore
 /// section's popover when the sidebar is icon-only, and in the toolbar's
 /// transfers popover, which shows both panels' transfers at once.
 
+/// One transfer: what it does, how far it is, and what can be done about it.
 struct TransferRow: View {
     let transfer: TransferProgress
     let panelSide: PanelSide
-    @Environment(AppState.self) private var appState
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(transfer.statusText)
+                    .foregroundStyle(palette.ink.ui)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(statusHelp)
+                Spacer(minLength: 4)
+                Text(transfer.percentText)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.ink.ui)
+                    .fixedSize()
+            }
+            .font(.system(size: 12))
+
+            MeterBar(fraction: transfer.fraction, color: transfer.barColor(in: palette))
+
+            // The file in flight, then speed · moved of total · time left.
+            // Each part appears only when it is known, so a path that
+            // reports no bytes — a local copy — simply shows nothing rather
+            // than zeroes.
+            if !transfer.currentFileName.isEmpty, !transfer.isComplete {
+                detail(transfer.currentFileName, truncation: .middle)
+            }
+            if let line = transfer.liveDetailLine {
+                detail(line, truncation: .tail)
+            }
+
+            HStack {
+                TransferDetailsButton(transfer: transfer)
+                Spacer(minLength: 8)
+                TransferEndButton(transfer: transfer, panelSide: panelSide)
+            }
+        }
+    }
+
+    private var statusHelp: String {
+        if transfer.isComplete, let names = transfer.completionDetailNames { return names }
+        return transfer.statusText
+    }
+
+    private func detail(_ text: String, truncation: Text.TruncationMode) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .monospacedDigit()
+            .foregroundStyle(palette.muted.ui)
+            .lineLimit(1)
+            .truncationMode(truncation)
+            .help(text)
+    }
+}
+
+/// Details is available while the transfer runs, not only afterwards: what
+/// is happening right now — which file, how fast — is exactly what it is
+/// wanted for (issue #50).
+struct TransferDetailsButton: View {
+    let transfer: TransferProgress
     @State private var showDetails = false
+
+    var body: some View {
+        Button(L10n.text("Details")) { showDetails = true }
+            .buttonStyle(LayoutTextButtonStyle())
+            .help(L10n.text("Show the current file, speed and per-file progress"))
+            .popover(isPresented: $showDetails) {
+                TransferDetailsView(transfer: transfer)
+            }
+    }
+}
+
+/// Cancels a running transfer, after a question, or takes a finished one off
+/// the list.
+struct TransferEndButton: View {
+    let transfer: TransferProgress
+    let panelSide: PanelSide
+    @Environment(AppState.self) private var appState
     @State private var showCancelConfirmation = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if let details = transfer.completionDetailNames, transfer.isComplete {
-                    Text(transfer.statusText)
-                        .font(.caption)
-                        .lineLimit(1)
-                        .help(details)
-                } else {
-                    Text(transfer.statusText)
-                        .font(.caption)
-                        .lineLimit(1)
+        Group {
+            if transfer.isComplete {
+                Button(L10n.text("Remove")) {
+                    appState.removeTransfer(id: transfer.id, panel: panelSide)
                 }
-                Spacer()
-                // Details is available while the transfer runs, not only
-                // afterwards: what is happening right now — which file, how
-                // fast — is exactly what it is wanted for (issue #50).
-                Button(L10n.text("Details")) {
-                    showDetails = true
-                }
-                .font(.caption2)
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .help(L10n.text("Show the current file, speed and per-file progress"))
-
-                if transfer.isComplete {
-                    Button {
-                        appState.removeTransfer(id: transfer.id, panel: panelSide)
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                } else if !transfer.isCancelled {
-                    Button {
-                        showCancelConfirmation = true
-                    } label: {
-                        LText("Cancel")
-                            .font(.caption2)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                .help(L10n.text("Remove from List"))
+            } else if !transfer.isCancelled {
+                Button(L10n.text("Cancel")) { showCancelConfirmation = true }
                     .help(L10n.text("Cancel this transfer"))
-                }
-            }
-
-            CapsuleProgressBar(transfer: transfer)
-                .frame(height: 18)
-
-            if !transfer.currentFileName.isEmpty && !transfer.isComplete {
-                Text(transfer.currentFileName)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(transfer.currentFileName)
-            }
-
-            // Speed · moved of total · time left. Each part appears only
-            // when it is known, so a path that reports no bytes — a local
-            // copy — simply shows nothing rather than zeroes.
-            if let line = transfer.liveDetailLine {
-                Text(line)
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(line)
             }
         }
-        .popover(isPresented: $showDetails) {
-            TransferDetailsView(transfer: transfer)
-        }
+        .buttonStyle(LayoutTextButtonStyle())
         .confirmationDialog(
             L10n.text("Cancel this transfer?"),
             isPresented: $showCancelConfirmation,
@@ -102,41 +118,14 @@ struct TransferRow: View {
     }
 }
 
-// MARK: - Capsule Progress Bar
-
-struct CapsuleProgressBar: View {
-    let transfer: TransferProgress
-
-    private var tintGradient: LinearGradient {
-        let colors: [Color]
-        if transfer.isComplete {
-            if transfer.hasErrors {
-                // Partial success gets orange, full failure gets red so the
-                // user can tell at a glance whether anything got through.
-                colors = transfer.hasPartialSuccess
-                    ? [Color.orange.opacity(0.85), Color.orange]
-                    : [Color.red.opacity(0.85), Color.red]
-            } else {
-                colors = [Color.green.opacity(0.85), Color.green]
-            }
-        } else if transfer.isCloudToCloud {
-            colors = transfer.currentPhase == .downloading
-                ? [Color.blue.opacity(0.85), Color.cyan]
-                : [Color.purple.opacity(0.85), Color.pink.opacity(0.9)]
-        } else if transfer.isCloudUpload {
-            colors = [Color.purple.opacity(0.85), Color.pink.opacity(0.9)]
-        } else {
-            colors = [Color.blue.opacity(0.85), Color.cyan]
-        }
-        return LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
-    }
-
-    var body: some View {
-        ProgressCapsule(
-            fraction: transfer.fraction,
-            gradient: tintGradient,
-            label: transfer.percentText
-        )
+extension TransferProgress {
+    /// The bar tells at a glance how a finished transfer went: orange when
+    /// only part of it got through, red when nothing did.
+    @MainActor
+    func barColor(in palette: LayoutPalette) -> Color {
+        guard isComplete else { return palette.progress.ui }
+        guard hasErrors else { return palette.good.ui }
+        return hasPartialSuccess ? .orange : .red
     }
 }
 

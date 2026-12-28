@@ -72,24 +72,45 @@ struct ContentView: View {
     /// Sits at the midpoint between the two snap detents.
     private static let sidebarCollapseThreshold: Double = 72
 
+    private var layout: MainWindowLayout { appState.mainWindowLayout }
+    private var palette: LayoutPalette { .palette(for: layout) }
+
     var body: some View {
-        HStack(spacing: 0) {
-            if appState.singlePaneMode {
-                // Single-pane mode: only the active pane is shown.
-                panelView(side: appState.activePanel)
-            } else {
-                // Left panel: sidebar + file list
-                panelView(side: .left)
-
-                Divider()
-
-                // Right panel: file list + sidebar
-                panelView(side: .right)
+        // One arrangement with optional parts, not one per layout: the two
+        // panels keep their place in it, so changing the layout doesn't cost
+        // them their scroll position, selection or an open dialog.
+        VStack(spacing: 0) {
+            if layout != .bridge {
+                LayoutDivider()
+            }
+            HStack(spacing: 0) {
+                leadingSidebar
+                if shows(.left) {
+                    panel(.left)
+                }
+                if !appState.singlePaneMode {
+                    if layout == .bridge {
+                        BridgeColumn()
+                    } else {
+                        LayoutDivider(axis: .vertical)
+                    }
+                }
+                if shows(.right) {
+                    panel(.right)
+                }
+                trailingSidebar
+            }
+            if layout == .command {
+                CommandDock()
+                CommandBar()
             }
         }
-        .toolbar(id: "main") {
-            FileToolbar()
-        }
+        .background(palette.window.ui, ignoresSafeAreaEdges: [])
+        .modifier(PanelSourceNavigator(panelSide: .left))
+        .modifier(PanelSourceNavigator(panelSide: .right))
+        .background(SidebarDropDialogHost())
+        .background(LayoutToolbar())
+        .background(WindowTint(color: palette.toolbar))
         .overlay(alignment: .top) {
             if supportLog.isRecording {
                 supportLogBanner
@@ -165,6 +186,8 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: KeyboardCommand.openSearch.notification)) { _ in
             openWindow(id: "search")
         }
+        .environment(\.palette, palette)
+        .tint(palette.accent.ui)
     }
 
     private var spaceCheckHUD: some View {
@@ -207,87 +230,169 @@ struct ContentView: View {
         .shadow(radius: 4, y: 2)
     }
 
-    @ViewBuilder
-    private func panelView(side: PanelSide) -> some View {
-        let isActive = appState.activePanel == side
-        let width = side == .left ? leftSidebarWidth : rightSidebarWidth
-        let collapsed = width < Self.sidebarCollapseThreshold
+    // MARK: - Sidebars
 
-        HStack(spacing: 0) {
-            if side == .left {
-                SidebarView(panelSide: side, collapsed: collapsed)
-                    .frame(width: width)
-                SidebarResizeHandle(
-                    width: side == .left ? $leftSidebarWidth : $rightSidebarWidth,
-                    side: side,
-                    minWidth: Self.sidebarMinWidth,
-                    maxWidth: Self.sidebarMaxWidth,
-                    defaultWidth: Self.sidebarDefaultWidth,
-                    collapsedSnapWidth: Self.sidebarCollapsedWidth,
-                    expandedSnapMinWidth: Self.sidebarExpandedMinWidth
-                )
-                filePanelContent(side: side, isActive: isActive)
-            } else {
-                filePanelContent(side: side, isActive: isActive)
-                SidebarResizeHandle(
-                    width: side == .left ? $leftSidebarWidth : $rightSidebarWidth,
-                    side: side,
-                    minWidth: Self.sidebarMinWidth,
-                    maxWidth: Self.sidebarMaxWidth,
-                    defaultWidth: Self.sidebarDefaultWidth,
-                    collapsedSnapWidth: Self.sidebarCollapsedWidth,
-                    expandedSnapMinWidth: Self.sidebarExpandedMinWidth
-                )
-                SidebarView(panelSide: side, collapsed: collapsed)
-                    .frame(width: width)
+    /// Traditional: the left panel's. Bridge: the only one, for whichever
+    /// panel is active.
+    @ViewBuilder
+    private var leadingSidebar: some View {
+        switch layout {
+        case .traditional:
+            if shows(.left) {
+                sidebar(.left, width: $leftSidebarWidth)
+                resizeHandle(.left, width: $leftSidebarWidth)
             }
+        case .bridge:
+            sidebar(appState.activePanel, width: $leftSidebarWidth, servesBothPanels: true)
+            resizeHandle(.left, width: $leftSidebarWidth, showsLine: false)
+        case .command:
+            EmptyView()
         }
     }
 
     @ViewBuilder
-    private func filePanelContent(side: PanelSide, isActive: Bool) -> some View {
-        let sidebarItem = appState.sidebarSelection(for: side)
+    private var trailingSidebar: some View {
+        if layout == .traditional, shows(.right) {
+            resizeHandle(.right, width: $rightSidebarWidth)
+            sidebar(.right, width: $rightSidebarWidth)
+        }
+    }
 
+    private func sidebar(_ side: PanelSide, width: Binding<Double>, servesBothPanels: Bool = false) -> some View {
+        SidebarView(
+            panelSide: side,
+            collapsed: width.wrappedValue < Self.sidebarCollapseThreshold,
+            servesBothPanels: servesBothPanels
+        )
+        .frame(width: width.wrappedValue)
+    }
+
+    private func resizeHandle(_ side: PanelSide, width: Binding<Double>, showsLine: Bool = true) -> some View {
+        SidebarResizeHandle(
+            width: width,
+            side: side,
+            showsLine: showsLine,
+            minWidth: Self.sidebarMinWidth,
+            maxWidth: Self.sidebarMaxWidth,
+            defaultWidth: Self.sidebarDefaultWidth,
+            collapsedSnapWidth: Self.sidebarCollapsedWidth,
+            expandedSnapMinWidth: Self.sidebarExpandedMinWidth
+        )
+    }
+
+    // MARK: - Panels
+
+    /// In single-pane mode only the active panel is on screen.
+    private func shows(_ side: PanelSide) -> Bool {
+        !appState.singlePaneMode || appState.activePanel == side
+    }
+
+    private func panel(_ side: PanelSide) -> some View {
         VStack(spacing: 0) {
-            switch sidebarItem {
-            case .cloudAccount(let account):
-                if account.isConnected && !account.isOfflineMode {
-                    CloudFileListView(panelSide: side, accountId: account.id)
-                } else {
-                    OfflineSourceView(sourceId: account.id.uuidString, panelSide: side)
-                }
-            case .cloudFolder(let accountId, let path):
-                if let account = appState.syncManager.accountFor(id: accountId),
-                   account.isConnected,
-                   !account.isOfflineMode {
-                    CloudFileListView(panelSide: side, accountId: accountId)
-                } else {
-                    OfflineSourceView(sourceId: accountId.uuidString, panelSide: side, initialPath: path)
-                }
-            case .drive(let driveId):
-                if appState.driveMonitor.mountURL(for: driveId) != nil {
-                    // Online — sidebar onChange already navigated the local FM.
-                    FileListView(panelSide: side)
-                } else {
-                    OfflineSourceView(sourceId: driveId, panelSide: side)
-                }
-            case .offlineFolder(let sourceId, let path):
-                OfflineSourceView(sourceId: sourceId, panelSide: side, initialPath: path)
-            default:
-                FileListView(panelSide: side)
+            if layout == .command {
+                SourceStrip(panelSide: side)
+                LayoutDivider()
             }
+            filePanelContent(side: side)
         }
-        .overlay(alignment: .top) {
-            // Active panel indicator — pointless with only one pane.
-            if isActive && !appState.singlePaneMode {
-                Rectangle()
-                    .fill(Color.accentColor)
-                    .frame(height: 2)
-            }
-        }
+        .background(palette.panel.ui, ignoresSafeAreaEdges: [])
+        .modifier(PanelFrame(
+            isCard: layout == .bridge,
+            // Pointless with only one pane.
+            isActive: appState.activePanel == side && !appState.singlePaneMode
+        ))
+        .padding(.vertical, layout == .bridge ? 8 : 0)
+        .padding(.trailing, layout == .bridge && (side == .right || appState.singlePaneMode) ? 10 : 0)
         .contentShape(Rectangle())
         .onTapGesture {
             appState.activePanel = side
+        }
+    }
+
+    @ViewBuilder
+    private func filePanelContent(side: PanelSide) -> some View {
+        let sidebarItem = appState.sidebarSelection(for: side)
+
+        switch sidebarItem {
+        case .cloudAccount(let account):
+            if account.isConnected && !account.isOfflineMode {
+                CloudFileListView(panelSide: side, accountId: account.id)
+            } else {
+                OfflineSourceView(sourceId: account.id.uuidString, panelSide: side)
+            }
+        case .cloudFolder(let accountId, let path):
+            if let account = appState.syncManager.accountFor(id: accountId),
+               account.isConnected,
+               !account.isOfflineMode {
+                CloudFileListView(panelSide: side, accountId: accountId)
+            } else {
+                OfflineSourceView(sourceId: accountId.uuidString, panelSide: side, initialPath: path)
+            }
+        case .drive(let driveId):
+            if appState.driveMonitor.mountURL(for: driveId) != nil {
+                // Online — sidebar onChange already navigated the local FM.
+                FileListView(panelSide: side)
+            } else {
+                OfflineSourceView(sourceId: driveId, panelSide: side)
+            }
+        case .offlineFolder(let sourceId, let path):
+            OfflineSourceView(sourceId: sourceId, panelSide: side, initialPath: path)
+        default:
+            FileListView(panelSide: side)
+        }
+    }
+}
+
+/// The panel's frame: a line on top of the active panel, or, in the Bridge
+/// layout, a card whose border shows the same.
+private struct PanelFrame: ViewModifier {
+    let isCard: Bool
+    let isActive: Bool
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: isCard ? 10 : 0, style: .continuous)
+        content
+            .clipShape(shape)
+            .overlay(alignment: .top) {
+                if isActive, !isCard {
+                    Rectangle()
+                        .fill(palette.accent.ui)
+                        .frame(height: 2)
+                }
+            }
+            .overlay {
+                if isCard {
+                    shape
+                        .strokeBorder(isActive ? palette.accent.ui : palette.line.ui, lineWidth: isActive ? 1.5 : 1)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+/// Gives the title bar the layout's colour.
+private struct WindowTint: NSViewRepresentable {
+    let color: NSColor
+
+    func makeNSView(context: Context) -> TintView { TintView() }
+
+    func updateNSView(_ view: TintView, context: Context) {
+        view.color = color
+    }
+
+    final class TintView: NSView {
+        var color: NSColor? { didSet { if color != oldValue { apply() } } }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        private func apply() {
+            guard let window, let color else { return }
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = color
         }
     }
 }

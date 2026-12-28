@@ -11,9 +11,13 @@ import AppKit
 /// actor; the view paints a subtle accent fill while a drag is hovering.
 struct PathComponentButton: View {
     let title: String
+    /// The folder on screen, set apart from the ones above it.
+    var isCurrent = false
     var onClick: () -> Void
     var onDropURLs: ([URL]) -> Bool
     var onDropCloudPromise: () -> Bool
+    @Environment(AppState.self) private var appState
+    @Environment(\.palette) private var palette
 
     var body: some View {
         // Pin to a single text line. Without this clamp, SwiftUI lets the
@@ -21,6 +25,12 @@ struct PathComponentButton: View {
         // than the surrounding HStack expects.
         PathComponentNSViewRepresentable(
             title: title,
+            // The Bridge layout names the folder above the path already.
+            font: appState.mainWindowLayout == .bridge
+                ? .systemFont(ofSize: 11.5)
+                : .systemFont(ofSize: 13, weight: isCurrent ? .semibold : .regular),
+            color: isCurrent && appState.mainWindowLayout != .bridge ? palette.ink : palette.muted,
+            highlight: palette.accent,
             onClick: onClick,
             onDropURLs: onDropURLs,
             onDropCloudPromise: onDropCloudPromise
@@ -32,6 +42,9 @@ struct PathComponentButton: View {
 
 private struct PathComponentNSViewRepresentable: NSViewRepresentable {
     let title: String
+    let font: NSFont
+    let color: NSColor
+    let highlight: NSColor
     var onClick: () -> Void
     var onDropURLs: ([URL]) -> Bool
     var onDropCloudPromise: () -> Bool
@@ -39,6 +52,7 @@ private struct PathComponentNSViewRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> PathComponentNSButton {
         let view = PathComponentNSButton()
         view.title = title
+        view.setLook(font: font, color: color, highlight: highlight)
         view.onClick = onClick
         view.onDropURLs = onDropURLs
         view.onDropCloudPromise = onDropCloudPromise
@@ -47,6 +61,7 @@ private struct PathComponentNSViewRepresentable: NSViewRepresentable {
 
     func updateNSView(_ view: PathComponentNSButton, context: Context) {
         view.title = title
+        view.setLook(font: font, color: color, highlight: highlight)
         view.onClick = onClick
         view.onDropURLs = onDropURLs
         view.onDropCloudPromise = onDropCloudPromise
@@ -63,6 +78,17 @@ final class PathComponentNSButton: NSView {
             invalidateIntrinsicContentSize()
         }
     }
+    private var highlightColor: NSColor = .controlAccentColor
+
+    func setLook(font: NSFont, color: NSColor, highlight: NSColor) {
+        highlightColor = highlight
+        if label.textColor != color { label.textColor = color }
+        if label.font != font {
+            label.font = font
+            invalidateIntrinsicContentSize()
+        }
+    }
+
     var onClick: (() -> Void)?
     var onDropURLs: (([URL]) -> Bool)?
     var onDropCloudPromise: (() -> Bool)?
@@ -141,7 +167,7 @@ final class PathComponentNSButton: NSView {
         super.draw(dirtyRect)
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4)
         if isHighlighted {
-            NSColor.controlAccentColor.withAlphaComponent(0.35).setFill()
+            highlightColor.withAlphaComponent(0.3).setFill()
             path.fill()
         } else if isHovered {
             NSColor.secondaryLabelColor.withAlphaComponent(0.12).setFill()

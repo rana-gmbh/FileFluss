@@ -52,6 +52,16 @@ final class AppState {
         didSet { UserDefaults.standard.set(singlePaneMode, forKey: "singlePaneMode") }
     }
 
+    /// How the main window is arranged. Applies at once: the panels, their
+    /// folders and any running transfers live here, not in the layout.
+    var mainWindowLayout: MainWindowLayout = .load() {
+        didSet {
+            guard mainWindowLayout != oldValue else { return }
+            mainWindowLayout.save()
+            FileListTheme.use(mainWindowLayout)
+        }
+    }
+
     /// List or gallery, per panel, remembered across launches. Read and
     /// changed through `viewMode(for:)` / `setViewMode(_:for:)`.
     private(set) var leftViewMode: FileViewMode = FileViewModePrefs.load(for: .left)
@@ -269,6 +279,25 @@ final class AppState {
     func setSidebarSelection(_ item: SidebarItem?, for panel: PanelSide) {
         if panel == .left { selectedLeftSidebarItem = item }
         else { selectedRightSidebarItem = item }
+    }
+
+    /// The user picked a source for a panel, in its sidebar or above it.
+    func choose(_ item: SidebarItem?, in panel: PanelSide) {
+        let previous = sidebarSelection(for: panel)
+        // A click there means this panel. Only clicks come through here, so
+        // opening something in the other panel doesn't move the active panel
+        // with it.
+        activePanel = panel
+        setSidebarSelection(item, for: panel)
+        // Choosing a cloud account should always land at the account root.
+        // Choosing the same one again changes nothing that could be
+        // observed, so that case is handled here.
+        if case .cloudAccount(let account) = item, previous == item {
+            Task {
+                let target = account.rootPath.isEmpty ? "/" : account.rootPath
+                await cloudFileManager(for: account.id, side: panel).navigateTo(target)
+            }
+        }
     }
 
     /// A panel being pointed at one specific folder of an account, rather

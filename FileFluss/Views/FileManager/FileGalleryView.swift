@@ -93,7 +93,7 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
             scrollView.wantsLayer = true
             if isBackgroundDropTarget {
                 effectiveAppearance.performAsCurrentDrawingAppearance {
-                    scrollView.layer?.borderColor = NSColor.controlAccentColor.cgColor
+                    scrollView.layer?.borderColor = FileListTheme.palette.accent.cgColor
                 }
                 scrollView.layer?.borderWidth = 2
             } else {
@@ -123,7 +123,7 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
         gallery.isSelectable = true
         gallery.allowsMultipleSelection = true
         gallery.allowsEmptySelection = true
-        gallery.backgroundColors = [.controlBackgroundColor]
+        gallery.backgroundColors = [FileListTheme.palette.panel]
         gallery.register(FileGalleryItem.self, forItemWithIdentifier: FileGalleryItem.identifier)
         gallery.dataSource = dataSource
         gallery.delegate = delegate
@@ -142,8 +142,15 @@ final class FileGalleryView: NSCollectionView, NSUserInterfaceValidations {
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .controlBackgroundColor
+        scrollView.backgroundColor = FileListTheme.palette.panel
         return (scrollView, gallery)
+    }
+
+    /// Takes over the current layout's background; the tiles follow when they
+    /// are reloaded.
+    func applyTheme() {
+        backgroundColors = [FileListTheme.palette.panel]
+        enclosingScrollView?.backgroundColor = FileListTheme.palette.panel
     }
 
     /// Applies a new tile size (⌘+ / ⌘-) and redraws the tiles with it.
@@ -631,7 +638,8 @@ final class FileGalleryTileView: NSView {
 
     func apply(selected: Bool, emphasized: Bool, dropTarget: Bool, cursor: Bool = false) {
         guard selected != self.selected || emphasized != self.emphasized
-                || dropTarget != self.dropTarget || cursor != self.cursor else { return }
+                || dropTarget != self.dropTarget || cursor != self.cursor
+                || drawnLayout != FileListTheme.layout else { return }
         self.selected = selected
         self.emphasized = emphasized
         self.dropTarget = dropTarget
@@ -644,30 +652,26 @@ final class FileGalleryTileView: NSView {
         updateColors()
     }
 
+    /// The layout the colours were last set for.
+    private var drawnLayout: MainWindowLayout?
+
     private func updateColors() {
+        let palette = FileListTheme.palette
+        drawnLayout = FileListTheme.layout
         effectiveAppearance.performAsCurrentDrawingAppearance {
+            let selectionColor = (emphasized ? palette.selection : palette.inactiveSelection).cgColor
             if dropTarget {
-                imageBox.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.2).cgColor
-                imageBox.layer?.borderColor = NSColor.controlAccentColor.cgColor
+                imageBox.layer?.backgroundColor = palette.accent.withAlphaComponent(0.2).cgColor
+                imageBox.layer?.borderColor = palette.accent.cgColor
                 imageBox.layer?.borderWidth = 2
             } else {
-                imageBox.layer?.backgroundColor = selected
-                    ? NSColor.labelColor.withAlphaComponent(0.1).cgColor
-                    : NSColor.clear.cgColor
+                imageBox.layer?.backgroundColor = selected ? selectionColor : NSColor.clear.cgColor
                 // The keyboard cursor while marking (Toggle Selection).
-                imageBox.layer?.borderColor = NSColor.controlAccentColor.cgColor
+                imageBox.layer?.borderColor = palette.accent.cgColor
                 imageBox.layer?.borderWidth = cursor ? 2 : 0
             }
-
-            if selected {
-                labelBackground.layer?.backgroundColor = emphasized
-                    ? NSColor.selectedContentBackgroundColor.cgColor
-                    : NSColor.unemphasizedSelectedContentBackgroundColor.cgColor
-                label.textColor = emphasized ? .alternateSelectedControlTextColor : .labelColor
-            } else {
-                labelBackground.layer?.backgroundColor = NSColor.clear.cgColor
-                label.textColor = .labelColor
-            }
+            labelBackground.layer?.backgroundColor = selected ? selectionColor : NSColor.clear.cgColor
+            label.textColor = palette.ink
         }
     }
 }

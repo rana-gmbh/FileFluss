@@ -5,6 +5,7 @@ struct CloudFileListView: View {
     let panelSide: PanelSide
     let accountId: UUID
     @Environment(AppState.self) private var appState
+    @Environment(\.palette) private var palette
     // Not @Environment(\.openSettings): this app deliberately uses a plain
     // Window(id: "settings") rather than SwiftUI's Settings scene (which
     // wasn't resizable on Tahoe — see FileFlussApp), so openSettings() has
@@ -451,10 +452,10 @@ struct CloudFileListView: View {
     private var mainContent: some View {
         VStack(spacing: 0) {
             cloudPathBar
-            Divider()
+            LayoutDivider()
             if vm.isFilterBarVisible {
                 PanelFilterBar(text: Bindable(vm).searchText, isVisible: Bindable(vm).isFilterBarVisible)
-                Divider()
+                LayoutDivider()
             }
             if let lockedVault = vm.lockedVaultPath {
                 VaultLockView(accountId: accountId, vaultPath: lockedVault) {
@@ -463,12 +464,12 @@ struct CloudFileListView: View {
             } else {
                 if let openVault = vm.unlockedVaultPath {
                     UnlockedVaultBar(accountId: accountId, vaultPath: openVault)
-                    Divider()
+                    LayoutDivider()
                 }
                 cloudFileArea
             }
             if showStatusBar {
-                Divider()
+                LayoutDivider()
                 cloudStatusFooter
             }
         }
@@ -481,27 +482,24 @@ struct CloudFileListView: View {
         let totalSize = summary.totalSize
         let selectedCount = vm.selectedItemIDs.count
 
-        return HStack(spacing: 4) {
-            Text(L10n.format("%d files, %d folders — %@", fileCount, folderCount, ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)))
-            if selectedCount > 0 {
-                Text("·")
-                if vm.isCalculatingSelectionSize {
-                    Text(L10n.format("Selected: %d items, calculating…", selectedCount))
-                } else if let size = vm.selectionSize {
-                    Text(L10n.format("Selected: %d items, %@", selectedCount, ByteCountFormatter.string(fromByteCount: size, countStyle: .file)))
-                }
+        var selection: String?
+        if selectedCount > 0 {
+            if vm.isCalculatingSelectionSize {
+                selection = L10n.format("Selected: %d items, calculating…", selectedCount)
+            } else if let size = vm.selectionSize {
+                selection = L10n.format("Selected: %d items, %@", selectedCount, ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
             }
-            if let quota = vm.storageQuota {
-                Text("·")
-                Text(CloudQuotaFormatter.summary(quota, accountDisplayName: accountDisplayName))
-            }
-            Spacer()
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(.bar)
+        let quota = vm.storageQuota
+
+        return PanelFooter(
+            listing: vm.lockedVaultPath != nil ? L10n.text("Vault locked") : L10n.format("%d files, %d folders — %@", fileCount, folderCount, ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file)),
+            selection: selection,
+            usage: quota.flatMap(CloudQuotaFormatter.fraction),
+            usageText: quota.map { CloudQuotaFormatter.short($0) },
+            usageHelp: quota.map { CloudQuotaFormatter.summary($0, accountDisplayName: accountDisplayName) } ?? "",
+            usageName: accountDisplayName
+        )
         .task(id: accountId) {
             // Initial probe when the panel attaches to a new account.
             vm.storageQuota = await appState.syncManager.storageQuota(for: accountId)
@@ -519,48 +517,52 @@ struct CloudFileListView: View {
     }
 
     private var cloudPathBar: some View {
-        HStack(spacing: 0) {
+        PanelHeader(
+            panelSide: panelSide,
+            title: pathComponents.last?.name ?? accountDisplayName,
+            hasParent: pathComponents.count > 1,
+            isFilterVisible: Binding(
+                get: { vm.isFilterBarVisible },
+                set: { visible in
+                    // Hiding the filter ends it, as Escape in it does.
+                    if !visible { vm.searchText = "" }
+                    vm.isFilterBarVisible = visible
+                }
+            )
+        ) { size in
+            if let providerType = appState.syncManager.accountFor(id: accountId)?.providerType {
+                CloudProviderIcon(providerType: providerType, size: size)
+            } else {
+                Image(systemName: "cloud").foregroundStyle(.secondary)
+            }
+        } path: {
             cloudBreadcrumbs
-            PanelViewModeSwitch(panelSide: panelSide)
-                .padding(.horizontal, 8)
         }
-        .background(.bar)
     }
 
     private var cloudBreadcrumbs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                if let providerType = appState.syncManager.accountFor(id: accountId)?.providerType {
-                    CloudProviderIcon(providerType: providerType, size: 12)
-                } else {
-                    Image(systemName: "cloud.fill")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                }
-
-                ForEach(pathComponents, id: \.path) { component in
-                    PathComponentButton(
-                        title: component.name,
-                        onClick: {
-                            Task { await vm.navigateTo(component.path) }
-                        },
-                        onDropURLs: { urls in
-                            handleCloudPathDropURLs(urls, target: component)
-                        },
-                        onDropCloudPromise: {
-                            handleCloudPathDropCloudPromise(target: component)
-                        }
-                    )
-
-                    if component.path != vm.currentPath {
-                        Image(systemName: "chevron.right")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+        BreadcrumbScroller(current: pathComponents.last?.path) {
+            ForEach(pathComponents, id: \.path) { component in
+                PathComponentButton(
+                    title: component.name,
+                    isCurrent: component.path == vm.currentPath,
+                    onClick: {
+                        Task { await vm.navigateTo(component.path) }
+                    },
+                    onDropURLs: { urls in
+                        handleCloudPathDropURLs(urls, target: component)
+                    },
+                    onDropCloudPromise: {
+                        handleCloudPathDropCloudPromise(target: component)
                     }
+                )
+
+                if component.path != vm.currentPath {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(palette.muted.ui.opacity(0.7))
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
         }
     }
 
@@ -1448,6 +1450,7 @@ struct CloudFileListView: View {
                 focusToken: appState.focusRequestPanel == panelSide ? appState.focusRequestToken : nil,
                 singlePaneMode: appState.singlePaneMode,
                 viewMode: appState.viewMode(for: panelSide),
+                layout: appState.mainWindowLayout,
                 currentPath: vm.currentPath
             )
             // For iCloud Drive the tags are Finder's, and one given there
@@ -1625,7 +1628,7 @@ struct CloudFileListView: View {
     }
 
     private var pathComponents: [(name: String, path: String)] {
-        let rootName = appState.syncManager.accountFor(id: accountId)?.providerType.displayName ?? L10n.text("Cloud")
+        let rootName = appState.syncManager.accountFor(id: accountId)?.displayName ?? L10n.text("Cloud")
         var components: [(String, String)] = [(rootName, "/")]
         let parts = vm.currentPath.split(separator: "/", omittingEmptySubsequences: true)
         var accumulated = ""

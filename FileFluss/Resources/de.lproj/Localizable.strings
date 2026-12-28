@@ -34,10 +34,6 @@
 "Refresh both panels" = "Beide Bereiche aktualisieren";
 "Hidden Files" = "Versteckte Dateien";
 "Show hidden files" = "Versteckte Dateien anzeigen";
-"Copy Mode" = "Kopiermodus";
-"Force all drag & drop operations to copy (skips the Move/Copy prompt)" = "Erzwingt bei allen Drag-&-Drop-Vorgängen das Kopieren (überspringt die Verschieben/Kopieren-Abfrage)";
-"Move Mode" = "Verschiebemodus";
-"Force all drag & drop operations to move (skips the Move/Copy prompt)" = "Erzwingt bei allen Drag-&-Drop-Vorgängen das Verschieben (überspringt die Verschieben/Kopieren-Abfrage)";
 "Sync" = "Synchronisieren";
 "It's not possible to sync with an offline folder." = "Eine Synchronisierung mit einem Offline-Ordner ist nicht möglich.";
 "Sync left and right panels" = "Linken und rechten Bereich synchronisieren";
@@ -163,7 +159,6 @@
 "Two‑Panel Layout" = "Zwei‑Spalten‑Layout";
 "Adding Cloud Accounts" = "Cloud-Konten hinzufügen";
 "Copying and Moving Files" = "Dateien kopieren und bewegen";
-"Copy Mode and Move Mode" = "Kopiermodus und Verschiebemodus";
 "Opening Files" = "Dateien öffnen";
 "FileFluss is a dual‑panel file manager for macOS that lets you work with local folders and multiple cloud storage accounts side by side. It is built around a left and right panel — copy, move, sync, and compare files between them with a few clicks." = "FileFluss ist ein zweispaltiger Dateimanager für macOS, mit dem du lokale Ordner und mehrere Cloud-Speicherkonten nebeneinander nutzen kannst. Er ist um einen linken und einen rechten Bereich herum aufgebaut – kopiere, bewege, synchronisiere und vergleiche Dateien mit wenigen Klicks zwischen ihnen.";
 "At a glance" = "Auf einen Blick";
@@ -178,7 +173,6 @@
 "**Compare** — open the Compare Folders window." = "**Vergleichen** – öffnet das Fenster „Ordner vergleichen“.";
 "**Refresh** — reload both panels." = "**Aktualisieren** – lädt beide Bereiche neu.";
 "**Hidden Files** — toggle showing dotfiles in the active panel." = "**Versteckte Dateien** – blendet Dot-Dateien im aktiven Bereich ein/aus.";
-"**Copy Mode** / **Move Mode** — force every drag & drop to that operation." = "**Kopiermodus** / **Verschiebemodus** – erzwingt für jedes Drag & Drop diesen Vorgang.";
 "Right‑click the toolbar and choose *Customize Toolbar…* to rearrange or hide buttons." = "Klicke mit der rechten Maustaste auf die Symbolleiste und wähle *Symbolleiste anpassen …*, um Tasten umzuordnen oder auszublenden.";
 "FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active." = "FileFluss zeigt einen linken und einen rechten Bereich. Der aktive Bereich ist oben durch eine dünne Akzentlinie markiert – die meisten Aktionen (Symbolleisten-Tasten, Tastaturkurzbefehle, das Suchziel) gelten für den jeweils aktiven Bereich.";
 "Switching panels" = "Bereiche wechseln";
@@ -200,7 +194,6 @@
 "Click the account in either sidebar to load it in that panel." = "Klicke in einer der Seitenleisten auf das Konto, um es in diesem Bereich zu laden.";
 "Navigate folders the same way as local — double‑click to enter, or click breadcrumbs to go back up." = "Navigiere durch Ordner wie lokal – Doppelklick zum Öffnen oder Klick auf Brotkrümel, um zurückzugehen.";
 "Remove an account" = "Konto entfernen";
-"In **Settings → Cloud Accounts**, click the trash icon next to the account." = "Klicke unter **Einstellungen → Cloud-Konten** auf das Papierkorbsymbol neben dem Konto.";
 "FileFluss disconnects the account, removes the cached login, and clears its panels." = "FileFluss trennt das Konto, entfernt die gespeicherte Anmeldung und leert dessen Bereiche.";
 "Some providers expose a sandboxed root (e.g. WordPress' media library). Behaviour like *create folder* may be unavailable for those providers — FileFluss greys out the actions that don't apply." = "Manche Anbieter stellen ein abgeschottetes Stammverzeichnis bereit (z. B. die Mediathek von WordPress). Funktionen wie *Ordner erstellen* sind bei diesen Anbietern möglicherweise nicht verfügbar – FileFluss blendet die nicht zutreffenden Aktionen aus.";
 "There are several ways to move or copy files between the two panels:" = "Es gibt mehrere Möglichkeiten, Dateien zwischen den beiden Bereichen zu bewegen oder zu kopieren:";
@@ -214,16 +207,6 @@
 "Same effect as drag & drop, but no prompt — the action is taken immediately." = "Gleicher Effekt wie Drag & Drop, aber ohne Abfrage – die Aktion wird sofort ausgeführt.";
 "Conflicts" = "Konflikte";
 "If a file with the same name already exists at the destination, FileFluss asks how to resolve the conflict (replace, keep both, skip)." = "Wenn am Ziel bereits eine Datei mit demselben Namen existiert, fragt FileFluss, wie der Konflikt gelöst werden soll (ersetzen, beide behalten, überspringen).";
-"If you find the *Move or Copy?* prompt repetitive, enable **Copy Mode** or **Move Mode** in the toolbar — see the next section." = "Wenn dir die Abfrage *Bewegen oder kopieren?* zu häufig erscheint, aktiviere **Kopiermodus** oder **Verschiebemodus** in der Symbolleiste – siehe nächster Abschnitt.";
-"**Copy Mode** and **Move Mode** are two toolbar toggles that change how every drag & drop is interpreted." = "**Kopiermodus** und **Verschiebemodus** sind zwei Schalter in der Symbolleiste, die ändern, wie jedes Drag & Drop interpretiert wird.";
-"When active, every drop is automatically a **copy** — the *Move or Copy?* prompt is skipped." = "Wenn aktiv, ist jedes Ablegen automatisch ein **Kopieren** – die Abfrage *Bewegen oder kopieren?* wird übersprungen.";
-"Useful when you're duplicating a lot of files between folders or panels." = "Nützlich, wenn du viele Dateien zwischen Ordnern oder Bereichen duplizierst.";
-"When active, every drop is automatically a **move** — files are removed from the source." = "Wenn aktiv, ist jedes Ablegen automatisch ein **Verschieben** – die Dateien werden von der Quelle entfernt.";
-"Useful when re‑organising a folder." = "Nützlich beim Neuordnen eines Ordners.";
-"Important" = "Wichtig";
-"The two toggles are **mutually exclusive** — turning one on turns the other off." = "Die beiden Schalter schließen sich **gegenseitig aus** – wird einer aktiviert, wird der andere deaktiviert.";
-"Both reset to off when FileFluss relaunches, so a stuck *Move Mode* can't silently destroy files across sessions." = "Beide werden beim Neustart von FileFluss zurückgesetzt, damit ein hängengebliebener *Verschiebemodus* nicht unbemerkt über Sitzungen hinweg Dateien zerstört.";
-"When neither mode is on, FileFluss falls back to the standard *Move or Copy?* prompt." = "Ist kein Modus aktiv, greift FileFluss auf die normale Abfrage *Bewegen oder kopieren?* zurück.";
 "**Sync** makes the destination folder match the source folder according to the rule you choose. Use it for one‑shot replications between local and cloud, or between two cloud accounts." = "**Synchronisieren** gleicht den Zielordner gemäß der gewählten Regel an den Quellordner an. Verwende es für einmalige Replikationen zwischen lokal und Cloud oder zwischen zwei Cloud-Konten.";
 "Run a sync" = "Synchronisierung ausführen";
 "Open one folder on the left and one on the right." = "Öffne links einen Ordner und rechts einen Ordner.";
@@ -452,15 +435,12 @@
 "Left: %@ • Right: %@ — different size" = "Links: %@ • Rechts: %@ — unterschiedliche Größe";
 
 /* Settings tabs + keyboard map */
-"%@ files" = "%@ Dateien";
-"%@ folders" = "%@ Ordner";
 "%d MB" = "%d MB";
 "%d days" = "%d Tage";
 "1 day" = "1 Tag";
 "Add Account…" = "Konto hinzufügen …";
 "Add a cloud account to get started." = "Füge ein Cloud-Konto hinzu, um zu beginnen.";
 "All shortcuts will revert to the %@ preset." = "Alle Kurzbefehle werden auf die Voreinstellung %@ zurückgesetzt.";
-"Automatic Management" = "Automatische Verwaltung";
 "Automatically manage cache" = "Cache automatisch verwalten";
 "Cache Size Limit" = "Cache-Größenlimit";
 "Cache Usage" = "Cache-Nutzung";
@@ -1615,3 +1595,62 @@
 "Create Vault" = "Tresor anlegen";
 "Use Vault" = "Tresor verwenden";
 "Unlock…" = "Entsperren…";
+
+/* Main window: layouts */
+"On drop" = "Beim Ablegen";
+"Ask" = "Fragen";
+"Choose whether a drop asks first, always copies or always moves" = "Wähle, ob beim Ablegen gefragt, immer kopiert oder immer bewegt wird";
+"Swap" = "Tauschen";
+"Trash" = "Papierkorb";
+"Search all sources" = "Alle Quellen durchsuchen";
+"Sign in" = "Anmelden";
+"Not connected" = "Nicht verbunden";
+"Choose which panel the sidebar opens folders in" = "Wähle, in welchem Bereich die Seitenleiste Ordner öffnet";
+"%@ used" = "%@ belegt";
+"All cloud accounts" = "Alle Cloud-Konten";
+"Vault locked" = "Tresor gesperrt";
+"Move Left" = "Nach links bewegen";
+"Move Right" = "Nach rechts bewegen";
+
+/* Settings → Appearance */
+"Appearance" = "Darstellung";
+"Main window layout" = "Aufteilung des Hauptfensters";
+"Traditional" = "Traditionell";
+"Bridge" = "Brücke";
+"Command" = "Kommando";
+"Default" = "Standard";
+"Both sidebars and one toolbar, close to the window you know." = "Beide Seitenleisten und eine Symbolleiste, nah am bisherigen Fenster.";
+"One sidebar. Copy, Move and Sync sit between the panels." = "Eine Seitenleiste. Kopieren, Bewegen und Synchronisieren liegen zwischen den Bereichen.";
+"No sidebars. Accounts sit above each panel, actions below." = "Keine Seitenleisten. Konten stehen über jedem Bereich, Aktionen darunter.";
+"The change applies right away. Open folders and running transfers stay as they are." = "Die Änderung gilt sofort. Geöffnete Ordner und laufende Übertragungen bleiben, wie sie sind.";
+"Sidebars" = "Seitenleisten";
+"The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "„Kommando“ hat keine Seitenleisten. „Konto hinzufügen“ steht dort immer über den Bereichen, Übertragungen und Ordnergrößen stehen unten.";
+
+/* Settings: other pages */
+"Show in the panels" = "In den Bereichen anzeigen";
+"Files and folders" = "Dateien und Ordner";
+"Updates and welcome" = "Updates und Willkommen";
+"Welcome screen" = "Willkommensbildschirm";
+"Connected" = "Verbunden";
+"Connected, mounted in Finder" = "Verbunden, im Finder eingebunden";
+"Limit per account" = "Limit pro Konto";
+"Source" = "Quelle";
+"Last indexed" = "Zuletzt indiziert";
+"Files" = "Dateien";
+"Erase All Indexes…" = "Alle Indizes löschen …";
+
+/* Help: layouts and On drop */
+"**On drop** — choose whether a drop asks first, always copies or always moves." = "**Beim Ablegen** – legt fest, ob beim Ablegen gefragt, immer kopiert oder immer bewegt wird.";
+"Layouts" = "Aufteilungen";
+"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "Das Hauptfenster hat drei Aufteilungen mit denselben Funktionen. Wähle eine unter **Einstellungen → Darstellung**.";
+"**Traditional** — a sidebar beside each panel and one toolbar." = "**Traditionell** – eine Seitenleiste neben jedem Bereich und eine Symbolleiste.";
+"**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**Brücke** – eine Seitenleiste für den aktiven Bereich. Kopieren, Bewegen, Synchronisieren, Vergleichen und Tauschen liegen zwischen den Bereichen.";
+"**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**Kommando** – keine Seitenleisten. Favoriten, Laufwerke und Konten stehen über jedem Bereich; Übertragungen, Ordnergrößen und Aktionen darunter.";
+"In **Settings → Cloud Accounts**, click **…** next to the account and choose **Remove**." = "Klicke unter **Einstellungen → Cloud-Konten** auf **…** neben dem Konto und wähle **Entfernen**.";
+"If you find the *Move or Copy?* prompt repetitive, set **On drop** to **Copy** or **Move** — see the next section." = "Wenn dir die Abfrage *Bewegen oder kopieren?* zu häufig erscheint, stelle **Beim Ablegen** auf **Kopieren** oder **Bewegen** – siehe nächster Abschnitt.";
+"What a Drop Does" = "Was beim Ablegen geschieht";
+"**On drop** decides what happens when you drop files somewhere. The switch is in the toolbar; the Bridge layout has it between the panels." = "**Beim Ablegen** bestimmt, was geschieht, wenn du Dateien irgendwo ablegst. Der Schalter ist in der Symbolleiste, bei der Aufteilung „Brücke“ zwischen den Bereichen.";
+"**Ask** — FileFluss asks *Move or Copy?* each time." = "**Fragen** – FileFluss fragt jedes Mal *Bewegen oder kopieren?*.";
+"**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**Kopieren** – jedes Ablegen kopiert, ohne zu fragen. Praktisch, wenn du viele Dateien zwischen Ordnern oder Bereichen duplizierst.";
+"**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**Bewegen** – jedes Ablegen bewegt, ohne zu fragen: Die Dateien werden an der Quelle entfernt. Praktisch, wenn du einen Ordner neu ordnest.";
+"FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss startet immer mit **Fragen**, damit ein vergessenes **Bewegen** beim nächsten Mal nicht unbemerkt Dateien verschiebt.";
