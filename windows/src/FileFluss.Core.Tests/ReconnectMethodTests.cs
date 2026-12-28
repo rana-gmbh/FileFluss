@@ -72,4 +72,23 @@ public sealed class ReconnectMethodTests
         Assert.Null(new ConnectSpec([serverInBrowser, password]).BrowserOnlyMode);
         Assert.Null(new ConnectSpec(new ConnectField("u", ConnectFieldKind.Text, "User")).BrowserOnlyMode);
     }
+
+    /// <summary>The panel offers a new sign-in for an error only where it could be the way out.</summary>
+    [Fact]
+    public void OnlyErrorsThatMayComeFromTheSignInOfferOne()
+    {
+        Assert.True(CloudProviderException.ServerError(500).MayBeSignInProblem);
+        Assert.True(CloudProviderException.ServerError(400).MayBeSignInProblem);
+        Assert.True(CloudProviderException.CommandFailed("Authentication failed").MayBeSignInProblem);
+        Assert.True(CloudProviderException.NotAuthenticated().MayBeSignInProblem);
+
+        foreach (var status in new[] { 502, 503, 504, 520, 522 })
+        {
+            Assert.False(CloudProviderException.ServerError(status).MayBeSignInProblem, status.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        Assert.False(CloudProviderException.Network(new System.Net.Http.HttpRequestException("offline")).MayBeSignInProblem);
+        Assert.False(CloudProviderException.NotFound("/x").MayBeSignInProblem);
+        Assert.False(CloudProviderException.RateLimited().MayBeSignInProblem);
+    }
 }

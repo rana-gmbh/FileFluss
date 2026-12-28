@@ -845,6 +845,9 @@
   <data name="Enter your {0} sign-in details again. Nothing else about the account changes." xml:space="preserve">
     <value>请重新输入你的 {0} 登录信息。账户的其他设置保持不变。</value>
   </data>
+  <data name="If your sign-in to {0} has expired, sign in again here. Nothing else about the account changes." xml:space="preserve">
+    <value>如果你的 {0} 登录已过期，请在此重新登录。账户的其他设置保持不变。</value>
+  </data>
   <data name="{0} can&apos;t be signed in again from here. Remove the account in Settings and add it again." xml:space="preserve">
     <value>无法在此处重新登录 {0}。请在设置中移除该账户，然后重新添加。</value>
   </data>

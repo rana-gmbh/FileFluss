@@ -1504,7 +1504,8 @@ struct CloudFileListView: View {
     /// Top-aligned error banner shown in place of the file list when a
     /// cloud listing fails. A sign-in problem — expired token, changed
     /// password, credentials that couldn't be read — gets the way back for
-    /// that kind of account rather than a Try Again that can't fix it.
+    /// that kind of account rather than a Try Again that can't fix it; an
+    /// error that may be one gets both.
     @ViewBuilder
     private func cloudErrorBanner(message: String) -> some View {
         let account = appState.syncManager.accountFor(id: accountId)
@@ -1519,15 +1520,13 @@ struct CloudFileListView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            if vm.needsReAuth, let account {
+            if let account, vm.needsReAuth || offersSignIn(to: account) {
                 reconnectControls(for: account)
                     .padding(.top, 4)
             } else {
-                Button(L10n.text("Try Again")) {
-                    Task { await vm.loadDirectory() }
-                }
-                .controlSize(.regular)
-                .padding(.top, 4)
+                tryAgainButton
+                    .controlSize(.regular)
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1535,9 +1534,20 @@ struct CloudFileListView: View {
         .padding(.horizontal, 24)
     }
 
+    /// The listing failed for a reason the service didn't give, and FileFluss
+    /// can ask for this account's sign-in here.
+    private func offersSignIn(to account: CloudAccount) -> Bool {
+        guard vm.signInMayHelp else { return false }
+        switch appState.syncManager.reconnectMethod(for: account.providerType) {
+        case .browser, .credentials: return true
+        case .systemSettings, .addAgain: return false
+        }
+    }
+
     /// Reconnect for this kind of account, with Try Again beside it: the
     /// saved sign-in may only have been unreadable for a moment (a locked
-    /// keychain), and trying again reads it afresh.
+    /// keychain), and trying again reads it afresh. Where the sign-in is only
+    /// one possible cause, Try Again comes first.
     @ViewBuilder
     private func reconnectControls(for account: CloudAccount) -> some View {
         let method = appState.syncManager.reconnectMethod(for: account.providerType)
@@ -1558,36 +1568,21 @@ struct CloudFileListView: View {
         } else {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    Group {
-                        switch method {
-                        case .browser:
-                            Button(L10n.text("Sign In Again")) {
-                                appState.reconnect(accountId: account.id)
-                            }
-                        case .credentials:
-                            Button(L10n.text("Reconnect…")) {
-                                appState.reconnect(accountId: account.id)
-                            }
-                        case .systemSettings:
-                            Button(L10n.text("Open iCloud Settings…")) {
-                                Self.openICloudSettings()
-                            }
-                        case .addAgain:
-                            Button(L10n.text("Open Settings…")) {
-                                appState.requestedSettingsTab = .cloud
-                                openWindow(id: "settings")
-                            }
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Button(L10n.text("Try Again")) {
-                        Task { await vm.loadDirectory() }
+                    if vm.needsReAuth {
+                        reconnectButton(for: account, method: method)
+                            .buttonStyle(.borderedProminent)
+                        tryAgainButton
+                    } else {
+                        tryAgainButton
+                        reconnectButton(for: account, method: method)
                     }
                 }
                 .controlSize(.regular)
 
                 Group {
                     switch method {
+                    case .browser where !vm.needsReAuth, .credentials where !vm.needsReAuth:
+                        Text(L10n.format("If your sign-in to %@ has expired, sign in again here. Nothing else about the account changes.", providerName))
                     case .browser:
                         Text(L10n.format("Your browser opens so you can sign in to %@ again.", providerName))
                     case .credentials:
@@ -1612,6 +1607,37 @@ struct CloudFileListView: View {
                 }
             }
             .frame(maxWidth: 420)
+        }
+    }
+
+    private var tryAgainButton: some View {
+        Button(L10n.text("Try Again")) {
+            Task { await vm.loadDirectory() }
+        }
+    }
+
+    @ViewBuilder
+    private func reconnectButton(for account: CloudAccount, method: SyncViewModel.ReconnectMethod) -> some View {
+        switch method {
+        case .browser:
+            Button(L10n.text("Sign In Again")) {
+                appState.reconnect(accountId: account.id)
+            }
+        case .credentials:
+            // "Reconnect" alone wouldn't say what it has to do with an error
+            // that doesn't mention the sign-in.
+            Button(vm.needsReAuth ? L10n.text("Reconnect…") : L10n.text("Sign In Again")) {
+                appState.reconnect(accountId: account.id)
+            }
+        case .systemSettings:
+            Button(L10n.text("Open iCloud Settings…")) {
+                Self.openICloudSettings()
+            }
+        case .addAgain:
+            Button(L10n.text("Open Settings…")) {
+                appState.requestedSettingsTab = .cloud
+                openWindow(id: "settings")
+            }
         }
     }
 

@@ -31,6 +31,7 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     private var failingDownloads: Set<String> = []
     private var failingDeletes: Set<String> = []
     private var extraListing: [String: [CloudFileItem]] = [:]
+    private var listingErrors: [String: CloudProviderError] = [:]
 
     private func locked<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -41,6 +42,7 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     func put(_ path: String, _ text: String) { locked { files[path] = Data(text.utf8) } }
     func addFolder(_ path: String) { _ = locked { folders.insert(path) } }
     func failUploads(named name: String) { _ = locked { failingUploads.insert(name) } }
+    func failListing(of path: String, with error: CloudProviderError?) { locked { listingErrors[path] = error } }
     func failDownload(of path: String) { _ = locked { failingDownloads.insert(path) } }
     func failDelete(of path: String) { _ = locked { failingDeletes.insert(path) } }
     func addListing(_ item: CloudFileItem, in folder: String) { locked { extraListing[folder, default: []].append(item) } }
@@ -69,6 +71,7 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
             defer { locked { listingsInFlight -= 1 } }
             try await Task.sleep(for: listingDelay)
         }
+        if let error = locked({ listingErrors[path] }) { throw error }
         if locked({ failingListings.contains(path) }) { throw CloudProviderError.serverError(503) }
         return locked {
             let prefix = path == "/" ? "/" : path + "/"

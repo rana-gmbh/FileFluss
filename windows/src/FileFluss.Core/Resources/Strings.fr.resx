@@ -845,6 +845,9 @@
   <data name="Enter your {0} sign-in details again. Nothing else about the account changes." xml:space="preserve">
     <value>Saisissez à nouveau vos identifiants {0}. Rien d’autre ne change pour ce compte.</value>
   </data>
+  <data name="If your sign-in to {0} has expired, sign in again here. Nothing else about the account changes." xml:space="preserve">
+    <value>Si votre connexion à {0} a expiré, reconnectez-vous ici. Rien d’autre ne change pour ce compte.</value>
+  </data>
   <data name="{0} can&apos;t be signed in again from here. Remove the account in Settings and add it again." xml:space="preserve">
     <value>Impossible de se reconnecter à {0} depuis ici. Supprimez le compte dans les Réglages, puis ajoutez-le à nouveau.</value>
   </data>

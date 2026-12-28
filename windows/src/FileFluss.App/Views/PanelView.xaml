@@ -407,6 +407,12 @@
                     <Button x:Name="ReconnectButton" Content="{Binding ReconnectButtonText}" Style="{DynamicResource AccentButtonStyle}" Click="OnReconnect" />
                     <Button Margin="8,0,0,0" Content="{u:Loc 'Try Again'}" Click="OnRetry" />
                 </StackPanel>
+                <!-- An error that may come from an expired sign-in, though the service didn't say so: Try Again first, the sign-in beside it. -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0"
+                            Visibility="{Binding ShowsSignInOffer, Converter={StaticResource Visible}}">
+                    <Button Content="{u:Loc 'Try Again'}" Click="OnRetry" />
+                    <Button Margin="8,0,0,0" Content="{Binding ReconnectButtonText}" Click="OnReconnect" />
+                </StackPanel>
                 <StackPanel HorizontalAlignment="Center" Margin="0,14,0,0"
                             Visibility="{Binding IsWaitingForBrowserSignIn, Converter={StaticResource Visible}}">
                     <TextBlock Text="{u:Loc 'Waiting for sign-in in browser…'}" Style="{StaticResource Caption}" HorizontalAlignment="Center" />

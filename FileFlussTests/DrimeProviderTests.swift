@@ -79,6 +79,19 @@ struct DrimeProviderTests {
 
     // MARK: - Errors
 
+    /// Drime answers 500, not 401, to a token that isn't shaped like its
+    /// own ("123|…").
+    @Test("A server error means a bad token only when the token isn't one of Drime's")
+    func badTokenShape() {
+        let refused = L10n.text("Drime didn't accept this token. Check that it was copied completely and hasn't been deleted.")
+        #expect(DrimeAPIClient.personalTokenError(.serverError(500), token: "half-a-token").localizedDescription == refused)
+        #expect(DrimeAPIClient.personalTokenError(.notAuthenticated, token: "12|abc").localizedDescription == refused)
+        guard case .serverError(500) = DrimeAPIClient.personalTokenError(.serverError(500), token: "12|abc") else {
+            Issue.record("A real server error must be reported as one")
+            return
+        }
+    }
+
     /// A token without the right permission is the likeliest failure with
     /// personal tokens, and Drime names the missing scope — that has to
     /// reach the user rather than a generic "unauthorized".

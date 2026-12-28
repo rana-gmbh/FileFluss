@@ -205,6 +205,22 @@ public sealed class DrimeProviderTests : IDisposable
         Assert.Equal("drime-token", _store.Load<DrimeCredentials>($"drime.{_id}")!.AccessToken);
     }
 
+    /// <summary>Drime answers 500, not 401, to a token that isn't shaped like its own ("123|…").</summary>
+    [Theory]
+    [InlineData("half-a-token", CloudErrorKind.CommandFailed)]
+    [InlineData("12|abc", CloudErrorKind.ServerError)]
+    public async Task AServerErrorMeansABadTokenOnlyWhenTheTokenIsNotOneOfDrimes(string token, CloudErrorKind expected)
+    {
+        using var provider = Connected();
+        _http.On(HttpMethod.Get, Api + "/users/me", (_, _) => FakeHttpHandler.Json("""{"message":"Server Error"}""", HttpStatusCode.InternalServerError));
+
+        var error = await Assert.ThrowsAsync<CloudProviderException>(() =>
+            provider.ConnectAsync(new ConnectValues("default", new Dictionary<string, string> { ["token"] = token }), new ScriptedConnectPrompt()));
+
+        Assert.Equal(expected, error.Kind);
+        Assert.Equal("drime-token", _store.Load<DrimeCredentials>($"drime.{_id}")!.AccessToken);
+    }
+
     [Fact]
     public async Task TheConnectFormMatchesTheMacSheetAndEditingTakesANewToken()
     {

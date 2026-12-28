@@ -56,6 +56,27 @@ public enum CloudProviderError: LocalizedError {
 }
 
 extension CloudProviderError {
+    /// Whether signing in again might be the way out of a failed listing
+    /// although the service didn't say so. Some answer an expired sign-in
+    /// with a plain server error (Drime: HTTP 500), so the panel offers the
+    /// sign-in beside Try Again, without claiming that it is the cause.
+    ///
+    /// False where it can't be: no network, a missing folder, a service that
+    /// is down or asks to slow down.
+    public var mayBeSignInProblem: Bool {
+        switch self {
+        case .notAuthenticated, .unauthorized, .invalidCredentials, .twoFactorRequired,
+             .commandFailed, .invalidResponse:
+            return true
+        case .serverError(let code):
+            // Bad gateway, unavailable, timed out, and Cloudflare's versions
+            // of them: the request never reached the service.
+            return !([502, 503, 504].contains(code) || (520...530).contains(code))
+        case .notImplemented, .networkError, .notFound, .quotaExceeded, .rateLimited, .fileTooLarge:
+            return false
+        }
+    }
+
     /// Pre-flight: throw `.fileTooLarge` if `localFile` exceeds the
     /// provider's documented per-file upload limit. Saves a wasted upload
     /// when we already know the server will refuse.

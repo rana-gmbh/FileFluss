@@ -81,6 +81,7 @@ public sealed class PanelViewModel : Observable
     private bool _isLoading;
     private string? _error;
     private bool _needsReauthentication;
+    private bool _signInMayHelp;
     private SortField _sortField = SortField.Name;
     private bool _sortAscending = true;
     private string _filterText = string.Empty;
@@ -543,6 +544,26 @@ public sealed class PanelViewModel : Observable
         }
     }
 
+    /// <summary>
+    /// The listing failed with an error that may come from an expired sign-in, although the
+    /// service didn't say so (macOS <c>signInMayHelp</c>).
+    /// </summary>
+    private bool SignInMayHelp
+    {
+        get => _signInMayHelp;
+        set
+        {
+            if (Set(ref _signInMayHelp, value))
+            {
+                OnReconnectStateChanged();
+            }
+        }
+    }
+
+    /// <summary>Such an error, for an account whose sign-in FileFluss can ask for here.</summary>
+    private bool OffersSignIn => SignInMayHelp && !NeedsReauthentication
+        && Account?.ProviderType.ReconnectMethod() is ReconnectMethod.Browser or ReconnectMethod.Credentials;
+
     // MARK: - Reconnecting (macOS cloudErrorBanner / reconnectControls)
 
     /// <summary>The banner's main button: the provider's page, the account's form, iCloud for Windows or Settings.</summary>
@@ -551,6 +572,9 @@ public sealed class PanelViewModel : Observable
         ReconnectMethod.Browser => L("Sign In Again"),
         ReconnectMethod.SystemSettings => L("Open iCloud Settings…"),
         ReconnectMethod.AddAgain => L("Open Settings…"),
+
+        // "Reconnect" alone wouldn't say what it has to do with an error that doesn't mention the sign-in.
+        _ when OffersSignIn => L("Sign In Again"),
         _ => L("Reconnect…"),
     };
 
@@ -562,12 +586,17 @@ public sealed class PanelViewModel : Observable
     {
         get
         {
-            if (!ShowsReconnectButtons || Account is not { } account)
+            if (!(ShowsReconnectButtons || ShowsSignInOffer) || Account is not { } account)
             {
                 return string.Empty;
             }
 
             var name = account.ProviderType.DisplayName();
+            if (ShowsSignInOffer)
+            {
+                return L("If your sign-in to {0} has expired, sign in again here. Nothing else about the account changes.", name);
+            }
+
             return account.ProviderType.ReconnectMethod() switch
             {
                 ReconnectMethod.Browser => L("Your browser opens so you can sign in to {0} again.", name),
@@ -579,16 +608,19 @@ public sealed class PanelViewModel : Observable
     }
 
     /// <summary>A browser sign-in for this account is being waited on — started here, in the other panel or from the sidebar.</summary>
-    public bool IsWaitingForBrowserSignIn => NeedsReauthentication && _location.AccountId is { } id && _services.Accounts.BrowserReconnectAccountId == id;
+    public bool IsWaitingForBrowserSignIn => (NeedsReauthentication || OffersSignIn) && _location.AccountId is { } id && _services.Accounts.BrowserReconnectAccountId == id;
 
     /// <summary>The main button and Try Again beside it, unless a browser sign-in is being waited on.</summary>
     public bool ShowsReconnectButtons => NeedsReauthentication && !IsWaitingForBrowserSignIn;
 
-    /// <summary>Why the last browser sign-in failed, shown in red under the buttons until the next attempt. Empty when none did.</summary>
-    public string ReconnectFailure => NeedsReauthentication && _location.AccountId is { } id ? _services.Accounts.ReconnectFailure(id) ?? string.Empty : string.Empty;
+    /// <summary>Try Again, and the sign-in beside it: it is only one possible cause of the error.</summary>
+    public bool ShowsSignInOffer => OffersSignIn && !IsWaitingForBrowserSignIn;
 
-    /// <summary>A listing error offers Retry; a sign-in problem has Try Again beside the way back instead.</summary>
-    public bool ShowsRetry => !NeedsReauthentication;
+    /// <summary>Why the last browser sign-in failed, shown in red under the buttons until the next attempt. Empty when none did.</summary>
+    public string ReconnectFailure => (NeedsReauthentication || OffersSignIn) && _location.AccountId is { } id ? _services.Accounts.ReconnectFailure(id) ?? string.Empty : string.Empty;
+
+    /// <summary>A listing error offers Retry; one that is or may be a sign-in problem has Try Again beside the way back instead.</summary>
+    public bool ShowsRetry => !NeedsReauthentication && !OffersSignIn;
 
     private void OnReconnectStateChanged()
     {
@@ -596,6 +628,7 @@ public sealed class PanelViewModel : Observable
         OnPropertyChanged(nameof(ReconnectCaption));
         OnPropertyChanged(nameof(IsWaitingForBrowserSignIn));
         OnPropertyChanged(nameof(ShowsReconnectButtons));
+        OnPropertyChanged(nameof(ShowsSignInOffer));
         OnPropertyChanged(nameof(ReconnectFailure));
         OnPropertyChanged(nameof(ShowsRetry));
     }
@@ -890,6 +923,7 @@ public sealed class PanelViewModel : Observable
             Selection = [];
             FilterText = string.Empty;
             NeedsReauthentication = false;
+            SignInMayHelp = false;
             Watch();
             RefreshOfflineDetails();
             OnPropertyChanged(nameof(Location));
@@ -1026,6 +1060,7 @@ public sealed class PanelViewModel : Observable
             {
                 // Local panels always have a provider; this is an account removed meanwhile.
                 NeedsReauthentication = false;
+                SignInMayHelp = false;
                 Error = IsCloud ? L("Cloud account not connected") : null;
                 ClearRows();
                 IsLoading = false;
@@ -1119,6 +1154,7 @@ public sealed class PanelViewModel : Observable
             (_sortedRows, _sortedField, _sortedFolderCount) = (sorted, field, folderCount);
             Error = null;
             NeedsReauthentication = false;
+            SignInMayHelp = false;
 
             // A listing that works proves the sign-in does (macOS 1.6 markSignInWorks): the
             // sidebar's dot turns green again without a trip through Sign In.
@@ -1185,6 +1221,7 @@ public sealed class PanelViewModel : Observable
             SupportLogger.Shared.Log($"Listing {location.Path} failed: {e.Message}", "Panel", LogLevel.Error);
             ClearRows();
             Error = e.Message;
+            SignInMayHelp = location.AccountId is not null && e is CloudProviderException { MayBeSignInProblem: true };
             if (e is CloudProviderException { NeedsReauthentication: true } && location.AccountId is { } id)
             {
                 NeedsReauthentication = true;
