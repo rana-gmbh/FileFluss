@@ -62,14 +62,22 @@ public sealed class SearchServices
     /// drive whose server is gone can take tens of seconds to answer — so launch waits for it
     /// only briefly; it finishes in the background and the sidebars follow.
     /// </summary>
-    public async Task StartAsync(IReadOnlySet<Guid> accountIds)
+    /// <param name="accountIds">The accounts that exist; null when that isn't known for certain, and nothing is dropped.</param>
+    public async Task StartAsync(IReadOnlySet<Guid>? accountIds)
     {
         await Task.Run(() =>
         {
             try
             {
                 Index.Open();
-                Index.PurgeOrphanCloudSources(accountIds);
+                if (accountIds is null)
+                {
+                    SupportLogger.Shared.Log("Index cleanup skipped: the stored account list is missing or couldn't be read in full", "Indexing", LogLevel.Notice);
+                }
+                else
+                {
+                    Index.PurgeOrphanCloudSources(accountIds);
+                }
             }
             catch (SearchIndexException e)
             {

@@ -70,6 +70,51 @@ public sealed class StoredListTests : IDisposable
         Assert.Single(JsonNode.Parse(File.ReadAllText(path))!.AsArray());
     }
 
+    /// <summary>
+    /// The launch cleanup deletes the search index of accounts missing from the list, so the
+    /// list must say when it isn't the whole one (macOS <c>IndexCleanupTests</c>).
+    /// </summary>
+    [Fact]
+    public void AListReadInFullSaysSo()
+    {
+        var path = Path.Combine(_root, "accounts.json");
+        Assert.False(LoadedCompletely(path), "no list at all");
+
+        var account = new CloudAccount { ProviderType = CloudProviderType.Dropbox, DisplayName = "Dropbox" };
+        new AccountStore(path).Save([account]);
+        Assert.True(LoadedCompletely(path));
+
+        new AccountStore(path).Save([]);
+        Assert.True(LoadedCompletely(path), "every account removed");
+    }
+
+    [Fact]
+    public void AListNotReadInFullSaysSo()
+    {
+        var path = Path.Combine(_root, "accounts.json");
+        File.WriteAllText(path, $"[{FutureAccount}]");
+        Assert.False(LoadedCompletely(path), "an account this version can't read");
+
+        var first = new CloudAccount { ProviderType = CloudProviderType.Dropbox, DisplayName = "Dropbox" };
+        var second = new CloudAccount { ProviderType = CloudProviderType.WebDav, DisplayName = "WebDAV" };
+        File.Delete(path);
+        var store = new AccountStore(path);
+        store.Save([first]);
+        store.Save([first, second]);
+        File.WriteAllText(path, "[{");
+        Assert.False(LoadedCompletely(path), "the backup is one change behind");
+
+        File.Delete(path + ".bak");
+        Assert.False(LoadedCompletely(path), "damaged, and no backup");
+    }
+
+    private static bool LoadedCompletely(string path)
+    {
+        var store = new AccountStore(path);
+        store.Load();
+        return store.LoadedCompletely;
+    }
+
     [Fact]
     public void ADamagedFavouriteKeepsTheOtherFavouritesAndEverySetting()
     {

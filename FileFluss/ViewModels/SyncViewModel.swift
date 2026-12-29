@@ -71,6 +71,11 @@ final class SyncViewModel {
     /// is suppressed until the user actually changes something.
     private var accountsLoadFailed = false
 
+    /// True when a stored account list was there at launch and every entry in
+    /// it could be read. Only then is an account missing from `accounts` one
+    /// that no longer exists.
+    private var storedAccountsAreComplete = false
+
     /// Where accounts are persisted. The unit tests run *inside the app
     /// bundle*, so they share its preferences domain: a test that builds a
     /// `SyncViewModel` and triggers a save would otherwise overwrite the
@@ -1138,6 +1143,20 @@ final class SyncViewModel {
         }
     }
 
+    /// Launch-time cleanup: drops the search index of accounts that no longer
+    /// exist, left behind by remove-then-re-add cycles in earlier builds.
+    ///
+    /// Skipped when the account list couldn't be read in full. Its accounts
+    /// would look removed, and hours of indexing would be deleted over a list
+    /// that may be readable again at the next launch.
+    func purgeOrphanIndexes(in index: SearchIndex = .shared) async {
+        guard storedAccountsAreComplete else {
+            NSLog("[FileFluss] index cleanup skipped: the stored account list is missing or couldn't be read in full")
+            return
+        }
+        await index.purgeOrphanCloudSources(keepAccountIds: Set(accounts.map(\.id)))
+    }
+
     /// Flip the user-controlled offline-mode flag. When on, the sidebar
     /// row routes its panel to `OfflineSourceView` and the search popup
     /// treats this account as offline — even if the live provider would
@@ -2015,6 +2034,7 @@ final class SyncViewModel {
         }
         accounts = saved.items
         unreadableAccounts = saved.unreadable
+        storedAccountsAreComplete = saved.unreadable.isEmpty
         if !saved.unreadable.isEmpty {
             NSLog("[FileFluss] loadAccounts: keeping \(saved.unreadable.count) account(s) this version can't read")
         }
