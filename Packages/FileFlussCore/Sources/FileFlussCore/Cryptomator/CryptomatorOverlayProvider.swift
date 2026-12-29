@@ -10,16 +10,38 @@ import Foundation
 /// it writes into a vault's folder is encrypted on the way.
 ///
 /// The vault folder itself is an ordinary folder of the account: renaming,
-/// moving or deleting it acts on the folder, ciphertext and all.
+/// moving or deleting it acts on the folder, ciphertext and all. The engine
+/// is told, so that the vault stays open and known where it is now. For that
+/// alone an account is also seen this way while its vaults are locked.
 public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendable {
     /// The account's own provider.
     public let inner: any CloudProvider
     /// Unlocked vaults by the path of their folder on the account.
     let vaults: [String: CryptomatorVaultProvider]
+    /// Who is told that a folder was renamed, moved or deleted.
+    private let report: (engine: SyncEngine, accountId: UUID)?
 
-    init(inner: any CloudProvider, vaults: [String: CryptomatorVaultProvider]) {
+    init(inner: any CloudProvider, vaults: [String: CryptomatorVaultProvider], report: (engine: SyncEngine, accountId: UUID)? = nil) {
         self.inner = inner
         self.vaults = vaults
+        self.report = report
+    }
+
+    /// The vaults where they are now. This object can be older than that: a
+    /// transfer or the Finder drive goes on using the one it was given.
+    /// What it writes into a vault that was renamed since is still
+    /// encrypted, and nothing goes to the place the vault has left.
+    private var places: [String: CryptomatorVaultProvider] {
+        var places = vaults
+        for vault in vaults.values {
+            var next = vault.successor
+            while let moved = next {
+                // Another vault may have come to a place this one has left.
+                if moved.isInPlace || places[moved.vaultPath]?.isInPlace != true { places[moved.vaultPath] = moved }
+                next = moved.successor
+            }
+        }
+        return places
     }
 
     /// Where a path leads: a vault and the path inside it, or the account.
@@ -33,7 +55,7 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
     func target(of path: String, includingRoot: Bool) -> Target {
         let path = CryptomatorVaultProvider.normalized(path)
         var best: (root: String, vault: CryptomatorVaultProvider)?
-        for (root, vault) in vaults {
+        for (root, vault) in places {
             let inside = path.hasPrefix(root == "/" ? "/" : root + "/") || (includingRoot && path == root)
             guard inside else { continue }
             if best == nil || root.count > best!.root.count { best = (root, vault) }
@@ -145,10 +167,20 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
     }
 
     public func deleteItem(at path: String) async throws {
+        try await remove(path)
+        if let report { await report.engine.vaultFolderDeleted(accountId: report.accountId, path: path) }
+    }
+
+    private func remove(_ path: String) async throws {
         switch target(of: path, includingRoot: false) {
         case .account(let path): try await inner.deleteItem(at: path)
         case .vault(let vault, _, let path): try await vault.deleteItem(at: path)
         }
+    }
+
+    private func reportMove(from path: String, to newPath: String) async {
+        guard let report else { return }
+        await report.engine.vaultFolderMoved(accountId: report.accountId, from: path, to: newPath)
     }
 
     public func createDirectory(at path: String) async throws {
@@ -163,6 +195,7 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
         case .account(let path): try await inner.renameItem(at: path, to: newName)
         case .vault(let vault, _, let path): try await vault.renameItem(at: path, to: newName)
         }
+        await reportMove(from: path, to: CryptomatorVaultProvider.join(CryptomatorVaultProvider.parent(of: path), newName))
     }
 
     public func setModificationDate(at remotePath: String, to date: Date) async throws {
@@ -191,8 +224,9 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
             // Into, out of or between vaults the bytes change, so the item
             // is copied across and only then removed where it was.
             try await copyAcross(source, to: destination)
-            try await deleteItem(at: path)
+            try await remove(path)
         }
+        await reportMove(from: path, to: newPath)
     }
 
     public func copyItem(at path: String, toPath newPath: String) async throws {

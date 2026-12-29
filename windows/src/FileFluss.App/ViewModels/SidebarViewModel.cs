@@ -388,7 +388,7 @@ public sealed class SidebarViewModel : Observable
     private void RebuildVaults()
     {
         Vaults.Clear();
-        foreach (var vault in _services.Vaults.Known)
+        foreach (var vault in _services.Vaults.Listed)
         {
             if (_services.Accounts.Find(vault.AccountId) is not { } account)
             {

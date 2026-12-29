@@ -27,8 +27,16 @@ public sealed class CryptomatorVaultProvider : FileProvider
     /// <summary>Folders below <c>d/</c> known to exist, so each is created at most once.</summary>
     private readonly ConcurrentDictionary<string, bool> _knownFolders = new(StringComparer.Ordinal);
 
+    private readonly Place _place;
+
     internal CryptomatorVaultProvider(FileProvider inner, string vaultPath, CryptomatorVaultConfig config, CryptomatorCryptor cryptor)
+        : this(inner, vaultPath, config, cryptor, new Place())
     {
+    }
+
+    private CryptomatorVaultProvider(FileProvider inner, string vaultPath, CryptomatorVaultConfig config, CryptomatorCryptor cryptor, Place place)
+    {
+        _place = place;
         Inner = inner;
         VaultPath = Normalized(vaultPath);
         Config = config;
@@ -46,7 +54,45 @@ public sealed class CryptomatorVaultProvider : FileProvider
     internal CryptomatorCryptor Cryptor { get; }
 
     /// <summary>The same unlocked vault, reached through another provider for its account: after it signed in again.</summary>
-    internal CryptomatorVaultProvider Rebased(FileProvider inner) => new(inner, VaultPath, Config, Cryptor);
+    internal CryptomatorVaultProvider Rebased(FileProvider inner) => new(inner, VaultPath, Config, Cryptor, _place);
+
+    // MARK: - When the folder goes somewhere else
+
+    /// <summary>Whether the vault is still in <see cref="VaultPath"/>. Shared by all objects for the vault in this place, however old the sign-in they use.</summary>
+    private sealed class Place
+    {
+        public volatile bool IsLeft;
+        public volatile CryptomatorVaultProvider? Successor;
+    }
+
+    /// <summary>
+    /// The vault's folder was renamed or moved: the same unlocked vault in its new place. This
+    /// object writes nothing any more. A transfer may still be using it, and some services
+    /// would create the old folder again and leave the files in there.
+    /// </summary>
+    internal CryptomatorVaultProvider Relocated(string vaultPath, FileProvider inner)
+    {
+        var moved = new CryptomatorVaultProvider(inner, vaultPath, Config, Cryptor);
+        _place.Successor = moved;
+        _place.IsLeft = true;
+        return moved;
+    }
+
+    /// <summary>The vault's folder was deleted: nothing is written into it any more.</summary>
+    internal void Close() => _place.IsLeft = true;
+
+    /// <summary>The vault in the place it went to from here.</summary>
+    internal CryptomatorVaultProvider? Successor => _place.Successor;
+
+    internal bool IsInPlace => !_place.IsLeft;
+
+    private void CheckInPlace()
+    {
+        if (!IsInPlace)
+        {
+            throw CryptomatorVaultException.VaultGone();
+        }
+    }
 
     // MARK: - Unlocking
 
@@ -258,6 +304,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             throw CloudProviderException.NotFound(path);
         }
 
+        CheckInPlace();
         var node = await CiphertextNodeAsync(path, cancellationToken).ConfigureAwait(false);
         using var scratch = new ScratchFolder();
         var encrypted = scratch.File("contents.c9r");
@@ -277,7 +324,10 @@ public sealed class CryptomatorVaultProvider : FileProvider
 
         var cleartextSize = new FileInfo(localPath).Length;
         var progress = onBytes is null ? null : new ScaledProgress(onBytes, Cryptor.CiphertextSize(cleartextSize), cleartextSize);
+        CheckInPlace();
         await Inner.UploadFileAsync(encrypted, target, progress is null ? null : progress.Report, cancellationToken).ConfigureAwait(false);
+        // Gone meanwhile: the file may not be in the vault, so it didn't arrive.
+        CheckInPlace();
     }
 
     public override async Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
@@ -288,6 +338,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             return;
         }
 
+        CheckInPlace();
         // Quietly, as the contract asks, when the folder is there already.
         try
         {
@@ -324,6 +375,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             throw CloudProviderException.CommandFailed(Localization.L("The vault itself can't be deleted from inside it."));
         }
 
+        CheckInPlace();
         var item = await GetFileMetadataAsync(path, cancellationToken).ConfigureAwait(false);
         var node = await CiphertextNodeAsync(path, cancellationToken).ConfigureAwait(false);
         if (item.IsDirectory)
@@ -367,6 +419,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             throw CloudProviderException.NotFound(from);
         }
 
+        CheckInPlace();
         var item = await GetFileMetadataAsync(from, cancellationToken).ConfigureAwait(false);
         var oldNode = await CiphertextNodeAsync(from, cancellationToken).ConfigureAwait(false);
         var newNode = await CiphertextNodeAsync(to, cancellationToken).ConfigureAwait(false);
@@ -485,6 +538,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             return;
         }
 
+        CheckInPlace();
         await Inner.CreateDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
         _knownFolders[path] = true;
     }
@@ -501,6 +555,7 @@ public sealed class CryptomatorVaultProvider : FileProvider
             Cryptor.EncryptFile(clear, upload);
         }
 
+        CheckInPlace();
         await Inner.UploadFileAsync(upload, remotePath, null, cancellationToken).ConfigureAwait(false);
     }
 
@@ -660,6 +715,22 @@ public sealed class CryptomatorVaultProvider : FileProvider
         }
 
         return p;
+    }
+
+    /// <summary>Whether a path is <paramref name="folder"/> or something in it.</summary>
+    internal static bool IsInFolder(string path, string folder)
+        => path == folder || path.StartsWith(folder == "/" ? "/" : folder + "/", StringComparison.Ordinal);
+
+    /// <summary>Where <paramref name="path"/> is after its folder <paramref name="from"/>, or it itself, went to <paramref name="to"/>. Null when it isn't in there.</summary>
+    internal static string? MovedPath(string path, string from, string to)
+    {
+        if (!IsInFolder(path, from))
+        {
+            return null;
+        }
+
+        var rest = path[(from == "/" ? 0 : from.Length)..];
+        return rest.Length == 0 ? to : (to == "/" ? string.Empty : to) + rest;
     }
 
     internal static string Join(string folder, string name)

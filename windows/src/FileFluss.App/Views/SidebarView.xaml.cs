@@ -138,7 +138,18 @@ public partial class SidebarView : UserControl
         // The keyboard has to follow, or arrow keys drive one panel while F5 and Ctrl+C act on the other.
         SideSwitch.Chosen += (_, _) => Main.Shell.FocusPanel(SideSwitch.Selected == 1 ? PanelSide.Right : PanelSide.Left);
         main.Transfers.All.CollectionChanged += (_, _) => UpdateInfoSections();
-        main.Services.SettingsStore.Changed += (_, _) => UpdateInfoSections();
+        main.Services.SettingsStore.Changed += (_, _) =>
+        {
+            // The list of vaults changes on a transfer's thread when it moves one's folder.
+            if (Dispatcher.CheckAccess())
+            {
+                UpdateInfoSections();
+            }
+            else
+            {
+                Dispatcher.BeginInvoke(UpdateInfoSections);
+            }
+        };
         main.LeftSidebar.PropertyChanged += OnViewModelPropertyChanged;
         main.RightSidebar.PropertyChanged += OnViewModelPropertyChanged;
         UpdateInfoSections();

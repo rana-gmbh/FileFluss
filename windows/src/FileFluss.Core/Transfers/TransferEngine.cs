@@ -49,6 +49,9 @@ public sealed record TransferRequest(
 
     /// <summary>Where tags are kept, so they travel with what is copied or moved. Null uses the app's store.</summary>
     public Services.TagStore? Tags { get; init; }
+
+    /// <summary>Told, on the transfer's thread, that the account's service moved a folder: where it was and where it is.</summary>
+    public Action<string, string>? FolderMovedOnServer { get; init; }
 }
 
 /// <summary>
@@ -361,6 +364,11 @@ public static class TransferEngine
                 if (UsesServerSide(request, plan) && await TryServerSideAsync(request, plan, targetPath, ct).ConfigureAwait(false))
                 {
                     CarryTagsServerSide(request, plan, targetPath);
+                    if (request.IsMove && plan.Item.IsDirectory)
+                    {
+                        request.FolderMovedOnServer?.Invoke(plan.Item.Path, targetPath);
+                    }
+
                     progress.RecordSuccess(plan.Item.Name);
                     return;
                 }
@@ -410,6 +418,11 @@ public static class TransferEngine
                         progress.RecordFailure(plan.Item.Name, L("\"{0}\" didn't arrive complete, so the original was kept.", incomplete));
                         SupportLogger.Shared.Log($"Move of {plan.Item.Name}: {incomplete} failed verification, source kept", "Transfer", LogLevel.Error);
                         return;
+                    }
+
+                    if (plan.Item.IsDirectory && plan.Unreadable.Count == 0 && destination is CloudProvider account)
+                    {
+                        (source as Cryptomator.CryptomatorOverlayProvider)?.FolderWasCopiedToMove(plan.Item.Path, account, targetPath);
                     }
 
                     await DeleteSourceAsync(source, plan, outcome.Arrivals, ct).ConfigureAwait(false);

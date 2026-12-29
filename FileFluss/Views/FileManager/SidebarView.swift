@@ -518,7 +518,7 @@ struct SourceList: View {
 
     /// The vaults opened before, on accounts that still exist.
     private var knownVaults: [CryptomatorVaultSessions.KnownVault] {
-        appState.cryptomatorVaults.known.filter { appState.syncManager.accountFor(id: $0.accountId) != nil }
+        appState.cryptomatorVaults.listed.filter { appState.syncManager.accountFor(id: $0.accountId) != nil }
     }
 
     private var vaultsSection: some View {

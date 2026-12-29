@@ -3,6 +3,7 @@
 using FileFluss.Core.Models;
 using FileFluss.Core.Providers;
 using FileFluss.Core.Security;
+using FileFluss.Core.Services;
 
 namespace FileFluss.Core.Cryptomator;
 
@@ -15,17 +16,54 @@ namespace FileFluss.Core.Cryptomator;
 /// notion of vaults: what they write into a vault's folder is encrypted on the way.
 ///
 /// <para>The vault folder itself is an ordinary folder of the account: renaming, moving or
-/// deleting it acts on the folder, ciphertext and all.</para>
+/// deleting it acts on the folder, ciphertext and all. The hub is told, so that the vault
+/// stays open and known where it is now. For that alone an account is also seen this way
+/// while its vaults are locked.</para>
 /// </summary>
 public sealed class CryptomatorOverlayProvider : CloudProvider
 {
     private readonly IReadOnlyDictionary<string, CryptomatorVaultProvider> _vaults;
 
-    internal CryptomatorOverlayProvider(CloudProvider inner, IReadOnlyDictionary<string, CryptomatorVaultProvider> vaults)
+    /// <summary>Who is told that a folder was renamed, moved or deleted, and the account it is on.</summary>
+    private readonly (ProviderHub Hub, Guid AccountId)? _report;
+
+    internal CryptomatorOverlayProvider(CloudProvider inner, IReadOnlyDictionary<string, CryptomatorVaultProvider> vaults, (ProviderHub Hub, Guid AccountId)? report = null)
         : base(inner.AccountId, new MemoryCredentialStore())
     {
         Inner = inner;
         _vaults = vaults;
+        _report = report;
+    }
+
+    /// <summary>
+    /// The vaults where they are now. This object can be older than that: a transfer or the
+    /// network drive goes on using the one it was given. What it writes into a vault that was
+    /// renamed since is still encrypted, and nothing goes to the place the vault has left.
+    /// </summary>
+    private IReadOnlyDictionary<string, CryptomatorVaultProvider> Places
+    {
+        get
+        {
+            if (_vaults.Values.All(v => v.Successor is null))
+            {
+                return _vaults;
+            }
+
+            var places = new Dictionary<string, CryptomatorVaultProvider>(_vaults, StringComparer.Ordinal);
+            foreach (var vault in _vaults.Values)
+            {
+                for (var moved = vault.Successor; moved is not null; moved = moved.Successor)
+                {
+                    // Another vault may have come to a place this one has left.
+                    if (moved.IsInPlace || !places.TryGetValue(moved.VaultPath, out var there) || !there.IsInPlace)
+                    {
+                        places[moved.VaultPath] = moved;
+                    }
+                }
+            }
+
+            return places;
+        }
     }
 
     /// <summary>The account's own provider.</summary>
@@ -42,7 +80,7 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
     {
         path = CryptomatorVaultProvider.Normalized(path);
         (string Root, CryptomatorVaultProvider Vault)? best = null;
-        foreach (var (root, vault) in _vaults)
+        foreach (var (root, vault) in Places)
         {
             var inside = path.StartsWith(root == "/" ? "/" : root + "/", StringComparison.Ordinal) || (includingRoot && path == root);
             if (inside && (best is null || root.Length > best.Value.Root.Length))
@@ -187,7 +225,23 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
             : target.Vault.UploadFileAsync(localPath, target.Path, onBytes, cancellationToken);
     }
 
-    public override Task DeleteItemAsync(string path, CancellationToken cancellationToken = default)
+    public override async Task DeleteItemAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await RemoveAsync(path, cancellationToken).ConfigureAwait(false);
+        _report?.Hub.VaultFolderWasDeleted(_report.Value.AccountId, path);
+    }
+
+    private void ReportMove(string path, string newPath) => _report?.Hub.VaultFolderWasMoved(_report.Value.AccountId, path, newPath);
+
+    /// <summary>
+    /// A folder was copied, by downloading and uploading it, to a place on this or another
+    /// account, and the original is about to be deleted: how a transfer moves it when the
+    /// service can't.
+    /// </summary>
+    internal void FolderWasCopiedToMove(string path, CloudProvider destination, string newPath)
+        => _report?.Hub.FolderWasCopiedToMove(_report.Value.AccountId, path, (destination as CryptomatorOverlayProvider)?._report?.AccountId ?? destination.AccountId, newPath);
+
+    private Task RemoveAsync(string path, CancellationToken cancellationToken)
     {
         var target = TargetOf(path, includingRoot: false);
         return target.Vault is null ? Inner.DeleteItemAsync(path, cancellationToken) : target.Vault.DeleteItemAsync(target.Path, cancellationToken);
@@ -199,10 +253,13 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
         return target.Vault is null ? Inner.CreateDirectoryAsync(path, cancellationToken) : target.Vault.CreateDirectoryAsync(target.Path, cancellationToken);
     }
 
-    public override Task RenameItemAsync(string path, string newName, CancellationToken cancellationToken = default)
+    public override async Task RenameItemAsync(string path, string newName, CancellationToken cancellationToken = default)
     {
         var target = TargetOf(path, includingRoot: false);
-        return target.Vault is null ? Inner.RenameItemAsync(path, newName, cancellationToken) : target.Vault.RenameItemAsync(target.Path, newName, cancellationToken);
+        await (target.Vault is null
+            ? Inner.RenameItemAsync(path, newName, cancellationToken)
+            : target.Vault.RenameItemAsync(target.Path, newName, cancellationToken)).ConfigureAwait(false);
+        ReportMove(path, CryptomatorVaultProvider.Join(CryptomatorVaultProvider.Parent(path), newName));
     }
 
     public override Task SetModificationDateAsync(string path, DateTimeOffset date, CancellationToken cancellationToken = default)
@@ -232,8 +289,10 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
         {
             // Into, out of or between vaults the bytes change: copied across, then removed where it was.
             await CopyAcrossAsync(source, destination, cancellationToken).ConfigureAwait(false);
-            await DeleteItemAsync(path, cancellationToken).ConfigureAwait(false);
+            await RemoveAsync(path, cancellationToken).ConfigureAwait(false);
         }
+
+        ReportMove(path, newPath);
     }
 
     public override Task CopyItemAsync(string path, string newPath, CancellationToken cancellationToken = default)

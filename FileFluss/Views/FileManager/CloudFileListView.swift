@@ -772,7 +772,7 @@ struct CloudFileListView: View {
 
     private func mountThenOpenTerminal(_ items: [CloudFileItem]) {
         Task {
-            guard let provider = await appState.syncManager.providerFor(accountId: accountId) else {
+            guard let provider = await SyncEngine.shared.driveProvider(for: accountId) else {
                 mountErrorMessage = L10n.text("The account isn't connected — sign in first.")
                 showMountError = true
                 return
@@ -919,7 +919,7 @@ struct CloudFileListView: View {
 
     private func mountThenReveal(_ items: [CloudFileItem]) {
         Task {
-            guard let provider = await appState.syncManager.providerFor(accountId: accountId) else {
+            guard let provider = await SyncEngine.shared.driveProvider(for: accountId) else {
                 mountErrorMessage = L10n.text("The account isn't connected — sign in first.")
                 showMountError = true
                 return

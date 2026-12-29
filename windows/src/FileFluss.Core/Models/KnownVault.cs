@@ -28,6 +28,11 @@ public sealed record KnownVault
     [JsonPropertyName("passwordStored")]
     public bool PasswordStored { get; init; }
 
+    /// <summary>When its folder was deleted in FileFluss. Opened again, because the service still had it, it is a vault like the others.</summary>
+    [JsonPropertyName("deletedOn")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? DeletedOn { get; init; }
+
     [JsonIgnore]
     public string Name
     {

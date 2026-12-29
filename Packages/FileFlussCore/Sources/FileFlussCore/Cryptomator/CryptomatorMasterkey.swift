@@ -25,6 +25,7 @@ public enum CryptomatorVaultError: LocalizedError, Equatable {
     case damagedConfiguration
     case damagedMasterkeyFile
     case damagedFile(String)
+    case vaultGone
 
     public var errorDescription: String? {
         switch self {
@@ -44,6 +45,8 @@ public enum CryptomatorVaultError: LocalizedError, Equatable {
             return L10n.text("The vault's masterkey file (masterkey.cryptomator) is damaged.")
         case .damagedFile(let name):
             return L10n.format("“%@” in the vault is damaged or was changed outside Cryptomator.", name)
+        case .vaultGone:
+            return L10n.text("The vault was renamed, moved or deleted while something was being written into it.")
         }
     }
 }

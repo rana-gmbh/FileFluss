@@ -4005,6 +4005,9 @@ Trust this key and connect?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>“{0}” in the vault is damaged or was changed outside Cryptomator.</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>The vault was renamed, moved or deleted while something was being written into it.</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>The vault itself can't be deleted from inside it.</value>
   </data>

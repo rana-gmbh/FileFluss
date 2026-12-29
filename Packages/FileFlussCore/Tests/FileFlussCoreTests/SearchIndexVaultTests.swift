@@ -34,4 +34,25 @@ struct SearchIndexVaultTests {
         await index.forgetCryptomatorVault(accountId: account, folder: "/Vault")
         #expect(await index.cryptomatorVaults(accountId: account, among: folders) == ["/It's 100%"])
     }
+
+    @Test("The vaults in a renamed or moved folder are recognised where they are now")
+    func vaultsFollowTheirFolder() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("index-test-\(UUID().uuidString).db").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let index = SearchIndex(path: path)
+        let account = UUID()
+        try await index.upsertItems([
+            item("/It's 100%/Vault", isDirectory: true), item("/It's 100%/Vault/vault.cryptomator"), item("/It's 100%/Vault/d", isDirectory: true),
+            item("/It's 100%0/Vault/vault.cryptomator"), item("/It's 100%0/Vault/d", isDirectory: true),
+            // Left over from another vault that was there before.
+            item("/New/Vault/vault.cryptomator"),
+        ], accountId: account)
+
+        let folders = ["/It's 100%/Vault", "/It's 100%0/Vault", "/New/Vault", "/Safe"]
+        await index.moveCryptomatorVaults(accountId: account, from: "/It's 100%", to: "/New/")
+        #expect(await index.cryptomatorVaults(accountId: account, among: folders) == ["/It's 100%0/Vault", "/New/Vault"])
+
+        await index.moveCryptomatorVaults(accountId: account, from: "/New/Vault", to: "/Safe")
+        #expect(await index.cryptomatorVaults(accountId: account, among: folders) == ["/It's 100%0/Vault", "/Safe"])
+    }
 }

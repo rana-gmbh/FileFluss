@@ -103,6 +103,33 @@ public sealed class VaultFolderTests
     }
 
     [Fact]
+    public async Task ARenamedVaultKeepsItsLock()
+    {
+        await AddLockedVaultAsync();
+        var known = await _services.Vaults.UnlockAsync(_account, "/Vault", "correct horse", rememberPassword: false);
+        _services.Vaults.Lock(known);
+        var panel = new PanelViewModel(PanelSide.Left, _services);
+        await panel.NavigateAsync(At("/"));
+        await _services.Hub.Get(_account)!.RenameItemAsync("/Vault", "Private");
+        await panel.RefreshAsync();
+        Assert.Equal(VaultFolderState.Locked, panel.AllRows.Single(r => r.Name == "Private").Vault);
+        Assert.Null(panel.AllRows.Single(r => r.Name == "Plain").Vault);
+    }
+
+    [Fact]
+    public async Task ARenamedVaultThatWasOnlySeenKeepsItsLock()
+    {
+        await AddLockedVaultAsync();
+        var panel = new PanelViewModel(PanelSide.Left, _services);
+        await panel.NavigateAsync(At("/Vault"));
+        await _cloud.RenameItemAsync("/Vault", "Private");
+        panel.VaultsFollowRename(_account, "/Vault", "/Private");
+        await panel.NavigateAsync(At("/"));
+        var vault = panel.AllRows.Single(r => r.Name == "Private");
+        Assert.True(await Eventually(() => vault.Vault == VaultFolderState.Locked));
+    }
+
+    [Fact]
     public void TheIconCarriesALockAndAnotherOneWhileOpen() => Bench.OnSta(() =>
     {
         var folder = IconCache.Folder();

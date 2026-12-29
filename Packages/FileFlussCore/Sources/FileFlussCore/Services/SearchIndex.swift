@@ -847,6 +847,35 @@ public actor SearchIndex {
         return vaults
     }
 
+    /// A folder was renamed or moved: the vaults in it, or the vault it is,
+    /// are recognised in their new place at once, not only after the next
+    /// visit. The rest of the folder is indexed again as it is listed.
+    public func moveCryptomatorVaults(accountId: UUID, from: String, to: String) {
+        guard let db = handle() else { return }
+        let from = CryptomatorVaultProvider.normalized(from)
+        // The rows of a subtree are neighbours in the primary key: "0" is
+        // the character after "/".
+        let markers = """
+            account_id = ?1 AND path > ?2 || '/' AND path < ?2 || '0'
+            AND (name = '\(CryptomatorVaultConfig.fileName)' AND is_directory = 0 OR name = 'd' AND is_directory = 1)
+        """
+        for sql in [
+            "DELETE FROM cloud_files WHERE account_id = ?1 AND path IN (SELECT ?3 || substr(path, length(?2) + 1) FROM cloud_files WHERE \(markers))",
+            "UPDATE cloud_files SET path = ?3 || substr(path, length(?2) + 1) WHERE \(markers)",
+        ] {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+                searchIndexLog.error("[index] moveCryptomatorVaults: \(String(cString: sqlite3_errmsg(db)), privacy: .public)")
+                return
+            }
+            defer { sqlite3_finalize(stmt) }
+            for (position, value) in [accountId.uuidString, from, CryptomatorVaultProvider.normalized(to)].enumerated() {
+                sqlite3_bind_text(stmt, Int32(position + 1), (value as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            }
+            sqlite3_step(stmt)
+        }
+    }
+
     /// `folder` was listed and is no vault: drops what the cache still holds
     /// of one that used to be there.
     public func forgetCryptomatorVault(accountId: UUID, folder: String) {

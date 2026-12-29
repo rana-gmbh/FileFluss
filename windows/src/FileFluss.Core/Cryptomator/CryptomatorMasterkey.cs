@@ -30,6 +30,7 @@ public enum CryptomatorVaultErrorKind
     DamagedConfiguration,
     DamagedMasterkeyFile,
     DamagedFile,
+    VaultGone,
 }
 
 /// <summary>Why a vault couldn't be opened, in words for the person opening it — the macOS <c>CryptomatorVaultError</c>.</summary>
@@ -66,6 +67,9 @@ public sealed class CryptomatorVaultException : Exception
 
     public static CryptomatorVaultException DamagedFile(string name)
         => new(CryptomatorVaultErrorKind.DamagedFile, Localization.L("“{0}” in the vault is damaged or was changed outside Cryptomator.", name));
+
+    public static CryptomatorVaultException VaultGone()
+        => new(CryptomatorVaultErrorKind.VaultGone, Localization.L("The vault was renamed, moved or deleted while something was being written into it."));
 }
 
 /// <summary><c>masterkey.cryptomator</c>: both keys, wrapped with a key derived from the password by scrypt.</summary>

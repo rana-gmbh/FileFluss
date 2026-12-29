@@ -116,6 +116,27 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Equal(["/It's 100%"], Index.CryptomatorVaults(_account, folders));
     }
 
+    /// <summary>The vaults in a renamed or moved folder are recognised where they are now, and found by a search only there.</summary>
+    [Fact]
+    public void VaultsAreRecognisedWhereTheirFolderWentTo()
+    {
+        Index.UpsertItems(
+        [
+            CloudItem("/It's 100%/Vault", isDirectory: true), CloudItem("/It's 100%/Vault/vault.cryptomator"), CloudItem("/It's 100%/Vault/d", isDirectory: true),
+            CloudItem("/It's 100%0/Vault/vault.cryptomator"), CloudItem("/It's 100%0/Vault/d", isDirectory: true),
+            // Left over from another vault that was there before.
+            CloudItem("/New/Vault/vault.cryptomator"),
+        ], _account);
+
+        Index.MoveCryptomatorVaults(_account, "/It's 100%", "/New/");
+        string[] folders = ["/It's 100%/Vault", "/It's 100%0/Vault", "/New/Vault", "/Safe"];
+        Assert.Equal(["/It's 100%0/Vault", "/New/Vault"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
+
+        Index.MoveCryptomatorVaults(_account, "/New/Vault", "/Safe");
+        Assert.Equal(["/It's 100%0/Vault", "/Safe"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
+        Assert.Equal(["/It's 100%0/Vault/vault.cryptomator", "/Safe/vault.cryptomator"], Index.Search("vault.cryptomator", _account).Select(h => h.Item.Path).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void CloudChildrenAreListedFolderByFolderFoldersFirst()
     {

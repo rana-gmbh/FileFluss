@@ -4005,6 +4005,9 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>„{0}“ im Tresor ist beschädigt oder wurde außerhalb von Cryptomator verändert.</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>Der Tresor wurde umbenannt, verschoben oder gelöscht, während noch etwas hineingeschrieben wurde.</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>Der Tresor selbst kann nicht aus seinem Inneren gelöscht werden.</value>
   </data>

@@ -1084,6 +1084,9 @@ public sealed partial class MainViewModel : Observable
             // One question at a time across every running transfer, in the order asked; a
             // cancelled transfer's question is withdrawn or closed (macOS 1.6 ConflictPrompter).
             ResolveConflict = Conflicts.AskAsync,
+            FolderMovedOnServer = (source as CloudProvider)?.AccountId is { } movingOn
+                ? (from, to) => MoveIndexedVaults(movingOn, from, to)
+                : null,
         };
         if (source is Core.Archives.ArchiveProvider archive)
         {
@@ -1625,6 +1628,14 @@ public sealed partial class MainViewModel : Observable
                 _services.Tags.MoveSubtree(tagScope, row.Path, provider.CombinePath(provider.GetParentPath(row.Path), newName));
             }
 
+            if (row.IsDirectory && panel.Location.AccountId is { } accountId)
+            {
+                var newPath = provider.CombinePath(provider.GetParentPath(row.Path), newName);
+                Left.VaultsFollowRename(accountId, row.Path, newPath);
+                Right.VaultsFollowRename(accountId, row.Path, newPath);
+                await Task.Run(() => MoveIndexedVaults(accountId, row.Path, newPath));
+            }
+
             await panel.RefreshAsync(quiet: true);
             SelectAfterLoad(panel, newName);
             if (Panel(panel.Side.Other()) is { } other && other.Location == panel.Location)
@@ -1638,6 +1649,15 @@ public sealed partial class MainViewModel : Observable
         {
             MessageDialog.Error(Shell.Window, L("Rename"), e.Message);
             return false;
+        }
+    }
+
+    /// <summary>The index recognises the vaults in a renamed or moved folder in their new place. Those FileFluss knows follow by themselves.</summary>
+    private void MoveIndexedVaults(Guid accountId, string from, string to)
+    {
+        if (_services.Search.IsAvailable)
+        {
+            _services.Search.Safe(() => _services.Search.Index.MoveCryptomatorVaults(accountId, from, to));
         }
     }
 
@@ -1900,7 +1920,7 @@ public sealed partial class MainViewModel : Observable
             return existing;
         }
 
-        if (_services.Hub.Get(account.Id) is not { } provider || account.IsOfflineMode)
+        if (_services.Hub.DriveProvider(account.Id) is not { } provider || account.IsOfflineMode)
         {
             MessageDialog.Error(owner, L("Could not mount in Finder"), L("Cloud account not connected"));
             return null;

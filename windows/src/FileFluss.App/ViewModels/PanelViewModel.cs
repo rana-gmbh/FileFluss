@@ -305,6 +305,19 @@ public sealed class PanelViewModel : Observable
         MarkVaults(rows);
     }
 
+    /// <summary>A folder was renamed: the vaults this panel came across in it are recognised in their new place.</summary>
+    public void VaultsFollowRename(Guid accountId, string from, string to)
+    {
+        foreach (var seen in _vaultsSeen.Where(v => v.Item1 == accountId).ToList())
+        {
+            if (Core.Cryptomator.CryptomatorVaultProvider.MovedPath(seen.Item2, from, to) is { } place)
+            {
+                _vaultsSeen.Remove(seen);
+                _vaultsSeen.Add((accountId, place));
+            }
+        }
+    }
+
     /// <summary>A vault was unlocked, locked, created or taken off the list: its folder shows it.</summary>
     public void RefreshVaultFolders() => MarkVaults(_allRows);
 

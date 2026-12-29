@@ -242,6 +242,46 @@ struct CloudToCloudPipelineTests {
         #expect(!leftovers, "nothing stays in staging")
     }
 
+    @Test("A locked vault moved to another account is known there, an open one arrives decrypted")
+    func movedVaults() async throws {
+        for isLocked in [true, false] {
+            let source = FakeProvider()
+            let target = FakeProvider()
+            target.addFolder("/Backup")
+            try await withAccount(source) { sourceId in
+                try await withAccount(target) { targetId in
+                    let sessions = CryptomatorVaultSessions(defaults: .scratch())
+                    _ = try await CryptomatorVaultProvider.create(inner: source, vaultPath: "/Vault", passphrase: "correct horse", scryptCost: 1024)
+                    let vault = try await sessions.unlock(accountId: sourceId, path: "/Vault", passphrase: "correct horse", rememberPassword: false)
+                    let folder = try temporaryFolder()
+                    defer { try? FileManager.default.removeItem(at: folder) }
+                    try write("secret", to: folder.appendingPathComponent("a.txt"))
+                    try await SyncEngine.shared.provider(for: sourceId)?.uploadFile(from: folder.appendingPathComponent("a.txt"), to: "/Vault/a.txt")
+                    if isLocked { await sessions.lock(vault) }
+
+                    await CloudToCloudTransfer.run(
+                        items: [Self.folder("/Vault")],
+                        from: CloudFileManagerViewModel(accountId: sourceId), to: CloudFileManagerViewModel(accountId: targetId),
+                        targetSubfolderPath: "/Backup",
+                        progress: TransferProgress(operation: "Moving", totalItems: 1), deleteFromSource: true
+                    )
+
+                    #expect(source.paths.allSatisfy { !$0.hasPrefix("/Vault") })
+                    #expect(target.text("/Backup/Vault/a.txt") == (isLocked ? nil : "secret"))
+                    let known = try #require(sessions.known.first { $0.id == vault.id })
+                    if isLocked {
+                        #expect(known.accountId == targetId && known.path == "/Backup/Vault")
+                        #expect(known.keychainKey == vault.keychainKey)
+                        try await sessions.unlock(accountId: targetId, path: "/Backup/Vault", passphrase: "correct horse", rememberPassword: false)
+                    } else {
+                        #expect(sessions.listed.isEmpty)
+                    }
+                    #expect(sessions.known.count == 1)
+                }
+            }
+        }
+    }
+
     @Test("Folders are created before the files that go in them")
     func foldersFirst() async throws {
         let log = EventLog()

@@ -200,6 +200,7 @@ enum CloudToCloudTransfer {
             progress: progress, queue: queue, remoteBase: remoteBase
         )
         let existingNames = Set(conflictPool.map(\.name))
+        var deliveredFolders: [(from: String, to: String)] = []
 
         for plan in plans {
             if wasCancelled(progress) { break }
@@ -208,7 +209,8 @@ enum CloudToCloudTransfer {
                 continue
             }
             do {
-                try await deliver(plan, context: context, conflictPool: conflictPool, existingNames: existingNames)
+                let finalPath = try await deliver(plan, context: context, conflictPool: conflictPool, existingNames: existingNames)
+                if plan.item.isDirectory { deliveredFolders.append((plan.item.path, finalPath)) }
                 progress?.recordSuccess(plan.item.name)
             } catch {
                 // Whatever of this item is still coming down is not wanted.
@@ -254,6 +256,11 @@ enum CloudToCloudTransfer {
             let landed = progress?.succeededNames ?? []
             let transferred = toTransfer.map(\.0).filter { landed.contains($0.name) }
             if !transferred.isEmpty {
+                for folder in deliveredFolders {
+                    await SyncEngine.shared.folderCopiedToMove(
+                        accountId: sourceVM.accountId, from: folder.from, toAccount: targetVM.accountId, to: folder.to
+                    )
+                }
                 await sourceVM.deleteItems(transferred)
                 await sourceVM.loadDirectory()
             }
@@ -517,9 +524,10 @@ enum CloudToCloudTransfer {
         context: Context,
         conflictPool: [CloudFileItem],
         existingNames: Set<String>
-    ) async throws {
+    ) async throws -> String {
         let progress = context.progress
         let queue = context.queue
+        let deliveredTo: String
         // Staged as "name (2)" next to a sibling of the same name: it goes up
         // under that name, and replaces nothing.
         let replacing = !plan.renamedForClash && plan.resolution == .replace
@@ -536,6 +544,7 @@ enum CloudToCloudTransfer {
                     name = CloudFileManagerViewModel.uniqueCloudName(for: name, existing: existingNames)
                 }
                 let finalPath = join(context.remoteBase, name)
+                deliveredTo = finalPath
                 if let replacing {
                     try await context.targetProvider.replacingItem(at: replacing.path, finalName: name) { temporaryPath in
                         try await upload(staged, item: plan.item, to: temporaryPath, context: context)
@@ -555,6 +564,7 @@ enum CloudToCloudTransfer {
                 name = CloudFileManagerViewModel.uniqueCloudName(for: name, existing: existingNames)
             }
             let finalRoot = join(context.remoteBase, name)
+            deliveredTo = finalRoot
             // Tags are recorded under the folder's final path, also when it
             // is built under a temporary name first.
             tags.append(contentsOf: await folderTags(plan.item, known: nil, remotePath: finalRoot, context: context))
@@ -595,6 +605,7 @@ enum CloudToCloudTransfer {
         if !tags.isEmpty, context.targetVM.providerType?.keepsTagsInFiles != true {
             await TagStore.shared.setTags(tags, account: context.targetVM.accountId)
         }
+        return deliveredTo
     }
 
     /// Waits for a file's download. The bar shows its name meanwhile, but

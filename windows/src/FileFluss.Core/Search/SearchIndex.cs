@@ -786,6 +786,37 @@ public sealed class SearchIndex : IDisposable
         });
     }
 
+    /// <summary>
+    /// A folder was renamed or moved: the vaults in it, or the vault it is, are recognised in
+    /// their new place at once, not only after the next visit. The rest of the folder is
+    /// indexed again as it is listed.
+    /// </summary>
+    public void MoveCryptomatorVaults(Guid accountId, string from, string to)
+    {
+        from = CryptomatorVaultProvider.Normalized(from);
+        Maintain("move vaults", (connection, transaction) =>
+        {
+            const string Markers = $"""
+                account_id = $account AND path > $low AND path < $high
+                AND (name = '{CryptomatorVaultConfig.FileName}' AND is_directory = 0 OR name = 'd' AND is_directory = 1)
+                """;
+            foreach (var sql in new[]
+            {
+                $"DELETE FROM cloud_files WHERE account_id = $account AND path IN (SELECT $to || substr(path, length($from) + 1) FROM cloud_files WHERE {Markers})",
+                $"UPDATE cloud_files SET path = $to || substr(path, length($from) + 1) WHERE {Markers}",
+            })
+            {
+                using var command = Command(connection, transaction, sql);
+                command.Parameters.AddWithValue("$account", SourceIdFor(accountId));
+                command.Parameters.AddWithValue("$from", from);
+                command.Parameters.AddWithValue("$to", CryptomatorVaultProvider.Normalized(to));
+                command.Parameters.AddWithValue("$low", from + "/");
+                command.Parameters.AddWithValue("$high", UpperBound(from + "/"));
+                command.ExecuteNonQuery();
+            }
+        });
+    }
+
     /// <summary>One cached entry of an account, or null.</summary>
     public IndexedFile? CloudEntry(Guid accountId, string path)
     {

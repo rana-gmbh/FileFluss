@@ -34,7 +34,7 @@ final class SourceActions {
     func mount(_ account: CloudAccount, in appState: AppState) async {
         mountingAccountIds.insert(account.id)
         defer { mountingAccountIds.remove(account.id) }
-        guard let provider = await appState.syncManager.providerFor(accountId: account.id) else {
+        guard let provider = await SyncEngine.shared.driveProvider(for: account.id) else {
             mountErrorMessage = L10n.format("“%@” isn't connected — sign in first.", account.displayName)
             return
         }

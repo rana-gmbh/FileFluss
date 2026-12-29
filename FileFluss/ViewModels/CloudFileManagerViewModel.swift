@@ -583,6 +583,19 @@ final class CloudFileManagerViewModel {
         await TagStore.shared.moveSubtree(account: accountId, from: oldPath, to: newPath)
     }
 
+    /// The same for the vaults recognised among the folders. Those FileFluss
+    /// knows follow by themselves (see `CryptomatorVaultList`).
+    private func vaultsFollowMove(from oldPath: String, to newPath: String) async {
+        vaultsSeen = Set(vaultsSeen.map { $0.cloudPath(movedFrom: oldPath, to: newPath) ?? $0 })
+        await SearchIndex.shared.moveCryptomatorVaults(accountId: accountId, from: oldPath, to: newPath)
+    }
+
+    private func vaultsForgetDeleted(_ path: String) async {
+        guard recognizedVaults.contains(path) else { return }
+        vaultsSeen.remove(path)
+        await SearchIndex.shared.forgetCryptomatorVault(accountId: accountId, folder: path)
+    }
+
     private func tagsFollowCopy(from oldPath: String, to newPath: String) async {
         guard !tagsLiveInFiles else { return }
         await TagStore.shared.copySubtree(fromAccount: accountId, path: oldPath, toAccount: accountId, to: newPath)
@@ -704,7 +717,9 @@ final class CloudFileManagerViewModel {
             try await provider.renameItem(at: item.path, to: newName)
             SupportLogger.shared.log("renameItem \(item.path) → \(newName)", category: cloudCategory)
             let parent = (item.path as NSString).deletingLastPathComponent
-            await tagsFollowMove(from: item.path, to: parent == "/" ? "/\(newName)" : "\(parent)/\(newName)")
+            let newPath = parent == "/" ? "/\(newName)" : "\(parent)/\(newName)"
+            await tagsFollowMove(from: item.path, to: newPath)
+            if item.isDirectory { await vaultsFollowMove(from: item.path, to: newPath) }
             await loadDirectory()
         } catch {
             SupportLogger.shared.log("renameItem FAILED \(item.path) → \(newName) — \(error.localizedDescription)", category: cloudCategory, level: .error)
@@ -730,6 +745,7 @@ final class CloudFileManagerViewModel {
                 try await provider.deleteItem(at: item.path)
                 SupportLogger.shared.log("deleteItem \(item.path)", category: cloudCategory)
                 await tagsForgetDeleted(item.path)
+                await vaultsForgetDeleted(item.path)
             } catch {
                 SupportLogger.shared.log("deleteItem FAILED \(item.path) — \(error.localizedDescription)", category: cloudCategory, level: .error)
                 self.actionError = L10n.format("Failed to delete %@: %@", item.name, error.localizedDescription)
@@ -748,6 +764,7 @@ final class CloudFileManagerViewModel {
                 try await provider.deleteItem(at: item.path)
                 SupportLogger.shared.log("deleteItem \(item.path)", category: cloudCategory)
                 await tagsForgetDeleted(item.path)
+                await vaultsForgetDeleted(item.path)
             } catch {
                 SupportLogger.shared.log("deleteItem FAILED \(item.path) — \(error.localizedDescription)", category: cloudCategory, level: .error)
                 self.actionError = L10n.format("Failed to delete %@: %@", item.name, error.localizedDescription)
@@ -2262,6 +2279,7 @@ final class CloudFileManagerViewModel {
         // A folder's contents go up a few at a time, as in `uploadFiles`.
         let run = TransferRun()
         var landed: Set<String> = []
+        var landedFolders: [(from: String, to: String)] = []
         for (item, url) in stagedItems {
             if progress?.isCancelled == true || Task.isCancelled { break }
             do {
@@ -2280,6 +2298,9 @@ final class CloudFileManagerViewModel {
                     try await uploadItem(url, to: remotePath, provider: provider, progress: progress, run: run)
                 }
                 landed.insert(item.name)
+                if item.isDirectory {
+                    landedFolders.append((item.path, targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"))
+                }
                 progress?.recordSuccess(item.name)
             } catch let folder as FolderUploadFailure {
                 self.actionError = folder.summary
@@ -2297,6 +2318,9 @@ final class CloudFileManagerViewModel {
             // A move may only delete what arrived.
             let transferred = itemsToTransfer.filter { landed.contains($0.name) }
             if !transferred.isEmpty {
+                for folder in landedFolders {
+                    await SyncEngine.shared.folderCopiedToMove(accountId: accountId, from: folder.from, toAccount: accountId, to: folder.to)
+                }
                 await deleteItems(transferred)
             }
         }
@@ -2439,6 +2463,7 @@ final class CloudFileManagerViewModel {
                 if let setAside { try? await provider.deleteItem(at: setAside) }
                 if deleteFromSource {
                     await tagsFollowMove(from: item.path, to: destPath)
+                    if item.isDirectory { await vaultsFollowMove(from: item.path, to: destPath) }
                 } else {
                     await tagsFollowCopy(from: item.path, to: destPath)
                 }

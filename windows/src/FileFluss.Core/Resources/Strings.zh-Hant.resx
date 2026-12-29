@@ -4005,6 +4005,9 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>保險庫中的「{0}」已損毀，或在 Cryptomator 之外被修改。</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>仍在向保險庫寫入內容時，保險庫被重新命名、移動或刪除。</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>無法從保險庫內部刪除保險庫本身。</value>
   </data>
