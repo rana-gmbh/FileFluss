@@ -30,8 +30,13 @@ public sealed class MessageDialog : Window
 {
     private readonly TextBox? _input;
     private readonly PasswordBox? _secret;
+    private readonly Border _footer;
+    private readonly DockPanel _root;
 
-    private MessageDialog(
+    /// <summary>The width the dialog has unless its buttons need more: 460 less the window frame.</summary>
+    private const double ContentWidth = 444;
+
+    internal MessageDialog(
         string title,
         string message,
         DialogIcon icon,
@@ -41,8 +46,7 @@ public sealed class MessageDialog : Window
         bool secret = false)
     {
         Title = title;
-        SizeToContent = SizeToContent.Height;
-        Width = 460;
+        SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -150,18 +154,18 @@ public sealed class MessageDialog : Window
             buttonRow.Children.Add(button);
         }
 
-        var footer = new Border
+        _footer = new Border
         {
             Child = buttonRow,
             Padding = new Thickness(24, 16, 24, 20),
         };
-        footer.SetResourceReference(Border.BackgroundProperty, SystemColors.ControlBrushKey);
+        _footer.SetResourceReference(Border.BackgroundProperty, SystemColors.ControlBrushKey);
 
-        var root = new DockPanel();
-        DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.Add(footer);
-        root.Children.Add(body);
-        Content = root;
+        _root = new DockPanel();
+        DockPanel.SetDock(_footer, Dock.Bottom);
+        _root.Children.Add(_footer);
+        _root.Children.Add(body);
+        Content = _root;
 
         PreviewKeyDown += (_, e) =>
         {
@@ -171,6 +175,17 @@ public sealed class MessageDialog : Window
                 DialogResult = false;
             }
         };
+    }
+
+    /// <summary>
+    /// The message wraps at the usual width, but a row of buttons wider than that (four of
+    /// them, or long captions) widens the dialog instead of being cut off at its left edge.
+    /// </summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        _footer.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        _root.Width = Math.Max(ContentWidth, Math.Ceiling(_footer.DesiredSize.Width));
+        return base.MeasureOverride(availableSize);
     }
 
     public string? Result { get; private set; }
