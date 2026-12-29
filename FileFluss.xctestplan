@@ -1,0 +1,36 @@
+{
+  "configurations" : [
+    {
+      "id" : "6B0B2F0E-6B0C-4F43-9A52-3A5D2C1E7F10",
+      "name" : "English",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "-AppleLanguages (en)"
+      },
+      {
+        "argument" : "-appLanguage en"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:FileFluss.xcodeproj",
+      "identifier" : "D4A788983596A3859C3CB7E9",
+      "name" : "FileFluss"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:FileFluss.xcodeproj",
+        "identifier" : "C581476A1CDBCFCEF9BBECE2",
+        "name" : "FileFlussTests"
+      }
+    }
+  ],
+  "version" : 1
+}
