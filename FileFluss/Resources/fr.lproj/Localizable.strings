@@ -1606,6 +1606,9 @@
 "%@ used" = "%@ utilisés";
 "All cloud accounts" = "Tous les comptes cloud";
 "Vault locked" = "Coffre-fort verrouillé";
+"Unlock Vault…" = "Déverrouiller le coffre-fort…";
+"Lock Vault" = "Verrouiller le coffre-fort";
+"Cryptomator vault" = "Coffre-fort Cryptomator";
 "Move Left" = "Déplacer vers la gauche";
 "Move Right" = "Déplacer vers la droite";
 

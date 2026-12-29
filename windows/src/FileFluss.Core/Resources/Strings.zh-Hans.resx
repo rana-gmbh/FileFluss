@@ -4155,6 +4155,15 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Vault locked" xml:space="preserve">
     <value>保险库已锁定</value>
   </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>解锁保险库…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>锁定保险库</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Cryptomator 保险库</value>
+  </data>
   <data name="Move Left" xml:space="preserve">
     <value>左移</value>
   </data>

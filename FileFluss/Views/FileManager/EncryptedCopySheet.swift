@@ -15,6 +15,20 @@ struct EncryptedCopySheetHost: View {
     }
 }
 
+/// Presents the password sheet for `AppState.pendingVaultUnlock`.
+struct VaultUnlockSheetHost: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Color.clear.sheet(item: Bindable(appState).pendingVaultUnlock) { request in
+            VaultChooserSheet(
+                accountId: request.accountId, folderPath: request.path, folderName: request.name, purpose: .unlock
+            ) { _ in }
+            .environment(appState)
+        }
+    }
+}
+
 /// Copies a drop into the Cryptomator vault of the folder it was dropped
 /// on: the folder itself when it is a vault, or a vault inside it. With no
 /// vault there, it offers to create one.
@@ -47,7 +61,7 @@ struct VaultChooserSheet: View {
         case copy(itemCount: Int)
         /// The destination of a sync, from the Sync window's option.
         case sync
-        /// A sync endpoint that is a locked vault: only unlocking it.
+        /// Only unlocking a vault: a sync endpoint, or "Unlock Vault…".
         case unlock
     }
 

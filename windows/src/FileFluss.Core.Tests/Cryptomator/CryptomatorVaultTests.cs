@@ -417,6 +417,16 @@ public sealed class CryptomatorVaultSessionTests
         Assert.Equal("geheim123", Encoding.UTF8.GetString(credentials.Load(vault.CredentialKey)!));
         Assert.Single(settings.Settings.CryptomatorVaults);
 
+        // Its folder is drawn as an open vault, then as a locked one; a folder recognised in a
+        // listing but never opened here is a locked one too.
+        Assert.Equal(FileFluss.Core.Models.VaultFolderState.Unlocked, sessions.FolderState(id, "/Backups/Tresor", recognized: false));
+        sessions.Lock(vault);
+        Assert.Equal(FileFluss.Core.Models.VaultFolderState.Locked, sessions.FolderState(id, "/Backups/Tresor", recognized: false));
+        Assert.Equal(FileFluss.Core.Models.VaultFolderState.Locked, sessions.FolderState(id, "/Backups/Fotos", recognized: true));
+        Assert.Null(sessions.FolderState(id, "/Backups/Fotos", recognized: false));
+        Assert.Null(sessions.FolderState(Guid.NewGuid(), "/Backups/Tresor", recognized: false));
+        Assert.True(await sessions.UnlockWithStoredPasswordAsync(id, "/Backups/Tresor"));
+
         // Found in its parent folder, and as the folder itself.
         Assert.Equal(["/Backups/Tresor"], await sessions.VaultsInAsync(id, "/Backups"));
         Assert.Equal(["/Backups/Tresor"], await sessions.VaultsInAsync(id, "/Backups/Tresor"));

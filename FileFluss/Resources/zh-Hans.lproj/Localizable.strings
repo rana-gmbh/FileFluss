@@ -1606,6 +1606,9 @@
 "%@ used" = "已使用 %@";
 "All cloud accounts" = "所有云账户";
 "Vault locked" = "保险库已锁定";
+"Unlock Vault…" = "解锁保险库…";
+"Lock Vault" = "锁定保险库";
+"Cryptomator vault" = "Cryptomator 保险库";
 "Move Left" = "左移";
 "Move Right" = "右移";
 

@@ -4155,6 +4155,15 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Vault locked" xml:space="preserve">
     <value>Tresor gesperrt</value>
   </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Tresor entsperren …</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Tresor sperren</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Cryptomator-Tresor</value>
+  </data>
   <data name="Move Left" xml:space="preserve">
     <value>Nach links bewegen</value>
   </data>

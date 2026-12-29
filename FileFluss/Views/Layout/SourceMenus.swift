@@ -318,6 +318,10 @@ struct VaultContextMenu: View {
             Button(L10n.text("Lock")) {
                 Task { await appState.lockVault(vault) }
             }
+        } else if appState.syncManager.accountFor(id: vault.accountId)?.isConnected == true {
+            Button(L10n.text("Unlock Vault…")) {
+                Task { await appState.requestVaultUnlock(accountId: vault.accountId, path: vault.path) }
+            }
         }
         if sessions.hasStoredPassword(vault) {
             Button(L10n.text("Forget Password")) {

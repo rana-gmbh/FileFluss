@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
+using FileFluss.Core.Cryptomator;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
@@ -742,6 +743,46 @@ public sealed class SearchIndex : IDisposable
             }
 
             return rows;
+        });
+    }
+
+    /// <summary>
+    /// Which of <paramref name="folders"/> are Cryptomator vaults, as far as the cache knows:
+    /// those it holds both a vault configuration and a data folder of. A vault looks like any
+    /// other folder from outside, and asking the service means listing every folder; the cache
+    /// knows the vaults that were opened once or that indexing the account came across.
+    /// </summary>
+    public IReadOnlySet<string> CryptomatorVaults(Guid accountId, IReadOnlyCollection<string> folders)
+    {
+        if (folders.Count == 0)
+        {
+            return new HashSet<string>();
+        }
+
+        return Read<IReadOnlySet<string>>(new HashSet<string>(), connection =>
+        {
+            // Two lookups by primary key for each folder.
+            using var command = Command(connection, null, """
+                SELECT 1 FROM cloud_files AS config
+                JOIN cloud_files AS data ON data.account_id = config.account_id AND data.path = $data AND data.is_directory = 1
+                WHERE config.account_id = $account AND config.path = $config AND config.is_directory = 0
+                """);
+            command.Parameters.AddWithValue("$account", SourceIdFor(accountId));
+            var config = command.Parameters.Add("$config", SqliteType.Text);
+            var data = command.Parameters.Add("$data", SqliteType.Text);
+            var vaults = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var folder in folders)
+            {
+                var root = CryptomatorVaultProvider.Normalized(folder);
+                config.Value = CryptomatorVaultProvider.Join(root, CryptomatorVaultConfig.FileName);
+                data.Value = CryptomatorVaultProvider.Join(root, "d");
+                if (command.ExecuteScalar() is not null)
+                {
+                    vaults.Add(folder);
+                }
+            }
+
+            return vaults;
         });
     }
 

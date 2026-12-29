@@ -1447,6 +1447,15 @@ struct CloudFileListView: View {
                 onChangeTags: vm.isBrowsingArchive ? nil : { items, change in
                     vm.changeTags(of: items, change)
                 },
+                vaultFolders: vm.isBrowsingArchive
+                    ? [:] : appState.cryptomatorVaults.folderStates(accountId: accountId, recognized: vm.recognizedVaults),
+                onUnlockVault: { folder in
+                    Task { await appState.requestVaultUnlock(accountId: accountId, path: folder.path) }
+                },
+                onLockVault: { folder in
+                    guard let vault = appState.cryptomatorVaults.vault(accountId: accountId, path: folder.path) else { return }
+                    Task { await appState.lockVault(vault) }
+                },
                 focusToken: appState.focusRequestPanel == panelSide ? appState.focusRequestToken : nil,
                 singlePaneMode: appState.singlePaneMode,
                 viewMode: appState.viewMode(for: panelSide),

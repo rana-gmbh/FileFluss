@@ -1606,6 +1606,9 @@
 "%@ used" = "%@ usados";
 "All cloud accounts" = "Todas las cuentas en la nube";
 "Vault locked" = "Bóveda bloqueada";
+"Unlock Vault…" = "Desbloquear bóveda…";
+"Lock Vault" = "Bloquear bóveda";
+"Cryptomator vault" = "Bóveda de Cryptomator";
 "Move Left" = "Mover a la izquierda";
 "Move Right" = "Mover a la derecha";
 

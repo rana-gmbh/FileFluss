@@ -1606,6 +1606,9 @@
 "%@ used" = "%@ used";
 "All cloud accounts" = "All cloud accounts";
 "Vault locked" = "Vault locked";
+"Unlock Vault…" = "Unlock Vault…";
+"Lock Vault" = "Lock Vault";
+"Cryptomator vault" = "Cryptomator vault";
 "Move Left" = "Move Left";
 "Move Right" = "Move Right";
 

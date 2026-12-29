@@ -1606,6 +1606,9 @@
 "%@ used" = "%@ belegt";
 "All cloud accounts" = "Alle Cloud-Konten";
 "Vault locked" = "Tresor gesperrt";
+"Unlock Vault…" = "Tresor entsperren …";
+"Lock Vault" = "Tresor sperren";
+"Cryptomator vault" = "Cryptomator-Tresor";
 "Move Left" = "Nach links bewegen";
 "Move Right" = "Nach rechts bewegen";
 

@@ -4,6 +4,13 @@ using System.Text.Json.Serialization;
 
 namespace FileFluss.Core.Models;
 
+/// <summary>How the folder of a Cryptomator vault is drawn in a list.</summary>
+public enum VaultFolderState
+{
+    Locked,
+    Unlocked,
+}
+
 /// <summary>A Cryptomator vault opened before on an account — the macOS <c>CryptomatorVaultSessions.KnownVault</c>.</summary>
 public sealed record KnownVault
 {

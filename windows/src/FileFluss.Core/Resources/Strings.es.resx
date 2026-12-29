@@ -4155,6 +4155,15 @@ Ahora: {2}
   <data name="Vault locked" xml:space="preserve">
     <value>Bóveda bloqueada</value>
   </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Desbloquear bóveda…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Bloquear bóveda</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Bóveda de Cryptomator</value>
+  </data>
   <data name="Move Left" xml:space="preserve">
     <value>Mover a la izquierda</value>
   </data>

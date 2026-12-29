@@ -1,6 +1,11 @@
 import Foundation
 import FileFlussCore
 
+/// How the folder of a Cryptomator vault is drawn in a list.
+enum VaultFolderState {
+    case locked, unlocked
+}
+
 /// The Cryptomator vaults FileFluss knows, and which of them are unlocked.
 ///
 /// A vault opened once stays in the list, also after a restart, so the
@@ -48,6 +53,16 @@ final class CryptomatorVaultSessions {
     }
 
     func isUnlocked(_ vault: KnownVault) -> Bool { unlocked.contains(vault.id) }
+
+    /// The account's folders to draw as vaults, by path: those FileFluss
+    /// knows, and those `recognized` in a listing but never unlocked here.
+    func folderStates(accountId: UUID, recognized: Set<String>) -> [String: VaultFolderState] {
+        var states = Dictionary(recognized.map { ($0, VaultFolderState.locked) }, uniquingKeysWith: { first, _ in first })
+        for vault in known where vault.accountId == accountId {
+            states[vault.path] = isUnlocked(vault) ? .unlocked : .locked
+        }
+        return states
+    }
 
     func hasStoredPassword(_ vault: KnownVault) -> Bool {
         known.first { $0.id == vault.id }?.passwordStored ?? false

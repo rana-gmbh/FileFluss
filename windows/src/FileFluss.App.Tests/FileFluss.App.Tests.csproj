@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- The in-memory cloud account of the Core tests. -->
+    <Compile Include="../FileFluss.Core.Tests/Support/MemoryCloudProvider.cs" Link="Support/MemoryCloudProvider.cs" />
   </ItemGroup>
 
   <ItemGroup>

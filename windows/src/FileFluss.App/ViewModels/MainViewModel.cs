@@ -99,6 +99,22 @@ public sealed partial class MainViewModel : Observable
 
             InvalidateProviders(id);
         };
+        services.Vaults.Changed += (_, _) =>
+        {
+            void Refresh()
+            {
+                Left.RefreshVaultFolders();
+                Right.RefreshVaultFolders();
+            }
+
+            if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(Refresh);
+                return;
+            }
+
+            Refresh();
+        };
         services.SettingsStore.Changed += (_, name) =>
         {
             if (name is null or nameof(Core.Settings.AppSettings.SinglePaneMode))
@@ -1297,6 +1313,26 @@ public sealed partial class MainViewModel : Observable
         // A new vault folder, or an unlocked one, shows in every panel of the account.
         await ReloadCloudPanelsAsync(accountId);
         await TransferAsync(source, items, PanelLocation.Cloud(accountId, answer.Vault.Path), isMove: false, side);
+    }
+
+    /// <summary>
+    /// "Unlock Vault…" on a vault's folder or its row in the sidebar: opens it with the password
+    /// that is kept, or asks for one. The panel stays where it is.
+    /// </summary>
+    public async Task UnlockVaultAsync(Guid accountId, string path)
+    {
+        if (!await _services.Vaults.UnlockWithStoredPasswordAsync(accountId, path))
+        {
+            if (EncryptedCopyDialog.Ask(Shell.Window, _services.Vaults, accountId, path, Core.IO.CloudPath.Name(path), 0,
+                    _services.Settings.CryptomatorRememberPassword, EncryptedCopyDialog.Purpose.Unlock) is not { } answer)
+            {
+                return;
+            }
+
+            _services.Settings.CryptomatorRememberPassword = answer.RememberPassword;
+        }
+
+        await ReloadCloudPanelsAsync(accountId);
     }
 
     public async Task LockVaultAsync(KnownVault vault)

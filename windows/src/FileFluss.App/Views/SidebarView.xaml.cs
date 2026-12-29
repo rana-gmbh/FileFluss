@@ -572,7 +572,7 @@ public partial class SidebarView : UserControl
         menu.Items.Add(right);
     }
 
-    /// <summary>macOS vault row menu: Lock, Forget Password, Remove from List.</summary>
+    /// <summary>macOS vault row menu: Unlock or Lock, Forget Password, Remove from List.</summary>
     private void AddVaultItems(ContextMenu menu, KnownVault vault)
     {
         var vaults = Main.Services.Vaults;
@@ -580,6 +580,10 @@ public partial class SidebarView : UserControl
         if (vaults.IsUnlocked(vault))
         {
             menu.Items.Add(ContextMenus.Item(L("Lock"), Glyphs.Lock, null, async () => await Main.LockVaultAsync(vault)));
+        }
+        else if (Main.Services.Accounts.Find(vault.AccountId) is { IsOfflineMode: false } account && Main.Services.Accounts.IsSignedIn(account))
+        {
+            menu.Items.Add(ContextMenus.Item(L("Unlock Vault…"), Glyphs.Unlock, null, async () => await Main.UnlockVaultAsync(vault.AccountId, vault.Path)));
         }
 
         if (vaults.HasStoredPassword(vault))

@@ -1606,6 +1606,9 @@
 "%@ used" = "已使用 %@";
 "All cloud accounts" = "所有雲端帳戶";
 "Vault locked" = "保險庫已鎖定";
+"Unlock Vault…" = "解鎖保險庫…";
+"Lock Vault" = "鎖定保險庫";
+"Cryptomator vault" = "Cryptomator 保險庫";
 "Move Left" = "左移";
 "Move Right" = "右移";
 

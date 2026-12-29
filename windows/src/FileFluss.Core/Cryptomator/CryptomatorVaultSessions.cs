@@ -56,6 +56,15 @@ public sealed class CryptomatorVaultSessions
 
     public bool HasStoredPassword(KnownVault vault) => Known.FirstOrDefault(v => v.Id == vault.Id)?.PasswordStored ?? false;
 
+    /// <summary>
+    /// How to draw an account's folder: as the vault FileFluss knows it to be, as a locked one
+    /// when a listing <paramref name="recognized"/> it, or — null — as an ordinary folder.
+    /// </summary>
+    public VaultFolderState? FolderState(Guid accountId, string path, bool recognized)
+        => Find(accountId, path) is { } vault && IsUnlocked(vault) ? VaultFolderState.Unlocked
+            : recognized || Find(accountId, path) is not null ? VaultFolderState.Locked
+            : null;
+
     // MARK: - Unlocking and locking
 
     /// <summary>Unlocks the vault in <paramref name="path"/> and remembers it, and its password when asked to.</summary>

@@ -257,13 +257,72 @@ public sealed class PanelViewModel : Observable
         }
 
         var path = Core.Cryptomator.CryptomatorVaultProvider.Normalized(location.Path);
-        _vaultsShownEncrypted.RemoveWhere(shown => shown.Item1 != accountId || !(path == shown.Item2 || path.StartsWith(shown.Item2 + "/", StringComparison.Ordinal)));
         UnlockedVaultPath = _services.Hub.UnlockedVaultContaining(accountId, path);
-        LockedVaultPath = UnlockedVaultPath is null
-            && !_vaultsShownEncrypted.Contains((accountId, path))
-            && Core.Cryptomator.CryptomatorVaultProvider.LooksLikeVault(items)
-                ? path
+        var isLockedVault = UnlockedVaultPath is null && Core.Cryptomator.CryptomatorVaultProvider.LooksLikeVault(items);
+        LockedVaultPath = isLockedVault && !_vaultsShownEncrypted.Contains((accountId, path)) ? path : null;
+        if (isLockedVault)
+        {
+            _vaultsSeen.Add((accountId, path));
+        }
+        else
+        {
+            _vaultsSeen.Remove((accountId, path));
+        }
+    }
+
+    /// <summary>The panel goes to <paramref name="location"/>: vaults it leaves ask for their password when opened again.</summary>
+    private void ForgetVaultsLeftBehind(PanelLocation location)
+    {
+        var path = location.IsCloud ? Core.Cryptomator.CryptomatorVaultProvider.Normalized(location.Path) : null;
+        _vaultsShownEncrypted.RemoveWhere(shown => path is null || shown.Item1 != location.AccountId
+            || !(path == shown.Item2 || path.StartsWith(shown.Item2 + "/", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The folders on screen the index knows to be vaults, and those this panel came across itself (the index may still be writing).</summary>
+    private IReadOnlySet<string> _indexedVaults = new HashSet<string>();
+    private readonly HashSet<(Guid, string)> _vaultsSeen = [];
+
+    /// <summary>
+    /// Finds the vaults among the folders on screen, so that they are drawn as such. Those
+    /// FileFluss knows show at once, the others when the index has answered; no request is made.
+    /// </summary>
+    private async Task RecognizeVaultsAsync(IReadOnlyList<FileRowViewModel> rows, int generation)
+    {
+        if (VaultAccount is { } account && CloudFolders(rows) is { Count: > 0 } folders)
+        {
+            MarkVaults(rows);
+            var paths = folders.Select(r => r.Path).ToList();
+            var search = _services.Search;
+            var indexed = await Task.Run(() => search.IsAvailable ? search.Safe(() => search.Index.CryptomatorVaults(account, paths)) : null);
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
+
+            _indexedVaults = indexed ?? new HashSet<string>();
+        }
+
+        MarkVaults(rows);
+    }
+
+    /// <summary>A vault was unlocked, locked, created or taken off the list: its folder shows it.</summary>
+    public void RefreshVaultFolders() => MarkVaults(_allRows);
+
+    /// <summary>The account whose folders may be vaults: not offline, where none can be unlocked, nor inside a vault.</summary>
+    private Guid? VaultAccount => IsCloud && !IsOffline && !IsInUnlockedVault ? _location.AccountId : null;
+
+    private static List<FileRowViewModel> CloudFolders(IReadOnlyList<FileRowViewModel> rows)
+        => rows.Where(r => r.IsDirectory && r.Item.Role == CloudItemRole.Normal).ToList();
+
+    private void MarkVaults(IReadOnlyList<FileRowViewModel> rows)
+    {
+        var account = VaultAccount;
+        foreach (var row in CloudFolders(rows))
+        {
+            row.Vault = account is { } id
+                ? _services.Vaults.FolderState(id, row.Path, _indexedVaults.Contains(row.Path) || _vaultsSeen.Contains((id, row.Path)))
                 : null;
+        }
     }
 
     /// <summary>A locked vault on screen whose password is kept opens by itself.</summary>
@@ -901,6 +960,9 @@ public sealed class PanelViewModel : Observable
         _provider = provider;
         if (changed)
         {
+            ForgetVaultsLeftBehind(location);
+            _indexedVaults = new HashSet<string>();
+
             // An archive no panel shows any more lets go of what it unpacked.
             _services.Archives.Show(this, location);
             if (addToHistory)
@@ -1175,6 +1237,7 @@ public sealed class PanelViewModel : Observable
 
             // After the rows, never with them: a listing must not wait for its tags.
             _ = LoadTagsAsync(provider, rows, generation);
+            RecognizeVaultsAsync(rows, generation).Forget("recognising vaults");
 
             // An upload, delete or new folder changed what this folder holds, and the free
             // space or quota with it: macOS re-probes when the item count changes.
@@ -1597,7 +1660,7 @@ public sealed class PanelViewModel : Observable
             SortField.Date => (a, b) => a.Item.ModificationDate.CompareTo(b.Item.ModificationDate),
             SortField.DateCreated => (a, b) => a.Item.CreationDate.CompareTo(b.Item.CreationDate),
             SortField.Size => (a, b) => a.SortSize.CompareTo(b.SortSize),
-            SortField.Kind => (a, b) => kinds.Compare(a.KindText, b.KindText, System.Globalization.CompareOptions.IgnoreCase),
+            SortField.Kind => (a, b) => kinds.Compare(a.TypeText, b.TypeText, System.Globalization.CompareOptions.IgnoreCase),
             _ => (a, b) => names.Compare(a.Name, b.Name),
         };
 

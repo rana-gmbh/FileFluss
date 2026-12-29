@@ -32,6 +32,7 @@ public sealed class FileRowViewModel : Observable
     private long? _folderSize;
     private IReadOnlyList<FileTag> _tags = FileTags.None;
     private IReadOnlyList<TagColor> _tagColors = [];
+    private VaultFolderState? _vault;
 
     /// <param name="previewSource">The cloud account whose service (or a small download) gives this row's gallery tile a preview; null for local files, archives and the offline index.</param>
     public FileRowViewModel(CloudFileItem item, bool isLocal, bool hideExtension, CloudProvider? previewSource = null)
@@ -114,12 +115,39 @@ public sealed class FileRowViewModel : Observable
 
     private bool IsPlainFolder => Item.IsDirectory && !IsDrive && Item.IconOverride is null;
 
-    /// <summary>A folder in its tag's colour, or without one in the colour the window's layout gives folders.</summary>
+    /// <summary>
+    /// A folder in its tag's colour, or without one in the colour the window's layout gives
+    /// folders; a vault's with its lock on top.
+    /// </summary>
     private ImageSource? Tinted(ImageSource? icon)
+        => Coloured(icon) is { } coloured && _vault is { } vault ? Views.VaultFolderIcon.Apply(coloured, vault) : Coloured(icon);
+
+    private ImageSource? Coloured(ImageSource? icon)
         => icon is null ? null
             : FolderTint is { } tag ? Views.TagIconTint.Apply(icon, tag)
             : LayoutTheme.FolderTint is { } tint && IsPlainFolder ? Views.TagIconTint.Apply(icon, tint)
             : icon;
+
+    /// <summary>
+    /// The Cryptomator vault this folder is, drawn with a lock and named in the Kind column.
+    /// Like the tags it is filled in once the rows are there.
+    /// </summary>
+    public VaultFolderState? Vault
+    {
+        get => _vault;
+        set
+        {
+            if (!IsPlainFolder || !Set(ref _vault, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(Icon));
+            OnPropertyChanged(nameof(TileImage));
+            OnPropertyChanged(nameof(KindText));
+            OnPropertyChanged(nameof(ToolTip));
+        }
+    }
 
     /// <summary>The window's layout changed the colour of folders.</summary>
     public void OnFolderColorChanged()
@@ -289,7 +317,10 @@ public sealed class FileRowViewModel : Observable
 
     public string CreatedText => Item.CreationDate > CloudFileItem.UnknownDate ? Item.CreationDate.ToString("g", Culture) : "--";
 
-    public string KindText => _kind ??= ComputeKind();
+    public string KindText => _vault is null ? TypeText : L("Cryptomator vault");
+
+    /// <summary>The kind lists sort by: a vault keeps its place among the folders, whether or not it is known yet to be one.</summary>
+    public string TypeText => _kind ??= ComputeKind();
 
     private string ComputeKind()
     {
@@ -311,7 +342,7 @@ public sealed class FileRowViewModel : Observable
         return ShellIcons.TypeName(Item.Name, Item.IsDirectory);
     }
 
-    public string ToolTip => Item.IsDirectory ? Item.Name : $"{Item.Name}\n{SizeText} · {DateText}";
+    public string ToolTip => _vault is not null ? $"{Item.Name}\n{KindText}" : Item.IsDirectory ? Item.Name : $"{Item.Name}\n{SizeText} · {DateText}";
 
     // MARK: - Inline rename
 

@@ -4155,6 +4155,15 @@ Trust this key and connect?</value>
   <data name="Vault locked" xml:space="preserve">
     <value>Vault locked</value>
   </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Unlock Vault…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Lock Vault</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Cryptomator vault</value>
+  </data>
   <data name="Move Left" xml:space="preserve">
     <value>Move Left</value>
   </data>

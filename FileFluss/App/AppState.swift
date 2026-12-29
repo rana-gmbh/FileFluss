@@ -287,8 +287,12 @@ final class AppState {
     }
 
     func setSidebarSelection(_ item: SidebarItem?, for panel: PanelSide) {
+        let previousAccount = cloudAccountId(for: panel)
         if panel == .left { selectedLeftSidebarItem = item }
         else { selectedRightSidebarItem = item }
+        if let previousAccount, cloudAccountId(for: panel) != previousAccount {
+            cloudFileManagers[CloudFMKey(accountId: previousAccount, side: panel)]?.panelLeftAccount()
+        }
     }
 
     /// The user picked a source for a panel, in its sidebar or above it.
@@ -681,6 +685,8 @@ final class AppState {
     var pendingSidebarDrop: PendingSidebarDrop?
     /// Set when a drop is to be copied into a Cryptomator vault.
     var pendingEncryptedCopy: EncryptedCopyRequest?
+    /// Set when "Unlock Vault…" needs the vault's password.
+    var pendingVaultUnlock: VaultUnlockRequest?
     /// Surfaces a failure to open a terminal — there is no other feedback
     /// when an app simply doesn't launch.
     var terminalError: String?

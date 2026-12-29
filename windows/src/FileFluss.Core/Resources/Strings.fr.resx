@@ -4155,6 +4155,15 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="Vault locked" xml:space="preserve">
     <value>Coffre-fort verrouillé</value>
   </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Déverrouiller le coffre-fort…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Verrouiller le coffre-fort</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Coffre-fort Cryptomator</value>
+  </data>
   <data name="Move Left" xml:space="preserve">
     <value>Déplacer vers la gauche</value>
   </data>
