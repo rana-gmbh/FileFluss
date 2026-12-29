@@ -19,6 +19,15 @@ options:
     - zh-Hant
     - Base
 
+configs:
+  Debug: debug
+  Release: release
+  # What the scheme's tests are built with: Debug in every respect, except that
+  # the app the tests run in has an ID of its own (see the FileFluss target).
+  # "Debug" has to be in the name: Xcode builds the packages for release in a
+  # configuration without it, and the tests couldn't see into FileFlussCore.
+  DebugTests: debug
+
 settings:
   base:
     SWIFT_VERSION: "6.3"
@@ -75,6 +84,13 @@ targets:
         # required for the modern data-protection keychain).
         Debug:
           CODE_SIGN_ENTITLEMENTS: FileFluss/Resources/FileFluss.Debug.entitlements
+        # The tests run inside the app, and macOS keeps an app's settings under
+        # its ID. With the real one, a test run wrote to the settings of the
+        # installed FileFluss: the code under test, but also macOS (window
+        # positions) and Sparkle (last update check).
+        DebugTests:
+          CODE_SIGN_ENTITLEMENTS: FileFluss/Resources/FileFluss.Debug.entitlements
+          PRODUCT_BUNDLE_IDENTIFIER: com.rana-gmbh.FileFluss.TestHost
         Release:
           CODE_SIGN_ENTITLEMENTS: FileFluss/Resources/FileFluss.entitlements
           # Scope the Developer ID profile to the app target only. Passing it
@@ -116,6 +132,7 @@ schemes:
       targets:
         FileFluss: all
     test:
+      config: DebugTests
       testPlans:
         - path: FileFluss.xctestplan
           defaultPlan: true

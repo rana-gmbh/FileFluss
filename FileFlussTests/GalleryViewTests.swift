@@ -7,25 +7,16 @@ import AppKit
 @Suite("View mode preference")
 struct FileViewModePrefsTests {
 
-    /// A private defaults domain: a test has no business writing the app's
-    /// own preferences.
-    private func freshDefaults() -> UserDefaults {
-        let name = "FileFlussTests.viewMode.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
-
     @Test("a panel nobody switched shows a list")
     func defaultsToList() {
-        let defaults = freshDefaults()
+        let defaults = UserDefaults.scratch()
         #expect(FileViewModePrefs.load(for: .left, from: defaults) == .list)
         #expect(FileViewModePrefs.load(for: .right, from: defaults) == .list)
     }
 
     @Test("each panel remembers its own choice")
     func remembersPerPanel() {
-        let defaults = freshDefaults()
+        let defaults = UserDefaults.scratch()
         FileViewModePrefs.save(.gallery, for: .right, to: defaults)
         #expect(FileViewModePrefs.load(for: .right, from: defaults) == .gallery)
         #expect(FileViewModePrefs.load(for: .left, from: defaults) == .list)
@@ -36,7 +27,7 @@ struct FileViewModePrefsTests {
 
     @Test("a value from some other version falls back to the list")
     func unknownValueIsList() {
-        let defaults = freshDefaults()
+        let defaults = UserDefaults.scratch()
         defaults.set("columns", forKey: FileViewModePrefs.storageKey(for: .left))
         #expect(FileViewModePrefs.load(for: .left, from: defaults) == .list)
     }

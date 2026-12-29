@@ -54,8 +54,8 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      # Optimized like Release, in the Debug configuration so the tests can
-      # reach the app's internals. Signed ad hoc, and without the hardened
+      # Optimized like Release, in the scheme's DebugTests configuration so the
+      # tests can reach the app's internals. Signed ad hoc, and without the hardened
       # runtime, whose library check would refuse Sparkle from the build
       # folder; neither changes what the optimizer makes of the code.
       - name: Run the transfer tests optimized

@@ -50,4 +50,21 @@ struct TestDataIsolationTests {
         }
         #expect(StagingLocation.customFolder == nil, "the folder set in Settings is the user's real cache")
     }
+
+    /// macOS keeps an app's settings under its ID. The tests are built with
+    /// the `DebugTests` configuration, which has another one.
+    @Test("Settings are the test host's own")
+    func settings() {
+        #expect(Bundle.main.bundleIdentifier != "com.rana-gmbh.FileFluss")
+        #expect(SyncViewModel.defaults !== UserDefaults.standard)
+    }
+
+    /// The installed app has another account list. With one index for both,
+    /// each deleted what only the other one knew.
+    @Test("A Debug build keeps its data apart from the installed app's")
+    func debugData() {
+        for folder in [AppFolders.data, StagingLocation.base(), LoopbackMountService.readCacheBaseURL] {
+            #expect(folder.path.contains("/FileFluss-Debug"), "\(folder.path)")
+        }
+    }
 }

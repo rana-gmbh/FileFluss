@@ -76,11 +76,11 @@ final class SyncViewModel {
     /// that no longer exists.
     private var storedAccountsAreComplete = false
 
-    /// Where accounts are persisted. The unit tests run *inside the app
-    /// bundle*, so they share its preferences domain: a test that builds a
-    /// `SyncViewModel` and triggers a save would otherwise overwrite the
-    /// developer's real, hard-won list of connected accounts. Under XCTest
-    /// we therefore persist to a scratch suite instead.
+    /// Where accounts are persisted. The unit tests run *inside the app*: a
+    /// test that builds a `SyncViewModel` and triggers a save must never
+    /// overwrite the developer's real, hard-won list of connected accounts.
+    /// The app has an ID, and so settings, of its own in tests (`DebugTests`
+    /// in `project.yml`); this holds even when they're built without it.
     static var defaults: UserDefaults {
         guard AppFolders.isTestProcess else { return .standard }
         return UserDefaults(suiteName: "com.rana-gmbh.FileFluss.tests") ?? .standard

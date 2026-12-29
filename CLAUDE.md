@@ -22,7 +22,7 @@ xcodebuild test -project FileFluss.xcodeproj -scheme FileFluss -destination 'pla
 
 Tests use Swift Testing framework (`@Suite`, `@Test` macros), not XCTest.
 
-The Mac tests run inside the app, launch code included. Anything FileFluss stores on disk by itself (index, tags, caches) must take its base folder from `AppFolders`, which gives a test process folders of its own; going to `FileManager` directly puts a test run on the user's real data.
+The Mac tests run inside the app, launch code included. Anything FileFluss stores on disk by itself (index, tags, caches) must take its folder from `AppFolders`, which gives a test process folders of its own, and a Debug build `FileFluss-Debug` instead of the installed app's `FileFluss`; going to `FileManager` directly puts them on the user's real data. The scheme builds the tests with the `DebugTests` configuration: Debug with another bundle ID, so that a test run has settings of its own too. A test that needs an empty settings store uses `UserDefaults.scratch()`.
 
 ## Architecture
 
