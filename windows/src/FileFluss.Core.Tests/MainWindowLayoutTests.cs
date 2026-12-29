@@ -50,6 +50,33 @@ public sealed class MainWindowLayoutTests : IDisposable
         Assert.Equal(321, settings.LeftSidebarWidth);
     }
 
+    [Fact]
+    public void TheLayoutSwitcherIsShownUnlessTurnedOff()
+    {
+        // A file from before there was one.
+        File.WriteAllText(SettingsPath, """{ "mainWindowLayout": "Bridge" }""");
+        var store = new SettingsStore(SettingsPath);
+        Assert.True(store.Settings.ShowLayoutSwitcher);
+
+        store.Settings.ShowLayoutSwitcher = false;
+        store.Flush();
+        var reloaded = new SettingsStore(SettingsPath).Settings;
+        Assert.False(reloaded.ShowLayoutSwitcher);
+        Assert.Equal(MainWindowLayout.Bridge, reloaded.MainWindowLayout);
+    }
+
+    [Fact]
+    public void AChangeOfTheLayoutOrTheSwitcherIsToldToTheWindow()
+    {
+        var store = new SettingsStore(SettingsPath);
+        var told = new List<string?>();
+        store.Changed += (_, name) => told.Add(name);
+        store.Settings.MainWindowLayout = MainWindowLayout.Command;
+        store.Settings.MainWindowLayout = MainWindowLayout.Command;
+        store.Settings.ShowLayoutSwitcher = false;
+        Assert.Equal([nameof(AppSettings.MainWindowLayout), nameof(AppSettings.ShowLayoutSwitcher)], told);
+    }
+
     [Theory]
     [MemberData(nameof(Layouts))]
     public void NameAndDescriptionAreTranslated(MainWindowLayout layout)

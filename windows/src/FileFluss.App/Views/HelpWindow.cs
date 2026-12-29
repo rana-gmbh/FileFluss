@@ -64,7 +64,7 @@ public sealed partial class HelpWindow : Window
         [
             P("FileFluss shows a left panel and a right panel. The active panel is marked with a thin accent line at the top — most actions (toolbar buttons, keyboard shortcuts, the search target) apply to whichever panel is active."),
             H("Layouts"),
-            P("The main window has three layouts with the same functions. Choose one in **Settings → Appearance**."),
+            P("The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**."),
             B("**Traditional** — a sidebar beside each panel and one toolbar."),
             B("**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels."),
             B("**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below."),

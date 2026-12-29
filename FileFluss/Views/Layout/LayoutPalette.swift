@@ -99,7 +99,7 @@ struct LayoutPalette: Sendable, Equatable {
         sidebarInactiveSelection: pair(0xFFFFFF, 0x23474A),
         control: pair(0xFFFFFF, 0x17262A),
         segment: pair(0xDCE5E5, 0x1D2F33),
-        segmentOn: pair(0xFFFFFF, 0x17262A),
+        segmentOn: pair(0xFFFFFF, 0x33494E),
         progress: pair(0x1F8A5F, 0x63C79E),
         track: pair(0xCBD7D7, 0x33494E),
         good: pair(0x1C7A52, 0x76D3A5),

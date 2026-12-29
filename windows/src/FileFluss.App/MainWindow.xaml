@@ -29,6 +29,7 @@
                     <Button x:Name="BackButton" Style="{StaticResource LayoutIconButton}" Content="&#xE72B;" Click="OnBack" ToolTip="{u:Loc Back}" AutomationProperties.Name="{u:Loc Back}" />
                     <Button x:Name="ForwardButton" Style="{StaticResource LayoutIconButton}" Content="&#xE72A;" Click="OnForward" ToolTip="{u:Loc Forward}" AutomationProperties.Name="{u:Loc Forward}" />
                     <Button x:Name="UpButton" Style="{StaticResource LayoutIconButton}" Content="&#xE74A;" Click="OnUp" ToolTip="{u:Loc 'Parent Directory'}" AutomationProperties.Name="{u:Loc 'Parent Directory'}" />
+                    <l:LayoutSwitcher x:Name="Switcher" Margin="8,0,0,0" VerticalAlignment="Center" />
                     <Image x:Name="AppIcon" Width="22" Height="22" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 </StackPanel>
 

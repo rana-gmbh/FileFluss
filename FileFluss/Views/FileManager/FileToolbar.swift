@@ -85,7 +85,15 @@ struct FileToolbar: CustomizableToolbarContent {
         .customizationBehavior(.disabled)
         .withoutToolbarGlass()
 
-        if layout == .bridge {
+        // In place of the title. Can't be taken out by customizing: the
+        // setting for it is in Settings → Appearance.
+        if appState.showsLayoutSwitcher {
+            ToolbarItem(id: "layoutSwitcher", placement: .navigation) {
+                LayoutSwitcher().padding(.leading, 6).padding(.trailing, 8)
+            }
+            .customizationBehavior(.disabled)
+            .withoutToolbarGlass()
+        } else if layout == .bridge {
             ToolbarItem(id: "appIcon", placement: .navigation) {
                 ToolbarAppIcon()
                     .frame(width: 22, height: 22)
@@ -119,6 +127,11 @@ struct FileToolbar: CustomizableToolbarContent {
     /// panels, Command below them.
     @ToolbarContentBuilder
     private var panelItems: some CustomizableToolbarContent {
+        // Keeps the tools at the far end, as the title does where it is shown.
+        if layout == .traditional, appState.showsLayoutSwitcher {
+            ToolbarItem(id: "layoutSwitcher.space", placement: .primaryAction) { Spacer() }
+                .customizationBehavior(.disabled)
+        }
         if layout == .traditional, !appState.singlePaneMode {
             ToolbarItem(id: "sync", placement: .primaryAction) {
                 SyncToolbarButton().buttonStyle(LayoutButtonStyle()).padding(.horizontal, 3)
@@ -225,7 +238,49 @@ struct LayoutToolbar: View {
             // A new toolbar brings its own background, which would cover the
             // layout's colour in the title bar (see `WindowTint`).
             .toolbarBackground(.hidden, for: .windowToolbar)
+            .modifier(TitleRemoval(isRemoved: appState.showsLayoutSwitcher))
             .id(appState.mainWindowLayout)
+    }
+}
+
+/// Takes the title out of the title bar where the layout switcher stands in
+/// its place. The window keeps its name, in the Window menu for example.
+private struct TitleRemoval: ViewModifier {
+    let isRemoved: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: isRemoved ? .title : nil)
+        } else {
+            content.background(TitleVisibility(isVisible: !isRemoved))
+        }
+    }
+}
+
+/// The same for macOS 14, where SwiftUI has no word for it.
+private struct TitleVisibility: NSViewRepresentable {
+    let isVisible: Bool
+
+    func makeNSView(context: Context) -> TitleView { TitleView() }
+
+    func updateNSView(_ view: TitleView, context: Context) {
+        view.isTitleVisible = isVisible
+    }
+
+    final class TitleView: NSView {
+        var isTitleVisible = true { didSet { apply() } }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+            // Once more after SwiftUI has put in the toolbar this view comes
+            // with, which brings the title back.
+            DispatchQueue.main.async { [self] in apply() }
+        }
+
+        private func apply() {
+            window?.titleVisibility = isTitleVisible ? .visible : .hidden
+        }
     }
 }
 

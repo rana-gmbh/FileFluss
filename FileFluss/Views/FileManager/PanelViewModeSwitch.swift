@@ -11,8 +11,8 @@ struct PanelViewModeSwitch: View {
     var body: some View {
         SegmentedSwitch(
             options: [
-                .init(value: FileViewMode.list, title: L10n.text("List"), systemImage: "list.bullet"),
-                .init(value: FileViewMode.gallery, title: L10n.text("Gallery"), systemImage: "square.grid.2x2"),
+                .init(value: FileViewMode.list, title: L10n.text("List"), icon: Image(systemName: "list.bullet")),
+                .init(value: FileViewMode.gallery, title: L10n.text("Gallery"), icon: Image(systemName: "square.grid.2x2")),
             ],
             selection: Binding(
                 get: { appState.viewMode(for: panelSide) },

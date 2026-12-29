@@ -1620,6 +1620,8 @@
 "One sidebar. Copy, Move and Sync sit between the panels." = "One sidebar. Copy, Move and Sync sit between the panels.";
 "No sidebars. Accounts sit above each panel, actions below." = "No sidebars. Accounts sit above each panel, actions below.";
 "The change applies right away. Open folders and running transfers stay as they are." = "The change applies right away. Open folders and running transfers stay as they are.";
+"Show layout switcher in the main window" = "Show layout switcher in the main window";
+"Three icons beside Back and Forward, in place of the title." = "Three icons beside Back and Forward, in place of the title.";
 "Sidebars" = "Sidebars";
 "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom.";
 
@@ -1639,7 +1641,7 @@
 /* Help: layouts and On drop */
 "**On drop** — choose whether a drop asks first, always copies or always moves." = "**On drop** — choose whether a drop asks first, always copies or always moves.";
 "Layouts" = "Layouts";
-"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "The main window has three layouts with the same functions. Choose one in **Settings → Appearance**.";
+"The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." = "The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**.";
 "**Traditional** — a sidebar beside each panel and one toolbar." = "**Traditional** — a sidebar beside each panel and one toolbar.";
 "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels.";
 "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below.";

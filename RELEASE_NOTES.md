@@ -23,13 +23,13 @@
 
 ## New main window
 
-The window is calmer and easier to read, in light and in dark mode, and everything it could do it still does. Choose between three layouts in **Settings → Appearance**, on the Mac and on Windows:
+The window is calmer and easier to read, in light and in dark mode, and everything it could do it still does. Choose between three layouts, on the Mac and on Windows:
 
 - **Traditional**, the default, is close to the window you know: a sidebar beside each panel and one toolbar.
 - **Bridge** has one sidebar, which goes with the active panel. Copy, Move, Sync, Compare and Swap sit between the two panels.
 - **Command** has no sidebars. Favorites, drives, cloud accounts and vaults sit above each panel; transfers, folder sizes and a row of actions with their shortcuts sit below.
 
-A change applies right away. Open folders, selections and running transfers stay as they are.
+**Switch with one click:** three icons beside Back and Forward, one for each layout, stand where the title was. You can also choose the layout in **Settings → Appearance**, and turn the icons off there with **Show layout switcher in the main window**. A change applies right away. Open folders, selections and running transfers stay as they are.
 
 - **On drop: Ask, Copy or Move.** One switch replaces the two buttons Copy Mode and Move Mode. FileFluss still starts with Ask every time. On the Mac the switch is in the menu bar as well.
 - **FileFluss has a new icon,** lighter than the old one: a cloud of frosted glass in front of a green folder. On the Mac it still follows light and dark mode.

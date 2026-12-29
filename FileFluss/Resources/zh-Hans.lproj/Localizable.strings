@@ -1620,6 +1620,8 @@
 "One sidebar. Copy, Move and Sync sit between the panels." = "一个边栏。拷贝、移动和同步位于两个面板之间。";
 "No sidebars. Accounts sit above each panel, actions below." = "无边栏。账户位于各面板上方，操作位于下方。";
 "The change applies right away. Open folders and running transfers stay as they are." = "更改立即生效。已打开的文件夹和正在进行的传输保持不变。";
+"Show layout switcher in the main window" = "在主窗口中显示布局切换器";
+"Three icons beside Back and Forward, in place of the title." = "“后退”和“前进”旁的三个图标，取代标题。";
 "Sidebars" = "边栏";
 "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "“指挥”布局没有边栏。它始终在面板上方显示“添加账户”，在底部显示传输和文件夹大小。";
 
@@ -1639,7 +1641,7 @@
 /* Help: layouts and On drop */
 "**On drop** — choose whether a drop asks first, always copies or always moves." = "**拖放时**——选择拖放时先询问、始终复制还是始终移动。";
 "Layouts" = "布局";
-"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "主窗口有三种布局，功能相同。可在 **设置 → 外观** 中选择。";
+"The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." = "主窗口有三种布局，功能相同。可用“后退”和“前进”旁的三个图标切换，或在 **设置 → 外观** 中选择。";
 "**Traditional** — a sidebar beside each panel and one toolbar." = "**传统**——每个面板旁各有一个边栏，加上一个工具栏。";
 "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**桥接**——当前面板共用一个边栏。拷贝、移动、同步、比较和交换位于两个面板之间。";
 "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**指挥**——无边栏。收藏、驱动器和账户位于各面板上方；传输、文件夹大小和操作位于下方。";
