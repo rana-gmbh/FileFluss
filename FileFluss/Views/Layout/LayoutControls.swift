@@ -77,8 +77,8 @@ struct SegmentedSwitch<Value: Hashable>: View {
 /// What a drop does: ask, copy or move. Replaces the former Copy Mode and
 /// Move Mode buttons, which could only ever exclude each other.
 struct OnDropSwitch: View {
+    @Binding var selection: DragDropMode
     var axis: Axis = .horizontal
-    @Environment(AppState.self) private var appState
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -97,11 +97,24 @@ struct OnDropSwitch: View {
                     .init(value: DragDropMode.copy, title: L10n.text("Copy")),
                     .init(value: DragDropMode.move, title: L10n.text("Move")),
                 ],
-                selection: Bindable(appState).dragDropMode,
+                selection: $selection,
                 axis: axis
             )
         }
         .help(L10n.text("Choose whether a drop asks first, always copies or always moves"))
+    }
+}
+
+/// The same choice as a plain picker, for menus.
+struct OnDropPicker: View {
+    @Binding var selection: DragDropMode
+
+    var body: some View {
+        Picker(L10n.text("On drop"), selection: $selection) {
+            Text(L10n.text("Ask")).tag(DragDropMode.ask)
+            Text(L10n.text("Copy")).tag(DragDropMode.copy)
+            Text(L10n.text("Move")).tag(DragDropMode.move)
+        }
     }
 }
 
@@ -199,32 +212,52 @@ private struct HoverFill<Content: View>: View {
 struct SearchFieldButton: View {
     let title: String
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         Button {
             openWindow(id: "search")
         } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12))
-                // Not a `Spacer`: with one inside, macOS takes the toolbar
-                // item for empty space and leaves it out.
-                Text(title).font(.system(size: 13)).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let shortcut = KeyboardShortcutManager.shared.binding(for: .openSearch) {
-                    Text(shortcut.displayString).font(.system(size: 11.5))
-                }
-            }
-            .foregroundStyle(palette.muted.ui)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(palette.panel.ui, in: shape)
-            .overlay { shape.strokeBorder(palette.line.ui) }
-            .contentShape(shape)
+            // Has to be a `Label`: the toolbar takes the item's name from it.
+            // macOS leaves an item without a name out of the menu behind the
+            // toolbar's arrow (»), and shows no arrow if that menu is empty.
+            Label(title, systemImage: "magnifyingglass")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SearchFieldButtonStyle())
         .help(L10n.text("Search all sources (⌘F)"))
+    }
+}
+
+/// Draws a button as a search field, with the shortcut at its end.
+private struct SearchFieldButtonStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        HStack(spacing: 7) {
+            configuration.label.labelStyle(SearchFieldLabelStyle())
+            if let shortcut = KeyboardShortcutManager.shared.binding(for: .openSearch) {
+                Text(shortcut.displayString).font(.system(size: 11.5))
+            }
+        }
+        .foregroundStyle(palette.muted.ui)
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(palette.panel.ui, in: shape)
+        .overlay { shape.strokeBorder(palette.line.ui) }
+        .contentShape(shape)
+        .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+private struct SearchFieldLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 7) {
+            configuration.icon.font(.system(size: 12))
+            // Not a `Spacer`: with one inside, macOS takes the toolbar
+            // item for empty space and leaves it out.
+            configuration.title.font(.system(size: 13)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

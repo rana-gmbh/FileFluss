@@ -146,7 +146,7 @@ struct FileToolbar: CustomizableToolbarContent {
         // With one pane, Bridge has no middle column to hold the switch.
         if layout != .bridge || appState.singlePaneMode {
             ToolbarItem(id: "onDrop", placement: .primaryAction) {
-                OnDropSwitch().padding(.horizontal, 6)
+                OnDropToolbarSwitch(selection: Bindable(appState).dragDropMode)
             }
             .withoutToolbarGlass()
         }
@@ -281,6 +281,28 @@ private struct TitleVisibility: NSViewRepresentable {
         private func apply() {
             window?.titleVisibility = isTitleVisible ? .visible : .hidden
         }
+    }
+}
+
+/// The "On drop" switch. Behind the toolbar's arrow (») macOS shows an item's
+/// first control, and a switch drawn from single buttons ends up there as a
+/// line of text that does nothing, or not at all. The picker nobody sees gives
+/// that menu the name and the three choices.
+struct OnDropToolbarSwitch: View {
+    @Binding var selection: DragDropMode
+
+    var body: some View {
+        ZStack {
+            OnDropPicker(selection: $selection)
+                .pickerStyle(.segmented)
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .allowsHitTesting(false)
+                .focusable(false)
+                .accessibilityHidden(true)
+            OnDropSwitch(selection: $selection)
+        }
+        .padding(.horizontal, 6)
     }
 }
 

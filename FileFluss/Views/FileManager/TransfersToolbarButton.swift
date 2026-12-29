@@ -21,17 +21,11 @@ struct TransfersToolbarButton: View {
         Button {
             showPopover = true
         } label: {
-            HStack(spacing: 7) {
-                TransferActivityIcon(
-                    fraction: appState.runningTransferFraction,
-                    runningCount: running.count
-                )
-                if showsTitle {
-                    LText("Transfers")
-                } else if let fraction = appState.runningTransferFraction {
-                    Text(verbatim: "\(Int((fraction * 100).rounded()))%").monospacedDigit()
-                }
-            }
+            TransfersButtonLabel(
+                showsTitle: showsTitle,
+                fraction: appState.runningTransferFraction,
+                runningCount: running.count
+            )
             .font(.system(size: 13))
             .foregroundStyle(palette.ink.ui)
             .padding(.horizontal, 7)
@@ -58,6 +52,43 @@ struct TransfersToolbarButton: View {
             return L10n.format("1 transfer — %d%%", percent)
         }
         return L10n.format("%d transfers — %d%%", running.count, percent)
+    }
+}
+
+/// The icon with the name beside it, or else the percentage. A `Label` even
+/// where the name isn't shown: the toolbar item needs one (see
+/// `SearchFieldButton`).
+struct TransfersButtonLabel: View {
+    let showsTitle: Bool
+    let fraction: Double?
+    let runningCount: Int
+
+    var body: some View {
+        Label {
+            LText("Transfers")
+        } icon: {
+            TransferActivityIcon(fraction: fraction, runningCount: runningCount)
+        }
+        .labelStyle(Style(
+            showsTitle: showsTitle,
+            percentage: fraction.map { "\(Int(($0 * 100).rounded()))%" }
+        ))
+    }
+
+    private struct Style: LabelStyle {
+        let showsTitle: Bool
+        let percentage: String?
+
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 7) {
+                configuration.icon
+                if showsTitle {
+                    configuration.title
+                } else if let percentage {
+                    Text(verbatim: percentage).monospacedDigit()
+                }
+            }
+        }
     }
 }
 
