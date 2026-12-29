@@ -39,9 +39,7 @@ public actor TagStore {
     private var damagedFile: Set<UUID> = []
 
     private init() {
-        self.directory = AppFolders.applicationSupport
-            .appendingPathComponent("FileFluss", isDirectory: true)
-            .appendingPathComponent("Tags", isDirectory: true)
+        self.directory = AppFolders.data.appendingPathComponent("Tags", isDirectory: true)
     }
 
     /// A store in a folder of the caller's choosing, for tests.

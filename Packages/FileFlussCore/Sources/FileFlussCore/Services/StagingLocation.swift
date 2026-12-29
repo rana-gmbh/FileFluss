@@ -36,7 +36,7 @@ public enum StagingLocation {
     /// (which may be a folder the user also uses for other things) stays tidy.
     public static func base() -> URL {
         let root = (customFolder ?? AppFolders.temporary)
-            .appendingPathComponent("FileFluss-Cache", isDirectory: true)
+            .appendingPathComponent("\(AppFolders.folderName)-Cache", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

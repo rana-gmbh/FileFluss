@@ -9,7 +9,25 @@ import Foundation
 /// counted as left over from a removed account and was deleted, and the
 /// cache maintenance tidied the user's real cache. A test process therefore
 /// gets a folder of its own, new for every run.
+///
+/// A Debug build on the Mac keeps its data apart from the installed app's in
+/// the same places, as on Windows (`SettingsStore.DataFolderName`). It has its
+/// own account list, so each build's launch cleanup deleted the index of the
+/// accounts only the other one knew.
 public enum AppFolders {
+
+    /// What FileFluss's own folder is called inside the system's folders.
+    #if DEBUG && os(macOS)
+    public static let folderName = "FileFluss-Debug"
+    #else
+    public static let folderName = "FileFluss"
+    #endif
+
+    /// `~/Library/Application Support/FileFluss`: the search index, the tags
+    /// and what Finder keeps about mounted accounts.
+    public static var data: URL {
+        applicationSupport.appendingPathComponent(folderName, isDirectory: true)
+    }
 
     /// True in a process that runs unit tests: the app as test host, or the
     /// package's own test runner.
@@ -34,11 +52,21 @@ public enum AppFolders {
             ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     }
 
-    /// The system's folder for temporary files.
+    /// The system's folder for temporary files, or a Debug build's part of it:
+    /// at launch and when a mount starts, leftovers in there are deleted.
     public static var temporary: URL {
-        testRoot?.appendingPathComponent("Temporary", isDirectory: true)
-            ?? FileManager.default.temporaryDirectory
+        testRoot?.appendingPathComponent("Temporary", isDirectory: true) ?? appTemporary
     }
+
+    private static let appTemporary: URL = {
+        #if DEBUG && os(macOS)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(folderName, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+        #else
+        return FileManager.default.temporaryDirectory
+        #endif
+    }()
 
     /// This test run's folder. Nil outside tests.
     private static let testRoot: URL? = {
