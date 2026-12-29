@@ -36,6 +36,7 @@ A change applies right away. Open folders, selections and running transfers stay
 - **How full an account or drive is** shows as a small bar at the foot of each panel.
 - **An account that needs signing in again says so:** click **Sign in** beside its name.
 - **Settings are easier to find your way in.** The pages are General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. To remove an account, click **…** next to it.
+- **Adding a cloud account no longer takes scrolling.** The services are sorted into sections, as in Settings: cloud storage, NAS, other protocols, and code and devices. Type in the search field to find one by name. The services you are already connected to have a check mark, and you sign in in the same window.
 - **If you had arranged the toolbar yourself** (Mac): each layout has a toolbar of its own, so please arrange it once more with a right-click → Customize Toolbar….
 
 ## Fixed

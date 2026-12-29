@@ -1691,9 +1691,6 @@
   <data name="Secret Access Key" xml:space="preserve">
     <value>Secret Access Key</value>
   </data>
-  <data name="Select a cloud provider to connect:" xml:space="preserve">
-    <value>選擇要連接的雲端服務商：</value>
-  </data>
   <data name="Server (e.g. ftp.example.com)" xml:space="preserve">
     <value>伺服器（例如 ftp.example.com）</value>
   </data>
@@ -2483,17 +2480,8 @@
   <data name="Snapshot archive (no history)" xml:space="preserve">
     <value>快照封存（不含歷史記錄）</value>
   </data>
-  <data name="Cloud Storage Providers" xml:space="preserve">
-    <value>雲端儲存服務商</value>
-  </data>
   <data name="Other Protocols" xml:space="preserve">
     <value>其他通訊協定</value>
-  </data>
-  <data name="Code Hosting" xml:space="preserve">
-    <value>程式碼託管</value>
-  </data>
-  <data name="Cameras &amp; Devices" xml:space="preserve">
-    <value>相機與裝置</value>
   </data>
   <data name="Personal Access Token" xml:space="preserve">
     <value>個人存取權杖</value>
@@ -4283,6 +4271,54 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="FileFluss always starts with **Ask**, so a forgotten **Move** can&apos;t silently move files the next time." xml:space="preserve">
     <value>FileFluss 每次啟動都從 **詢問** 開始，因此忘記關閉的 **移動** 不會在下次悄悄移動檔案。</value>
+  </data>
+  <data name="Cloud Storage" xml:space="preserve">
+    <value>雲端儲存</value>
+  </data>
+  <data name="Code &amp; Devices" xml:space="preserve">
+    <value>程式碼與裝置</value>
+  </data>
+  <data name="Find a service" xml:space="preserve">
+    <value>尋找服務</value>
+  </data>
+  <data name="No service matches “{0}”. Many others can be connected with WebDAV, SFTP or S3." xml:space="preserve">
+    <value>沒有符合「{0}」的服務。許多其他服務可以透過 WebDAV、SFTP 或 S3 連線。</value>
+  </data>
+  <data name="With your ADM account, over WebDAV" xml:space="preserve">
+    <value>使用你的 ADM 帳號，透過 WebDAV</value>
+  </data>
+  <data name="With your QTS account" xml:space="preserve">
+    <value>使用你的 QTS 帳號</value>
+  </data>
+  <data name="With your DSM account, also over QuickConnect" xml:space="preserve">
+    <value>使用你的 DSM 帳號，也可透過 QuickConnect</value>
+  </data>
+  <data name="With your UGOS account, over WebDAV" xml:space="preserve">
+    <value>使用你的 UGOS 帳號，透過 WebDAV</value>
+  </data>
+  <data name="Plain FTP, or encrypted with FTPS" xml:space="preserve">
+    <value>一般 FTP，或使用 FTPS 加密</value>
+  </data>
+  <data name="Buckets at Amazon, with an access key" xml:space="preserve">
+    <value>Amazon 上的儲存貯體，使用存取金鑰</value>
+  </data>
+  <data name="Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" xml:space="preserve">
+    <value>例如 Hetzner、MinIO、Wasabi、Backblaze B2 或 Cloudflare R2</value>
+  </data>
+  <data name="Servers over SSH, with a password or a key" xml:space="preserve">
+    <value>透過 SSH 連線伺服器，使用密碼或金鑰</value>
+  </data>
+  <data name="Any server that offers WebDAV" xml:space="preserve">
+    <value>任何提供 WebDAV 的伺服器</value>
+  </data>
+  <data name="Your website, with an application password" xml:space="preserve">
+    <value>你的網站，使用應用程式專用密碼</value>
+  </data>
+  <data name="Browse repositories and copy files out, read-only" xml:space="preserve">
+    <value>瀏覽儲存庫並複製出檔案，唯讀</value>
+  </data>
+  <data name="Over USB, the camera&apos;s Wi-Fi or your home network" xml:space="preserve">
+    <value>透過 USB、相機的 Wi-Fi 或你的家用網路</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>檔案</value>

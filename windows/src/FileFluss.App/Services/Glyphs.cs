@@ -58,6 +58,8 @@ public static class Glyphs
     public const string MoveTo = "";
     public const string Pie = "";
     public const string Offline = "";
+    public const string CheckMark = "\uE73E";
+    public const string Camera = "\uE722";
     public const string Lock = "\uE72E";
     public const string Unlock = "\uE785";
     public const string Star = "";

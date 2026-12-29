@@ -252,9 +252,7 @@
    Add / edit account
    --------------------------------------------------------------------------------------------- */
 
-"Cloud Storage Providers" = "雲端儲存服務商";
 "Other Protocols" = "其他通訊協定";
-"Cameras & Devices" = "相機與裝置";
 "(optional)" = "（選填）";
 "Continue" = "繼續";
 "Save Changes" = "儲存變更";

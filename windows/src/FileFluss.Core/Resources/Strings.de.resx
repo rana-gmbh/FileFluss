@@ -1691,9 +1691,6 @@
   <data name="Secret Access Key" xml:space="preserve">
     <value>Secret Access Key</value>
   </data>
-  <data name="Select a cloud provider to connect:" xml:space="preserve">
-    <value>Wähle einen Cloud-Anbieter zum Verbinden:</value>
-  </data>
   <data name="Server (e.g. ftp.example.com)" xml:space="preserve">
     <value>Server (z. B. ftp.example.com)</value>
   </data>
@@ -2483,17 +2480,8 @@
   <data name="Snapshot archive (no history)" xml:space="preserve">
     <value>Snapshot-Archiv (ohne Historie)</value>
   </data>
-  <data name="Cloud Storage Providers" xml:space="preserve">
-    <value>Cloud-Speicheranbieter</value>
-  </data>
   <data name="Other Protocols" xml:space="preserve">
     <value>Andere Protokolle</value>
-  </data>
-  <data name="Code Hosting" xml:space="preserve">
-    <value>Code-Hosting</value>
-  </data>
-  <data name="Cameras &amp; Devices" xml:space="preserve">
-    <value>Kameras &amp; Geräte</value>
   </data>
   <data name="Personal Access Token" xml:space="preserve">
     <value>Personal Access Token</value>
@@ -4283,6 +4271,54 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="FileFluss always starts with **Ask**, so a forgotten **Move** can&apos;t silently move files the next time." xml:space="preserve">
     <value>FileFluss startet immer mit **Fragen**, damit ein vergessenes **Bewegen** beim nächsten Mal nicht unbemerkt Dateien verschiebt.</value>
+  </data>
+  <data name="Cloud Storage" xml:space="preserve">
+    <value>Cloud-Speicher</value>
+  </data>
+  <data name="Code &amp; Devices" xml:space="preserve">
+    <value>Code &amp; Geräte</value>
+  </data>
+  <data name="Find a service" xml:space="preserve">
+    <value>Dienst suchen</value>
+  </data>
+  <data name="No service matches “{0}”. Many others can be connected with WebDAV, SFTP or S3." xml:space="preserve">
+    <value>Kein Dienst passt zu „{0}“. Mit WebDAV, SFTP oder S3 lassen sich viele weitere verbinden.</value>
+  </data>
+  <data name="With your ADM account, over WebDAV" xml:space="preserve">
+    <value>Mit deinem ADM-Konto über WebDAV</value>
+  </data>
+  <data name="With your QTS account" xml:space="preserve">
+    <value>Mit deinem QTS-Konto</value>
+  </data>
+  <data name="With your DSM account, also over QuickConnect" xml:space="preserve">
+    <value>Mit deinem DSM-Konto, auch über QuickConnect</value>
+  </data>
+  <data name="With your UGOS account, over WebDAV" xml:space="preserve">
+    <value>Mit deinem UGOS-Konto über WebDAV</value>
+  </data>
+  <data name="Plain FTP, or encrypted with FTPS" xml:space="preserve">
+    <value>Einfaches FTP oder verschlüsselt über FTPS</value>
+  </data>
+  <data name="Buckets at Amazon, with an access key" xml:space="preserve">
+    <value>Buckets bei Amazon, mit einem Zugriffsschlüssel</value>
+  </data>
+  <data name="Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" xml:space="preserve">
+    <value>Etwa Hetzner, MinIO, Wasabi, Backblaze B2 oder Cloudflare R2</value>
+  </data>
+  <data name="Servers over SSH, with a password or a key" xml:space="preserve">
+    <value>Server über SSH, mit Passwort oder Schlüssel</value>
+  </data>
+  <data name="Any server that offers WebDAV" xml:space="preserve">
+    <value>Jeder Server, der WebDAV anbietet</value>
+  </data>
+  <data name="Your website, with an application password" xml:space="preserve">
+    <value>Deine Website, mit einem App-Passwort</value>
+  </data>
+  <data name="Browse repositories and copy files out, read-only" xml:space="preserve">
+    <value>Repositories durchsuchen und Dateien herauskopieren, nur lesend</value>
+  </data>
+  <data name="Over USB, the camera&apos;s Wi-Fi or your home network" xml:space="preserve">
+    <value>Über USB, das WLAN der Kamera oder dein Heimnetz</value>
   </data>
   <data name="File" xml:space="preserve">
     <value>Datei</value>

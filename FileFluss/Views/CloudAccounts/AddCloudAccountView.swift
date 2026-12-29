@@ -1,12 +1,9 @@
 import SwiftUI
-import FileFlussCore
 import AppKit
 import FileFlussCore
 
 /// Adds `.resizable` to the underlying NSWindow's style mask (sheets on
-/// macOS are non-resizable by default) and seeds an initial size derived
-/// from the active screen, so the picker never opens taller than the
-/// visible screen area on a 14" MacBook.
+/// macOS are non-resizable by default).
 private struct SheetWindowConfigurator: NSViewRepresentable {
     @Binding var didConfigure: Bool
 
@@ -16,21 +13,7 @@ private struct SheetWindowConfigurator: NSViewRepresentable {
         DispatchQueue.main.async {
             guard !didConfigure, let window = view.window else { return }
             didConfigure = true
-
             window.styleMask.insert(.resizable)
-
-            let visible = (window.screen ?? NSScreen.main)?.visibleFrame
-                ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
-            // Leave ~80pt of breathing room around the sheet so it never
-            // pins flush to the menu bar / dock on small displays.
-            let maxW = max(460, visible.width - 80)
-            let maxH = max(320, visible.height - 80)
-            let targetW = min(640, maxW)
-            let targetH = min(840, maxH)
-
-            window.minSize = NSSize(width: 460, height: 320)
-            window.setContentSize(NSSize(width: targetW, height: targetH))
-            window.center()
         }
     }
 }
@@ -183,52 +166,71 @@ struct AddCloudAccountView: View {
         isAuthenticating = false
     }
 
-    /// Providers that show up under "Cloud Storage Providers". These are
-    /// branded consumer/business cloud services. Sorted alphabetically
-    /// by display name at render time.
-    private let cloudStorageProviders: [CloudProviderType] = [
-        .cloud115, .box, .drime, .dropbox, .filen, .gmxCloud, .googleDrive, .googleDrivePicker, .iCloud, .idrive, .internxt,
-        .jottacloud, .kDrive, .koofr, .mega, .nextCloud, .oneDrive, .pCloud, .seafile, .synologyC2, .telegram, .terabox,
-    ]
+    /// Shows every cloud storage service without scrolling, and is no wider
+    /// than the Settings window it can be opened from. On a small display it
+    /// leaves ~80pt of breathing room, so that the sheet never pins flush to
+    /// the menu bar / dock.
+    fileprivate static var openingSize: NSSize {
+        let visible = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+        return NSSize(width: min(940, max(760, visible.width - 80)),
+                      height: min(580, max(420, visible.height - 80)))
+    }
 
-    /// Providers that show up under "Other Protocols" — generic transport
-    /// or open-standard endpoints rather than a specific branded service.
-    private let otherProtocolProviders: [CloudProviderType] = [
-        .ftp, .s3, .s3Compatible, .sftp, .webDAV, .wordpress,
-    ]
+    /// Also the smallest size: a sheet opens in that one, whatever its ideal
+    /// size is, and goes back to it when it shows something else.
+    @State private var smallestSize = Self.openingSize
 
-    /// Network storage boxes on the user's own network, each signed in to
-    /// with a NAS account.
-    private let nasProviders: [CloudProviderType] = [
-        .asustor, .qnap, .synologyDrive, .ugreen,
-    ]
+    private let palette = LayoutPalette.traditional
 
-    /// Local devices reached over their own HTTP API rather than a cloud
-    /// account — browsed and imported from, not synced to.
-    private let deviceProviders: [CloudProviderType] = [
-        .gopro,
-    ]
+    @State private var section = ProviderSection.cloudStorage
+    @State private var searchText = ""
+    @FocusState private var isSearchFocused: Bool
 
-    /// Source-code hosts. Repositories are browsed and copied out of, never
-    /// written back to, so they don't belong with the storage providers.
-    private let codeHostingProviders: [CloudProviderType] = [
-        .github,
-    ]
+    private var searchResults: [CloudProviderType] { CloudProviderType.matching(searchText) }
+    private var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isSigningIn: Bool { isPendingBrowserAuth || isAuthenticating }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                if let selectedProvider {
-                    loginForm(for: selectedProvider)
-                } else {
-                    providerPicker
+        HStack(spacing: 0) {
+            ProviderSectionList(
+                selection: isSearching ? nil : section,
+                searchText: $searchText,
+                isSearchFocused: $isSearchFocused,
+                select: { chosen in
+                    leaveForm()
+                    searchText = ""
+                    section = chosen
+                },
+                submitSearch: { if let first = searchResults.first { choose(first) } }
+            )
+            // Leaving the form would drop what the sign-in under way needs.
+            .disabled(isSigningIn)
+            LayoutDivider(axis: .vertical)
+            VStack(spacing: 0) {
+                Group {
+                    if let selectedProvider {
+                        loginForm(for: selectedProvider)
+                    } else {
+                        providerPicker
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LayoutDivider()
+                footer
             }
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            .background(palette.panel.ui)
         }
-        .frame(minWidth: 460, minHeight: 320)
+        .frame(minWidth: smallestSize.width, idealWidth: smallestSize.width, maxWidth: .infinity,
+               minHeight: smallestSize.height, idealHeight: smallestSize.height, maxHeight: .infinity)
+        // The Settings window's colours, whatever layout the window behind
+        // this one has.
+        .environment(\.palette, palette)
+        .environment(\.signInFieldsAreRows, true)
+        .tint(palette.accent.ui)
         .background(SheetWindowConfigurator(didConfigure: $didConfigureWindow))
+        .onChange(of: searchText) { _, _ in
+            if isSearching { leaveForm() }
+        }
         .onDisappear {
             // Safety net for Esc / parent-window close: if the user
             // dismisses while a browser OAuth was pending, the flags
@@ -241,307 +243,264 @@ struct AddCloudAccountView: View {
         }
     }
 
-    private var providerPicker: some View {
-        VStack(spacing: 20) {
-            LText("Add Cloud Account")
-                .font(.title2.bold())
-
-            LText("Select a cloud provider to connect:")
-                .foregroundStyle(.secondary)
-
-            providerSection(
-                title: L10n.text("Cloud Storage Providers"),
-                providers: cloudStorageProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            )
-
-            providerSection(
-                title: L10n.text("NAS"),
-                providers: nasProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            )
-
-            providerSection(
-                title: L10n.text("Other Protocols"),
-                providers: otherProtocolProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            )
-
-            providerSection(
-                title: L10n.text("Code Hosting"),
-                providers: codeHostingProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            )
-
-            providerSection(
-                title: L10n.text("Cameras & Devices"),
-                providers: deviceProviders.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            )
-
-            Button(L10n.text("Cancel")) { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-    }
-
-    private func providerSection(title: String, providers: [CloudProviderType]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 12) {
-                ForEach(providers) { provider in
-                    Button {
-                        selectedProvider = provider
-                    } label: {
-                        VStack(spacing: 8) {
-                            CloudProviderIcon(providerType: provider, size: 40)
-                                .frame(height: 40)
-                            Text(provider.displayName)
-                                .font(.headline)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 80)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
-                        .background(.quaternary)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
+    // MARK: - Choosing a service
 
     @ViewBuilder
-    private func loginForm(for provider: CloudProviderType) -> some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                CloudProviderIcon(providerType: provider, size: 24)
-                Text(L10n.format("Sign in to %@", provider.displayName))
-                    .font(.title2.bold())
-            }
+    private var providerPicker: some View {
+        let connected = Set(appState.syncManager.accounts.map(\.providerType))
+        if !isSearching {
+            ProviderList(title: section.title, providers: section.providers,
+                         describesProviders: section != .cloudStorage, connected: connected, choose: choose)
+                // Another section starts at its top.
+                .id(section)
+        } else if searchResults.isEmpty {
+            Text(L10n.format("No service matches “%@”. Many others can be connected with WebDAV, SFTP or S3.", searchText))
+                .font(.system(size: 13))
+                .foregroundStyle(palette.muted.ui)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+        } else {
+            ProviderList(title: L10n.text("Search"), providers: searchResults,
+                         describesProviders: false, connected: connected, choose: choose)
+        }
+    }
 
-            switch provider {
-            case .pCloud:
-                pCloudFields
-            case .kDrive:
-                kDriveFields
-            case .oneDrive:
-                oneDriveFields
-            case .googleDrive:
-                googleDriveFields
-            case .googleDrivePicker:
-                googleDrivePickerFields
-            case .dropbox:
-                dropboxFields
-            case .gmxCloud:
-                gmxCloudFields
-            case .nextCloud:
-                nextCloudFields
-            case .koofr:
-                koofrFields
-            case .mega:
-                megaFields
-            case .webDAV:
-                webDAVFields
-            case .sftp:
-                sftpFields
-            case .wordpress:
-                wordPressFields
-            case .s3:
-                s3Fields
-            case .synologyDrive:
-                synologyDriveFields
-            case .qnap, .ugreen, .asustor:
-                nasFields(for: provider)
-            case .synologyC2:
-                synologyC2Fields
-            case .s3Compatible:
-                s3CompatibleFields
-            case .iCloud:
-                iCloudFields
-            case .box:
-                boxFields
-            case .seafile:
-                seafileFields
-            case .filen:
-                filenFields
-            case .internxt:
-                internxtFields
-            case .jottacloud:
-                jottacloudFields
-            case .terabox:
-                teraboxFields
-            case .ftp:
-                ftpFields
-            case .gopro:
-                goProFields
-            case .github:
-                gitHubFields
-            case .drime:
-                drimeFields
-            case .cloud115:
-                cloud115Fields
-            case .idrive:
-                idriveFields
-            case .telegram:
-                TelegramSignInFields(apiID: $telegramAPIID, apiHash: $telegramAPIHash, phoneNumber: $telegramPhone,
-                                     code: $telegramCode, password: $telegramPassword,
-                                     isBusy: isAuthenticating, onSubmit: { if !isLoginDisabled { login() } })
-            }
+    private func choose(_ provider: CloudProviderType) {
+        isSearchFocused = false
+        section = ProviderSection(of: provider)
+        // What went wrong when the window was last open has no place here.
+        appState.syncManager.authError = nil
+        selectedProvider = provider
+        searchText = ""
+    }
 
-            if CredentialScope.exposesPassword(address: serverURL) {
-                Label(L10n.text("This address uses plain HTTP, so your password would cross the network unencrypted. Use https:// unless you trust every network in between."),
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let authError = appState.syncManager.authError {
-                Text(authError)
-                    .foregroundStyle(.red)
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
-            }
-
-            HStack(spacing: 12) {
-                Button(L10n.text("Back")) {
-                    selectedProvider = nil
-                    appState.syncManager.authError = nil
-                    email = ""
-                    password = ""
-                    apiToken = ""
-                    serverURL = ""
-                    username = ""
-                    port = "22"
-                    s3AccessKeyId = ""
-                    s3SecretAccessKey = ""
-                    s3Region = "us-east-1"
-                    s3Path = ""
-                    sftpAuthMethod = .password
-                    sftpRemotePath = "/"
-                    sftpPassphrase = ""
-                    sftpPrivateKeyContents = ""
-                    sftpPrivateKeyFilename = ""
-                    sftpKeyImportError = nil
-                    goProMode = .scan
-                    goProCameras = []
-                    goProSelectedCameraID = nil
-                    goProScanning = false
-                    goProDidScan = false
-                    synologyOTP = ""
-                    synologyAllowSelfSigned = true
-                    seafileOTP = ""
-                    seafileAllowSelfSigned = false
-                    filenTwoFactor = ""
-                    internxtTwoFactor = ""
-                    megaOTP = ""
-                    kDriveDiscovery = nil
-                    kDriveSelectedDriveId = nil
-                    kDriveIsDiscovering = false
-                    synologyC2AccessKeyId = ""
-                    synologyC2SecretAccessKey = ""
-                    synologyC2Region = ""
-                    s3CompatibleAccessKeyId = ""
-                    s3CompatibleSecretAccessKey = ""
-                    s3CompatibleEndpoint = ""
-                    s3CompatibleRegion = ""
-                    s3CompatibleDisplayName = ""
-                    s3CompatiblePath = ""
-                    googleClientChoice = .own
-                    googleClientId = ""
-                    googleClientSecret = ""
-                    googleReusedClient = nil
-                    telegramAPIID = ""
-                    telegramAPIHash = ""
-                    telegramPhone = ""
-                    telegramCode = ""
-                    telegramPassword = ""
-                    appState.syncManager.telegramCancelSignIn()
+    private var footer: some View {
+        HStack(spacing: 8) {
+            if selectedProvider != nil {
+                Button(action: leaveForm) {
+                    Label(L10n.text("Back"), systemImage: "chevron.left")
                 }
-                .disabled(isAuthenticating)
-
-                Spacer()
-
-                if isAuthenticating {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                }
-
-                // Any sign-in can be stopped: one aimed at a wrong or unreachable
-                // server would otherwise hold the sheet until it timed out.
-                if isPendingBrowserAuth || isAuthenticating {
-                    Button(L10n.text("Cancel Sign-In"), role: .destructive) {
-                        cancelPendingBrowserAuth()
-                    }
+                .disabled(isSigningIn)
+            }
+            Spacer(minLength: 0)
+            // Any sign-in can be stopped: one aimed at a wrong or unreachable
+            // server would otherwise hold the sheet until it timed out.
+            if isSigningIn {
+                ProgressView()
+                    .controlSize(.small)
+                Button(L10n.text("Cancel Sign-In")) { cancelPendingBrowserAuth() }
+                    .buttonStyle(LayoutButtonStyle(destructive: true))
                     .keyboardShortcut(.cancelAction)
-                } else {
+            } else {
+                Button(L10n.text("Cancel")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                if selectedProvider != nil {
                     Button(L10n.text("Connect")) { login() }
+                        .buttonStyle(LayoutButtonStyle(prominent: true))
                         .keyboardShortcut(.defaultAction)
                         .disabled(isLoginDisabled)
                 }
             }
         }
+        .buttonStyle(LayoutButtonStyle())
+        .padding(.horizontal, 24)
+        .frame(height: 56)
     }
 
-    private var pCloudFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingPCloud {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                    LText("Waiting for sign-in in browser…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    // MARK: - Signing in
+
+    private func loginForm(for provider: CloudProviderType) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                VStack(spacing: 14) {
+                    ProviderLogo(provider: provider, height: 60, scale: 1.45)
+                    Text(L10n.format("Sign in to %@", provider.displayName))
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(palette.ink.ui)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                 }
-            } else {
-                LText("Click Connect to sign in with your pCloud account. Your browser will open for authentication.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 14) { fields(for: provider) }
+                    .disabled(isSigningIn)
+
+                if CredentialScope.exposesPassword(address: serverURL) {
+                    Label(L10n.text("This address uses plain HTTP, so your password would cross the network unencrypted. Use https:// unless you trust every network in between."),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.warning.ui)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let authError = appState.syncManager.authError {
+                    Text(authError)
+                        .font(.system(size: 13))
+                        .foregroundStyle(LayoutPalette.danger.ui)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
         }
     }
 
+    @ViewBuilder
+    private func fields(for provider: CloudProviderType) -> some View {
+        switch provider {
+        case .pCloud:
+            pCloudFields
+        case .kDrive:
+            kDriveFields
+        case .oneDrive:
+            oneDriveFields
+        case .googleDrive:
+            googleDriveFields
+        case .googleDrivePicker:
+            googleDrivePickerFields
+        case .dropbox:
+            dropboxFields
+        case .gmxCloud:
+            gmxCloudFields
+        case .nextCloud:
+            nextCloudFields
+        case .koofr:
+            koofrFields
+        case .mega:
+            megaFields
+        case .webDAV:
+            webDAVFields
+        case .sftp:
+            sftpFields
+        case .wordpress:
+            wordPressFields
+        case .s3:
+            s3Fields
+        case .synologyDrive:
+            synologyDriveFields
+        case .qnap, .ugreen, .asustor:
+            nasFields(for: provider)
+        case .synologyC2:
+            synologyC2Fields
+        case .s3Compatible:
+            s3CompatibleFields
+        case .iCloud:
+            iCloudFields
+        case .box:
+            boxFields
+        case .seafile:
+            seafileFields
+        case .filen:
+            filenFields
+        case .internxt:
+            internxtFields
+        case .jottacloud:
+            jottacloudFields
+        case .terabox:
+            teraboxFields
+        case .ftp:
+            ftpFields
+        case .gopro:
+            goProFields
+        case .github:
+            gitHubFields
+        case .drime:
+            drimeFields
+        case .cloud115:
+            cloud115Fields
+        case .idrive:
+            idriveFields
+        case .telegram:
+            TelegramSignInFields(apiID: $telegramAPIID, apiHash: $telegramAPIHash, phoneNumber: $telegramPhone,
+                                 code: $telegramCode, password: $telegramPassword,
+                                 isBusy: isAuthenticating, onSubmit: submit)
+        }
+    }
+
+    /// Back to the services. Nothing typed for one is kept for the next.
+    private func leaveForm() {
+        guard selectedProvider != nil else { return }
+        selectedProvider = nil
+        appState.syncManager.authError = nil
+        email = ""
+        password = ""
+        apiToken = ""
+        serverURL = ""
+        username = ""
+        port = "22"
+        s3AccessKeyId = ""
+        s3SecretAccessKey = ""
+        s3Region = "us-east-1"
+        s3Path = ""
+        sftpAuthMethod = .password
+        sftpRemotePath = "/"
+        sftpPassphrase = ""
+        sftpPrivateKeyContents = ""
+        sftpPrivateKeyFilename = ""
+        sftpKeyImportError = nil
+        goProMode = .scan
+        goProCameras = []
+        goProSelectedCameraID = nil
+        goProScanning = false
+        goProDidScan = false
+        synologyOTP = ""
+        synologyAllowSelfSigned = true
+        seafileOTP = ""
+        seafileAllowSelfSigned = false
+        filenTwoFactor = ""
+        internxtTwoFactor = ""
+        megaOTP = ""
+        kDriveDiscovery = nil
+        kDriveSelectedDriveId = nil
+        kDriveIsDiscovering = false
+        synologyC2AccessKeyId = ""
+        synologyC2SecretAccessKey = ""
+        synologyC2Region = ""
+        s3CompatibleAccessKeyId = ""
+        s3CompatibleSecretAccessKey = ""
+        s3CompatibleEndpoint = ""
+        s3CompatibleRegion = ""
+        s3CompatibleDisplayName = ""
+        s3CompatiblePath = ""
+        ftpPort = "21"
+        ftpRemotePath = "/"
+        ftpUseTLS = false
+        ftpAllowSelfSigned = false
+        googleClientChoice = .own
+        googleClientId = ""
+        googleClientSecret = ""
+        googleReusedClient = nil
+        telegramAPIID = ""
+        telegramAPIHash = ""
+        telegramPhone = ""
+        telegramCode = ""
+        telegramPassword = ""
+        appState.syncManager.telegramCancelSignIn()
+    }
+
+    private var pCloudFields: some View {
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingPCloud,
+            explanation: L10n.text("Click Connect to sign in with your pCloud account. Your browser will open for authentication.")
+        )
+    }
+
+    @ViewBuilder
     private var kDriveFields: some View {
-        VStack(spacing: 12) {
-            LText("Create an API token in your Infomaniak account, then paste it below.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        SignInNote(L10n.text("Create an API token in your Infomaniak account, then paste it below."))
+        // Free-account managers don't expose the token UI in the sidebar;
+        // the direct URL works for every plan, so we surface it here.
+        SignInLink(L10n.text("Open Infomaniak token page"),
+                   URL(string: "https://manager.infomaniak.com/v3/ng/profile/user/token/list")!)
 
-            // Free-account managers don't expose the token UI in the sidebar;
-            // the direct URL works for every plan, so we surface it here.
-            Button {
-                if let url = URL(string: "https://manager.infomaniak.com/v3/ng/profile/user/token/list") {
-                    NSWorkspace.shared.open(url)
-                }
-            } label: {
-                Label(L10n.text("Open Infomaniak token page"), systemImage: "arrow.up.right.square")
-            }
-            .buttonStyle(.link)
-            .font(.caption)
-
-            SecureField(L10n.text("API Token"), text: $apiToken)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating || kDriveDiscovery != nil)
-                .onSubmit { login() }
-
-            if kDriveIsDiscovering {
-                HStack(spacing: 8) {
-                    ProgressView().scaleEffect(0.7)
-                    LText("Looking up your drives…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
+        SignInCard {
+            SignInField(L10n.text("API Token"), text: $apiToken, isSecure: true, isFirst: true)
+                .disabled(kDriveDiscovery != nil)
             if let discovery = kDriveDiscovery, discovery.drives.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    LText("Choose a drive to add")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                SettingsRow(title: L10n.text("Choose a drive to add")) {
                     Picker(L10n.text("Drive"), selection: $kDriveSelectedDriveId) {
                         ForEach(discovery.drives, id: \.id) { drive in
                             Text(drive.name).tag(drive.id as Int?)
@@ -549,55 +508,36 @@ struct AddCloudAccountView: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    LText("To use more than one drive, add the kDrive account again with the same token and pick a different drive.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize()
                 }
             }
+        }
+        .onSubmit(submit)
+
+        if kDriveIsDiscovering {
+            SignInNote(L10n.text("Looking up your drives…"))
+        }
+        if let discovery = kDriveDiscovery, discovery.drives.count > 1 {
+            SignInFootnote(L10n.text("To use more than one drive, add the kDrive account again with the same token and pick a different drive."))
         }
     }
 
     private var oneDriveFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingOneDrive {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                    LText("Waiting for sign-in in browser…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                LText("Click Connect to sign in with your Microsoft account. Your browser will open for authentication.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingOneDrive,
+            explanation: L10n.text("Click Connect to sign in with your Microsoft account. Your browser will open for authentication.")
+        )
     }
 
     private var googleDriveFields: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             if appState.syncManager.isAuthenticatingGoogleDrive {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                    LText("Waiting for sign-in in browser…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                SignInElsewhere(isWaiting: true, explanation: "")
             } else {
-                Picker(L10n.text("Google Client"), selection: $googleClientChoice) {
-                    ForEach(GoogleDriveClientChoice.choices(hasSavedSignIn: false)) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .disabled(isAuthenticating)
-
+                SegmentedSwitch(
+                    options: GoogleDriveClientChoice.choices(hasSavedSignIn: false).map { .init(value: $0, title: $0.title) },
+                    selection: $googleClientChoice
+                )
                 switch googleClientChoice {
                 case .own, .signInAgain:
                     GoogleOAuthClientFields(
@@ -605,7 +545,7 @@ struct AddCloudAccountView: View {
                         clientSecret: $googleClientSecret,
                         isDisabled: isAuthenticating,
                         filledInFrom: googleReusedClient.flatMap { $0.client == googleOwnClient ? $0.accountName : nil },
-                        onSubmit: { if !isLoginDisabled { login() } }
+                        onSubmit: submit
                     )
                 case .fileFluss:
                     GoogleFileFlussClientNotice()
@@ -623,277 +563,163 @@ struct AddCloudAccountView: View {
         }
     }
 
+    @ViewBuilder
     private var googleDrivePickerFields: some View {
-        VStack(spacing: 12) {
-            Label(L10n.text("No setup needed — no user limit"), systemImage: "checkmark.seal.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.green)
-
-            LText("Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            LText("For access to your whole Drive, use “Google Drive” with your own Google client.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
+        Label(L10n.text("No setup needed — no user limit"), systemImage: "checkmark.seal.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(palette.good.ui)
+        SignInNote(L10n.text("Sign in with Google and select the folders FileFluss may use. You can add and manage files in those folders. Files already in them aren't listed — this access mode only exposes what FileFluss adds or you pick."))
+        SignInNote(L10n.text("For access to your whole Drive, use “Google Drive” with your own Google client."))
     }
 
+    @ViewBuilder
     private var gmxCloudFields: some View {
-        VStack(spacing: 12) {
-            LText("Sign in with your GMX email and password. GMX Cloud is accessed over WebDAV; this may not work with GMX accounts that have two-factor authentication enabled.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            TextField(L10n.text("GMX Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
+        SignInNote(L10n.text("Sign in with your GMX email and password. GMX Cloud is accessed over WebDAV; this may not work with GMX accounts that have two-factor authentication enabled."))
+        SignInCard {
+            SignInField(L10n.text("GMX Email"), text: $email, isFirst: true)
                 .textContentType(.emailAddress)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
+            passwordField
         }
+        .onSubmit(submit)
     }
 
     private var dropboxFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingDropbox {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                    LText("Waiting for sign-in in browser…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                LText("Click Connect to sign in with your Dropbox account. Your browser will open for authentication.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingDropbox,
+            explanation: L10n.text("Click Connect to sign in with your Dropbox account. Your browser will open for authentication.")
+        )
     }
 
     private var boxFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingBox {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                    LText("Waiting for sign-in in browser…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                LText("Click Connect to sign in with your Box account. Your browser will open for authentication. Uploads are capped at 50 MB per file in this version.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingBox,
+            explanation: L10n.text("Click Connect to sign in with your Box account. Your browser will open for authentication. Uploads are capped at 50 MB per file in this version.")
+        )
     }
 
-    private var seafileFields: some View {
-        VStack(spacing: 12) {
-            TextField(L10n.text("Server URL (e.g. https://seafile.example.com)"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating)
-            TextField(L10n.text("Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-            TextField(L10n.text("Two-factor code (only if enabled)"), text: $seafileOTP)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            Toggle(L10n.text("Allow self-signed certificate"), isOn: $seafileAllowSelfSigned)
-                .disabled(isAuthenticating)
-                .help(L10n.text("Enable when the server presents a self-signed or LAN-only TLS certificate. Trust is scoped to the host you entered."))
-            LText("Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
+    // MARK: Fields several services ask for
+
+    private var emailField: some View {
+        SignInField(L10n.text("Email"), text: $email, isFirst: true)
+            .textContentType(.emailAddress)
     }
 
-    private var nextCloudFields: some View {
-        VStack(spacing: 12) {
-            Picker(L10n.text("Sign-in method"), selection: $nextCloudMode) {
-                ForEach(NextCloudAuthMode.allCases) { mode in
-                    Text(L10n.text(mode.rawValue)).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(isAuthenticating || appState.syncManager.isAuthenticatingNextCloud)
-            .labelsHidden()
-
-            TextField(L10n.text("Server URL (e.g. https://cloud.example.com)"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating || appState.syncManager.isAuthenticatingNextCloud)
-
-            switch nextCloudMode {
-            case .browser:
-                if appState.syncManager.isAuthenticatingNextCloud {
-                    HStack(spacing: 8) {
-                        ProgressView().scaleEffect(0.7)
-                        LText("Waiting for sign-in in browser…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    LText("Click Connect to open your Nextcloud server's login page in the browser. Sign in there with your normal username and password (2FA supported); FileFluss receives an app-specific password back automatically.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case .appPassword:
-                LText("Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                TextField(L10n.text("Username"), text: $username)
-                    .textFieldStyle(.roundedBorder)
-                    .textContentType(.username)
-                    .disabled(isAuthenticating)
-
-                SecureField(L10n.text("App Password"), text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-                    .onSubmit { login() }
-            }
-        }
+    private var usernameField: some View {
+        SignInField(L10n.text("Username"), text: $username)
+            .textContentType(.username)
     }
 
-    private var koofrFields: some View {
-        VStack(spacing: 12) {
-            LText("Create an app password at koofr.net → Preferences → Password, then enter your credentials below.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            TextField(L10n.text("Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.emailAddress)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("App Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-        }
-    }
-
-    private var sftpFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Enter your SFTP server details. You can authenticate with either a password or a private SSH key, and pin the panel to a specific remote folder on first open.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 8) {
-                TextField(L10n.text("Hostname (e.g. server.example.com)"), text: $serverURL)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-
-                TextField(L10n.text("Port"), text: $port)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 60)
-                    .disabled(isAuthenticating)
-            }
-
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Remote Path (e.g. /home/me or leave as /)"), text: $sftpRemotePath)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            Picker(L10n.text("Authentication"), selection: $sftpAuthMethod) {
-                ForEach(SFTPAuthMethod.allCases) { method in
-                    Text(L10n.text(method.rawValue)).tag(method)
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(isAuthenticating)
-
-            if sftpAuthMethod == .privateKey {
-                sftpKeyFields
-            } else {
-                sftpPasswordField
-            }
-        }
-    }
-
-    private var sftpPasswordField: some View {
-        SecureField(L10n.text("Password"), text: $password)
-            .textFieldStyle(.roundedBorder)
+    private var passwordField: some View {
+        SignInField(L10n.text("Password"), text: $password, isSecure: true)
             .textContentType(.password)
-            .disabled(isAuthenticating)
-            .onSubmit { login() }
     }
 
-    private var sftpKeyFields: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func addressField(_ title: String) -> some View {
+        SignInField(title, text: $serverURL, isFirst: true)
+            .textContentType(.URL)
+    }
+
+    // MARK: Services with a form of their own
+
+    @ViewBuilder
+    private var seafileFields: some View {
+        SignInCard {
+            addressField(L10n.text("Server URL (e.g. https://seafile.example.com)"))
+            SignInField(L10n.text("Email"), text: $email)
+                .textContentType(.username)
+            passwordField
+            SignInField(L10n.text("Two-factor code (only if enabled)"), text: $seafileOTP)
+            SignInToggle(title: L10n.text("Allow self-signed certificate"), isOn: $seafileAllowSelfSigned)
+                .help(L10n.text("Enable when the server presents a self-signed or LAN-only TLS certificate. Trust is scoped to the host you entered."))
+        }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too."))
+    }
+
+    @ViewBuilder
+    private var nextCloudFields: some View {
+        SegmentedSwitch(
+            options: NextCloudAuthMode.allCases.map { .init(value: $0, title: L10n.text($0.rawValue)) },
+            selection: $nextCloudMode
+        )
+        switch nextCloudMode {
+        case .browser:
+            SignInElsewhere(
+                isWaiting: appState.syncManager.isAuthenticatingNextCloud,
+                explanation: L10n.text("Click Connect to open your Nextcloud server's login page in the browser. Sign in there with your normal username and password (2FA supported); FileFluss receives an app-specific password back automatically.")
+            )
+        case .appPassword:
+            SignInNote(L10n.text("Or enter your username and an app-specific password manually. Create one at Settings → Security → Devices & sessions."))
+        }
+        SignInCard {
+            addressField(L10n.text("Server URL (e.g. https://cloud.example.com)"))
+            if nextCloudMode == .appPassword {
+                usernameField
+                SignInField(L10n.text("App Password"), text: $password, isSecure: true)
+            }
+        }
+        .onSubmit(submit)
+    }
+
+    @ViewBuilder
+    private var koofrFields: some View {
+        SignInNote(L10n.text("Create an app password at koofr.net → Preferences → Password, then enter your credentials below."))
+        SignInCard {
+            emailField
+            SignInField(L10n.text("App Password"), text: $password, isSecure: true)
+        }
+        .onSubmit(submit)
+    }
+
+    @ViewBuilder
+    private var sftpFields: some View {
+        SignInNote(L10n.text("Enter your SFTP server details. You can authenticate with either a password or a private SSH key, and pin the panel to a specific remote folder on first open."))
+        SignInCard {
+            SignInField(L10n.text("Hostname (e.g. server.example.com)"), text: $serverURL, isFirst: true)
+            SignInField(L10n.text("Port"), text: $port)
+            usernameField
+            SignInField(L10n.text("Remote Path (e.g. /home/me or leave as /)"), text: $sftpRemotePath)
+            SettingsRow(title: L10n.text("Authentication")) {
+                SegmentedSwitch(
+                    options: SFTPAuthMethod.allCases.map { .init(value: $0, title: L10n.text($0.rawValue)) },
+                    selection: $sftpAuthMethod
+                )
+            }
+            switch sftpAuthMethod {
+            case .password:
+                passwordField
+            case .privateKey:
+                sftpKeyRow
+                SignInField(L10n.text("Passphrase (leave empty if key has none)"), text: $sftpPassphrase, isSecure: true)
+            }
+        }
+        .onSubmit(submit)
+        if sftpAuthMethod == .privateKey {
+            if let sftpKeyImportError {
+                Text(sftpKeyImportError)
+                    .font(.system(size: 12))
+                    .foregroundStyle(LayoutPalette.danger.ui)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            SignInFootnote(L10n.text("FileFluss reads the key file once and stores its contents in the macOS Keychain — moving or deleting the original file later won't affect this account."))
+        }
+    }
+
+    private var sftpKeyRow: some View {
+        SettingsRow(title: L10n.text("SSH Key"), detail: sftpPrivateKeyFilename.isEmpty ? nil : sftpPrivateKeyFilename) {
             HStack(spacing: 8) {
-                Button {
+                Button(sftpPrivateKeyFilename.isEmpty ? L10n.text("Choose Private Key…") : L10n.text("Replace Private Key…")) {
                     sftpKeyImportError = nil
                     sftpKeyImporterPresented = true
-                } label: {
-                    Label(sftpPrivateKeyFilename.isEmpty ? "Choose Private Key…" : "Replace Private Key…",
-                          systemImage: "key.horizontal")
                 }
-                .disabled(isAuthenticating)
-
                 if !sftpPrivateKeyFilename.isEmpty {
-                    Text(sftpPrivateKeyFilename)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer()
-                    Button {
+                    Button(L10n.text("Remove")) {
                         sftpPrivateKeyContents = ""
                         sftpPrivateKeyFilename = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isAuthenticating)
                 }
             }
-
-            if let err = sftpKeyImportError {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-
-            SecureField(L10n.text("Passphrase (leave empty if key has none)"), text: $sftpPassphrase)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("FileFluss reads the key file once and stores its contents in the macOS Keychain — moving or deleting the original file later won't affect this account.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            .buttonStyle(LayoutButtonStyle())
         }
         .fileImporter(
             isPresented: $sftpKeyImporterPresented,
@@ -928,284 +754,156 @@ struct AddCloudAccountView: View {
         }
     }
 
+    @ViewBuilder
     private var webDAVFields: some View {
-        VStack(spacing: 12) {
-            LText("Enter your WebDAV server URL, username, and password.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            TextField(L10n.text("Server URL (e.g. https://dav.example.com/files)"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
+        SignInNote(L10n.text("Enter your WebDAV server URL, username, and password."))
+        SignInCard {
+            addressField(L10n.text("Server URL (e.g. https://dav.example.com/files)"))
+            usernameField
+            passwordField
         }
+        .onSubmit(submit)
     }
 
+    @ViewBuilder
     private var filenFields: some View {
-        VStack(spacing: 12) {
-            TextField(L10n.text("Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.emailAddress)
-                .disabled(isAuthenticating)
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-            TextField(L10n.text("Two-factor code (only if enabled)"), text: $filenTwoFactor)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            LText("Filen is end-to-end encrypted, so there's no browser OAuth — the password is used locally to derive your master key, then discarded. Only v2 accounts are supported in this release; new Filen accounts default to v2.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        SignInCard {
+            emailField
+            passwordField
+            SignInField(L10n.text("Two-factor code (only if enabled)"), text: $filenTwoFactor)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Filen is end-to-end encrypted, so there's no browser OAuth — the password is used locally to derive your master key, then discarded. Only v2 accounts are supported in this release; new Filen accounts default to v2."))
     }
 
+    @ViewBuilder
     private var internxtFields: some View {
-        VStack(spacing: 12) {
-            TextField(L10n.text("Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.emailAddress)
-                .disabled(isAuthenticating)
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-            TextField(L10n.text("Two-factor code (only if enabled)"), text: $internxtTwoFactor)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            LText("Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        SignInCard {
+            emailField
+            passwordField
+            SignInField(L10n.text("Two-factor code (only if enabled)"), text: $internxtTwoFactor)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Internxt is end-to-end encrypted — there's no browser OAuth. Your password is used locally to unlock your account mnemonic and derive per-file keys, then discarded."))
     }
 
+    @ViewBuilder
     private var jottacloudFields: some View {
-        VStack(spacing: 12) {
-            LText("Generate a Personal Login Token in your Jottacloud account, then paste it below.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            Button {
-                if let url = URL(string: "https://www.jottacloud.com/web/secure") {
-                    NSWorkspace.shared.open(url)
-                }
-            } label: {
-                Label(L10n.text("Open Jottacloud token page"), systemImage: "arrow.up.right.square")
-            }
-            .buttonStyle(.link)
-            .font(.caption)
-
-            SecureField(L10n.text("Personal Login Token"), text: $apiToken)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        SignInNote(L10n.text("Generate a Personal Login Token in your Jottacloud account, then paste it below."))
+        SignInLink(L10n.text("Open Jottacloud token page"), URL(string: "https://www.jottacloud.com/web/secure")!)
+        SignInCard {
+            SignInField(L10n.text("Personal Login Token"), text: $apiToken, isSecure: true, isFirst: true)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Jottacloud has no public API, so FileFluss uses the same interface as the official command-line tool. The token is exchanged for a login that's stored in your keychain."))
     }
 
+    @ViewBuilder
     private var drimeFields: some View {
-        VStack(spacing: 12) {
-            if DrimeAPIClient.isOAuthAvailable {
-                Picker(L10n.text("Sign-in method"), selection: $drimeMode) {
-                    ForEach(DrimeAuthMode.allCases) { mode in
-                        Text(L10n.text(mode.rawValue)).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(isAuthenticating || appState.syncManager.isAuthenticatingDrime)
-                .labelsHidden()
+        if DrimeAPIClient.isOAuthAvailable {
+            SegmentedSwitch(
+                options: DrimeAuthMode.allCases.map { .init(value: $0, title: L10n.text($0.rawValue)) },
+                selection: $drimeMode
+            )
+        }
+        switch effectiveDrimeMode {
+        case .browser:
+            SignInElsewhere(
+                isWaiting: appState.syncManager.isAuthenticatingDrime,
+                explanation: L10n.text("Click Connect to sign in with your Drime account. Your browser will open for authentication.")
+            )
+        case .token:
+            SignInNote(L10n.text("Create a personal access token in your Drime account under Settings → Developers, then paste it below."))
+            SignInLink(L10n.text("Open Drime token settings"), DrimeAPIClient.tokenSettingsURL)
+            SignInCard {
+                SignInField(L10n.text("Personal Access Token"), text: $apiToken, isSecure: true, isFirst: true)
             }
-
-            switch effectiveDrimeMode {
-            case .browser:
-                if appState.syncManager.isAuthenticatingDrime {
-                    HStack(spacing: 8) {
-                        ProgressView().scaleEffect(0.7)
-                        LText("Waiting for sign-in in browser…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    LText("Click Connect to sign in with your Drime account. Your browser will open for authentication.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case .token:
-                LText("Create a personal access token in your Drime account under Settings → Developers, then paste it below.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Button {
-                    NSWorkspace.shared.open(DrimeAPIClient.tokenSettingsURL)
-                } label: {
-                    Label(L10n.text("Open Drime token settings"), systemImage: "arrow.up.right.square")
-                }
-                .buttonStyle(.link)
-                .font(.caption)
-
-                SecureField(L10n.text("Personal Access Token"), text: $apiToken)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-                    .onSubmit { login() }
-
-                LText("Give the token the “All” permission, or write access to Files, Folders and Sharing. It is stored in your keychain.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            .onSubmit(submit)
+            SignInFootnote(L10n.text("Give the token the “All” permission, or write access to Files, Folders and Sharing. It is stored in your keychain."))
         }
     }
 
+    @ViewBuilder
     private var gitHubFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        SignInNote(L10n.text("Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories."))
+        SignInLink(L10n.text("Open GitHub token settings"), URL(string: "https://github.com/settings/tokens")!)
+        SignInCard {
+            SignInField(L10n.text("Personal Access Token"), text: $apiToken, isSecure: true, isFirst: true)
+        }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("FileFluss only reads from GitHub. Repositories can be browsed, single files pulled out, and each repository offers a snapshot archive of its default branch to copy to another account."))
+    }
 
-            Button {
-                if let url = URL(string: "https://github.com/settings/tokens") {
-                    NSWorkspace.shared.open(url)
+    @ViewBuilder
+    private var goProFields: some View {
+        SegmentedSwitch(
+            options: [
+                .init(value: GoProAddMode.scan, title: L10n.text("USB or Wi-Fi")),
+                .init(value: GoProAddMode.cohn, title: L10n.text("Home Wi-Fi (COHN)")),
+            ],
+            selection: $goProMode
+        )
+        switch goProMode {
+        case .scan: goProScanFields
+        case .cohn: goProCOHNFields
+        }
+    }
+
+    @ViewBuilder
+    private var goProScanFields: some View {
+        SignInNote(L10n.text("Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it."))
+        Button {
+            scanForGoPro()
+        } label: {
+            Label(goProScanning ? L10n.text("Scanning…") : L10n.text("Scan for Cameras"),
+                  systemImage: "antenna.radiowaves.left.and.right")
+        }
+        .buttonStyle(LayoutButtonStyle())
+        .disabled(goProScanning)
+
+        if goProScanning {
+            ProgressView().controlSize(.small)
+        }
+        if !goProCameras.isEmpty {
+            SettingsCard {
+                ForEach(goProCameras) { camera in
+                    let isSelected = goProSelectedCameraID == camera.id
+                    Button {
+                        goProSelectedCameraID = camera.id
+                    } label: {
+                        SettingsRow(title: camera.name, detail: camera.ipAddress) {
+                            HStack(spacing: 10) {
+                                Image(systemName: camera.mode == .wifiAP ? "wifi" : "cable.connector")
+                                    .foregroundStyle(palette.muted.ui)
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(isSelected ? palette.accent.ui : palette.muted.ui)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
-            } label: {
-                Label(L10n.text("Open GitHub token settings"), systemImage: "arrow.up.right.square")
             }
-            .buttonStyle(.link)
-            .font(.caption)
-
-            SecureField(L10n.text("Personal Access Token"), text: $apiToken)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("FileFluss only reads from GitHub. Repositories can be browsed, single files pulled out, and each repository offers a snapshot archive of its default branch to copy to another account.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        }
+        if goProDidScan && goProCameras.isEmpty && !goProScanning {
+            Text(L10n.text("No camera found. Make sure it's on and connected by USB or Wi-Fi, then scan again."))
+                .font(.system(size: 13))
+                .foregroundStyle(LayoutPalette.danger.ui)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder
-    private var goProFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Picker("", selection: $goProMode) {
-                Text(L10n.text("USB or Wi-Fi")).tag(GoProAddMode.scan)
-                Text(L10n.text("Home Wi-Fi (COHN)")).tag(GoProAddMode.cohn)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            switch goProMode {
-            case .scan: goProScanFields
-            case .cohn: goProCOHNFields
-            }
-        }
-    }
-
-    private var goProScanFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-
-            Button {
-                scanForGoPro()
-            } label: {
-                HStack(spacing: 6) {
-                    if goProScanning {
-                        ProgressView().scaleEffect(0.6)
-                    } else {
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                    }
-                    Text(goProScanning ? L10n.text("Scanning…") : L10n.text("Scan for Cameras"))
-                }
-            }
-            .disabled(goProScanning || isAuthenticating)
-
-            ForEach(goProCameras) { camera in
-                Button {
-                    goProSelectedCameraID = camera.id
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: camera.mode == .wifiAP ? "wifi" : "cable.connector")
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(camera.name)
-                            Text(camera.ipAddress)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if goProSelectedCameraID == camera.id {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.tint)
-                        }
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        goProSelectedCameraID == camera.id
-                            ? AnyShapeStyle(Color.accentColor.opacity(0.12))
-                            : AnyShapeStyle(.quaternary),
-                        in: RoundedRectangle(cornerRadius: 8)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-
-            if goProDidScan && goProCameras.isEmpty && !goProScanning {
-                LText("No camera found. Make sure it's on and connected by USB or Wi-Fi, then scan again.")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.leading)
-            }
-        }
-    }
-
     private var goProCOHNFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Set up \"Camera on Home Network\" in the GoPro Quik app, then enter the camera's IP address and the COHN username and password it shows.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-
-            TextField(L10n.text("Camera IP address"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            TextField(L10n.text("COHN Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            SecureField(L10n.text("COHN Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
+        SignInNote(L10n.text("Set up \"Camera on Home Network\" in the GoPro Quik app, then enter the camera's IP address and the COHN username and password it shows."))
+        SignInCard {
+            SignInField(L10n.text("Camera IP address"), text: $serverURL, isFirst: true)
+            SignInField(L10n.text("COHN Username"), text: $username)
+            SignInField(L10n.text("COHN Password"), text: $password, isSecure: true)
         }
+        .onSubmit(submit)
     }
 
     private func scanForGoPro() {
@@ -1223,264 +921,118 @@ struct AddCloudAccountView: View {
     }
 
     private var teraboxFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingTeraBox {
-                ProgressView()
-                    .controlSize(.small)
-                LText("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                LText("TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingTeraBox,
+            waiting: L10n.text("Sign in to TeraBox in the window that opened. FileFluss continues once you're signed in."),
+            explanation: L10n.text("TeraBox signs in on its own website: click Connect, then sign in to TeraBox in the window that opens. FileFluss reaches your whole TeraBox drive through TeraBox's website, which isn't an official interface, so it may stop working when TeraBox changes its website.")
+        )
     }
 
     private var idriveFields: some View {
-        VStack(spacing: 12) {
-            if appState.syncManager.isAuthenticatingIDrive {
-                ProgressView()
-                    .controlSize(.small)
-                LText("Sign in to IDrive in the window that opened. FileFluss continues once you're signed in.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                LText("IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        SignInElsewhere(
+            isWaiting: appState.syncManager.isAuthenticatingIDrive,
+            waiting: L10n.text("Sign in to IDrive in the window that opened. FileFluss continues once you're signed in."),
+            explanation: L10n.text("IDrive signs in on its own website: click Connect, then sign in to IDrive in the window that opens. FileFluss works with your IDrive Cloud Drive.")
+        )
     }
 
+    @ViewBuilder
     private var cloud115Fields: some View {
-        VStack(spacing: 12) {
-            if let qrData = appState.syncManager.cloud115QRImageData, let image = NSImage(data: qrData) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.none)
-                    .frame(width: 200, height: 200)
-                LText("Open the 115 app, scan this QR code and confirm the sign-in there.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                LText("115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextField(L10n.text("Open Platform AppID (optional)"), text: $apiToken)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-                    .onSubmit { login() }
-                LText("With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    NSWorkspace.shared.open(Cloud115APIClient.openPlatformURL)
-                } label: {
-                    Label(L10n.text("Open 115 Open Platform"), systemImage: "arrow.up.right.square")
-                }
-                .buttonStyle(.link)
-                .font(.caption)
+        if let qrData = appState.syncManager.cloud115QRImageData, let image = NSImage(data: qrData) {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.none)
+                .frame(width: 200, height: 200)
+            SignInNote(L10n.text("Open the 115 app, scan this QR code and confirm the sign-in there."))
+        } else {
+            SignInNote(L10n.text("115 signs in with a QR code: click Connect, then scan the code with the 115 app on your phone and confirm."))
+            SignInCard {
+                SignInField(L10n.text("Open Platform AppID (optional)"), text: $apiToken)
             }
+            .onSubmit(submit)
+            SignInFootnote(L10n.text("With an AppID from 115's Open Platform, FileFluss uses 115's official interface. Leave it empty to sign in the way 115's own apps do."))
+            SignInLink(L10n.text("Open 115 Open Platform"), Cloud115APIClient.openPlatformURL)
         }
     }
 
+    @ViewBuilder
     private var ftpFields: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                TextField(L10n.text("Server (e.g. ftp.example.com)"), text: $serverURL)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-                TextField(L10n.text("Port"), text: $ftpPort)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 70)
-                    .disabled(isAuthenticating)
-            }
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-            TextField(L10n.text("Initial path (optional)"), text: $ftpRemotePath)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-            Toggle(L10n.text("Use FTPS (TLS)"), isOn: $ftpUseTLS)
-                .disabled(isAuthenticating)
+        SignInCard {
+            SignInField(L10n.text("Server (e.g. ftp.example.com)"), text: $serverURL, isFirst: true)
+            SignInField(L10n.text("Port"), text: $ftpPort)
+            usernameField
+            passwordField
+            SignInField(L10n.text("Initial path (optional)"), text: $ftpRemotePath)
+            SignInToggle(title: L10n.text("Use FTPS (TLS)"), isOn: $ftpUseTLS)
             if ftpUseTLS {
-                Toggle(L10n.text("Allow self-signed certificate"), isOn: $ftpAllowSelfSigned)
-                    .disabled(isAuthenticating)
+                SignInToggle(title: L10n.text("Allow self-signed certificate"), isOn: $ftpAllowSelfSigned)
             }
-            LText("Plain FTP sends credentials and data unencrypted. Enable FTPS when the server supports it.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Plain FTP sends credentials and data unencrypted. Enable FTPS when the server supports it."))
     }
 
+    @ViewBuilder
     private var megaFields: some View {
-        VStack(spacing: 12) {
-            LText("Sign in with your Mega email and password.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            TextField(L10n.text("Email"), text: $email)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.emailAddress)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            TextField(L10n.text("Two-factor code (only if enabled)"), text: $megaOTP)
-                .textFieldStyle(.roundedBorder)
+        SignInNote(L10n.text("Sign in with your Mega email and password."))
+        SignInCard {
+            emailField
+            passwordField
+            SignInField(L10n.text("Two-factor code (only if enabled)"), text: $megaOTP)
                 .textContentType(.oneTimeCode)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            if megaSlowLoginVisible {
-                LText("Solving security challenge — may take a moment…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .transition(.opacity)
-            }
         }
-        .animation(.easeInOut(duration: 0.2), value: megaSlowLoginVisible)
+        .onSubmit(submit)
+        if megaSlowLoginVisible {
+            SignInNote(L10n.text("Solving security challenge — may take a moment…"))
+        }
     }
 
+    @ViewBuilder
     private var iCloudFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("FileFluss uses your Mac's existing iCloud sign-in — no password needed here. iCloud Drive must be turned on in System Settings → Apple Account → iCloud → iCloud Drive.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            LText("Files that aren't currently downloaded show a small iCloud badge in the file list. Copying or syncing them triggers a transparent download first.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        SignInNote(L10n.text("FileFluss uses your Mac's existing iCloud sign-in — no password needed here. iCloud Drive must be turned on in System Settings → Apple Account → iCloud → iCloud Drive."))
+        SignInNote(L10n.text("Files that aren't currently downloaded show a small iCloud badge in the file list. Copying or syncing them triggers a transparent download first."))
     }
 
+    @ViewBuilder
     private var s3CompatibleFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextField(L10n.text("Access Key ID"), text: $s3CompatibleAccessKeyId)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Secret Access Key"), text: $s3CompatibleSecretAccessKey)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Endpoint URL (e.g. https://fsn1.your-objectstorage.com)"), text: $s3CompatibleEndpoint)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Region (leave empty to auto-detect, e.g. fsn1, us-east-1, auto)"), text: $s3CompatibleRegion)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Display name (optional, e.g. \"Hetzner FSN1\")"), text: $s3CompatibleDisplayName)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Path (optional, e.g. my-bucket or my-bucket/my-folder)"), text: $s3CompatiblePath)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("Leave blank to see all buckets. Otherwise the panel opens directly at this bucket or sub-folder.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-
-            LText("Region tips: Hetzner uses the location code (fsn1, nbg1, hel1). Cloudflare R2 expects \"auto\". MinIO and most Backblaze B2 setups want \"us-east-1\".")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+        SignInNote(L10n.text("Generic S3-compatible storage — Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, Linode, and the like. Paste the endpoint URL from your provider's console along with the access key it issued."))
+        SignInCard {
+            SignInField(L10n.text("Access Key ID"), text: $s3CompatibleAccessKeyId, isFirst: true)
+            SignInField(L10n.text("Secret Access Key"), text: $s3CompatibleSecretAccessKey, isSecure: true)
+            SignInField(L10n.text("Endpoint URL (e.g. https://fsn1.your-objectstorage.com)"), text: $s3CompatibleEndpoint)
+            SignInField(L10n.text("Region (leave empty to auto-detect, e.g. fsn1, us-east-1, auto)"), text: $s3CompatibleRegion)
+            SignInField(L10n.text("Display name (optional, e.g. \"Hetzner FSN1\")"), text: $s3CompatibleDisplayName)
+            SignInField(L10n.text("Path (optional, e.g. my-bucket or my-bucket/my-folder)"), text: $s3CompatiblePath)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Leave blank to see all buckets. Otherwise the panel opens directly at this bucket or sub-folder."))
+        SignInFootnote(L10n.text("Region tips: Hetzner uses the location code (fsn1, nbg1, hel1). Cloudflare R2 expects \"auto\". MinIO and most Backblaze B2 setups want \"us-east-1\"."))
     }
 
+    @ViewBuilder
     private var synologyC2Fields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextField(L10n.text("Access Key ID"), text: $synologyC2AccessKeyId)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Secret Access Key"), text: $synologyC2SecretAccessKey)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Endpoint URL (e.g. https://eu-005.s3.synologyc2.net)"), text: $synologyC2Region)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("Find the exact endpoint in your C2 console on the bucket detail page. Pasting the full URL is fine; FileFluss extracts the hostname and region automatically.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+        SignInNote(L10n.text("Synology C2 Object Storage is S3-compatible. Generate an access key in the C2 console (Storage Account → Access Keys), then paste it below along with the endpoint URL the console shows for your storage."))
+        SignInCard {
+            SignInField(L10n.text("Access Key ID"), text: $synologyC2AccessKeyId, isFirst: true)
+            SignInField(L10n.text("Secret Access Key"), text: $synologyC2SecretAccessKey, isSecure: true)
+            SignInField(L10n.text("Endpoint URL (e.g. https://eu-005.s3.synologyc2.net)"), text: $synologyC2Region)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Find the exact endpoint in your C2 console on the bucket detail page. Pasting the full URL is fine; FileFluss extracts the hostname and region automatically."))
     }
 
+    @ViewBuilder
     private var synologyDriveFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Enter your NAS hostname (or QuickConnect URL) and DSM credentials. The default port is 5001 for HTTPS.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextField(L10n.text("Server URL (e.g. https://my-nas.local:5001)"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            TextField(L10n.text("OTP Code (only if 2-factor auth is on)"), text: $synologyOTP)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            Toggle(L10n.text("Allow self-signed certificate"), isOn: $synologyAllowSelfSigned)
+        SignInNote(L10n.text("Enter your NAS hostname (or QuickConnect URL) and DSM credentials. The default port is 5001 for HTTPS."))
+        SignInCard {
+            addressField(L10n.text("Server URL (e.g. https://my-nas.local:5001)"))
+            usernameField
+            passwordField
+            SignInField(L10n.text("OTP Code (only if 2-factor auth is on)"), text: $synologyOTP)
+            SignInToggle(title: L10n.text("Allow self-signed certificate"), isOn: $synologyAllowSelfSigned)
                 .help(L10n.text("Most home Synology NAS units use a self-signed certificate. Turn this off only if you've installed a real CA-signed cert (e.g. Let's Encrypt)."))
-                .disabled(isAuthenticating)
         }
+        .onSubmit(submit)
     }
 
     /// QNAP, UGREEN and ASUSTOR. QNAP signs in to File Station itself and
@@ -1488,49 +1040,27 @@ struct AddCloudAccountView: View {
     /// WebDAV service, which has to be switched on first. The OTP and
     /// certificate state is shared with the Synology form — only one
     /// provider's form is ever on screen.
+    @ViewBuilder
     private func nasFields(for provider: CloudProviderType) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Group {
-                switch provider {
-                case .qnap:
-                    LText("Enter your NAS address and QTS account. HTTPS uses port 443 unless you add another one; plain HTTP uses 8080.")
-                case .ugreen:
-                    LText("Turn on WebDAV on the NAS first (Control Panel → File Service → WebDAV), then enter its address and your UGOS account. The default port is 5006 for HTTPS.")
-                default:
-                    LText("Turn on WebDAV on the NAS first (Services → WebDAV in ADM), then enter its address and your ADM account. The default port is 9802 for HTTPS.")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            TextField(nasServerPlaceholder(for: provider), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            if provider == .qnap {
-                TextField(L10n.text("2-step verification code (only if it's on)"), text: $synologyOTP)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isAuthenticating)
-                    .onSubmit { login() }
-            }
-
-            Toggle(L10n.text("Allow self-signed certificate"), isOn: $synologyAllowSelfSigned)
-                .help(L10n.text("Most home NAS units use a self-signed certificate. Turn this off only if you've installed a real CA-signed cert (e.g. Let's Encrypt)."))
-                .disabled(isAuthenticating)
+        switch provider {
+        case .qnap:
+            SignInNote(L10n.text("Enter your NAS address and QTS account. HTTPS uses port 443 unless you add another one; plain HTTP uses 8080."))
+        case .ugreen:
+            SignInNote(L10n.text("Turn on WebDAV on the NAS first (Control Panel → File Service → WebDAV), then enter its address and your UGOS account. The default port is 5006 for HTTPS."))
+        default:
+            SignInNote(L10n.text("Turn on WebDAV on the NAS first (Services → WebDAV in ADM), then enter its address and your ADM account. The default port is 9802 for HTTPS."))
         }
+        SignInCard {
+            addressField(nasServerPlaceholder(for: provider))
+            usernameField
+            passwordField
+            if provider == .qnap {
+                SignInField(L10n.text("2-step verification code (only if it's on)"), text: $synologyOTP)
+            }
+            SignInToggle(title: L10n.text("Allow self-signed certificate"), isOn: $synologyAllowSelfSigned)
+                .help(L10n.text("Most home NAS units use a self-signed certificate. Turn this off only if you've installed a real CA-signed cert (e.g. Let's Encrypt)."))
+        }
+        .onSubmit(submit)
     }
 
     private func nasServerPlaceholder(for provider: CloudProviderType) -> String {
@@ -1541,74 +1071,38 @@ struct AddCloudAccountView: View {
         }
     }
 
+    @ViewBuilder
     private var s3Fields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LText("Enter an AWS access key with S3 permissions and the region your buckets live in. You can create a key under IAM → Users → Security credentials → Access keys.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextField(L10n.text("Access Key ID (e.g. AKIA…)"), text: $s3AccessKeyId)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Secret Access Key"), text: $s3SecretAccessKey)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            HStack {
-                LText("Region")
-                    .frame(width: 80, alignment: .leading)
-                Picker(L10n.text(""), selection: $s3Region) {
+        SignInNote(L10n.text("Enter an AWS access key with S3 permissions and the region your buckets live in. You can create a key under IAM → Users → Security credentials → Access keys."))
+        SignInCard {
+            SignInField(L10n.text("Access Key ID (e.g. AKIA…)"), text: $s3AccessKeyId, isFirst: true)
+            SignInField(L10n.text("Secret Access Key"), text: $s3SecretAccessKey, isSecure: true)
+            SettingsRow(title: L10n.text("Region")) {
+                Picker(L10n.text("Region"), selection: $s3Region) {
                     ForEach(S3RegionList.allRegions, id: \.code) { region in
                         Text("\(region.displayName) (\(region.code))").tag(region.code)
                     }
                 }
                 .labelsHidden()
-                .disabled(isAuthenticating)
+                .fixedSize()
             }
-
-            LText("Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-
-            TextField(L10n.text("Or type a custom region code"), text: $s3Region)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Path (optional, e.g. my-bucket or my-bucket/my-folder)"), text: $s3Path)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
-
-            LText("Leave blank to see all buckets. Otherwise the panel opens directly at this bucket or sub-folder.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            SignInField(L10n.text("Or type a custom region code"), text: $s3Region)
+            SignInField(L10n.text("Path (optional, e.g. my-bucket or my-bucket/my-folder)"), text: $s3Path)
         }
+        .onSubmit(submit)
+        SignInFootnote(L10n.text("Tip: paste the exact region code (e.g. eu-central-1) from the AWS console URL if you don't see your region listed."))
+        SignInFootnote(L10n.text("Leave blank to see all buckets. Otherwise the panel opens directly at this bucket or sub-folder."))
     }
 
+    @ViewBuilder
     private var wordPressFields: some View {
-        VStack(spacing: 12) {
-            LText("Enter your WordPress site URL and an Application Password. Create one in WordPress under Users → Profile → Application Passwords.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            TextField(L10n.text("Site URL (e.g. https://example.com)"), text: $serverURL)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.URL)
-                .disabled(isAuthenticating)
-
-            TextField(L10n.text("Username"), text: $username)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.username)
-                .disabled(isAuthenticating)
-
-            SecureField(L10n.text("Application Password"), text: $password)
-                .textFieldStyle(.roundedBorder)
-                .disabled(isAuthenticating)
-                .onSubmit { login() }
+        SignInNote(L10n.text("Enter your WordPress site URL and an Application Password. Create one in WordPress under Users → Profile → Application Passwords."))
+        SignInCard {
+            addressField(L10n.text("Site URL (e.g. https://example.com)"))
+            usernameField
+            SignInField(L10n.text("Application Password"), text: $password, isSecure: true)
         }
+        .onSubmit(submit)
     }
 
     private var isLoginDisabled: Bool {
@@ -1662,6 +1156,11 @@ struct AddCloudAccountView: View {
             }
         default: return email.isEmpty || password.isEmpty
         }
+    }
+
+    /// Return in a field: signs in once everything needed is there.
+    private func submit() {
+        if !isLoginDisabled { login() }
     }
 
     private func login() {

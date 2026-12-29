@@ -141,9 +141,7 @@ were left alone and want a human decision.
 | `en` | `password protection` | windows override | password protection |
 | `en` | `the link is not reachable without signing in.` | windows override | the link is not reachable without signing in. |
 | `en` | `the server didn't answer.` | windows override | the server didn't answer. |
-| `en` | `Cloud Storage Providers` | windows override | Cloud Storage Providers |
 | `en` | `Other Protocols` | windows override | Other Protocols |
-| `en` | `Cameras & Devices` | windows override | Cameras & Devices |
 | `en` | `Show Archive in Finder` | windows override | Show Archive in Explorer |
 | `en` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss can download WinRAR %@ from rarlab.com (about 4 MB), check it against a known fingerprint, and keep only its command-line rar tool in its own folder. The installer is never run, and no administrator rights are needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com. |
 | `en` | `Open` | windows override | Open |
@@ -436,9 +434,7 @@ were left alone and want a human decision.
 | `de` | `password protection` | windows override | Passwortschutz |
 | `de` | `the link is not reachable without signing in.` | windows override | der Link ist ohne Anmeldung nicht erreichbar. |
 | `de` | `the server didn't answer.` | windows override | der Server hat nicht geantwortet. |
-| `de` | `Cloud Storage Providers` | windows override | Cloud-Speicheranbieter |
 | `de` | `Other Protocols` | windows override | Andere Protokolle |
-| `de` | `Cameras & Devices` | windows override | Kameras & Geräte |
 | `de` | `Show Archive in Finder` | windows override | Archiv im Explorer anzeigen |
 | `de` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss kann WinRAR %@ von rarlab.com laden (etwa 4 MB), es mit einem bekannten Fingerabdruck prüfen und nur das Befehlszeilenprogramm rar in einem eigenen Ordner behalten. Das Installationsprogramm wird nie ausgeführt, und es sind keine Administratorrechte nötig.\n\nRAR ist Testsoftware von RARLAB: Sie darf bis zu 40 Tage genutzt werden, danach muss eine Lizenz bei rarlab.com gekauft werden. |
 | `de` | `Open` | windows override | Öffnen |
@@ -732,9 +728,7 @@ were left alone and want a human decision.
 | `fr` | `password protection` | windows override | la protection par mot de passe |
 | `fr` | `the link is not reachable without signing in.` | windows override | le lien n’est pas accessible sans connexion. |
 | `fr` | `the server didn't answer.` | windows override | le serveur n’a pas répondu. |
-| `fr` | `Cloud Storage Providers` | windows override | Fournisseurs de stockage cloud |
 | `fr` | `Other Protocols` | windows override | Autres protocoles |
-| `fr` | `Cameras & Devices` | windows override | Appareils photo et périphériques |
 | `fr` | `Show Archive in Finder` | windows override | Afficher l’archive dans l’Explorateur de fichiers |
 | `fr` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss peut télécharger WinRAR %@ depuis rarlab.com (environ 4 MB), le vérifier à l’aide d’une empreinte connue et ne conserver que son outil en ligne de commande rar dans son propre dossier. Le programme d’installation n’est jamais exécuté et aucun droit d’administrateur n’est nécessaire.\n\nRAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 40 jours au maximum, après quoi une licence doit être achetée sur rarlab.com. |
 | `fr` | `Open` | windows override | Ouvrir |
@@ -1029,9 +1023,7 @@ were left alone and want a human decision.
 | `es` | `password protection` | windows override | protección con contraseña |
 | `es` | `the link is not reachable without signing in.` | windows override | no se puede acceder al enlace sin iniciar sesión. |
 | `es` | `the server didn't answer.` | windows override | el servidor no respondió. |
-| `es` | `Cloud Storage Providers` | windows override | Proveedores de almacenamiento en la nube |
 | `es` | `Other Protocols` | windows override | Otros protocolos |
-| `es` | `Cameras & Devices` | windows override | Cámaras y dispositivos |
 | `es` | `Show Archive in Finder` | windows override | Mostrar archivo comprimido en el Explorador de archivos |
 | `es` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss puede descargar WinRAR %@ desde rarlab.com (unos 4 MB), comprobarlo con una huella digital conocida y conservar solo su herramienta de línea de comandos rar en su propia carpeta. El programa de instalación nunca se ejecuta y no se necesitan derechos de administrador.\n\nRAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 días; después hay que comprar una licencia en rarlab.com. |
 | `es` | `Open` | windows override | Abrir |
@@ -1338,9 +1330,7 @@ were left alone and want a human decision.
 | `zh-Hans` | `Set up "Camera on Home Network" in the GoPro Quik app, then enter the camera's IP address and the COHN username and password it shows.` | windows override | 在 GoPro Quik 应用中设置“家庭网络上的相机”（COHN），然后输入相机的 IP 地址以及应用显示的 COHN 用户名和密码。 |
 | `zh-Hans` | `Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it.` | windows override | 打开相机，然后通过 USB 连接，或加入相机的 Wi-Fi 网络。再扫描以查找相机。 |
 | `zh-Hans` | `USB or Wi-Fi` | windows override | USB 或 Wi-Fi |
-| `zh-Hans` | `Cloud Storage Providers` | windows override | 云存储服务商 |
 | `zh-Hans` | `Other Protocols` | windows override | 其他协议 |
-| `zh-Hans` | `Cameras & Devices` | windows override | 相机和设备 |
 | `zh-Hans` | `Show Archive in Finder` | windows override | 在文件资源管理器中显示压缩文件 |
 | `zh-Hans` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss 可以从 rarlab.com 下载 WinRAR %@（约 4 MB），用已知指纹进行校验，并只将其命令行工具 rar 保存在单独的文件夹中。安装程序永远不会运行，也不需要管理员权限。\n\nRAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab.com 购买许可证。 |
 | `zh-Hans` | `Open` | windows override | 打开 |
@@ -1648,9 +1638,7 @@ were left alone and want a human decision.
 | `zh-Hant` | `Set up "Camera on Home Network" in the GoPro Quik app, then enter the camera's IP address and the COHN username and password it shows.` | windows override | 在 GoPro Quik 應用程式中設定「家用網路上的相機」（COHN），然後輸入相機的 IP 位址，以及應用程式顯示的 COHN 使用者名稱和密碼。 |
 | `zh-Hant` | `Turn the camera on, then either connect it by USB or join its Wi-Fi network. Scan to find it.` | windows override | 開啟相機，然後透過 USB 連接，或加入相機的 Wi-Fi 網路。再掃描以尋找相機。 |
 | `zh-Hant` | `USB or Wi-Fi` | windows override | USB 或 Wi-Fi |
-| `zh-Hant` | `Cloud Storage Providers` | windows override | 雲端儲存服務商 |
 | `zh-Hant` | `Other Protocols` | windows override | 其他通訊協定 |
-| `zh-Hant` | `Cameras & Devices` | windows override | 相機與裝置 |
 | `zh-Hant` | `Show Archive in Finder` | windows override | 在檔案總管中顯示壓縮檔 |
 | `zh-Hant` | `FileFluss can download RAR %@ for macOS from rarlab.com (under 1 MB), check it against a known fingerprint, and keep it in its own folder. No administrator password is needed.\n\nRAR is trial software from RARLAB: it may be used for up to 40 days, after which a licence has to be bought from rarlab.com.` | windows override | FileFluss 可以從 rarlab.com 下載 WinRAR %@（約 4 MB），以已知指紋進行驗證，並只將其命令列工具 rar 保留在獨立的資料夾中。安裝程式永遠不會執行，也不需要系統管理員權限。\n\nRAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab.com 購買授權。 |
 | `zh-Hant` | `Open` | windows override | 開啟 |

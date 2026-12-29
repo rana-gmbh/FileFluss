@@ -595,7 +595,6 @@
 "SSH Key" = "SSH 金鑰";
 "Seafile doesn't support browser OAuth — the password is exchanged once for a long-lived API token, then discarded. Self-hosted servers work too." = "Seafile 不支援瀏覽器 OAuth——密碼會被一次性換成一個長期有效的 API 權杖，然後被丟棄。自架伺服器同樣可用。";
 "Secret Access Key" = "Secret Access Key";
-"Select a cloud provider to connect:" = "選擇要連接的雲端服務商：";
 "Server (e.g. ftp.example.com)" = "伺服器（例如 ftp.example.com）";
 "Server URL (e.g. https://cloud.example.com)" = "伺服器 URL（例如 https://cloud.example.com）";
 "Server URL (e.g. https://dav.example.com/files)" = "伺服器 URL（例如 https://dav.example.com/files）";
@@ -881,10 +880,7 @@
 "Public repository (archived)" = "公開儲存庫（已封存）";
 "Branch: %@" = "分支：%@";
 "Snapshot archive (no history)" = "快照封存（不含歷史記錄）";
-"Cloud Storage Providers" = "雲端儲存服務";
 "Other Protocols" = "其他協定";
-"Code Hosting" = "程式碼託管";
-"Cameras & Devices" = "相機與裝置";
 "Personal Access Token" = "個人存取權杖";
 "Open GitHub token settings" = "開啟 GitHub 權杖設定";
 "Create a personal access token on GitHub, then paste it below. A fine-grained token needs read access to Contents and Metadata; a classic token needs the repo scope to see private repositories." = "在 GitHub 上建立個人存取權杖，然後貼到下方。細緻權限的權杖需要 Contents 與 Metadata 的讀取權限；傳統權杖需要 repo 範圍才能看到私有儲存庫。";
@@ -1655,3 +1651,21 @@
 "**Copy** — every drop is a copy, without asking. Useful when you're duplicating a lot of files between folders or panels." = "**拷貝**——每次拖放都會複製，不再詢問。適合在檔案夾或面板之間複製大量檔案。";
 "**Move** — every drop is a move, without asking: the files are removed from the source. Useful when re‑organising a folder." = "**移動**——每次拖放都會移動，不再詢問：檔案會從來源中移除。適合重新整理檔案夾。";
 "FileFluss always starts with **Ask**, so a forgotten **Move** can't silently move files the next time." = "FileFluss 每次啟動都從 **詢問** 開始，因此忘記關閉的 **移動** 不會在下次悄悄移動檔案。";
+
+/* Add Cloud Account: sections, search and what each service is */
+"Cloud Storage" = "雲端儲存";
+"Code & Devices" = "程式碼與裝置";
+"Find a service" = "尋找服務";
+"No service matches “%@”. Many others can be connected with WebDAV, SFTP or S3." = "沒有符合「%@」的服務。許多其他服務可以透過 WebDAV、SFTP 或 S3 連線。";
+"With your ADM account, over WebDAV" = "使用你的 ADM 帳號，透過 WebDAV";
+"With your QTS account" = "使用你的 QTS 帳號";
+"With your DSM account, also over QuickConnect" = "使用你的 DSM 帳號，也可透過 QuickConnect";
+"With your UGOS account, over WebDAV" = "使用你的 UGOS 帳號，透過 WebDAV";
+"Plain FTP, or encrypted with FTPS" = "一般 FTP，或使用 FTPS 加密";
+"Buckets at Amazon, with an access key" = "Amazon 上的儲存貯體，使用存取金鑰";
+"Such as Hetzner, MinIO, Wasabi, Backblaze B2 or Cloudflare R2" = "例如 Hetzner、MinIO、Wasabi、Backblaze B2 或 Cloudflare R2";
+"Servers over SSH, with a password or a key" = "透過 SSH 連線伺服器，使用密碼或金鑰";
+"Any server that offers WebDAV" = "任何提供 WebDAV 的伺服器";
+"Your website, with an application password" = "你的網站，使用應用程式專用密碼";
+"Browse repositories and copy files out, read-only" = "瀏覽儲存庫並複製出檔案，唯讀";
+"Over USB, the camera's Wi-Fi or your home network" = "透過 USB、相機的 Wi-Fi 或你的家用網路";
