@@ -112,9 +112,7 @@ struct SyncExclusionsTests {
     @MainActor
     @Test("The store starts with the defaults and keeps an emptied list empty")
     func storeDefaults() throws {
-        let suite = "SyncExclusionsTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.scratch()
 
         let store = SyncExclusionStore(defaults: defaults)
         #expect(store.patterns == SyncExclusions.defaultPatterns)
@@ -127,9 +125,7 @@ struct SyncExclusionsTests {
     @MainActor
     @Test("The context menu excludes by name and lifts only exact names")
     func storeMenu() throws {
-        let suite = "SyncExclusionsTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.scratch()
         defaults.set(["*.tmp"], forKey: SyncExclusionStore.storageKey)
         let store = SyncExclusionStore(defaults: defaults)
 

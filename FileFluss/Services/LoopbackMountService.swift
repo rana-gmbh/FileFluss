@@ -146,12 +146,20 @@ public final class LoopbackMountService {
     }
 
     /// Scan `/Volumes` for WebDAV mounts whose source URL points at our
-    /// `*.localhost` loopback pattern, and try to unmount each. Called on
-    /// app launch — if a previous run crashed or was killed before its
-    /// `unmountAll()` ran, Finder is sitting on dead mounts whose backing
-    /// server is gone. They look hung; this clears them.
+    /// `*.localhost` loopback pattern and whose server is gone, and try to
+    /// unmount each. Called on app launch — if a previous run crashed or was
+    /// killed before its `unmountAll()` ran, Finder is sitting on dead mounts.
+    /// They look hung; this clears them.
+    ///
+    /// Mounts whose server still answers belong to another FileFluss that is
+    /// running, the installed one beside a Debug build for instance. Forcing
+    /// those off would cut into whatever is being copied to them. A test run
+    /// leaves every mount alone: it has none of its own.
     public static func cleanupOrphanMounts() async {
-        let orphans = orphanMountPoints()
+        guard !AppFolders.isTestProcess else { return }
+        let orphans = await Task.detached(priority: .utility) {
+            orphanMountPoints(among: webDAVMounts(), isAnswering: isAnswering(port:))
+        }.value
         guard !orphans.isEmpty else { return }
         mountLog.info("[mount] cleanup found \(orphans.count, privacy: .public) orphan mount(s) from a previous run")
         for path in orphans {
@@ -171,15 +179,66 @@ public final class LoopbackMountService {
         }
     }
 
-    /// Walk `getmntinfo` and return the mount points of every WebDAV mount
-    /// whose source URL looks like one of ours (`*.localhost`). Anything
-    /// else — a real WebDAV server the user mounted manually — is left
-    /// alone.
-    private static func orphanMountPoints() -> [String] {
+    struct WebDAVMount: Equatable, Sendable {
+        /// The address it was mounted from.
+        let source: String
+        let mountPoint: String
+    }
+
+    /// The mount points of ours whose server is gone. Anything else — a real
+    /// WebDAV server the user mounted manually — is left alone.
+    nonisolated static func orphanMountPoints(
+        among mounts: [WebDAVMount], isAnswering: (UInt16) -> Bool
+    ) -> [String] {
+        mounts.filter { mount in
+            guard let port = loopbackPort(ofSource: mount.source) else { return false }
+            return !isAnswering(port)
+        }.map(\.mountPoint)
+    }
+
+    /// The port in a mount's address if it's one of ours. Those look like
+    /// `http://<name>.localhost:<port>/FileFluss-…/`, in older versions
+    /// without the part after the port.
+    nonisolated static func loopbackPort(ofSource source: String) -> UInt16? {
+        guard let match = source.firstMatch(of: /^https?:\/\/[^\/]+\.localhost:([0-9]+)(?:\/|$)/) else { return nil }
+        return UInt16(match.1)
+    }
+
+    /// Whether something listens on this port of the Mac. Only a refused
+    /// connection counts as a no: a server that is slow to answer is running.
+    nonisolated static func isAnswering(port: UInt16) -> Bool {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return true }
+        defer { Darwin.close(descriptor) }
+        _ = fcntl(descriptor, F_SETFL, O_NONBLOCK)
+
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if connected == 0 { return true }
+        guard errno == EINPROGRESS else { return errno != ECONNREFUSED }
+
+        var waiting = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+        guard poll(&waiting, 1, 1000) > 0 else { return true }
+        var failure: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &failure, &length)
+        return failure != ECONNREFUSED
+    }
+
+    /// Every WebDAV volume mounted right now, from `getmntinfo`.
+    nonisolated private static func webDAVMounts() -> [WebDAVMount] {
         var statsPtr: UnsafeMutablePointer<statfs>?
         let count = getmntinfo(&statsPtr, MNT_NOWAIT)
         guard count > 0, let buffer = statsPtr else { return [] }
-        var result: [String] = []
+        var result: [WebDAVMount] = []
         for i in 0..<Int(count) {
             var entry = buffer[i]
             let fstype = withUnsafePointer(to: &entry.f_fstypename) {
@@ -193,15 +252,12 @@ public final class LoopbackMountService {
                     String(cString: $0)
                 }
             }
-            // Sources look like `http://<name>.localhost:<port>/FileFluss-…/`
-            // for our mounts (without the path before the mount secret).
-            guard source.contains(".localhost") else { continue }
             let mountPoint = withUnsafePointer(to: &entry.f_mntonname) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) {
                     String(cString: $0)
                 }
             }
-            result.append(mountPoint)
+            result.append(WebDAVMount(source: source, mountPoint: mountPoint))
         }
         return result
     }
@@ -416,7 +472,7 @@ public final class LoopbackMountService {
     }
 
     private var sidecarBaseURL: URL {
-        let dir = AppFolders.applicationSupport.appendingPathComponent("FileFluss/WebDAV-Mounts", isDirectory: true)
+        let dir = AppFolders.data.appendingPathComponent("WebDAV-Mounts", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -430,7 +486,7 @@ public final class LoopbackMountService {
         // mount caching can also be kept off the internal disk; otherwise use
         // ~/Library/Caches.
         let base = StagingLocation.customFolder ?? AppFolders.caches
-        let dir = base.appendingPathComponent("FileFluss/WebDAV-Cache", isDirectory: true)
+        let dir = base.appendingPathComponent("\(AppFolders.folderName)/WebDAV-Cache", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

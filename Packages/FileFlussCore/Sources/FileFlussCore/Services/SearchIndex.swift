@@ -19,7 +19,7 @@ public actor SearchIndex {
     private let dbPath: String
 
     private init() {
-        let dir = AppFolders.applicationSupport.appendingPathComponent("FileFluss", isDirectory: true)
+        let dir = AppFolders.data
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         self.dbPath = dir.appendingPathComponent("search_index.db").path
     }

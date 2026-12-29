@@ -85,7 +85,7 @@ public actor WebDAVServer {
         precondition(!chosen.isEmpty && !chosen.contains("/"), "The secret must be a single path segment.")
         self.secret = chosen
         self.volumeLabel = volumeLabel.flatMap { $0.isEmpty || $0.contains("/") ? nil : $0 }
-        self.tempDirectory = tempDirectory ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        self.tempDirectory = tempDirectory ?? AppFolders.temporary
     }
 
     /// A fresh secret: the prefix plus 128 random bits as lower-case hex.
