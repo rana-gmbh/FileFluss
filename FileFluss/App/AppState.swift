@@ -54,13 +54,23 @@ final class AppState {
 
     /// How the main window is arranged. Applies at once: the panels, their
     /// folders and any running transfers live here, not in the layout.
-    var mainWindowLayout: MainWindowLayout = .load() {
+    var mainWindowLayout: MainWindowLayout {
         didSet {
             guard mainWindowLayout != oldValue else { return }
-            mainWindowLayout.save()
+            mainWindowLayout.save(to: windowDefaults)
             FileListTheme.use(mainWindowLayout)
         }
     }
+
+    /// Whether the toolbar offers the layouts to switch between, in place of
+    /// the window's title.
+    var showsLayoutSwitcher: Bool {
+        didSet { LayoutSwitcherPrefs.save(showsLayoutSwitcher, to: windowDefaults) }
+    }
+
+    /// Where the two settings above are kept. Tests pass their own: they run
+    /// inside the app, where the standard ones are the user's.
+    @ObservationIgnored private let windowDefaults: UserDefaults
 
     /// List or gallery, per panel, remembered across launches. Read and
     /// changed through `viewMode(for:)` / `setViewMode(_:for:)`.
@@ -1726,7 +1736,10 @@ final class AppState {
         await CacheManager.shared.runAutoMaintenance(maxAgeDays: days, maxSizeMB: sizeMB)
     }
 
-    init() {
+    init(windowDefaults: UserDefaults = .standard) {
+        self.windowDefaults = windowDefaults
+        self.mainWindowLayout = .load(from: windowDefaults)
+        self.showsLayoutSwitcher = LayoutSwitcherPrefs.load(from: windowDefaults)
         // Before the panels list anything: a tag Finder gave reads as grey
         // unless its colour can be told from its name, renamed or not.
         FinderTags.registerSystemNames(SystemTagNames.standard)

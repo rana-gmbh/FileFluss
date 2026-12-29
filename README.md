@@ -21,7 +21,7 @@ FileFluss puts a left and a right panel side by side. Each panel can show a loca
 
 ### Three layouts
 
-The main window comes in three layouts with the same functions. Choose one in Settings → Appearance; it applies right away, and open folders and running transfers stay as they are.
+The main window comes in three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in Settings → Appearance; it applies right away, and open folders and running transfers stay as they are. If you prefer the window's title to the icons, turn off **Show layout switcher in the main window** in Settings → Appearance.
 
 **Traditional** (the default): a sidebar beside each panel and one toolbar.
 

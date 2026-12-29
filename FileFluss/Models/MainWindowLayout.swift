@@ -1,7 +1,8 @@
 import Foundation
 
-/// How the main window is arranged. Chosen in Settings → Appearance; every
-/// layout offers the same functions, only their places differ.
+/// How the main window is arranged. Chosen in the main window itself (see
+/// `LayoutSwitcher`) or in Settings → Appearance; every layout offers the same
+/// functions, only their places differ.
 enum MainWindowLayout: String, CaseIterable, Identifiable, Sendable {
     /// A sidebar beside each panel and one toolbar.
     case traditional
@@ -44,4 +45,19 @@ enum MainWindowLayout: String, CaseIterable, Identifiable, Sendable {
     }
 
     var hasSidebars: Bool { self != .command }
+}
+
+/// Whether the main window's toolbar has the icons to switch the layout with,
+/// where it otherwise shows the window's title.
+enum LayoutSwitcherPrefs {
+    static let storageKey = "showLayoutSwitcher"
+
+    /// Shown unless turned off.
+    static func load(from defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: storageKey) == nil || defaults.bool(forKey: storageKey)
+    }
+
+    static func save(_ isShown: Bool, to defaults: UserDefaults = .standard) {
+        defaults.set(isShown, forKey: storageKey)
+    }
 }

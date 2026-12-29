@@ -4191,6 +4191,12 @@ Trust this key and connect?</value>
   <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
     <value>The change applies right away. Open folders and running transfers stay as they are.</value>
   </data>
+  <data name="Show layout switcher in the main window" xml:space="preserve">
+    <value>Show layout switcher in the main window</value>
+  </data>
+  <data name="Three icons beside Back and Forward, in place of the title." xml:space="preserve">
+    <value>Three icons beside Back and Forward, in place of the title.</value>
+  </data>
   <data name="Sidebars" xml:space="preserve">
     <value>Sidebars</value>
   </data>
@@ -4236,8 +4242,8 @@ Trust this key and connect?</value>
   <data name="Layouts" xml:space="preserve">
     <value>Layouts</value>
   </data>
-  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
-    <value>The main window has three layouts with the same functions. Choose one in **Settings → Appearance**.</value>
+  <data name="The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." xml:space="preserve">
+    <value>The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**.</value>
   </data>
   <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
     <value>**Traditional** — a sidebar beside each panel and one toolbar.</value>

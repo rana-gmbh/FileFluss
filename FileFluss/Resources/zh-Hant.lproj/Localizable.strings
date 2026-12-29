@@ -1620,6 +1620,8 @@
 "One sidebar. Copy, Move and Sync sit between the panels." = "一個側邊欄。拷貝、移動和同步位於兩個面板之間。";
 "No sidebars. Accounts sit above each panel, actions below." = "沒有側邊欄。帳戶位於各面板上方，動作位於下方。";
 "The change applies right away. Open folders and running transfers stay as they are." = "變更立即生效。已打開的檔案夾和進行中的傳輸保持不變。";
+"Show layout switcher in the main window" = "在主視窗中顯示佈局切換器";
+"Three icons beside Back and Forward, in place of the title." = "「返回」和「前進」旁的三個圖示，取代標題。";
 "Sidebars" = "側邊欄";
 "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "「指揮」佈局沒有側邊欄。它一律在面板上方顯示「加入帳戶」，在底部顯示傳輸和資料夾大小。";
 
@@ -1639,7 +1641,7 @@
 /* Help: layouts and On drop */
 "**On drop** — choose whether a drop asks first, always copies or always moves." = "**拖放時**——選擇拖放時先詢問、一律複製或一律移動。";
 "Layouts" = "佈局";
-"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "主視窗有三種佈局，功能相同。可在 **設定 → 外觀** 中選擇。";
+"The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." = "主視窗有三種佈局，功能相同。可用「返回」和「前進」旁的三個圖示切換，或在 **設定 → 外觀** 中選擇。";
 "**Traditional** — a sidebar beside each panel and one toolbar." = "**傳統**——每個面板旁各有一個側邊欄，加上一個工具列。";
 "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**橋接**——使用中的面板共用一個側邊欄。拷貝、移動、同步、比較和交換位於兩個面板之間。";
 "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**指揮**——沒有側邊欄。喜好項目、磁碟機和帳戶位於各面板上方；傳輸、資料夾大小和動作位於下方。";

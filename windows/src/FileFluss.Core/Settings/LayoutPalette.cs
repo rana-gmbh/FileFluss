@@ -134,7 +134,7 @@ public sealed record LayoutPalette
         SidebarInactiveSelection = new(0xFFFFFF, 0x23474A),
         Control = new(0xFFFFFF, 0x17262A),
         Segment = new(0xDCE5E5, 0x1D2F33),
-        SegmentOn = new(0xFFFFFF, 0x17262A),
+        SegmentOn = new(0xFFFFFF, 0x33494E),
         Progress = new(0x1F8A5F, 0x63C79E),
         Track = new(0xCBD7D7, 0x33494E),
         Good = new(0x1C7A52, 0x76D3A5),

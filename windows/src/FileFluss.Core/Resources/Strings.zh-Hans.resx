@@ -4191,6 +4191,12 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
     <value>更改立即生效。已打开的文件夹和正在进行的传输保持不变。</value>
   </data>
+  <data name="Show layout switcher in the main window" xml:space="preserve">
+    <value>在主窗口中显示布局切换器</value>
+  </data>
+  <data name="Three icons beside Back and Forward, in place of the title." xml:space="preserve">
+    <value>“后退”和“前进”旁的三个图标，取代标题。</value>
+  </data>
   <data name="Sidebars" xml:space="preserve">
     <value>边栏</value>
   </data>
@@ -4236,8 +4242,8 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Layouts" xml:space="preserve">
     <value>布局</value>
   </data>
-  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
-    <value>主窗口有三种布局，功能相同。可在 **设置 → 外观** 中选择。</value>
+  <data name="The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." xml:space="preserve">
+    <value>主窗口有三种布局，功能相同。可用“后退”和“前进”旁的三个图标切换，或在 **设置 → 外观** 中选择。</value>
   </data>
   <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
     <value>**传统**——每个面板旁各有一个边栏，加上一个工具栏。</value>

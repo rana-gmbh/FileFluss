@@ -37,6 +37,55 @@ struct MainWindowLayoutTests {
         }
     }
 
+    @Test("The layout switcher is shown unless it was turned off")
+    func switcherSetting() throws {
+        try withDefaults {
+            #expect(LayoutSwitcherPrefs.load(from: $0))
+            LayoutSwitcherPrefs.save(false, to: $0)
+            #expect(!LayoutSwitcherPrefs.load(from: $0))
+            LayoutSwitcherPrefs.save(true, to: $0)
+            #expect(LayoutSwitcherPrefs.load(from: $0))
+        }
+    }
+
+    @Test("The window starts as it was saved; switching saves at once and keeps folders and selection")
+    @MainActor
+    func switching() throws {
+        // The file list's look is one for the whole app, which runs around
+        // these tests.
+        let look = MainWindowLayout.load()
+        defer { FileListTheme.use(look) }
+
+        let left = URL(fileURLWithPath: "/left", isDirectory: true)
+        let right = URL(fileURLWithPath: "/right", isDirectory: true)
+        try withDefaults { defaults in
+            MainWindowLayout.bridge.save(to: defaults)
+            LayoutSwitcherPrefs.save(false, to: defaults)
+            let state = AppState(windowDefaults: defaults)
+            #expect(state.mainWindowLayout == .bridge)
+            #expect(!state.showsLayoutSwitcher)
+
+            state.showsLayoutSwitcher = true
+            #expect(LayoutSwitcherPrefs.load(from: defaults))
+            #expect(state.mainWindowLayout == .bridge)
+
+            state.leftFileManager.currentDirectory = left
+            state.rightFileManager.currentDirectory = right
+            state.leftFileManager.selectedItemIDs = ["one", "two"]
+            state.activePanel = .right
+
+            for layout in [MainWindowLayout.command, .traditional, .bridge] {
+                state.mainWindowLayout = layout
+                #expect(MainWindowLayout.load(from: defaults) == layout)
+                #expect(FileListTheme.layout == layout)
+                #expect(state.leftFileManager.currentDirectory == left)
+                #expect(state.rightFileManager.currentDirectory == right)
+                #expect(state.leftFileManager.selectedItemIDs == ["one", "two"])
+                #expect(state.activePanel == .right)
+            }
+        }
+    }
+
     @Test("Every layout's name and description are translated", arguments: MainWindowLayout.allCases)
     func translated(layout: MainWindowLayout) throws {
         // Looked up through a variable, so the scan of the sources in
