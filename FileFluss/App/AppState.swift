@@ -2189,9 +2189,18 @@ final class TransferProgress: Identifiable {
         case downloading, uploading
     }
 
-    init(operation: String, totalItems: Int) {
+    /// `now` and `sleep` are only ever passed by tests, which let the time go
+    /// by themselves instead of racing a busy main actor.
+    init(
+        operation: String,
+        totalItems: Int,
+        now: @escaping @MainActor () -> Date = { Date() },
+        sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.operation = operation
         self.totalItems = totalItems
+        self.now = now
+        self.sleep = sleep
         self.activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled],
             reason: "File transfer"
@@ -2347,6 +2356,9 @@ final class TransferProgress: Identifiable {
     /// it directly — `liveBytesPerSecond` is the published result.
     @ObservationIgnored private var samples: [ByteSample] = []
     @ObservationIgnored private var pump: Task<Void, Never>?
+    /// The time the samples carry, and the wait between two of them.
+    private let now: @MainActor () -> Date
+    private let sleep: @MainActor (Duration) async throws -> Void
 
     /// Long enough to smooth out a chunky provider, short enough to notice a
     /// transfer slowing down.
@@ -2404,9 +2416,9 @@ final class TransferProgress: Identifiable {
     }
 
     private func startBytePump() {
-        pump = Task { [weak self] in
+        pump = Task { [weak self, sleep] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.pumpInterval)
+                try? await sleep(Self.pumpInterval)
                 // The transfer being gone is the usual way out: a released
                 // TransferProgress takes its pump with it.
                 guard let self else { return }
@@ -2437,7 +2449,7 @@ final class TransferProgress: Identifiable {
         }
         let didMove = batch.download + batch.upload > 0 || fileBatch.count > 0
 
-        let now = Date()
+        let now = self.now()
         samples.append(ByteSample(time: now, bytes: movedBytes))
         samples.removeAll { now.timeIntervalSince($0.time) > Self.speedWindow }
 
