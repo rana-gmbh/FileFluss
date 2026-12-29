@@ -101,3 +101,21 @@ targets:
         GENERATE_INFOPLIST_FILE: true
         BUNDLE_LOADER: $(TEST_HOST)
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/FileFluss.app/Contents/MacOS/FileFluss
+
+schemes:
+  # Same as the scheme Xcode would create by itself, except for the test plan.
+  # The tests run inside the app and so read its saved settings, but they
+  # expect English texts and English names for Apple's apps. The plan's launch
+  # arguments set the language for the test process alone and save nothing.
+  # Both are needed: `-AppleLanguages` is macOS's language, `-appLanguage` the
+  # app's own setting. It is a plan rather than `commandLineArguments` here
+  # because XcodeGen can only switch parallel testing fully on or off, and
+  # either one changes how the Swift Testing tests run or report.
+  FileFluss:
+    build:
+      targets:
+        FileFluss: all
+    test:
+      testPlans:
+        - path: FileFluss.xctestplan
+          defaultPlan: true
