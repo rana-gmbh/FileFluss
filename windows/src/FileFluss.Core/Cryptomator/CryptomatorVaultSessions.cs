@@ -47,9 +47,7 @@ public sealed class CryptomatorVaultSessions
         _credentials = credentials;
         // Locking, unlocking, and an account going away all change what the hub holds.
         hub.ProviderChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
-        hub.VaultFolderMoved += (account, from, to) => Follow(account, from, account, to, _ => true);
-        // An open vault was read through: what arrived is an ordinary folder.
-        hub.FolderCopiedToMove += (account, from, toAccount, to) => Follow(account, from, toAccount, to, vault => !IsUnlocked(vault));
+        hub.VaultFolderMoved += Follow;
         hub.VaultFolderDeleted += OnFolderDeleted;
 
         var now = _clock.GetUtcNow();
@@ -202,10 +200,10 @@ public sealed class CryptomatorVaultSessions
 
     // MARK: - Following the folders
 
-    private void Follow(Guid accountId, string from, Guid toAccount, string to, Func<KnownVault, bool> isStillAVault)
+    private void Follow(Guid accountId, string from, Guid toAccount, string to)
     {
         var arrived = Known
-            .Where(v => v.AccountId == accountId && v.DeletedOn is null && CryptomatorVaultProvider.IsInFolder(v.Path, from) && isStillAVault(v))
+            .Where(v => v.AccountId == accountId && v.DeletedOn is null && CryptomatorVaultProvider.IsInFolder(v.Path, from))
             .ToDictionary(v => v.Id, v => CryptomatorVaultProvider.MovedPath(v.Path, from, to)!);
         if (arrived.Count == 0)
         {

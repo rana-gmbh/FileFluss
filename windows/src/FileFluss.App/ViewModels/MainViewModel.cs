@@ -1084,9 +1084,20 @@ public sealed partial class MainViewModel : Observable
             // One question at a time across every running transfer, in the order asked; a
             // cancelled transfer's question is withdrawn or closed (macOS 1.6 ConflictPrompter).
             ResolveConflict = Conflicts.AskAsync,
-            FolderMovedOnServer = (source as CloudProvider)?.AccountId is { } movingOn
-                ? (from, to) => MoveIndexedVaults(movingOn, from, to)
+            FolderPlacedOnServer = (source as CloudProvider)?.AccountId is { } placedOn
+                ? (from, to) =>
+                {
+                    if (isMove)
+                    {
+                        MoveIndexedVaults(placedOn, from, to);
+                    }
+                    else
+                    {
+                        VaultsWereCopied(placedOn, from, to);
+                    }
+                }
                 : null,
+            VaultsArrived = destination.AccountId is { } arrivedOn ? folders => VaultsArrived(arrivedOn, folders) : null,
         };
         if (source is Core.Archives.ArchiveProvider archive)
         {
@@ -1658,6 +1669,34 @@ public sealed partial class MainViewModel : Observable
         if (_services.Search.IsAvailable)
         {
             _services.Search.Safe(() => _services.Search.Index.MoveCryptomatorVaults(accountId, from, to));
+        }
+    }
+
+    /// <summary>The service copied a folder: a vault in there is one in the copy too.</summary>
+    private void VaultsWereCopied(Guid accountId, string from, string to)
+    {
+        var search = _services.Search;
+        var recognized = search.IsAvailable ? search.Safe(() => search.Index.CryptomatorVaults(accountId, [from])) : null;
+        VaultsArrived(accountId, _services.Vaults.Listed
+            .Where(v => v.AccountId == accountId)
+            .Select(v => v.Path)
+            .Concat(recognized ?? new HashSet<string>())
+            .Select(path => Core.Cryptomator.CryptomatorVaultProvider.MovedPath(path, from, to))
+            .OfType<string>()
+            .Distinct()
+            .ToList());
+    }
+
+    /// <summary>
+    /// A transfer brought these vaults to the account: they are drawn as such, though nobody
+    /// has opened them in this place yet. What lies in an unlocked vault stays out of the index.
+    /// </summary>
+    private void VaultsArrived(Guid accountId, IReadOnlyList<string> folders)
+    {
+        var outside = folders.Where(f => _services.Hub.UnlockedVaultContaining(accountId, f) is null).ToList();
+        if (outside.Count > 0 && _services.Search.IsAvailable)
+        {
+            _services.Search.Safe(() => _services.Search.Index.RememberCryptomatorVaults(accountId, outside));
         }
     }
 

@@ -212,19 +212,10 @@ final class CryptomatorVaultSessions: CryptomatorVaultList {
 
     // MARK: - Following the folders
 
-    func vaultFolderMoved(accountId: UUID, from: String, to: String) {
-        follow(accountId: accountId, from: from, toAccount: accountId, to: to) { _ in true }
-    }
-
-    func vaultFolderCopied(accountId: UUID, from: String, toAccount: UUID, to: String) {
-        // An open vault was read through: what arrived is an ordinary folder.
-        follow(accountId: accountId, from: from, toAccount: toAccount, to: to) { !self.isUnlocked($0) }
-    }
-
-    private func follow(accountId: UUID, from: String, toAccount: UUID, to: String, where isStillAVault: (KnownVault) -> Bool) {
+    func vaultFolderMoved(accountId: UUID, from: String, toAccount: UUID, to: String) {
         var arrived: [KnownVault] = []
         for index in known.indices where known[index].accountId == accountId && known[index].deletedOn == nil {
-            guard let path = known[index].path.cloudPath(movedFrom: from, to: to), isStillAVault(known[index]) else { continue }
+            guard let path = known[index].path.cloudPath(movedFrom: from, to: to) else { continue }
             known[index].accountId = toAccount
             known[index].path = path
             arrived.append(known[index])

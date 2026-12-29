@@ -135,6 +135,10 @@ public sealed class SearchIndexTests : IDisposable
         Index.MoveCryptomatorVaults(_account, "/New/Vault", "/Safe");
         Assert.Equal(["/It's 100%0/Vault", "/Safe"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
         Assert.Equal(["/It's 100%0/Vault/vault.cryptomator", "/Safe/vault.cryptomator"], Index.Search("vault.cryptomator", _account).Select(h => h.Item.Path).Order(StringComparer.Ordinal));
+
+        // Brought by a transfer, and never opened there.
+        Index.RememberCryptomatorVaults(_account, ["/Arrived/"]);
+        Assert.Equal(["/Arrived"], Index.CryptomatorVaults(_account, ["/Arrived", "/Else"]));
     }
 
     [Fact]

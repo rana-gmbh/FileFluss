@@ -1170,7 +1170,7 @@ public sealed class WebDavServer : IAsyncDisposable
                 {
                     // macOS answered 502 here so Finder would copy by itself; the redirector
                     // doesn't, so the copy happens through this machine instead.
-                    await CopyTreeAsync(item, source.ProviderPath, destination.ProviderPath, deep, cancellationToken).ConfigureAwait(false);
+                    await CopyTreeAsync(KeepingVaultsEncrypted(item, source.ProviderPath, destination.ProviderPath), item, source.ProviderPath, destination.ProviderPath, deep, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -1207,21 +1207,32 @@ public sealed class WebDavServer : IAsyncDisposable
             // No server-side move. macOS learned that answering 502 makes the client give up
             // instead of copying itself, so emulate it: copy, then delete the source. Unlike
             // macOS (files only) folders are copied recursively too.
-            await CopyTreeAsync(item, from, to, deep: true, cancellationToken).ConfigureAwait(false);
+            await CopyTreeAsync(KeepingVaultsEncrypted(item, from, to), item, from, to, deep: true, cancellationToken).ConfigureAwait(false);
+            if (item.IsDirectory && _provider is Cryptomator.CryptomatorOverlayProvider overlay)
+            {
+                overlay.FolderWasCopiedToMove(from, overlay, to);
+            }
+
             await _provider.DeleteItemAsync(from, cancellationToken).ConfigureAwait(false);
         }
     }
 
+    /// <summary>A folder that is copied or moved as a whole takes the vaults in it along as vaults, as a transfer in a panel does.</summary>
+    private FileProvider KeepingVaultsEncrypted(CloudFileItem item, string from, string to)
+        => item.IsDirectory && _provider is CloudProvider account
+            ? Cryptomator.CryptomatorOverlayProvider.KeepingVaultsEncrypted(account, from, to)
+            : _provider;
+
     /// <summary>Copies through this machine: download + upload per file, folders recreated.</summary>
-    private async Task CopyTreeAsync(CloudFileItem item, string from, string to, bool deep, CancellationToken cancellationToken)
+    private async Task CopyTreeAsync(FileProvider provider, CloudFileItem item, string from, string to, bool deep, CancellationToken cancellationToken)
     {
         if (!item.IsDirectory)
         {
             var temp = NewTempFile();
             try
             {
-                await _provider.DownloadFileAsync(from, temp, null, cancellationToken).ConfigureAwait(false);
-                await _provider.UploadFileAsync(temp, to, null, cancellationToken).ConfigureAwait(false);
+                await provider.DownloadFileAsync(from, temp, null, cancellationToken).ConfigureAwait(false);
+                await provider.UploadFileAsync(temp, to, null, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -1231,20 +1242,20 @@ public sealed class WebDavServer : IAsyncDisposable
             return;
         }
 
-        await _provider.CreateDirectoryAsync(to, cancellationToken).ConfigureAwait(false);
+        await provider.CreateDirectoryAsync(to, cancellationToken).ConfigureAwait(false);
         if (!deep)
         {
             return;
         }
 
-        foreach (var child in await _provider.ListDirectoryAsync(from, cancellationToken).ConfigureAwait(false))
+        foreach (var child in await provider.ListDirectoryAsync(from, cancellationToken).ConfigureAwait(false))
         {
             if (IsSidecarName(child.Name))
             {
                 continue;
             }
 
-            await CopyTreeAsync(child, CloudPath.Combine(from, child.Name), CloudPath.Combine(to, child.Name), deep, cancellationToken).ConfigureAwait(false);
+            await CopyTreeAsync(provider, child, CloudPath.Combine(from, child.Name), CloudPath.Combine(to, child.Name), deep, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -4872,4 +4872,7 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
     <value>「{0}」將被移到資源回收筒。</value>
   </data>
+  <data name="“{0}” is a Cryptomator vault and can&apos;t be merged with another folder of the same name. Choose Keep Both, or rename one of them." xml:space="preserve">
+    <value>「{0}」是 Cryptomator 保險庫，無法與另一個同名資料夾合併。請選擇「兩者都保留」，或重新命名其中一個。</value>
+  </data>
 </root>

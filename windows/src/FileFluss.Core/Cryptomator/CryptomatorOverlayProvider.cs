@@ -66,6 +66,28 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
         }
     }
 
+    /// <summary>
+    /// The account for a transfer that moves or copies <paramref name="folders"/> as a whole.
+    /// Vaults that are such a folder, or lie in one, show their encrypted files even while
+    /// they are unlocked: a vault that is moved or copied stays one. Read through, it would
+    /// arrive as an ordinary folder with everything in it decrypted, and a move would then
+    /// delete the only encrypted copy. A folder inside an unlocked vault is not affected:
+    /// taking files out of a vault decrypts them.
+    /// </summary>
+    internal static CloudProvider KeepingVaultsEncrypted(CloudProvider account, params IReadOnlyCollection<string> folders)
+    {
+        if (account is not CryptomatorOverlayProvider overlay)
+        {
+            return account;
+        }
+
+        var places = overlay.Places;
+        var open = places
+            .Where(place => !folders.Any(f => CryptomatorVaultProvider.IsInFolder(place.Key, CryptomatorVaultProvider.Normalized(f))))
+            .ToDictionary(place => place.Key, place => place.Value, StringComparer.Ordinal);
+        return open.Count == places.Count ? account : new CryptomatorOverlayProvider(overlay.Inner, open, overlay._report);
+    }
+
     /// <summary>The account's own provider.</summary>
     public CloudProvider Inner { get; }
 
@@ -231,7 +253,7 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
         _report?.Hub.VaultFolderWasDeleted(_report.Value.AccountId, path);
     }
 
-    private void ReportMove(string path, string newPath) => _report?.Hub.VaultFolderWasMoved(_report.Value.AccountId, path, newPath);
+    private void ReportMove(string path, string newPath) => _report?.Hub.VaultFolderWasMoved(_report.Value.AccountId, path, _report.Value.AccountId, newPath);
 
     /// <summary>
     /// A folder was copied, by downloading and uploading it, to a place on this or another
@@ -239,7 +261,7 @@ public sealed class CryptomatorOverlayProvider : CloudProvider
     /// service can't.
     /// </summary>
     internal void FolderWasCopiedToMove(string path, CloudProvider destination, string newPath)
-        => _report?.Hub.FolderWasCopiedToMove(_report.Value.AccountId, path, (destination as CryptomatorOverlayProvider)?._report?.AccountId ?? destination.AccountId, newPath);
+        => _report?.Hub.VaultFolderWasMoved(_report.Value.AccountId, path, (destination as CryptomatorOverlayProvider)?._report?.AccountId ?? destination.AccountId, newPath);
 
     private Task RemoveAsync(string path, CancellationToken cancellationToken)
     {

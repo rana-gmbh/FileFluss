@@ -87,37 +87,29 @@ public actor SyncEngine {
         return around.isEmpty ? provider : CryptomatorOverlayProvider(inner: provider, vaults: around)
     }
 
-    /// `from` was renamed or moved to `to`; the account's provider says so.
-    /// An unlocked vault in there stays unlocked in its new place.
-    func vaultFolderMoved(accountId: UUID, from: String, to: String) async {
+    /// `from` was renamed or moved to `to`, on the same account or another
+    /// one. The account's provider says so, or a transfer that downloaded
+    /// and uploaded the folder and deletes the original next. An unlocked
+    /// vault in there stays unlocked in its new place.
+    public func folderMoved(accountId: UUID, from: String, toAccount: UUID, to: String) async {
         let from = CryptomatorVaultProvider.normalized(from)
         let to = CryptomatorVaultProvider.normalized(to)
-        guard from != to else { return }
+        guard from != to || accountId != toAccount else { return }
 
         closeLockedVaults(accountId: accountId, in: from)
-        if let provider = providers[accountId], let open = vaults[accountId] {
-            var places = open
+        if let provider = providers[toAccount], let open = vaults[accountId] {
             for (path, vault) in Self.outerFirst(open) {
                 guard let newPath = path.cloudPath(movedFrom: from, to: to) else { continue }
-                places.removeValue(forKey: path)
-                places[newPath] = vault.relocated(
-                    to: newPath, inner: Self.surroundings(of: newPath, on: provider, vaults: places)
+                vaults[accountId]?.removeValue(forKey: path)
+                vaults[toAccount, default: [:]][newPath] = vault.relocated(
+                    to: newPath,
+                    inner: Self.surroundings(of: newPath, on: provider, vaults: vaults[toAccount] ?? [:]),
+                    onSameAccount: accountId == toAccount
                 )
             }
-            vaults[accountId] = places
         }
         for list in CryptomatorVaultRegistry.lists(accountId: accountId, at: from) {
-            await list.vaultFolderMoved(accountId: accountId, from: from, to: to)
-        }
-    }
-
-    /// A folder was copied, by downloading and uploading it, to a place on
-    /// this or another account, and the original is about to be deleted:
-    /// how a transfer moves it when the service can't.
-    public func folderCopiedToMove(accountId: UUID, from: String, toAccount: UUID, to: String) async {
-        let from = CryptomatorVaultProvider.normalized(from)
-        for list in CryptomatorVaultRegistry.lists(accountId: accountId, at: from) {
-            await list.vaultFolderCopied(accountId: accountId, from: from, toAccount: toAccount, to: CryptomatorVaultProvider.normalized(to))
+            await list.vaultFolderMoved(accountId: accountId, from: from, toAccount: toAccount, to: to)
         }
     }
 

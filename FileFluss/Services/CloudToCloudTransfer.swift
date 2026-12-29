@@ -33,6 +33,8 @@ enum CloudToCloudTransfer {
     /// A file to fetch, as the prefetcher's download step needs it.
     private struct SourceFile: Sendable {
         let item: CloudFileItem
+        /// Reads it: the account, with the vaults that go along closed.
+        let provider: any CloudProvider
         /// The name it takes in staging, and so at the destination.
         let localName: String
         /// Tags just learned from the service itself, for a file inside a
@@ -62,6 +64,9 @@ enum CloudToCloudTransfer {
         var entries: [Entry] = []
         /// One past the last prefetcher index belonging to this item.
         var endIndex = 0
+        /// The Cryptomator vaults among the folders, as in `Entry`; "" is
+        /// the item itself.
+        var vaults: [String] = []
         var walkError: String?
     }
 
@@ -70,7 +75,7 @@ enum CloudToCloudTransfer {
         let sourceVM: CloudFileManagerViewModel
         let targetVM: CloudFileManagerViewModel
         let sourceProvider: any CloudProvider
-        let targetProvider: any CloudProvider
+        var targetProvider: any CloudProvider
         let progress: TransferProgress?
         let queue: DownloadPrefetcher
         let remoteBase: String
@@ -192,7 +197,7 @@ enum CloudToCloudTransfer {
             limits.bytesAhead = min(limits.bytesAhead, max(largest, free / 2))
         }
 
-        let queue = makeQueue(files: files, sourceVM: sourceVM, provider: sourceProvider, stagingDirectory: tempDir, limits: limits, progress: progress)
+        let queue = makeQueue(files: files, sourceVM: sourceVM, stagingDirectory: tempDir, limits: limits, progress: progress)
         await queue.start()
         let context = Context(
             sourceVM: sourceVM, targetVM: targetVM,
@@ -210,7 +215,10 @@ enum CloudToCloudTransfer {
             }
             do {
                 let finalPath = try await deliver(plan, context: context, conflictPool: conflictPool, existingNames: existingNames)
-                if plan.item.isDirectory { deliveredFolders.append((plan.item.path, finalPath)) }
+                if plan.item.isDirectory {
+                    deliveredFolders.append((plan.item.path, finalPath))
+                    await vaultsArrived(plan, at: finalPath, context: context)
+                }
                 progress?.recordSuccess(plan.item.name)
             } catch {
                 // Whatever of this item is still coming down is not wanted.
@@ -257,7 +265,7 @@ enum CloudToCloudTransfer {
             let transferred = toTransfer.map(\.0).filter { landed.contains($0.name) }
             if !transferred.isEmpty {
                 for folder in deliveredFolders {
-                    await SyncEngine.shared.folderCopiedToMove(
+                    await SyncEngine.shared.folderMoved(
                         accountId: sourceVM.accountId, from: folder.from, toAccount: targetVM.accountId, to: folder.to
                     )
                 }
@@ -294,7 +302,9 @@ enum CloudToCloudTransfer {
                 resolution: resolution
             )
             if item.isDirectory {
-                let lister = WalkLister(root: item, provider: provider, parallel: parallelWalkListings)
+                // A vault that is moved or copied stays one, open or not.
+                let source = provider.keepingVaultsEncrypted(in: item.path)
+                let lister = WalkLister(root: item, provider: source, parallel: parallelWalkListings)
                 defer { lister.cancelAll() }
                 do {
                     try await walk(item, relativePath: "", sourceVM: sourceVM, lister: lister, caseSensitive: caseSensitive, plan: &plan, files: &files, progress: progress)
@@ -307,7 +317,7 @@ enum CloudToCloudTransfer {
             } else {
                 plan.fileIndex = files.count
                 files.append(SourceFile(
-                    item: item, localName: localName, knownTags: nil,
+                    item: item, provider: provider, localName: localName, knownTags: nil,
                     exportExtensions: CloudFileManagerViewModel.exportExtensions(for: item, providerType: providerType)
                 ))
             }
@@ -346,7 +356,7 @@ enum CloudToCloudTransfer {
             let folder: CloudFileItem
         }
 
-        private let provider: any CloudProvider
+        let provider: any CloudProvider
         private let parallel: Int
         /// The folders still to list, the next one last, so taking it and
         /// putting subfolders in front of the rest costs nothing however
@@ -433,6 +443,7 @@ enum CloudToCloudTransfer {
         if wasCancelled(progress) { throw CancellationError() }
         let listing = try await lister.listing(of: folder)
         let contents = listing.contents
+        if CryptomatorVaultProvider.looksLikeVault(contents) { plan.vaults.append(relativePath) }
         let childNames = LocalNameClaims.localNames(for: contents.map(\.name), caseSensitive: caseSensitive)
         let support = lister.nativeTagSupport
         let native = listing.native
@@ -456,7 +467,7 @@ enum CloudToCloudTransfer {
             } else {
                 plan.entries.append(Entry(item: child, relativePath: childPath, fileIndex: files.count, knownTags: childTags))
                 files.append(SourceFile(
-                    item: child, localName: childName, knownTags: childTags,
+                    item: child, provider: lister.provider, localName: childName, knownTags: childTags,
                     exportExtensions: CloudFileManagerViewModel.exportExtensions(for: child, providerType: providerType)
                 ))
             }
@@ -468,7 +479,6 @@ enum CloudToCloudTransfer {
     private static func makeQueue(
         files: [SourceFile],
         sourceVM: CloudFileManagerViewModel,
-        provider: any CloudProvider,
         stagingDirectory: URL,
         limits: DownloadPrefetcher.Limits,
         progress: TransferProgress?
@@ -491,7 +501,7 @@ enum CloudToCloudTransfer {
                 let file = files[index]
                 let localURL = try SafeLocalPath.destination(for: file.localName, in: folder)
                 let reported = OSAllocatedUnfairLock(initialState: Int64(0))
-                try await provider.downloadFile(remotePath: file.item.path, to: localURL, onBytes: { bytes in
+                try await file.provider.downloadFile(remotePath: file.item.path, to: localURL, onBytes: { bytes in
                     reported.withLock { $0 += bytes }
                     inbox?.addDownload(bytes)
                 })
@@ -565,6 +575,10 @@ enum CloudToCloudTransfer {
             }
             let finalRoot = join(context.remoteBase, name)
             deliveredTo = finalRoot
+            // The folder is new. A vault that FileFluss still has open in
+            // this place is gone, and must not encrypt what arrives.
+            var context = context
+            context.targetProvider = context.targetProvider.keepingVaultsEncrypted(in: finalRoot)
             // Tags are recorded under the folder's final path, also when it
             // is built under a temporary name first.
             tags.append(contentsOf: await folderTags(plan.item, known: nil, remotePath: finalRoot, context: context))
@@ -606,6 +620,24 @@ enum CloudToCloudTransfer {
             await TagStore.shared.setTags(tags, account: context.targetVM.accountId)
         }
         return deliveredTo
+    }
+
+    /// The vaults in a folder that arrived are drawn as such there. The tags
+    /// given to their files while they were open are kept under decrypted
+    /// names, which this transfer never saw.
+    private static func vaultsArrived(_ plan: Plan, at finalPath: String, context: Context) async {
+        guard !plan.vaults.isEmpty else { return }
+        let vaults = plan.vaults.map { inner in
+            inner.isEmpty ? (from: plan.item.path, to: finalPath) : (from: plan.item.path + "/" + inner, to: finalPath + "/" + inner)
+        }
+        if context.sourceVM.providerType?.keepsTagsInFiles != true, context.targetVM.providerType?.keepsTagsInFiles != true {
+            for vault in vaults {
+                await TagStore.shared.copySubtree(
+                    fromAccount: context.sourceVM.accountId, path: vault.from, toAccount: context.targetVM.accountId, to: vault.to
+                )
+            }
+        }
+        await context.targetVM.vaultsArrived(vaults.map(\.to))
     }
 
     /// Waits for a file's download. The bar shows its name meanwhile, but

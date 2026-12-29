@@ -590,6 +590,23 @@ final class CloudFileManagerViewModel {
         await SearchIndex.shared.moveCryptomatorVaults(accountId: accountId, from: oldPath, to: newPath)
     }
 
+    /// A transfer brought these vaults here: they are drawn as such, though
+    /// nobody has opened them in this place yet. What lies in an unlocked
+    /// vault stays out of the index.
+    func vaultsArrived(_ folders: [String]) async {
+        var outside: [String] = []
+        for folder in folders where await SyncEngine.shared.unlockedVault(accountId: accountId, containing: folder) == nil {
+            outside.append(folder)
+        }
+        if !outside.isEmpty { await SearchIndex.shared.rememberCryptomatorVaults(accountId: accountId, folders: outside) }
+    }
+
+    /// The service copied a folder: a vault in there is one in the copy too.
+    private func vaultsFollowCopy(from oldPath: String, to newPath: String) async {
+        let vaults = CryptomatorVaultRegistry.vaults(accountId: accountId).union(recognizedVaults).union(vaultsSeen)
+        await vaultsArrived(vaults.compactMap { $0.cloudPath(movedFrom: oldPath, to: newPath) })
+    }
+
     private func vaultsForgetDeleted(_ path: String) async {
         guard recognizedVaults.contains(path) else { return }
         vaultsSeen.remove(path)
@@ -850,7 +867,11 @@ final class CloudFileManagerViewModel {
     /// copy staged on this Mac) must ask this rather than rebuild the path
     /// from the item's name: on a disk that ignores case, `Readme.md` names
     /// `README.md` too, and the name alone would hand over the wrong file.
-    func downloadItemsLocating(_ items: [CloudFileItem], to localDirectory: URL, progress: TransferProgress? = nil, skipConflictCheck: Bool = false) async -> [String: LandedDownload] {
+    ///
+    /// `keepingVaultsEncrypted`: for folders on their way to another place on
+    /// an account, where a vault stays a vault, open or not. What is meant
+    /// for this Mac comes down decrypted from an open one.
+    func downloadItemsLocating(_ items: [CloudFileItem], to localDirectory: URL, progress: TransferProgress? = nil, skipConflictCheck: Bool = false, keepingVaultsEncrypted: Bool = false) async -> [String: LandedDownload] {
         guard let provider = await SyncEngine.shared.provider(for: accountId) else {
             SupportLogger.shared.log("downloadItems aborted: provider unavailable", category: cloudCategory, level: .error)
             return [:]
@@ -960,8 +981,9 @@ final class CloudFileManagerViewModel {
                     exportExtensions: exportExtensions, keepBoth: keepBoth,
                     skipConflictCheck: skipConflictCheck, renamedForClash: renamedForClash
                 )
+                let source = keepingVaultsEncrypted && item.isDirectory ? provider.keepingVaultsEncrypted(in: item.path) : provider
                 group.addTask {
-                    (item.id, await self.downloadTopLevel(download, to: localDirectory, provider: provider, progress: progress, caseSensitive: caseSensitive, run: run))
+                    (item.id, await self.downloadTopLevel(download, to: localDirectory, provider: source, progress: progress, caseSensitive: caseSensitive, run: run))
                 }
             }
             for await finished in group {
@@ -2241,7 +2263,7 @@ final class CloudFileManagerViewModel {
         // Where each item landed, as the download reports it: on a disk that
         // ignores case the path rebuilt from `Readme.md` would also find a
         // staged `README.md`, and upload that in its place.
-        let staged = await downloadItemsLocating(itemsToTransfer, to: tempDir, progress: progress, skipConflictCheck: true)
+        let staged = await downloadItemsLocating(itemsToTransfer, to: tempDir, progress: progress, skipConflictCheck: true, keepingVaultsEncrypted: true)
         progress?.downloadEndTime = Date()
 
         let existingNames = Set(targetSiblings.map(\.name))
@@ -2295,11 +2317,16 @@ final class CloudFileManagerViewModel {
                     }
                 } else {
                     let remotePath = targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"
-                    try await uploadItem(url, to: remotePath, provider: provider, progress: progress, run: run)
+                    // A vault still open in this place is gone: see `CloudToCloudTransfer`.
+                    try await uploadItem(url, to: remotePath, provider: provider.keepingVaultsEncrypted(in: remotePath), progress: progress, run: run)
                 }
                 landed.insert(item.name)
                 if item.isDirectory {
-                    landedFolders.append((item.path, targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"))
+                    let arrived = targetPath == "/" ? "/\(url.lastPathComponent)" : "\(targetPath)/\(url.lastPathComponent)"
+                    landedFolders.append((item.path, arrived))
+                    let vaults = await Task.detached { CryptomatorVaultProvider.vaultFolders(in: url) }.value
+                    for inner in vaults { await tagsFollowCopy(from: item.path + inner, to: arrived + inner) }
+                    await vaultsArrived(vaults.map { arrived + $0 })
                 }
                 progress?.recordSuccess(item.name)
             } catch let folder as FolderUploadFailure {
@@ -2319,7 +2346,7 @@ final class CloudFileManagerViewModel {
             let transferred = itemsToTransfer.filter { landed.contains($0.name) }
             if !transferred.isEmpty {
                 for folder in landedFolders {
-                    await SyncEngine.shared.folderCopiedToMove(accountId: accountId, from: folder.from, toAccount: accountId, to: folder.to)
+                    await SyncEngine.shared.folderMoved(accountId: accountId, from: folder.from, toAccount: accountId, to: folder.to)
                 }
                 await deleteItems(transferred)
             }
@@ -2466,6 +2493,7 @@ final class CloudFileManagerViewModel {
                     if item.isDirectory { await vaultsFollowMove(from: item.path, to: destPath) }
                 } else {
                     await tagsFollowCopy(from: item.path, to: destPath)
+                    if item.isDirectory { await vaultsFollowCopy(from: item.path, to: destPath) }
                 }
                 progress?.recordSuccess(item.name)
                 progress?.completedItems = index + 1

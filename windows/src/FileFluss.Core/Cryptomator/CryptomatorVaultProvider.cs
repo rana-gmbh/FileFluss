@@ -68,12 +68,13 @@ public sealed class CryptomatorVaultProvider : FileProvider
     /// <summary>
     /// The vault's folder was renamed or moved: the same unlocked vault in its new place. This
     /// object writes nothing any more. A transfer may still be using it, and some services
-    /// would create the old folder again and leave the files in there.
+    /// would create the old folder again and leave the files in there. On another account the
+    /// new place is none that a path of this one could lead to.
     /// </summary>
-    internal CryptomatorVaultProvider Relocated(string vaultPath, FileProvider inner)
+    internal CryptomatorVaultProvider Relocated(string vaultPath, FileProvider inner, bool onSameAccount)
     {
         var moved = new CryptomatorVaultProvider(inner, vaultPath, Config, Cryptor);
-        _place.Successor = moved;
+        _place.Successor = onSameAccount ? moved : null;
         _place.IsLeft = true;
         return moved;
     }

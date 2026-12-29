@@ -817,6 +817,16 @@ public sealed class SearchIndex : IDisposable
         });
     }
 
+    /// <summary>A transfer brought these vaults to the account: they are recognised before anyone has opened them there.</summary>
+    public void RememberCryptomatorVaults(Guid accountId, IEnumerable<string> folders)
+        => UpsertItems(folders.Select(CryptomatorVaultProvider.Normalized).SelectMany(folder => new[]
+        {
+            Marker(CryptomatorVaultProvider.Join(folder, CryptomatorVaultConfig.FileName), CryptomatorVaultConfig.FileName, isDirectory: false),
+            Marker(CryptomatorVaultProvider.Join(folder, "d"), "d", isDirectory: true),
+        }).ToList(), accountId);
+
+    private static CloudFileItem Marker(string path, string name, bool isDirectory) => new(path, name, path, isDirectory, 0, DateTimeOffset.UtcNow);
+
     /// <summary>One cached entry of an account, or null.</summary>
     public IndexedFile? CloudEntry(Guid accountId, string path)
     {

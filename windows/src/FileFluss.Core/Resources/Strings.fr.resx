@@ -4872,4 +4872,7 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
     <value>« {0} » sera déplacé vers la Corbeille.</value>
   </data>
+  <data name="“{0}” is a Cryptomator vault and can&apos;t be merged with another folder of the same name. Choose Keep Both, or rename one of them." xml:space="preserve">
+    <value>« {0} » est un coffre-fort Cryptomator et ne peut pas être fusionné avec un autre dossier du même nom. Choisissez « Conserver les deux » ou renommez l’un des deux.</value>
+  </data>
 </root>

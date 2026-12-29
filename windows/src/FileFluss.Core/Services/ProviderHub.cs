@@ -32,11 +32,8 @@ public sealed class ProviderHub
 
     public event EventHandler<Guid>? ProviderChanged;
 
-    /// <summary>A folder of a watched account was renamed or moved: the account, where it was, where it is.</summary>
-    internal event Action<Guid, string, string>? VaultFolderMoved;
-
-    /// <summary>A folder was downloaded and uploaded to another place, and is deleted next: the account and path it was at, and those it is at now.</summary>
-    internal event Action<Guid, string, Guid, string>? FolderCopiedToMove;
+    /// <summary>A folder of a watched account was renamed or moved: the account and path it was at, and those it is at now.</summary>
+    internal event Action<Guid, string, Guid, string>? VaultFolderMoved;
 
     /// <summary>A folder of a watched account was deleted.</summary>
     internal event Action<Guid, string>? VaultFolderDeleted;
@@ -174,14 +171,17 @@ public sealed class ProviderHub
             : null;
 
     /// <summary>
-    /// <paramref name="from"/> was renamed or moved to <paramref name="to"/>; the account's
-    /// provider says so. An unlocked vault in there stays unlocked in its new place.
+    /// <paramref name="from"/> was renamed or moved to <paramref name="to"/>, on the same
+    /// account or another one. The account's provider says so, or a transfer that downloaded
+    /// and uploaded the folder and deletes the original next. An unlocked vault in there stays
+    /// unlocked in its new place.
     /// </summary>
-    internal void VaultFolderWasMoved(Guid accountId, string from, string to)
+    internal void VaultFolderWasMoved(Guid accountId, string from, Guid toAccount, string to)
     {
         from = CryptomatorVaultProvider.Normalized(from);
         to = CryptomatorVaultProvider.Normalized(to);
-        if (from == to)
+        var onSameAccount = accountId == toAccount;
+        if (onSameAccount && from == to)
         {
             return;
         }
@@ -190,36 +190,41 @@ public sealed class ProviderHub
         lock (_vaultLock)
         {
             CloseLockedVaults(accountId, from);
-            if (_vaults.TryGetValue(accountId, out var open) && _providers.TryGetValue(accountId, out var provider))
+            if (_vaults.TryGetValue(accountId, out var open) && _providers.TryGetValue(toAccount, out var provider))
             {
-                var places = new Dictionary<string, CryptomatorVaultProvider>(open, StringComparer.Ordinal);
+                var here = new Dictionary<string, CryptomatorVaultProvider>(open, StringComparer.Ordinal);
+                var there = onSameAccount ? here
+                    : new Dictionary<string, CryptomatorVaultProvider>(_vaults.GetValueOrDefault(toAccount) ?? NewPlaces(), StringComparer.Ordinal);
                 foreach (var (root, vault) in OuterFirst(open))
                 {
                     if (CryptomatorVaultProvider.MovedPath(root, from, to) is { } place)
                     {
-                        places.Remove(root);
-                        places[place] = vault.Relocated(place, Surroundings(place, provider, places));
+                        here.Remove(root);
+                        there[place] = vault.Relocated(place, Surroundings(place, provider, there), onSameAccount);
                         changed = true;
                     }
                 }
 
                 if (changed)
                 {
-                    _vaults[accountId] = places;
+                    _vaults[accountId] = here;
+                    _vaults[toAccount] = there;
                     RebuildOverlay(accountId);
+                    RebuildOverlay(toAccount);
                 }
             }
         }
 
-        VaultFolderMoved?.Invoke(accountId, from, to);
+        VaultFolderMoved?.Invoke(accountId, from, toAccount, to);
         if (changed)
         {
             ProviderChanged?.Invoke(this, accountId);
+            if (!onSameAccount)
+            {
+                ProviderChanged?.Invoke(this, toAccount);
+            }
         }
     }
-
-    internal void FolderWasCopiedToMove(Guid accountId, string from, Guid toAccount, string to)
-        => FolderCopiedToMove?.Invoke(accountId, CryptomatorVaultProvider.Normalized(from), toAccount, CryptomatorVaultProvider.Normalized(to));
 
     /// <summary>A folder of the account was deleted: vaults in it are closed.</summary>
     internal void VaultFolderWasDeleted(Guid accountId, string path)

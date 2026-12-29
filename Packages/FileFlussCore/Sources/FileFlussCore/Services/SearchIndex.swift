@@ -876,6 +876,18 @@ public actor SearchIndex {
         }
     }
 
+    /// A transfer brought these vaults to the account: they are recognised
+    /// before anyone has opened them there.
+    public func rememberCryptomatorVaults(accountId: UUID, folders: [String]) {
+        let markers = folders.flatMap { folder in
+            [(CryptomatorVaultConfig.fileName, false), ("d", true)].map { name, isDirectory in
+                let path = CryptomatorVaultProvider.join(CryptomatorVaultProvider.normalized(folder), name)
+                return CloudFileItem(id: path, name: name, path: path, isDirectory: isDirectory, size: 0, modificationDate: Date(), checksum: nil)
+            }
+        }
+        upsertItemsLogging(markers, accountId: accountId, context: "a transferred vault")
+    }
+
     /// `folder` was listed and is no vault: drops what the cache still holds
     /// of one that used to be there.
     public func forgetCryptomatorVault(accountId: UUID, folder: String) {

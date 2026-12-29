@@ -3,6 +3,7 @@
 using System.Text;
 using FileFluss.Core.Cryptomator;
 using FileFluss.Core.Models;
+using FileFluss.Core.Mount;
 using FileFluss.Core.Providers;
 using FileFluss.Core.Security;
 using FileFluss.Core.Services;
@@ -467,11 +468,13 @@ public sealed class CryptomatorVaultFolderTests : IDisposable
     private readonly MemoryCredentialStore _credentials = new();
     private readonly SettingsStore _settings;
     private readonly CryptomatorVaultSessions _sessions;
+    private readonly TagStore _tags;
 
     public CryptomatorVaultFolderTests()
     {
         _settings = new SettingsStore(_folder.File("settings.json"));
         _sessions = new CryptomatorVaultSessions(_hub, _settings, _credentials);
+        _tags = new TagStore(_folder.File("tags"));
         _cloud.AddFolder("/Docs");
         _cloud.AddFolder("/Archive");
         _hub.Register(_account, _cloud);
@@ -623,41 +626,106 @@ public sealed class CryptomatorVaultFolderTests : IDisposable
         Assert.Equal("deep", await ReadAsync("/Papers/Vault/Core/deep.txt", Account));
     }
 
-    // MARK: - Moved by a transfer
+    // MARK: - Moved and copied by a transfer
 
-    private static async Task MoveAsync(CloudProvider source, string path, CloudProvider destination, string into)
+    /// <summary>A name whose encrypted form is as long as Cryptomator makes them.</summary>
+    private static readonly string LongName = new string('n', 130) + ".txt";
+
+    private static readonly IReadOnlyList<FileTag> Tax = [new FileTag("Tax", TagColor.Red)];
+
+    private readonly List<string> _arrivedVaults = [];
+
+    private async Task<TransferProgress> RunAsync(CloudProvider source, string path, CloudProvider destination, string into, bool isMove, ConflictChoice onConflict = ConflictChoice.Stop)
     {
         var item = (await source.ListDirectoryAsync(CryptomatorVaultProvider.Parent(path))).Single(i => i.Path == path);
-        var progress = new TransferProgress(TransferOperation.Moving, 1, PanelSide.Left);
-        await TransferEngine.RunAsync(new TransferRequest(source, [item], destination, into, IsMove: true), progress);
-        Assert.False(progress.HasErrors);
+        var progress = new TransferProgress(isMove ? TransferOperation.Moving : TransferOperation.Copying, 1, PanelSide.Left)
+        {
+            IsCloudToCloud = !ReferenceEquals(source, destination),
+        };
+        var request = new TransferRequest(source, [item], destination, into, isMove)
+        {
+            Tags = _tags,
+            VaultsArrived = _arrivedVaults.AddRange,
+            ResolveConflict = (_, _) => Task.FromResult(new ConflictResolution(onConflict, true)),
+        };
+        await TransferEngine.RunAsync(request, progress);
+        return progress;
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ATransferTakesALockedVaultAlong(bool serverSide)
-    {
-        _cloud.SupportsServerSide = serverSide;
-        var vault = await AddVaultAsync();
-        _sessions.Lock(vault);
-        await MoveAsync(Account, "/Docs/Vault", Account, "/Archive");
-        Assert.True(_cloud.Exists("/Archive/Vault/vault.cryptomator"));
-        Assert.False(_cloud.Exists("/Docs/Vault"));
-        Assert.Equal(vault with { Path = "/Archive/Vault" }, Assert.Single(_sessions.Known));
-        Assert.True(await _sessions.UnlockWithStoredPasswordAsync(_account, "/Archive/Vault"));
-    }
+    private async Task MoveAsync(CloudProvider source, string path, CloudProvider destination, string into)
+        => Assert.False((await RunAsync(source, path, destination, into, isMove: true)).HasErrors);
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ALockedVaultMovedToAnotherAccountIsKnownThereAnOpenOneArrivesDecrypted(bool isLocked)
+    private async Task CopyAsync(CloudProvider source, string path, CloudProvider destination, string into)
+        => Assert.False((await RunAsync(source, path, destination, into, isMove: false)).HasErrors);
+
+    /// <summary>A second account, with a folder "/Backup".</summary>
+    private MemoryCloudProvider AddOtherAccount()
     {
         var other = new MemoryCloudProvider();
         other.AddFolder("/Backup");
         _hub.Register(other.AccountId, other);
+        return other;
+    }
+
+    /// <summary>An open vault in "/Docs" with a few files.</summary>
+    private async Task<KnownVault> AddFilledVaultAsync()
+    {
         var vault = await AddVaultAsync();
         await UploadAsync("secret", "/Docs/Vault/a.txt", Account);
+        await UploadAsync("long", "/Docs/Vault/" + LongName, Account);
+        await Account.CreateDirectoryAsync("/Docs/Vault/Sub");
+        await UploadAsync("deep", "/Docs/Vault/Sub/b.txt", Account);
+        return vault;
+    }
+
+    private static void AssertNothingDecrypted(MemoryCloudProvider cloud)
+        => Assert.DoesNotContain(cloud.AllPaths, p => p.EndsWith(".txt", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ATransferOnOneAccountTakesAVaultAlongLockedOrOpen(bool serverSide, bool isLocked)
+    {
+        _cloud.SupportsServerSide = serverSide;
+        var vault = await AddFilledVaultAsync();
+        var drive = _hub.DriveProvider(_account)!;
+        if (isLocked)
+        {
+            _sessions.Lock(vault);
+        }
+
+        await MoveAsync(Account, "/Docs/Vault", Account, "/Archive");
+        Assert.True(_cloud.Exists("/Archive/Vault/vault.cryptomator"));
+        Assert.False(_cloud.Exists("/Docs/Vault"));
+        AssertNothingDecrypted(_cloud);
+        Assert.Equal(vault with { Path = "/Archive/Vault" }, Assert.Single(_sessions.Known));
+        Assert.Equal(!isLocked, _sessions.IsUnlocked(Known(vault)));
+        if (isLocked)
+        {
+            Assert.True(await _sessions.UnlockWithStoredPasswordAsync(_account, "/Archive/Vault"));
+        }
+        else
+        {
+            // Who had it open all along finds it in its new place.
+            await UploadAsync("two", "/Archive/Vault/two.txt", drive);
+            AssertNothingDecrypted(_cloud);
+        }
+
+        Assert.Equal("secret", await ReadAsync("/Archive/Vault/a.txt", Account));
+        Assert.Equal("deep", await ReadAsync("/Archive/Vault/Sub/b.txt", Account));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVaultMovedToAnotherAccountStaysAVaultLockedOrOpen(bool isLocked)
+    {
+        var other = AddOtherAccount();
+        var vault = await AddFilledVaultAsync();
+        var before = Account;
+        _tags.SetTags(TagScope.For(before)!, "/Docs/Vault/a.txt", Tax);
         if (isLocked)
         {
             _sessions.Lock(vault);
@@ -665,18 +733,156 @@ public sealed class CryptomatorVaultFolderTests : IDisposable
 
         await MoveAsync(Account, "/Docs/Vault", _hub.Get(other.AccountId)!, "/Backup");
         Assert.False(_cloud.Exists("/Docs/Vault"));
-        Assert.Equal(!isLocked, other.Exists("/Backup/Vault/a.txt"));
-        if (isLocked)
+        Assert.True(other.Exists("/Backup/Vault/vault.cryptomator"));
+        AssertNothingDecrypted(other);
+        Assert.Equal(["/Backup/Vault"], _arrivedVaults);
+
+        // The entry goes with it, and an open vault stays open.
+        Assert.Equal(vault with { AccountId = other.AccountId, Path = "/Backup/Vault" }, Assert.Single(_sessions.Known));
+        Assert.Equal(!isLocked, _sessions.IsUnlocked(Known(vault)));
+        Assert.True(await _sessions.UnlockWithStoredPasswordAsync(other.AccountId, "/Backup/Vault"));
+        var there = _hub.Get(other.AccountId)!;
+        Assert.Equal("secret", await ReadAsync("/Backup/Vault/a.txt", there));
+        Assert.Equal("long", await ReadAsync("/Backup/Vault/" + LongName, there));
+        Assert.Equal("deep", await ReadAsync("/Backup/Vault/Sub/b.txt", there));
+        Assert.Equal(Tax, _tags.Tags(TagScope.For(there)!, "/Backup/Vault/a.txt"));
+
+        // What is written into it is encrypted there; the old place takes nothing.
+        await UploadAsync("new", "/Backup/Vault/new.txt", there);
+        AssertNothingDecrypted(other);
+        if (!isLocked)
         {
-            Assert.Equal(vault with { AccountId = other.AccountId, Path = "/Backup/Vault" }, Assert.Single(_sessions.Known));
-            Assert.True(await _sessions.UnlockWithStoredPasswordAsync(other.AccountId, "/Backup/Vault"));
-            await _hub.Get(other.AccountId)!.RenameItemAsync("/Backup/Vault", "Safe");
-            Assert.Equal("/Backup/Safe", Known(vault).Path);
+            var refused = await Assert.ThrowsAsync<CryptomatorVaultException>(() => UploadAsync("late", "/Docs/Vault/late.txt", before));
+            Assert.Equal(CryptomatorVaultErrorKind.VaultGone, refused.Kind);
         }
-        else
+
+        Assert.DoesNotContain(_cloud.AllPaths, p => p.StartsWith("/Docs/Vault", StringComparison.Ordinal));
+        await there.RenameItemAsync("/Backup/Vault", "Safe");
+        Assert.Equal("/Backup/Safe", Known(vault).Path);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACopyOfAnOpenVaultIsAVaultOfItsOwnWithTheSamePassword(bool toAnotherAccount)
+    {
+        _cloud.SupportsServerSide = false;
+        var other = AddOtherAccount();
+        var (cloud, id) = toAnotherAccount ? (other, other.AccountId) : (_cloud, _account);
+        var into = toAnotherAccount ? "/Backup" : "/Archive";
+        var vault = await AddFilledVaultAsync();
+
+        await CopyAsync(Account, "/Docs/Vault", _hub.Get(id)!, into);
+        AssertNothingDecrypted(cloud);
+        Assert.Equal([into + "/Vault"], _arrivedVaults);
+        Assert.Equal(vault, Assert.Single(_sessions.Known));
+        Assert.True(_sessions.IsUnlocked(vault));
+        Assert.Equal("secret", await ReadAsync("/Docs/Vault/a.txt", Account));
+
+        await _sessions.UnlockAsync(id, into + "/Vault", "correct horse", rememberPassword: false);
+        Assert.Equal("deep", await ReadAsync(into + "/Vault/Sub/b.txt", _hub.Get(id)!));
+        Assert.Equal("long", await ReadAsync(into + "/Vault/" + LongName, _hub.Get(id)!));
+    }
+
+    [Fact]
+    public async Task AFolderThatHoldsAnOpenVaultTakesItAlongEncrypted()
+    {
+        var other = AddOtherAccount();
+        _cloud.AddFile("/Docs/plain.txt", "plain");
+        var vault = await AddFilledVaultAsync();
+        await MoveAsync(Account, "/Docs", _hub.Get(other.AccountId)!, "/Backup");
+        Assert.Equal("plain", other.Read("/Backup/Docs/plain.txt"));
+        Assert.Equal(["/Backup/Docs/plain.txt"], other.AllPaths.Where(p => p.EndsWith(".txt", StringComparison.Ordinal)));
+        Assert.False(_cloud.Exists("/Docs"));
+        Assert.Equal("/Backup/Docs/Vault", Known(vault).Path);
+        Assert.Equal("secret", await ReadAsync("/Backup/Docs/Vault/a.txt", _hub.Get(other.AccountId)!));
+    }
+
+    [Fact]
+    public async Task AVaultGoesEvenWhenAnotherFolderBesideItCannotBeRead()
+    {
+        var other = AddOtherAccount();
+        _cloud.AddFile("/Docs/Closed/x.md", "x");
+        _cloud.UnlistableFolders.Add("/Docs/Closed");
+        var vault = await AddFilledVaultAsync();
+        await RunAsync(Account, "/Docs", _hub.Get(other.AccountId)!, "/Backup", isMove: true);
+        Assert.True(_cloud.Exists("/Docs/Closed/x.md"));
+        Assert.False(_cloud.Exists("/Docs/Vault"));
+        AssertNothingDecrypted(other);
+        Assert.Equal(vault with { AccountId = other.AccountId, Path = "/Backup/Docs/Vault" }, Assert.Single(_sessions.Known));
+        Assert.Equal("secret", await ReadAsync("/Backup/Docs/Vault/a.txt", _hub.Get(other.AccountId)!));
+    }
+
+    [Fact]
+    public async Task WhatIsTakenOutOfAnOpenVaultArrivesDecrypted()
+    {
+        var other = AddOtherAccount();
+        var vault = await AddFilledVaultAsync();
+        await MoveAsync(Account, "/Docs/Vault/Sub", _hub.Get(other.AccountId)!, "/Backup");
+        Assert.Equal("deep", other.Read("/Backup/Sub/b.txt"));
+        Assert.Empty(_arrivedVaults);
+        Assert.True(_sessions.IsUnlocked(vault));
+        Assert.Equal("secret", await ReadAsync("/Docs/Vault/a.txt", Account));
+    }
+
+    [Theory]
+    [InlineData("MOVE")]
+    [InlineData("COPY")]
+    public async Task TheNetworkDriveTakesAnOpenVaultAlongEncryptedWhereTheServiceCannot(string method)
+    {
+        _cloud.SupportsServerSide = false;
+        var vault = await AddFilledVaultAsync();
+        await using var server = new WebDavServer(_hub.DriveProvider(_account)!, new WebDavServerOptions
         {
-            Assert.Empty(_sessions.Listed);
+            DisplayName = "Drive",
+            TempDirectory = _folder.File("drive"),
+        });
+        await server.StartAsync();
+        using var http = new HttpClient();
+        string At(string path) => $"http://127.0.0.1:{server.Port}/{server.Secret}{path}";
+        using var request = new HttpRequestMessage(new HttpMethod(method), At("/Docs/Vault"));
+        request.Headers.TryAddWithoutValidation("Destination", At("/Archive/Vault"));
+        using var response = await http.SendAsync(request);
+        Assert.Equal(System.Net.HttpStatusCode.Created, response.StatusCode);
+
+        AssertNothingDecrypted(_cloud);
+        Assert.True(_cloud.Exists("/Archive/Vault/vault.cryptomator"));
+        var isMove = method == "MOVE";
+        Assert.Equal(!isMove, _cloud.Exists("/Docs/Vault"));
+        Assert.Equal(isMove ? "/Archive/Vault" : "/Docs/Vault", Assert.Single(_sessions.Known).Path);
+        Assert.True(_sessions.IsUnlocked(Known(vault)));
+        if (!isMove)
+        {
+            await _sessions.UnlockAsync(_account, "/Archive/Vault", "correct horse", rememberPassword: false);
         }
+
+        Assert.Equal("deep", await ReadAsync("/Archive/Vault/Sub/b.txt", Account));
+    }
+
+    [Fact]
+    public async Task AVaultDoesNotMergeIntoAnotherOneOnlyIntoACopyOfItself()
+    {
+        var other = AddOtherAccount();
+        var vault = await AddFilledVaultAsync();
+        var there = _hub.Get(other.AccountId)!;
+        await CopyAsync(Account, "/Docs/Vault", there, "/Backup");
+        await UploadAsync("newer", "/Docs/Vault/c.txt", Account);
+        Assert.False((await RunAsync(Account, "/Docs/Vault", there, "/Backup", isMove: false, ConflictChoice.Replace)).HasErrors);
+        await _sessions.UnlockAsync(other.AccountId, "/Backup/Vault", "correct horse", rememberPassword: false);
+        Assert.Equal("newer", await ReadAsync("/Backup/Vault/c.txt", _hub.Get(other.AccountId)!));
+        Assert.Equal("deep", await ReadAsync("/Backup/Vault/Sub/b.txt", _hub.Get(other.AccountId)!));
+
+        // Another vault of the same name: its key must not be replaced.
+        other.AddFolder("/Else");
+        await CryptomatorVaultProvider.CreateAsync(other, "/Else/Vault", "battery staple", scryptCost: 1024);
+        var untouched = other.AllPaths;
+        var key = other.ReadBytes("/Else/Vault/vault.cryptomator");
+        var refused = await RunAsync(Account, "/Docs/Vault", _hub.Get(other.AccountId)!, "/Else", isMove: true, ConflictChoice.Replace);
+        Assert.True(refused.HasErrors);
+        Assert.Equal(untouched, other.AllPaths);
+        Assert.Equal(key, other.ReadBytes("/Else/Vault/vault.cryptomator"));
+        Assert.Equal("secret", await ReadAsync("/Docs/Vault/a.txt", Account));
+        Assert.True(_sessions.IsUnlocked(vault));
     }
 
     [Fact]

@@ -44,6 +44,14 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
         return places
     }
 
+    /// The account with the vaults in `folder` closed (see `keepingVaultsEncrypted(in:)`).
+    fileprivate func closed(in folder: String) -> CryptomatorOverlayProvider {
+        let folder = CryptomatorVaultProvider.normalized(folder)
+        let places = places
+        let open = places.filter { !$0.key.isInFolder(folder) }
+        return open.count == places.count ? self : CryptomatorOverlayProvider(inner: inner, vaults: open, report: report)
+    }
+
     /// Where a path leads: a vault and the path inside it, or the account.
     enum Target {
         case account(String)
@@ -180,7 +188,7 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
 
     private func reportMove(from path: String, to newPath: String) async {
         guard let report else { return }
-        await report.engine.vaultFolderMoved(accountId: report.accountId, from: path, to: newPath)
+        await report.engine.folderMoved(accountId: report.accountId, from: path, toAccount: report.accountId, to: newPath)
     }
 
     public func createDirectory(at path: String) async throws {
@@ -301,5 +309,19 @@ public final class CryptomatorOverlayProvider: CloudProvider, @unchecked Sendabl
             try await source.downloadFile(remotePath: path, to: local)
             try await destination.uploadFile(from: local, to: destinationPath)
         }
+    }
+}
+
+extension CloudProvider {
+    /// The account for a transfer that moves or copies `folder` as a whole.
+    ///
+    /// Vaults that are this folder, or lie in it, show their encrypted files
+    /// even while they are unlocked: a vault that is moved or copied stays
+    /// one. Read through, it would arrive as an ordinary folder with
+    /// everything in it decrypted, and a move would then delete the only
+    /// encrypted copy. A folder inside an unlocked vault is not affected:
+    /// taking files out of a vault decrypts them.
+    public func keepingVaultsEncrypted(in folder: String) -> any CloudProvider {
+        (self as? CryptomatorOverlayProvider)?.closed(in: folder) ?? self
     }
 }

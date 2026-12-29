@@ -5,12 +5,9 @@ import os
 /// go somewhere else.
 @MainActor
 public protocol CryptomatorVaultList: AnyObject, Sendable {
-    /// `from`, which was or held a vault of the list, is now `to`.
-    func vaultFolderMoved(accountId: UUID, from: String, to: String)
-    /// `from` was downloaded and uploaded as `to`, and will be deleted now.
-    /// A locked vault is still one there; an open one was read through, so
-    /// that its decrypted files arrived.
-    func vaultFolderCopied(accountId: UUID, from: String, toAccount: UUID, to: String)
+    /// `from`, which was or held a vault of the list, is now `to`, on the
+    /// same account or another one.
+    func vaultFolderMoved(accountId: UUID, from: String, toAccount: UUID, to: String)
     /// `path`, which was or held a vault of the list, was deleted.
     func vaultFolderDeleted(accountId: UUID, path: String)
 }
@@ -36,6 +33,13 @@ public enum CryptomatorVaultRegistry {
         entries.withLock { entries in
             entries = entries.filter { $0.value.list != nil }
             entries[id] = entry
+        }
+    }
+
+    /// The folders of the account that are vaults on a list.
+    public static func vaults(accountId: UUID) -> Set<String> {
+        entries.withLock { entries in
+            entries.values.filter { $0.list != nil }.reduce(into: []) { $0.formUnion($1.paths[accountId] ?? []) }
         }
     }
 

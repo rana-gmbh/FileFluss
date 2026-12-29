@@ -147,13 +147,23 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
         }
     }
 
-    /// Set for a service that moves items itself; without it a move goes
-    /// through this Mac.
+    /// Set for a service that moves and copies items itself; without it
+    /// they go through this Mac.
     var movesServerSide = false
 
     func moveItem(at path: String, toPath newPath: String) async throws {
         guard movesServerSide else { throw CloudProviderError.notImplemented }
         relocate(path, to: newPath)
+    }
+
+    func copyItem(at path: String, toPath newPath: String) async throws {
+        guard movesServerSide else { throw CloudProviderError.notImplemented }
+        locked {
+            if let data = files[path] { files[newPath] = data }
+            let prefix = path + "/"
+            for (key, value) in files where key.hasPrefix(prefix) { files[newPath + "/" + key.dropFirst(prefix.count)] = value }
+            for folder in folders where folder == path || folder.hasPrefix(prefix) { folders.insert(newPath + folder.dropFirst(path.count)) }
+        }
     }
 
     func getFileMetadata(at path: String) async throws -> CloudFileItem {

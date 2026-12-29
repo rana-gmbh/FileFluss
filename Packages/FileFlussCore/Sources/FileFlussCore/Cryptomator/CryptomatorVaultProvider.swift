@@ -51,7 +51,8 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         enum State {
             case here
             case moved(to: CryptomatorVaultProvider)
-            case deleted
+            /// Deleted, or moved to another account.
+            case gone
         }
         let state = OSAllocatedUnfairLock<State>(initialState: .here)
     }
@@ -59,15 +60,16 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// The vault's folder was renamed or moved: the same unlocked vault in
     /// its new place. This object writes nothing any more. A transfer may
     /// still be using it, and some services would create the old folder
-    /// again and leave the files in there.
-    func relocated(to vaultPath: String, inner: any CloudProvider) -> CryptomatorVaultProvider {
+    /// again and leave the files in there. On another account the new place
+    /// is none that a path of this one could lead to.
+    func relocated(to vaultPath: String, inner: any CloudProvider, onSameAccount: Bool) -> CryptomatorVaultProvider {
         let moved = CryptomatorVaultProvider(inner: inner, vaultPath: vaultPath, config: config, cryptor: cryptor)
-        place.state.withLock { $0 = .moved(to: moved) }
+        place.state.withLock { $0 = onSameAccount ? .moved(to: moved) : .gone }
         return moved
     }
 
     /// The vault's folder was deleted: nothing is written into it any more.
-    func close() { place.state.withLock { $0 = .deleted } }
+    func close() { place.state.withLock { $0 = .gone } }
 
     /// The vault in the place it went to from here.
     var successor: CryptomatorVaultProvider? {
@@ -89,6 +91,21 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         let names = Set(items.filter { !$0.isDirectory }.map(\.name))
         return names.contains(CryptomatorVaultConfig.fileName)
             && items.contains { $0.isDirectory && $0.name == "d" }
+    }
+
+    /// The vaults in a folder on this Mac: "" for the folder itself,
+    /// "/Sub/Vault" for one in it. Walks the disk.
+    public static func vaultFolders(in folder: URL) -> [String] {
+        let config = "/" + CryptomatorVaultConfig.fileName
+        var vaults: [String] = []
+        for case let path as String in FileManager.default.enumerator(atPath: folder.path) ?? .init() where ("/" + path).hasSuffix(config) {
+            let vault = String(("/" + path).dropLast(config.count))
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: folder.path + vault + "/d", isDirectory: &isDirectory), isDirectory.boolValue {
+                vaults.append(vault)
+            }
+        }
+        return vaults
     }
 
     /// Reads the vault's configuration and masterkey file from the account

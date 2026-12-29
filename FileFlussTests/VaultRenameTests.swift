@@ -191,19 +191,50 @@ struct VaultRenameTests {
 
     // MARK: - Moved by copying
 
-    @Test("Moved through this Mac, a locked vault is still a vault, known in its new place")
-    func movedByCopying() async throws {
+    @Test("Moved through this Mac, a vault is still one, known in its new place, and open if it was", arguments: [true, false])
+    func movedByCopying(isLocked: Bool) async throws {
         try await withVault(movesServerSide: false) { accountId, cloud, sessions, vault in
-            await sessions.lock(vault)
+            let drive = try #require(await SyncEngine.shared.driveProvider(for: accountId))
+            try await upload("one", to: "/Docs/Vault/one.txt", on: drive)
+            if isLocked { await sessions.lock(vault) }
             let vm = CloudFileManagerViewModel(accountId: accountId, providerType: nil)
             await vm.navigateTo("/Docs")
             let folder = try #require(vm.items.first { $0.name == "Vault" })
             await vm.transferItemsToSubfolder([folder], targetPath: "/Archive", deleteFromSource: true, progress: nil)
             #expect(cloud.paths.contains("/Archive/Vault/vault.cryptomator"))
-            #expect(!cloud.paths.contains("/Docs/Vault"))
-            #expect(path(of: vault, in: sessions) == "/Archive/Vault")
-            #expect(sessions.listed.contains { $0.id == vault.id })
+            #expect(cloud.paths.allSatisfy { !$0.hasSuffix(".txt") && !$0.hasPrefix("/Docs/Vault") })
+            let known = try #require(sessions.listed.first { $0.id == vault.id })
+            #expect(known.path == "/Archive/Vault")
+            #expect(sessions.isUnlocked(known) == !isLocked)
+            if isLocked {
+                try await sessions.unlock(accountId: accountId, path: "/Archive/Vault", passphrase: "correct horse", rememberPassword: false)
+            } else {
+                // Who had it open all along finds it in its new place.
+                try await upload("two", to: "/Archive/Vault/two.txt", on: drive)
+                #expect(cloud.text("/Archive/Vault/two.txt") == nil)
+            }
+            #expect(try await text(at: "/Archive/Vault/one.txt", on: try await account(accountId)) == "one")
+        }
+    }
+
+    @Test("A copy of an open vault on the same account is a vault, drawn as one", arguments: [true, false])
+    func copied(serverSide: Bool) async throws {
+        try await withVault(movesServerSide: serverSide) { accountId, cloud, sessions, vault in
+            try await upload("one", to: "/Docs/Vault/one.txt", on: try await account(accountId))
+            let vm = CloudFileManagerViewModel(accountId: accountId, providerType: nil)
+            await vm.navigateTo("/Docs")
+            let folder = try #require(vm.items.first { $0.name == "Vault" })
+            await vm.transferItemsToSubfolder([folder], targetPath: "/Archive", deleteFromSource: false, progress: nil)
+            #expect(cloud.paths.contains("/Archive/Vault/vault.cryptomator"))
+            #expect(cloud.paths.allSatisfy { !$0.hasSuffix(".txt") })
+            #expect(path(of: vault, in: sessions) == "/Docs/Vault")
+            #expect(sessions.isUnlocked(vault))
+
+            await vm.navigateTo("/Archive")
+            for _ in 0..<100 where vm.recognizedVaults.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(vm.recognizedVaults == ["/Archive/Vault"])
             try await sessions.unlock(accountId: accountId, path: "/Archive/Vault", passphrase: "correct horse", rememberPassword: false)
+            #expect(try await text(at: "/Archive/Vault/one.txt", on: try await account(accountId)) == "one")
         }
     }
 

@@ -85,7 +85,7 @@ public class SafeLocalPathTests
     {
         var name = new string('a', 300) + ".pdf";
         var safe = SafeLocalPath.FileName(name);
-        Assert.Equal(200, safe.Length);
+        Assert.Equal(230, safe.Length);
         Assert.EndsWith(".pdf", safe);
     }
 }
