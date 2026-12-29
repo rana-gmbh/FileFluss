@@ -27,6 +27,14 @@ struct AppearanceSettingsView: View {
                 }
                 .padding(2)
                 SettingsCaption(text: L10n.text("The change applies right away. Open folders and running transfers stay as they are."))
+                SettingsCard {
+                    SettingsToggle(
+                        title: L10n.text("Show layout switcher in the main window"),
+                        detail: L10n.text("Three icons beside Back and Forward, in place of the title."),
+                        isOn: Bindable(appState).showsLayoutSwitcher
+                    )
+                }
+                .padding(.top, 4)
             }
 
             SettingsGroup(title: L10n.text("Sidebars"), captions: [

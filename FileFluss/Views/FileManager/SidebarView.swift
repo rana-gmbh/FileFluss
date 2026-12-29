@@ -57,8 +57,8 @@ private struct PanelSideSwitch: View {
     var body: some View {
         SegmentedSwitch(
             options: [
-                .init(value: PanelSide.left, title: L10n.text("Left"), systemImage: compact ? "arrow.left" : nil),
-                .init(value: PanelSide.right, title: L10n.text("Right"), systemImage: compact ? "arrow.right" : nil),
+                .init(value: PanelSide.left, title: L10n.text("Left"), icon: compact ? Image(systemName: "arrow.left") : nil),
+                .init(value: PanelSide.right, title: L10n.text("Right"), icon: compact ? Image(systemName: "arrow.right") : nil),
             ],
             selection: Binding(
                 get: { appState.activePanel },

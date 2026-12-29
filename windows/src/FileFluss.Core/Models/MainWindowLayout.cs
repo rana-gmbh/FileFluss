@@ -3,8 +3,8 @@
 namespace FileFluss.Core.Models;
 
 /// <summary>
-/// How the main window is arranged (macOS <c>MainWindowLayout</c>). Chosen in Settings →
-/// Appearance; every layout offers the same functions, only their places differ.
+/// How the main window is arranged (macOS <c>MainWindowLayout</c>). Chosen in the window's toolbar
+/// or in Settings → Appearance; every layout offers the same functions, only their places differ.
 /// </summary>
 public enum MainWindowLayout
 {

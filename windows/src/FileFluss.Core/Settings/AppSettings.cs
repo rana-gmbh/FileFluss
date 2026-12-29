@@ -21,6 +21,7 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     private AppLanguage _language = AppLanguage.System;
     private MainWindowLayout _mainWindowLayout = MainWindowLayout.Traditional;
+    private bool _showLayoutSwitcher = true;
     private bool _showHiddenFiles;
     private bool _confirmDelete = true;
     private bool _showSidebarAddAccount = true;
@@ -83,6 +84,10 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>How the main window is arranged; the window follows a change at once.</summary>
     [JsonPropertyName("mainWindowLayout")]
     public MainWindowLayout MainWindowLayout { get => _mainWindowLayout; set => Set(ref _mainWindowLayout, value); }
+
+    /// <summary>Whether the toolbar offers the layouts to switch between, in place of the folder's title.</summary>
+    [JsonPropertyName("showLayoutSwitcher")]
+    public bool ShowLayoutSwitcher { get => _showLayoutSwitcher; set => Set(ref _showLayoutSwitcher, value); }
 
     public bool ShowHiddenFiles { get => _showHiddenFiles; set => Set(ref _showHiddenFiles, value); }
 

@@ -1620,6 +1620,8 @@
 "One sidebar. Copy, Move and Sync sit between the panels." = "Una sola barra lateral. Copiar, Mover y Sincronizar están entre los paneles.";
 "No sidebars. Accounts sit above each panel, actions below." = "Sin barras laterales. Las cuentas están encima de cada panel; las acciones, debajo.";
 "The change applies right away. Open folders and running transfers stay as they are." = "El cambio se aplica al instante. Las carpetas abiertas y las transferencias en curso se quedan como están.";
+"Show layout switcher in the main window" = "Mostrar el selector de distribución en la ventana principal";
+"Three icons beside Back and Forward, in place of the title." = "Tres iconos junto a Atrás y Adelante, en lugar del título.";
 "Sidebars" = "Barras laterales";
 "The Command layout has no sidebars. It always shows Add Account above the panels, and Transfers and Folder Sizes at the bottom." = "La distribución Comando no tiene barras laterales. Siempre muestra Añadir cuenta encima de los paneles, y las transferencias y los tamaños de carpetas en la parte inferior.";
 
@@ -1639,7 +1641,7 @@
 /* Help: layouts and On drop */
 "**On drop** — choose whether a drop asks first, always copies or always moves." = "**Al soltar**: elige si al soltar se pregunta primero, siempre se copia o siempre se mueve.";
 "Layouts" = "Distribuciones";
-"The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." = "La ventana principal tiene tres distribuciones con las mismas funciones. Elige una en **Ajustes → Apariencia**.";
+"The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." = "La ventana principal tiene tres distribuciones con las mismas funciones. Cambia entre ellas con los tres iconos junto a Atrás y Adelante, o en **Ajustes → Apariencia**.";
 "**Traditional** — a sidebar beside each panel and one toolbar." = "**Tradicional**: una barra lateral junto a cada panel y una barra de herramientas.";
 "**Bridge** — one sidebar for the active panel. Copy, Move, Sync, Compare and Swap sit between the panels." = "**Puente**: una sola barra lateral para el panel activo. Copiar, Mover, Sincronizar, Comparar e Intercambiar están entre los paneles.";
 "**Command** — no sidebars. Favorites, drives and accounts sit above each panel; transfers, folder sizes and actions below." = "**Comando**: sin barras laterales. Los favoritos, las unidades y las cuentas están encima de cada panel; las transferencias, los tamaños de carpetas y las acciones, debajo.";

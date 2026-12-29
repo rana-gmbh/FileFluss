@@ -49,6 +49,7 @@ public partial class MainWindow : Window, IShell
         RightSidebar.Attach(vm);
         LeftCard.Attach(vm, PanelSide.Left);
         RightCard.Attach(vm, PanelSide.Right);
+        Switcher.Attach(services.Settings);
         DropSwitch.Attach(vm);
         Bridge.Attach(vm);
         Commands.Attach(vm);
@@ -75,6 +76,11 @@ public partial class MainWindow : Window, IShell
             {
                 ApplyPaneMode();
                 ApplyActivePanel();
+            }
+
+            if (name is nameof(AppSettings.ShowLayoutSwitcher))
+            {
+                ArrangeToolbar();
             }
 
             if (name is null or nameof(AppSettings.RowSize))

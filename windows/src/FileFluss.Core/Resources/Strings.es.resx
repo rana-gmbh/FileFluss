@@ -4191,6 +4191,12 @@ Ahora: {2}
   <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
     <value>El cambio se aplica al instante. Las carpetas abiertas y las transferencias en curso se quedan como están.</value>
   </data>
+  <data name="Show layout switcher in the main window" xml:space="preserve">
+    <value>Mostrar el selector de distribución en la ventana principal</value>
+  </data>
+  <data name="Three icons beside Back and Forward, in place of the title." xml:space="preserve">
+    <value>Tres iconos junto a Atrás y Adelante, en lugar del título.</value>
+  </data>
   <data name="Sidebars" xml:space="preserve">
     <value>Barras laterales</value>
   </data>
@@ -4236,8 +4242,8 @@ Ahora: {2}
   <data name="Layouts" xml:space="preserve">
     <value>Distribuciones</value>
   </data>
-  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
-    <value>La ventana principal tiene tres distribuciones con las mismas funciones. Elige una en **Ajustes → Apariencia**.</value>
+  <data name="The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." xml:space="preserve">
+    <value>La ventana principal tiene tres distribuciones con las mismas funciones. Cambia entre ellas con los tres iconos junto a Atrás y Adelante, o en **Ajustes → Apariencia**.</value>
   </data>
   <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
     <value>**Tradicional**: una barra lateral junto a cada panel y una barra de herramientas.</value>

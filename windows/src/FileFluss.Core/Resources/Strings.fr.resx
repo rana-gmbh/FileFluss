@@ -4191,6 +4191,12 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
     <value>Le changement est immédiat. Les dossiers ouverts et les transferts en cours restent tels quels.</value>
   </data>
+  <data name="Show layout switcher in the main window" xml:space="preserve">
+    <value>Afficher le sélecteur de disposition dans la fenêtre principale</value>
+  </data>
+  <data name="Three icons beside Back and Forward, in place of the title." xml:space="preserve">
+    <value>Trois icônes à côté de Précédent et Suivant, à la place du titre.</value>
+  </data>
   <data name="Sidebars" xml:space="preserve">
     <value>Barres latérales</value>
   </data>
@@ -4236,8 +4242,8 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="Layouts" xml:space="preserve">
     <value>Dispositions</value>
   </data>
-  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
-    <value>La fenêtre principale propose trois dispositions dotées des mêmes fonctions. Choisissez-en une dans **Réglages → Apparence**.</value>
+  <data name="The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." xml:space="preserve">
+    <value>La fenêtre principale propose trois dispositions dotées des mêmes fonctions. Passez de l’une à l’autre avec les trois icônes à côté de Précédent et Suivant, ou dans **Réglages → Apparence**.</value>
   </data>
   <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
     <value>**Traditionnelle** — une barre latérale à côté de chaque panneau et une barre d’outils.</value>

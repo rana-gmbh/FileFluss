@@ -65,13 +65,9 @@ public sealed class SegmentedSwitch : Border
 
     /// <summary>The choices, already translated; <paramref name="glyphs"/> stand in for the names where there is no room.</summary>
     public void SetOptions(IReadOnlyList<string> names, IReadOnlyList<string>? glyphs = null)
-    {
-        _updating = true;
-        _segments.Children.Clear();
-        for (var i = 0; i < names.Count; i++)
+        => Fill(names, (segment, i) =>
         {
-            var index = i;
-            var segment = new RadioButton { Content = glyphs?[i] ?? names[i], GroupName = _group, IsChecked = i == _selected, Focusable = !KeepsFocus };
+            segment.Content = glyphs?[i] ?? names[i];
             segment.SetResourceReference(StyleProperty, Prominent ? "ProminentSegment" : "Segment");
             if (glyphs is not null)
             {
@@ -79,7 +75,27 @@ public sealed class SegmentedSwitch : Border
                 segment.Padding = new Thickness(0);
                 segment.ToolTip = names[i];
             }
+        });
 
+    /// <summary>The same with drawings for the names; <paramref name="details"/> say in the tooltip what each choice means.</summary>
+    public void SetOptions(IReadOnlyList<string> names, IReadOnlyList<UIElement> drawings, IReadOnlyList<string> details)
+        => Fill(names, (segment, i) =>
+        {
+            segment.Content = drawings[i];
+            segment.SetResourceReference(StyleProperty, "DrawnSegment");
+            segment.ToolTip = $"{names[i]}\n{details[i]}";
+            AutomationProperties.SetHelpText(segment, details[i]);
+        });
+
+    private void Fill(IReadOnlyList<string> names, Action<RadioButton, int> show)
+    {
+        _updating = true;
+        _segments.Children.Clear();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var index = i;
+            var segment = new RadioButton { GroupName = _group, IsChecked = i == _selected, Focusable = !KeepsFocus };
+            show(segment, i);
             AutomationProperties.SetName(segment, names[i]);
 
             // Checked, not Click: a screen reader selects without a click.

@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Rana GmbH — GPLv3. See LICENSE at the repository root.
 
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -20,6 +21,7 @@ namespace FileFluss.App.Views.Settings;
 internal sealed class AppearancePage : StackPanel
 {
     private readonly AppSettings _settings;
+    private readonly Dictionary<MainWindowLayout, RadioButton> _choices = [];
     private readonly StackPanel _sidebars;
     private readonly TextBlock _sidebarCaption = Caption(string.Empty);
 
@@ -30,7 +32,7 @@ internal sealed class AppearancePage : StackPanel
         var choices = new UniformGrid { Rows = 1, Margin = new Thickness(-9, 0, -9, 0) };
         foreach (var layout in Enum.GetValues<MainWindowLayout>())
         {
-            choices.Children.Add(Choice(layout));
+            choices.Children.Add(_choices[layout] = Choice(layout));
         }
 
         var title = Heading(L("Main window layout"));
@@ -38,6 +40,13 @@ internal sealed class AppearancePage : StackPanel
         Children.Add(title);
         Children.Add(choices);
         Children.Add(Caption(L("The change applies right away. Open folders and running transfers stay as they are.")));
+        var switcher = Card(Toggle(
+            L("Show layout switcher in the main window"),
+            settings.ShowLayoutSwitcher,
+            v => settings.ShowLayoutSwitcher = v,
+            L("Three icons beside Back and Forward, in place of the title.")));
+        switcher.Margin = new Thickness(0, 14, 0, 0);
+        Children.Add(switcher);
 
         _sidebars = Group(L("Sidebars"),
         [
@@ -49,6 +58,28 @@ internal sealed class AppearancePage : StackPanel
         Children.Add(_sidebars);
         _sidebarCaption.Margin = new Thickness(2, 8, 2, 24);
         Children.Add(_sidebarCaption);
+        ShowSidebarSettings();
+
+        // The main window's toolbar changes the layout too, while this page is open.
+        Loaded += (_, _) =>
+        {
+            settings.PropertyChanged += OnSettingsChanged;
+            ShowLayout();
+        };
+        Unloaded += (_, _) => settings.PropertyChanged -= OnSettingsChanged;
+    }
+
+    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSettings.MainWindowLayout))
+        {
+            ShowLayout();
+        }
+    }
+
+    private void ShowLayout()
+    {
+        _choices[_settings.MainWindowLayout].IsChecked = true;
         ShowSidebarSettings();
     }
 

@@ -4191,6 +4191,12 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="The change applies right away. Open folders and running transfers stay as they are." xml:space="preserve">
     <value>Die Änderung gilt sofort. Geöffnete Ordner und laufende Übertragungen bleiben, wie sie sind.</value>
   </data>
+  <data name="Show layout switcher in the main window" xml:space="preserve">
+    <value>Umschalter für die Aufteilung im Hauptfenster anzeigen</value>
+  </data>
+  <data name="Three icons beside Back and Forward, in place of the title." xml:space="preserve">
+    <value>Drei Symbole neben „Zurück“ und „Vorwärts“, anstelle des Titels.</value>
+  </data>
   <data name="Sidebars" xml:space="preserve">
     <value>Seitenleisten</value>
   </data>
@@ -4236,8 +4242,8 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   <data name="Layouts" xml:space="preserve">
     <value>Aufteilungen</value>
   </data>
-  <data name="The main window has three layouts with the same functions. Choose one in **Settings → Appearance**." xml:space="preserve">
-    <value>Das Hauptfenster hat drei Aufteilungen mit denselben Funktionen. Wähle eine unter **Einstellungen → Darstellung**.</value>
+  <data name="The main window has three layouts with the same functions. Switch between them with the three icons beside Back and Forward, or in **Settings → Appearance**." xml:space="preserve">
+    <value>Das Hauptfenster hat drei Aufteilungen mit denselben Funktionen. Wechsle zwischen ihnen mit den drei Symbolen neben „Zurück“ und „Vorwärts“ oder unter **Einstellungen → Darstellung**.</value>
   </data>
   <data name="**Traditional** — a sidebar beside each panel and one toolbar." xml:space="preserve">
     <value>**Traditionell** – eine Seitenleiste neben jedem Bereich und eine Symbolleiste.</value>

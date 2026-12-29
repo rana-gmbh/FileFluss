@@ -26,6 +26,9 @@ public partial class MainWindow
 
     private MainWindowLayout WindowLayout => _services.Settings.MainWindowLayout;
 
+    /// <summary>The layout switcher stands where the Traditional layout has the folder's title and Bridge the app's icon.</summary>
+    private bool ShowsTitle => WindowLayout == MainWindowLayout.Traditional && !_services.Settings.ShowLayoutSwitcher;
+
     /// <summary>Shows the window in the chosen layout. Folders, selections and transfers stay as they are.</summary>
     private void ApplyLayout()
     {
@@ -149,8 +152,11 @@ public partial class MainWindow
         }
 
         var traditional = layout == MainWindowLayout.Traditional;
-        AppIcon.Visibility = layout == MainWindowLayout.Bridge ? Visibility.Visible : Visibility.Collapsed;
-        if (layout == MainWindowLayout.Bridge)
+        var switcher = _services.Settings.ShowLayoutSwitcher;
+        Switcher.Visibility = switcher ? Visibility.Visible : Visibility.Collapsed;
+        var icon = layout == MainWindowLayout.Bridge && !switcher;
+        AppIcon.Visibility = icon ? Visibility.Visible : Visibility.Collapsed;
+        if (icon)
         {
             ShowAppIcon();
         }
@@ -188,7 +194,9 @@ public partial class MainWindow
 
     /// <summary>
     /// Takes texts away, the least needed first, until the toolbar fits the window: the caption of
-    /// "On drop", then Sync and Compare, then the search field's, and last the folder's title.
+    /// "On drop", then Sync and Compare, then the search field's, and last the folder's title. The
+    /// layout switcher is wider than what it replaces and always stays; for it, buttons go too
+    /// that have a menu command: Settings, Refresh and Single Pane.
     /// </summary>
     private void FitToolbar()
     {
@@ -201,10 +209,12 @@ public partial class MainWindow
 
         var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
         NavigationGroup.Measure(unlimited);
-        PanelTitle.Visibility = traditional ? Visibility.Visible : Visibility.Collapsed;
+        PanelTitle.Visibility = ShowsTitle ? Visibility.Visible : Visibility.Collapsed;
         PanelTitle.Measure(unlimited);
-        var titleWidth = traditional ? Math.Min(PanelTitle.DesiredSize.Width, 160) : 0;
-        for (var level = 0; level <= 4; level++)
+        var titleWidth = ShowsTitle ? Math.Min(PanelTitle.DesiredSize.Width, 160) : 0;
+        UIElement[] spare = [CloudButton, RefreshButton, PanesButton];
+        var lastLevel = _services.Settings.ShowLayoutSwitcher ? 4 + spare.Length : 4;
+        for (var level = 0; level <= lastLevel; level++)
         {
             DropSwitch.ShowsLabel = level < 1;
             SyncText.Visibility = CompareText.Visibility = level < 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -213,7 +223,12 @@ public partial class MainWindow
             SearchButton.Width = searchIconOnly ? 34 : traditional ? SearchAtEndWidth : double.NaN;
             SearchButton.MaxWidth = traditional || searchIconOnly ? double.PositiveInfinity
                 : WindowLayout == MainWindowLayout.Bridge && !_vm.SinglePaneMode ? 420 : 300;
-            PanelTitle.Visibility = traditional && level < 4 ? Visibility.Visible : Visibility.Collapsed;
+            PanelTitle.Visibility = ShowsTitle && level < 4 ? Visibility.Visible : Visibility.Collapsed;
+            for (var i = 0; i < spare.Length; i++)
+            {
+                spare[i].Visibility = level <= 4 + i ? Visibility.Visible : Visibility.Collapsed;
+            }
+
             var middle = traditional ? (level < 4 ? titleWidth : 0) : searchIconOnly ? 58 : 200;
             Remeasure(DropSwitch, SyncText, CompareText, SearchText, TransfersText);
             if (NavigationGroup.DesiredSize.Width + middle + ToolGroup.DesiredSize.Width <= room)

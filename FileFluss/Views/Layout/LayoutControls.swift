@@ -11,7 +11,9 @@ struct SegmentedSwitch<Value: Hashable>: View {
         let value: Value
         let title: String
         /// Shown instead of the title, which then becomes the tooltip.
-        var systemImage: String?
+        var icon: Image?
+        /// What the choice means, below the title in the tooltip.
+        var detail: String?
         var id: Value { value }
     }
 
@@ -45,14 +47,14 @@ struct SegmentedSwitch<Value: Hashable>: View {
             selection = option.value
         } label: {
             Group {
-                if let systemImage = option.systemImage {
-                    Image(systemName: systemImage).font(.system(size: 12, weight: .medium))
+                if let icon = option.icon {
+                    icon.font(.system(size: 12, weight: .medium))
                 } else {
                     Text(option.title).font(.system(size: 12.5, weight: isOn ? .semibold : .regular)).lineLimit(1)
                 }
             }
             .foregroundStyle(isOn ? (prominent ? palette.onButton.ui : palette.ink.ui) : palette.muted.ui)
-            .padding(.horizontal, option.systemImage == nil ? 10 : 7)
+            .padding(.horizontal, option.icon == nil ? 10 : 7)
             .frame(height: 24)
             .frame(maxWidth: fills || axis == .vertical ? .infinity : nil)
             .background {
@@ -65,8 +67,9 @@ struct SegmentedSwitch<Value: Hashable>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(option.systemImage == nil ? "" : option.title)
+        .help(option.icon == nil ? "" : [option.title, option.detail].compactMap(\.self).joined(separator: "\n"))
         .accessibilityLabel(option.title)
+        .accessibilityHint(option.detail ?? "")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
