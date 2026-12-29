@@ -77,11 +77,7 @@ final class SyncViewModel {
     /// developer's real, hard-won list of connected accounts. Under XCTest
     /// we therefore persist to a scratch suite instead.
     static var defaults: UserDefaults {
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-                || ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
-                || NSClassFromString("XCTestCase") != nil else {
-            return .standard
-        }
+        guard AppFolders.isTestProcess else { return .standard }
         return UserDefaults(suiteName: "com.rana-gmbh.FileFluss.tests") ?? .standard
     }
 

@@ -22,6 +22,8 @@ xcodebuild test -project FileFluss.xcodeproj -scheme FileFluss -destination 'pla
 
 Tests use Swift Testing framework (`@Suite`, `@Test` macros), not XCTest.
 
+The Mac tests run inside the app, launch code included. Anything FileFluss stores on disk by itself (index, tags, caches) must take its base folder from `AppFolders`, which gives a test process folders of its own; going to `FileManager` directly puts a test run on the user's real data.
+
 ## Architecture
 
 **MVVM + Observable** — SwiftUI app targeting macOS 14.0, Swift 6.3.
