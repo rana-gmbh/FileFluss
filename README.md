@@ -56,6 +56,8 @@ Connect once in Settings → Cloud Accounts and the account appears in both pane
 - Drime (drime.cloud — French cloud storage)
 - 115 (115.com — sign in by scanning a QR code in the 115 app)
 - IDrive (idrive.com Cloud Drive — sign in on IDrive's own login page)
+- TeraBox (terabox.com — sign in on TeraBox's own login page)
+- Telegram (files in Saved Messages and in channels you create — needs an api_id and api_hash of your own)
 - NextCloud
 - Seafile
 - Synology Drive
@@ -64,12 +66,14 @@ Connect once in Settings → Cloud Accounts and the account appears in both pane
 - UGREEN NAS (via its WebDAV service)
 - ASUSTOR NAS (via its WebDAV service)
 - GitHub (read-only — browse repositories and back them up as ZIP snapshots)
+- GoPro cameras (over USB, the camera's Wi-Fi or your home network)
 - WordPress (Media Library)
 - GMX Cloud (MediaCenter)
 - AWS S3
 - Generic S3-compatible (Hetzner Object Storage, MinIO, Wasabi, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, …)
 - WebDAV
 - SFTP
+- FTP and FTPS
 
 Cloud-to-cloud transfers, Google Workspace files auto-converted to DOCX/XLSX/PPTX on download, modification dates preserved.
 
@@ -213,7 +217,7 @@ Settings → Index Status lists every indexed source with last-indexed date, fil
 
 ![Keyboard Map](Screenshots/FileFluss%20Keyboard%20Map.webp)
 
-Settings → Keyboard lets you remap every common file-manager command. Pick one of three presets — **Finder-like**, **Total Commander**, or **Norton Commander** — or build your own. Single keys (`F5` to copy, `F6` to move) or full modifier chords (`⌘C` / `⌃X`) are all supported.
+Settings → Keyboard Map lets you remap every common file-manager command. Start from one of two presets — **Finder Style** (Explorer Style on Windows) or **Commander Style**, modelled on Total Commander — and change any command you like. Single keys (`F5` to copy, `F6` to move) or full modifier chords (`⌘C` / `⌃X`) are all supported.
 
 ### Cache management
 
