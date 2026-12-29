@@ -115,7 +115,7 @@ struct BridgeColumn: View {
             button(.compare)
             button(.swap)
             Spacer(minLength: 12)
-            OnDropSwitch(axis: .vertical)
+            OnDropSwitch(selection: Bindable(appState).dragDropMode, axis: .vertical)
         }
         // As wide as the longest label: "Synchronisieren" has to fit as well.
         .fixedSize(horizontal: true, vertical: false)

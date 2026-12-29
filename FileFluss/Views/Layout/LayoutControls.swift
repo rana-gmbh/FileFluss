@@ -77,8 +77,8 @@ struct SegmentedSwitch<Value: Hashable>: View {
 /// What a drop does: ask, copy or move. Replaces the former Copy Mode and
 /// Move Mode buttons, which could only ever exclude each other.
 struct OnDropSwitch: View {
+    @Binding var selection: DragDropMode
     var axis: Axis = .horizontal
-    @Environment(AppState.self) private var appState
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -97,11 +97,24 @@ struct OnDropSwitch: View {
                     .init(value: DragDropMode.copy, title: L10n.text("Copy")),
                     .init(value: DragDropMode.move, title: L10n.text("Move")),
                 ],
-                selection: Bindable(appState).dragDropMode,
+                selection: $selection,
                 axis: axis
             )
         }
         .help(L10n.text("Choose whether a drop asks first, always copies or always moves"))
+    }
+}
+
+/// The same choice as a plain picker, for menus.
+struct OnDropPicker: View {
+    @Binding var selection: DragDropMode
+
+    var body: some View {
+        Picker(L10n.text("On drop"), selection: $selection) {
+            Text(L10n.text("Ask")).tag(DragDropMode.ask)
+            Text(L10n.text("Copy")).tag(DragDropMode.copy)
+            Text(L10n.text("Move")).tag(DragDropMode.move)
+        }
     }
 }
 

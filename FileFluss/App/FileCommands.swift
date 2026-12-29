@@ -249,11 +249,7 @@ struct FileCommands: Commands {
 
             // Also in the toolbar and between the panels; here it stays in
             // reach when the toolbar is too narrow to show it.
-            Picker(L10n.text("On drop"), selection: Bindable(appState).dragDropMode) {
-                Text(L10n.text("Ask")).tag(DragDropMode.ask)
-                Text(L10n.text("Copy")).tag(DragDropMode.copy)
-                Text(L10n.text("Move")).tag(DragDropMode.move)
-            }
+            OnDropPicker(selection: Bindable(appState).dragDropMode)
 
             Divider()
 
