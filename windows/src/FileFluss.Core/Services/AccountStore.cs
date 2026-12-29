@@ -41,10 +41,19 @@ public sealed class AccountStore
         _path = path;
     }
 
+    /// <summary>
+    /// True when <see cref="Load"/> found the stored list and could read every entry in it. Only
+    /// then is an account missing from the list one that no longer exists (macOS
+    /// <c>storedAccountsAreComplete</c>). A list restored from the backup doesn't count: the
+    /// backup is one change behind, so the account added last isn't in it.
+    /// </summary>
+    public bool LoadedCompletely { get; private set; }
+
     public List<CloudAccount> Load()
     {
         lock (_gate)
         {
+            LoadedCompletely = false;
             if (!File.Exists(_path) && !File.Exists(AtomicFile.BackupPath(_path)))
             {
                 return [];
@@ -62,7 +71,9 @@ public sealed class AccountStore
             {
                 try
                 {
-                    return Keep(Decode(text));
+                    var accounts = Keep(Decode(text));
+                    LoadedCompletely = _unreadable.Count == 0;
+                    return accounts;
                 }
                 catch (JsonException e)
                 {

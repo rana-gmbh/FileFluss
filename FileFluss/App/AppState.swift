@@ -1802,12 +1802,8 @@ final class AppState {
                 )
             }
             await syncManager.reconnectSavedAccounts()
-            // Drop orphan indexed_sources rows from prior account incarnations
-            // (remove-then-re-add cycles in earlier builds left behind rows
-            // keyed by the old account UUID). Runs on every launch — cheap
-            // when there are no orphans.
-            let liveIds = Set(syncManager.accounts.map(\.id))
-            await SearchIndex.shared.purgeOrphanCloudSources(keepAccountIds: liveIds)
+            // Runs on every launch — cheap when there are no orphans.
+            await syncManager.purgeOrphanIndexes()
             await refreshIndexInfo()
             await Self.runCacheMaintenanceIfEnabled()
             // Cloud panels only: the accounts are back by now. A location

@@ -416,10 +416,7 @@ public final class LoopbackMountService {
     }
 
     private var sidecarBaseURL: URL {
-        let base = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
-            .first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let dir = base.appendingPathComponent("FileFluss/WebDAV-Mounts", isDirectory: true)
+        let dir = AppFolders.applicationSupport.appendingPathComponent("FileFluss/WebDAV-Mounts", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -432,9 +429,7 @@ public final class LoopbackMountService {
         // Honour the user-chosen cache folder (Settings → Storage) so Finder
         // mount caching can also be kept off the internal disk; otherwise use
         // ~/Library/Caches.
-        let base = StagingLocation.customFolder
-            ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let base = StagingLocation.customFolder ?? AppFolders.caches
         let dir = base.appendingPathComponent("FileFluss/WebDAV-Cache", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
