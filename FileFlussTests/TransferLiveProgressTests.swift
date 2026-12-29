@@ -7,6 +7,46 @@ import Foundation
 @MainActor
 struct TransferLiveProgressTests {
 
+    /// Time that only passes when a test says so, for the one transfer whose
+    /// pump sleeps on it. A sleep that is over wakes the pump, and `pass`
+    /// returns once it has taken its sample and sleeps again, so what it
+    /// measured doesn't depend on how busy the machine is.
+    @MainActor
+    private final class ManualTime {
+        private(set) var now = Date(timeIntervalSinceReferenceDate: 0)
+        private var sleeper: (due: Date, wake: CheckedContinuation<Void, Never>)?
+        private let (sleeps, fellAsleep) = AsyncStream.makeStream(of: Void.self)
+
+        func sleep(_ duration: Duration) async {
+            await withCheckedContinuation { wake in
+                sleeper = (now + duration / .seconds(1), wake)
+                fellAsleep.yield()
+            }
+        }
+
+        func pass(_ duration: Duration) async throws {
+            try await pumpIsAsleep()
+            now += duration / .seconds(1)
+            guard let sleeper, sleeper.due <= now else { return }
+            wakePump()
+            try await pumpIsAsleep()
+        }
+
+        func wakePump() {
+            sleeper?.wake.resume()
+            sleeper = nil
+        }
+
+        /// A pump that never sleeps runs into the test's time limit, which
+        /// cancels the wait.
+        private func pumpIsAsleep() async throws {
+            while sleeper == nil {
+                for await _ in sleeps { break }
+                try Task.checkCancellation()
+            }
+        }
+    }
+
     private func uploading(totalItems: Int = 1) -> TransferProgress {
         let transfer = TransferProgress(operation: "Uploading", totalItems: totalItems)
         transfer.isCloudUpload = true
@@ -59,28 +99,39 @@ struct TransferLiveProgressTests {
         #expect(transfer.currentFileBytes == 100)
     }
 
-    @Test("Speed is measured over the recent window, and a stall clears it")
+    @Test("Speed is measured over the recent window, and a stall clears it", .timeLimit(.minutes(1)))
     func liveSpeedAndStall() async throws {
-        let transfer = uploading()
+        let time = ManualTime()
+        let transfer = TransferProgress(
+            operation: "Uploading", totalItems: 1,
+            now: { time.now }, sleep: time.sleep
+        )
+        // Lets the pump see the end of the transfer and stop.
+        defer {
+            transfer.isComplete = true
+            time.wakePump()
+        }
+        transfer.isCloudUpload = true
         transfer.beginFile("big.zip", size: 10_000_000)
         transfer.expectedBytesSingle = 10_000_000
 
         // The pump samples on its own; feed it for a second.
         for _ in 0..<8 {
             transfer.byteInbox.addUpload(125_000)
-            try await Task.sleep(for: .milliseconds(125))
+            try await time.pass(.milliseconds(125))
         }
 
-        let speed = try #require(transfer.liveBytesPerSecond)
-        // ~1 MB/s, with plenty of room for timer jitter.
-        #expect(speed > 300_000)
+        #expect(transfer.liveBytesPerSecond == 1_000_000)
         #expect(transfer.liveSpeedText != nil)
-        #expect(transfer.secondsRemaining != nil)
+        #expect(transfer.secondsRemaining == 9)
 
         // Nothing more arrives: after the window empties, the app stops
         // claiming a speed it can no longer see.
-        try await Task.sleep(for: .seconds(5))
+        for _ in 0..<5 {
+            try await time.pass(.seconds(1))
+        }
         #expect(transfer.liveBytesPerSecond == nil)
+        #expect(transfer.liveSpeedText == nil)
         #expect(transfer.secondsRemaining == nil)
     }
 
