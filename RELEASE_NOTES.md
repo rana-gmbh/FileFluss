@@ -1,11 +1,11 @@
-# FileFluss 1.9.0
+# FileFluss 2.0.0
 
 **FileFluss now encrypts files with Cryptomator,** on the Mac and on Windows. Drop files on a cloud folder and choose **Copy Encrypted…**, or tick **Encrypt with Cryptomator** in the Sync window: they go into a Cryptomator vault, encrypted before they leave your computer. **Vaults made with Cryptomator open right in the panel** once you enter their password. Cryptomator itself doesn't have to be installed.
 
 **The main window has a new look, in three layouts to choose from,** and Settings has been redesigned.
 
-- **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v1.9.0.dmg` below.
-- **On Windows:** Help → Check for Updates… offers 1.9.0. Or download the installer or the portable version below.
+- **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v2.0.0.dmg` below.
+- **On Windows:** Help → Check for Updates… offers 2.0.0. Or download the installer or the portable version below.
 
 ## Cryptomator vaults
 
@@ -49,9 +49,9 @@ The window is calmer and easier to read, in light and in dark mode, and everythi
 
 | | File |
 |---|---|
-| **Mac**: Apple silicon and Intel, macOS 14 or later | `FileFluss-v1.9.0.dmg` |
-| **Windows**: Intel or AMD (x64) | `FileFluss-Setup-1.9.0-x64.exe`, or portable: `FileFluss-1.9.0-x64-portable.zip` |
-| **Windows**: ARM (Snapdragon, ARM64) | `FileFluss-Setup-1.9.0-arm64.exe`, or portable: `FileFluss-1.9.0-arm64-portable.zip` |
+| **Mac**: Apple silicon and Intel, macOS 14 or later | `FileFluss-v2.0.0.dmg` |
+| **Windows**: Intel or AMD (x64) | `FileFluss-Setup-2.0.0-x64.exe`, or portable: `FileFluss-2.0.0-x64-portable.zip` |
+| **Windows**: ARM (Snapdragon, ARM64) | `FileFluss-Setup-2.0.0-arm64.exe`, or portable: `FileFluss-2.0.0-arm64-portable.zip` |
 
 - The Mac app is signed by Rana GmbH and notarized by Apple. Open the DMG and drag FileFluss into Applications, or install it with Homebrew: `brew install --cask rana-gmbh/filefluss/filefluss`.
 - The Windows installer needs no administrator rights and keeps FileFluss up to date by itself; the portable version runs from any folder and doesn't update itself. Both are signed by Rana GmbH. Windows 10 (version 2004) or Windows 11.
