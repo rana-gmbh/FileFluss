@@ -14,9 +14,11 @@ public enum StagingLocation {
 
     /// The user-chosen folder, or nil when unset or currently unusable (e.g.
     /// the external drive is unplugged) — callers then fall back to the system
-    /// temp so transfers never hard-fail on a missing cache folder.
+    /// temp so transfers never hard-fail on a missing cache folder. Always nil
+    /// in tests: they see the user's settings, and this is the user's real cache.
     public static var customFolder: URL? {
-        guard let path = UserDefaults.standard.string(forKey: customFolderKey), !path.isEmpty else {
+        guard !AppFolders.isTestProcess,
+              let path = UserDefaults.standard.string(forKey: customFolderKey), !path.isEmpty else {
             return nil
         }
         let url = URL(fileURLWithPath: path, isDirectory: true)
@@ -33,8 +35,8 @@ public enum StagingLocation {
     /// return. Lives inside a "FileFluss-Cache" subfolder so a custom location
     /// (which may be a folder the user also uses for other things) stays tidy.
     public static func base() -> URL {
-        let root = (customFolder ?? FileManager.default.temporaryDirectory)
-            .appendingPathComponent("FileFluss-Cache", isDirectory: true)
+        let root = (customFolder ?? AppFolders.temporary)
+            .appendingPathComponent("\(AppFolders.folderName)-Cache", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -55,7 +57,7 @@ public enum StagingLocation {
     /// current base plus the legacy system-temp root, so caches written before
     /// a custom folder was chosen (or by older builds) are still found.
     public static func cacheScanRoots() -> [URL] {
-        [base(), FileManager.default.temporaryDirectory]
+        [base(), AppFolders.temporary]
     }
 
     /// Deletes a staging file or folder off the calling thread, and returns

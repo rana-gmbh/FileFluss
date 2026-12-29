@@ -39,6 +39,13 @@ public sealed class AccountsService : Observable
 
     public ObservableCollection<CloudAccount> Accounts { get; } = [];
 
+    /// <summary>
+    /// The accounts whose search index is kept at launch; null when the stored list couldn't be
+    /// read in full. Its accounts would look removed, and hours of indexing would be deleted
+    /// over a list that may be readable again at the next launch.
+    /// </summary>
+    public IReadOnlySet<Guid>? IndexedAccountIds => _store.LoadedCompletely ? Accounts.Select(a => a.Id).ToHashSet() : null;
+
     /// <summary>Raised when an account is added, removed, renamed, connected or disconnected.</summary>
     public event EventHandler<Guid>? AccountChanged;
 

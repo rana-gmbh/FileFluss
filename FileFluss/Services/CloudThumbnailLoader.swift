@@ -35,12 +35,9 @@ actor CloudThumbnailLoader {
         self.directory = directory
     }
 
-    static var defaultDirectory: URL? {
-        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
-            return nil
-        }
+    static var defaultDirectory: URL {
         let bundle = Bundle.main.bundleIdentifier ?? "FileFluss"
-        return caches
+        return AppFolders.caches
             .appendingPathComponent(bundle, isDirectory: true)
             .appendingPathComponent("CloudThumbnails", isDirectory: true)
     }

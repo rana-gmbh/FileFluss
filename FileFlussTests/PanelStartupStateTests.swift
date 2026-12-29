@@ -66,6 +66,8 @@ struct PanelStartupStateTests {
     func roundTrip() {
         let left = PanelLocation.local(path: "/Users/someone/Documents")
         let right = PanelLocation.cloud(accountId: UUID(), path: "/Team/Reports")
+        let before = PanelStartupState.specificFolders()
+        defer { PanelStartupState.setSpecificFolders(left: before.left, right: before.right) }
         PanelStartupState.setSpecificFolders(left: left, right: right)
         let restored = PanelStartupState.specificFolders()
         #expect(restored.left == left)

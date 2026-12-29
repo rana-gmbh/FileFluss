@@ -123,7 +123,7 @@ public partial class App : Application
 
         // The index opens on the thread pool meanwhile; only a panel restoring an unplugged
         // drive waits for it (the index knows those drives).
-        var indexStarted = Step("search index", () => services.Search.StartAsync(services.Accounts.Accounts.Select(a => a.Id).ToHashSet()));
+        var indexStarted = Step("search index", () => services.Search.StartAsync(services.Accounts.IndexedAccountIds));
 
         // Local folders first, before any network work: with a dozen accounts reconnecting,
         // a panel shouldn't wait on all of them to show the home folder.

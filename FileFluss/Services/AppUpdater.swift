@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import FileFlussCore
 import Sparkle
 
 /// In-app updates via Sparkle 2, the same setup NetFluss uses.
@@ -33,7 +34,8 @@ final class AppUpdater: NSObject, ObservableObject {
     }
 
     func start() {
-        guard !isAvailable else { return }
+        // A test run has no use for an update, and its alert would cover the screen.
+        guard !isAvailable, !AppFolders.isTestProcess else { return }
         let bundle = Bundle.main
         let publicKey = bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
         // A build without the key can never verify an update. Starting the
