@@ -1,47 +1,91 @@
-# FileFluss 2.0.0
+# FileFluss 2.0
 
-**FileFluss now encrypts files with Cryptomator,** on the Mac and on Windows. Drop files on a cloud folder and choose **Copy Encrypted…**, or tick **Encrypt with Cryptomator** in the Sync window: they go into a Cryptomator vault, encrypted before they leave your computer. **Vaults made with Cryptomator open right in the panel** once you enter their password. Cryptomator itself doesn't have to be installed.
+**FileFluss 2.0 brings a new user interface and the long-awaited encryption,** on the Mac and on Windows.
 
-**The main window has a new look, in three layouts to choose from,** and Settings has been redesigned.
+- **A modernized main window in three layouts.** Two of them are new, and one click switches between them, so the window fits what you are working on.
+- **Encryption with Cryptomator.** Files are encrypted before they leave your computer, in an open format that doesn't tie you to FileFluss.
 
-- **On a Mac:** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v2.0.0.dmg` below.
-- **On Windows:** Help → Check for Updates… offers 2.0.0. Or download the installer or the portable version below.
+**On a Mac,** FileFluss offers the update by itself. Or run `brew upgrade --cask filefluss`, or download `FileFluss-v2.0.0.dmg` below. **On Windows,** Help → Check for Updates… offers 2.0.0. Or download the installer or the portable version below.
 
-## Cryptomator vaults
+## A new user interface
 
-[Cryptomator](https://cryptomator.org) encrypts every file and every file name in a folder, the vault, so the cloud service stores only data it can't read. FileFluss reads and writes Cryptomator's own vault format. A vault you create in FileFluss opens in Cryptomator on any computer or phone, and a vault made with Cryptomator opens in FileFluss.
+The window is calmer and easier to read, in light and in dark mode, and everything it could do it still does. The pictures show the Mac; the Windows app has the same layouts.
 
-- **Open a vault by opening its folder** in a panel, on any cloud account except IDrive (see below). FileFluss asks for the password, then shows the files as they are. Browse, open, preview, copy, rename, move and delete them as anywhere else: whatever you put in is encrypted on the way, and on the account it stays encrypted. **Lock** in the bar above the list closes the vault again. **Show Encrypted Files** shows what is actually stored, for that one visit: open the vault again and it asks for its password.
-- **A vault is easy to spot.** Its folder carries a lock in the file lists, dark while the vault is locked, green and open while it is unlocked. **Right-click the folder** and choose **Unlock Vault…** or **Lock Vault** without leaving the folder you are in. FileFluss marks the vaults it created or has opened, and those it came across while indexing an account.
-- **Copy Encrypted…** is a third button when FileFluss asks whether to move or copy the items you dropped on a cloud folder, from your computer or from another account. FileFluss uses the vault in that folder, which is the folder itself or a vault inside it, and offers to create one if there is none.
+### Three layouts for the main window
+
+**Traditional**, the default, is the window you know, modernized: a sidebar beside each panel and one toolbar.
+
+![The Traditional layout: a sidebar on each side and two panels](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Traditional%20layout.webp)
+
+**Bridge** is new. It has one sidebar, which goes with the active panel. Copy, Move, Sync, Compare and Swap sit between the two panels, right where the files cross over.
+
+![The Bridge layout: one sidebar, and the actions between the two panels](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Bridge%20layout.webp)
+
+**Command** is new too, and made for working from the keyboard. It has no sidebars, so the panels get the whole width. Favorites, drives, cloud accounts and vaults sit above each panel; transfers, folder sizes and a row of actions with their shortcuts sit below.
+
+![The Command layout in dark mode: accounts above the panels, actions with their shortcuts below](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Command%20layout.webp)
+
+**Switch with one click.** Three icons beside Back and Forward, one for each layout, stand where the title was. A change applies right away: open folders, selections and running transfers stay as they are. So you can sort files in Bridge and go back to Traditional a moment later.
+
+### Adding a cloud account
+
+![The new window for adding a cloud account, with the services sorted into sections](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20cloud%20accounts%202.webp)
+
+No more scrolling through a long list. The services are sorted into sections: cloud storage, NAS, other protocols, and code and devices. Type in the search field to find one by name. The services you are already connected to have a check mark, and you sign in in the same window.
+
+### A much cleaner Settings window
+
+![The new Settings window, open at Appearance with the three layouts](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Settings.webp)
+
+Everything has its place now: General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. Under **Appearance** you choose the layout, and you can turn the three icons in the main window off there. To remove a cloud account, click **…** next to it.
+
+### A new app icon
+
+<img src="https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/FileFluss/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="128" alt="The new FileFluss icon: a cloud of frosted glass in front of a green folder">
+
+The icon follows the cleaner design: a cloud of frosted glass in front of a green folder, lighter than before. On the Mac it still follows light and dark mode.
+
+### Also new in the window
+
+- **On drop: Ask, Copy or Move.** One switch replaces the two buttons Copy Mode and Move Mode. FileFluss still starts with Ask every time. On the Mac the switch is in the menu bar as well.
+- **How full an account or drive is** shows as a small bar at the foot of each panel.
+- **An account that needs signing in again says so:** click **Sign in** beside its name.
+- **If you had arranged the toolbar yourself** (Mac): each layout has a toolbar of its own, so please arrange it once more with a right-click → Customize Toolbar….
+
+## Encryption with Cryptomator
+
+The long-awaited encryption is here: FileFluss can now encrypt what you store in the cloud, so that the service only holds data it can't read.
+
+We didn't want to invent a format of our own that locks you in. FileFluss uses the vault format of [Cryptomator](https://cryptomator.org), an established open-source solution that encrypts every file and every file name. **A vault you create in FileFluss opens in Cryptomator on any computer or phone, and a vault made with Cryptomator opens in FileFluss.** Cryptomator itself doesn't have to be installed.
+
+And we wanted it to be as easy as copying a file.
+
+### Drop, choose a password, done
+
+![Copy Encrypted: FileFluss creates a vault in the folder and copies the files into it](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Copy%20Encrypted.webp)
+
+Drop files on a cloud folder, from your computer or from another account, and choose **Copy Encrypted…** when FileFluss asks whether to move or copy them. FileFluss uses the vault in that folder, or creates one if there is none.
+
+### You see at a glance what is encrypted
+
+![A folder with two vaults: Client files is open and has a green, open lock, Tax records is locked and has a dark lock. The open vault is shown on the right](https://github.com/rana-gmbh/FileFluss/raw/v2.0.0/Screenshots/FileFluss%20Vaults.webp)
+
+**A vault's folder carries a lock:** dark while the vault is locked, green and open while it is unlocked. Open the folder, enter the password, and you work with the files as anywhere else: browse, open, preview, copy, rename, move and delete them. Whatever you put in is encrypted on the way, and on the account it stays encrypted. **Lock** in the bar above the list closes the vault again.
+
+### Good to know
+
+- **Unlock without opening the folder:** right-click it and choose **Unlock Vault…** or **Lock Vault**. FileFluss marks the vaults it created or has opened, and those it came across while indexing an account.
+- **Vaults in the sidebar:** every vault you have opened is listed under **Vaults**, with a lock that shows whether it is open. Click one to open it. Right-click it to **Lock** it, **Forget Password** or **Remove from List**. You can drop files on a vault that is unlocked.
 - **Sync into a vault:** when the destination of a sync is a cloud folder, the Sync window offers **Encrypt with Cryptomator**. It finds, unlocks or creates the vault in that folder, and the sync then fills the vault instead of the folder. A panel that is already inside an unlocked vault syncs its files directly.
 - **A locked vault is never synced.** If one side of a sync is a vault that isn't unlocked, its card says so and offers **Unlock…**. Until it is unlocked nothing is calculated or started, so Mirror can't delete or replace the encrypted files.
-- **Creating a vault** takes a name and a password of at least 8 characters. Nobody can recover the files if the password is lost, not even with Cryptomator. To open the vault on other devices, use Cryptomator.
-- **Vaults in the sidebar:** every vault you have opened is listed under **Vaults**, with a lock that shows whether it is open. Click one to open it. Right-click it to **Lock** it, **Forget Password** or **Remove from List**. You can drop files on a vault that is unlocked.
+- **Choose the password with care.** It needs at least 8 characters. Nobody can recover the files if the password is lost, not even with Cryptomator.
+- **Passwords are kept only if you tick Remember password:** on the Mac in the Keychain, on Windows encrypted for your Windows user account. Every vault is locked when FileFluss starts; a vault whose password is kept opens by itself when you open its folder. If a kept password no longer works, because it was changed in Cryptomator, FileFluss forgets it and asks again.
 - **Rename or move a vault's folder**, or a folder around it, like any other: in a panel, also to another account, or on the account's drive in the Finder or in Explorer. The vault stays encrypted, stays in the sidebar, keeps its password, and stays open if it was. **A copy you make in a panel** is a vault of its own, locked, with the same password. On Windows, a vault merges with a folder of the same name only if that is a copy of the same vault. **A vault you delete** leaves the sidebar; FileFluss remembers it and its password for 90 days, in case you restore it from the service's trash.
 - **Files are decrypted when they leave an open vault:** when you copy or move files or folders out of it, when you sync it to another place, and when you copy or move the vault's folder itself to your computer, copy it in the Finder or in Explorer, or pack it into an archive. To copy or move the encrypted files to your computer instead, lock the vault first.
-- **Passwords are kept only if you tick Remember password:** on the Mac in the Keychain, on Windows encrypted for your Windows user account. Every vault is locked when FileFluss starts; a vault whose password is kept opens by itself when you open its folder. If a kept password no longer works, because it was changed in Cryptomator, FileFluss forgets it and asks again.
+- **See what is actually stored:** **Show Encrypted Files**, where FileFluss asks for the password, shows the encrypted files for that one visit. Open the vault again and it asks for its password.
 - **What a vault can't do:** files inside a vault can't be shared with a link, show no thumbnails, and their names are kept out of the offline search index.
 - **Which vaults open:** vaults with a password, made by Cryptomator 1.6 or later (vault format 8). Vaults whose key is kept by Cryptomator Hub can't be opened. FileFluss opens vaults on cloud accounts; a vault on your computer's own disk opens in Cryptomator.
 - **Not on IDrive:** IDrive refuses folder names with a full stop, and a vault needs them for every folder inside it. FileFluss therefore creates no vaults there and says why.
-
-## New main window
-
-The window is calmer and easier to read, in light and in dark mode, and everything it could do it still does. Choose between three layouts, on the Mac and on Windows:
-
-- **Traditional**, the default, is close to the window you know: a sidebar beside each panel and one toolbar.
-- **Bridge** has one sidebar, which goes with the active panel. Copy, Move, Sync, Compare and Swap sit between the two panels.
-- **Command** has no sidebars. Favorites, drives, cloud accounts and vaults sit above each panel; transfers, folder sizes and a row of actions with their shortcuts sit below.
-
-**Switch with one click:** three icons beside Back and Forward, one for each layout, stand where the title was. You can also choose the layout in **Settings → Appearance**, and turn the icons off there with **Show layout switcher in the main window**. A change applies right away. Open folders, selections and running transfers stay as they are.
-
-- **On drop: Ask, Copy or Move.** One switch replaces the two buttons Copy Mode and Move Mode. FileFluss still starts with Ask every time. On the Mac the switch is in the menu bar as well.
-- **FileFluss has a new icon,** lighter than the old one: a cloud of frosted glass in front of a green folder. On the Mac it still follows light and dark mode.
-- **How full an account or drive is** shows as a small bar at the foot of each panel.
-- **An account that needs signing in again says so:** click **Sign in** beside its name.
-- **Settings are easier to find your way in.** The pages are General, Appearance, Cloud Accounts, Sync, Storage, Index Status and Keyboard Map. To remove an account, click **…** next to it.
-- **Adding a cloud account no longer takes scrolling.** The services are sorted into sections, as in Settings: cloud storage, NAS, other protocols, and code and devices. Type in the search field to find one by name. The services you are already connected to have a check mark, and you sign in in the same window.
-- **If you had arranged the toolbar yourself** (Mac): each layout has a toolbar of its own, so please arrange it once more with a right-click → Customize Toolbar….
 
 ## Fixed
 
