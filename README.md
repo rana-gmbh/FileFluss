@@ -89,8 +89,11 @@ Put files into a [Cryptomator](https://cryptomator.org) vault on any cloud accou
 
 - Drop files on a cloud folder and choose **Copy Encrypted…**, or tick **Encrypt with Cryptomator** in the Sync window. If the folder has no vault yet, FileFluss creates one.
 - **Open a vault by opening its folder** and entering its password, then browse, open, copy, rename and delete the files as anywhere else.
+- **A vault's folder carries a lock**: dark while the vault is locked, green and open while it is unlocked.
 - Vaults made in FileFluss open in Cryptomator on other devices, and vaults with a password made by Cryptomator 1.6 or later open in FileFluss.
 - Nobody can recover the files if the password is lost, not even with Cryptomator.
+
+![A folder with a locked and an open vault](Screenshots/FileFluss%20Vaults.webp)
 
 ### Gallery view
 
