@@ -54,7 +54,8 @@ enum VersionTestRunner {
         // Per account: create folder + upload/replace/delete per file +
         // up to two share-link steps + cleanup.
         let stepsPerAccount = 3 * localFiles.count + 4
-        let progress = ProgressPanel(total: accounts.count * stepsPerAccount)
+        let nameChecks = accounts.filter { checksNames(on: $0.providerType) }.count * namesToCheck.count
+        let progress = ProgressPanel(total: accounts.count * stepsPerAccount + nameChecks)
         defer { progress.close() }
 
         var accountResults: [AccountResult] = []
@@ -153,6 +154,9 @@ enum VersionTestRunner {
         var shareLinkNote: String?
         let deletes: [StepResult]
         let cleanupFolder: StepResult
+        /// How the service takes certain names. Findings about the service,
+        /// not steps that pass or fail, so they aren't counted.
+        var nameChecks: [NameCheck] = []
 
         var allSteps: [StepResult] {
             [createFolder] + uploads + replaces + shareLink + deletes + [cleanupFolder]
@@ -285,6 +289,7 @@ enum VersionTestRunner {
         /// reports "item not found", which turns a single server error into
         /// a cascade of failures and buries the real cause.
         var uploadedFiles: Set<String> = []
+        var createdFolders: Set<String> = []
         for local in localFiles {
             let destPath = testFolderPath + "/" + local.relativePath
             let parentPath = (destPath as NSString).deletingLastPathComponent
@@ -294,9 +299,7 @@ enum VersionTestRunner {
                 progress: progress,
                 diagnostics: { await listingDiagnostic(provider: provider, parent: parentPath, expectedName: filename) }
             ) {
-                if parentPath != testFolderPath {
-                    try await provider.createDirectory(at: parentPath)
-                }
+                try await createFolders(above: local.relativePath, in: testFolderPath, on: provider, created: &createdFolders)
                 try await provider.uploadFile(from: local.url, to: destPath)
                 try await verifyPresent(destPath: destPath, on: provider, expectedDirectory: false)
             }
@@ -387,6 +390,13 @@ enum VersionTestRunner {
             }
         }
 
+        // Phase 3.6 — how the service takes certain names, where that is an
+        // open question. Inside the test folder, so the cleanup takes it along.
+        var nameChecks: [NameCheck] = []
+        if checksNames(on: account.providerType), !cancelled() {
+            nameChecks = await checkNames(on: provider, in: testFolderPath, progress: progress)
+        }
+
         // Phase 4 — delete
         var deletes: [StepResult] = []
         for local in localFiles {
@@ -417,22 +427,178 @@ enum VersionTestRunner {
             deletes.append(step)
         }
 
-        // Phase 5 — cleanup (always attempted)
+        // Phase 5 — cleanup (always attempted). Checked where the test ran:
+        // "/" of a bucket-rooted account lists buckets, never the test folder.
         let cleanup = await measure(
             name: "cleanup \(testFolderName)",
             progress: progress,
-            diagnostics: { await listingDiagnostic(provider: provider, parent: "/", expectedName: testFolderName) }
+            diagnostics: { await listingDiagnostic(provider: provider, parent: testRoot, expectedName: testFolderName) }
         ) {
             try await provider.deleteItem(at: testFolderPath)
-            try await verifyAbsent(parent: "/", name: testFolderName, on: provider, kindLabel: "folder")
+            try await verifyAbsent(parent: testRoot, name: testFolderName, on: provider, kindLabel: "folder")
         }
 
         return AccountResult(
             accountDisplayName: displayName, provider: providerName,
             createFolder: createStep, uploads: uploads, replaces: replaces,
             shareLink: shareSteps, shareLinkURL: shareURL, shareLinkNote: shareNote,
-            deletes: deletes, cleanupFolder: cleanup
+            deletes: deletes, cleanupFolder: cleanup, nameChecks: nameChecks
         )
+    }
+
+    /// Creates the folders above a nested test file, from the top down: most
+    /// services refuse a folder whose parent isn't there yet. `created` holds
+    /// those an earlier file has made, so that a deep folder isn't asked for
+    /// again with every file in it.
+    static func createFolders(
+        above relativePath: String,
+        in folder: String,
+        on provider: any CloudProvider,
+        created: inout Set<String>
+    ) async throws {
+        var current = folder
+        for name in relativePath.split(separator: "/").dropLast() {
+            current += "/" + name
+            guard !created.contains(current) else { continue }
+            try await provider.createDirectory(at: current)
+            created.insert(current)
+        }
+    }
+
+    // MARK: - Name check
+
+    /// What came of one name. Each field is nil when it wasn't tried, "OK",
+    /// or what went wrong.
+    struct NameCheck: Equatable {
+        let name: String
+        let isFolder: Bool
+        /// Creating the folder, or uploading the file.
+        var create: String?
+        /// Only for a folder that can't be created under its name: whether a
+        /// folder that is already there can be renamed to it.
+        var rename: String?
+        /// Whether its parent's list shows it, under this very name.
+        var listed: String?
+        /// Listing the folder itself.
+        var open: String?
+        /// Uploading a file into the folder and finding it there.
+        var fileInside: String?
+    }
+
+    /// IDrive refused some folder names in the run of 2026-12-30 ("INVALID
+    /// FOLDER NAME") and couldn't list others it had just created ("INVALID
+    /// SEARCH KEY"). A Cryptomator vault needs the names it refused.
+    private static func checksNames(on type: CloudProviderType) -> Bool { type == .idrive }
+
+    /// One suspect at a time beside a plain name, the two folders that
+    /// failed, and the shapes of name a Cryptomator vault is made of.
+    static let namesToCheck: [(name: String, isFolder: Bool)] = [
+        ("Plain", true),
+        ("With space", true),
+        ("With-hyphen", true),
+        ("With_underscore", true),
+        ("With.stop", true),
+        ("With=equals", true),
+        ("Ümlaut", true),
+        ("2026", true),
+        ("Cryptomator Testinhalt", true),
+        ("Cryptomator-Testinhalt", true),
+        ("Cryptomator-von-FileFluss", true),
+        ("d", true),
+        ("5P", true),
+        ("SG22A2A2AAAA2A222AAAAA2AAAAAAA", true),
+        ("Ab1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uVwXyZ.c9r", true),
+        ("Ab1_D2eF3gH4-J5kL6mN7oP8qR9sT0uVwXy=.c9r", true),
+        ("Ab1cD2eF3gH4iJ5kL6mN7oP8qR9=.c9s", true),
+        ("masterkey.cryptomator", false),
+        ("dirid.c9r", false),
+        ("Ab1_D2eF3gH4-J5kL6mN7oP8qR9sT0uVwXy==.c9r", false),
+    ]
+
+    /// Tries every name in a folder of its own below the test folder.
+    static func checkNames(on provider: any CloudProvider, in testFolder: String, progress: ProgressPanel? = nil) async -> [NameCheck] {
+        let folder = testFolder + "/Names"
+        let scratch = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FileFluss-VersionTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let sample = scratch.appendingPathComponent("sample.txt")
+        do {
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            try Data("sample".utf8).write(to: sample)
+            try await provider.createDirectory(at: folder)
+        } catch {
+            return [NameCheck(name: "Names", isFolder: true, create: error.localizedDescription)]
+        }
+
+        var checks: [NameCheck] = []
+        for (index, candidate) in namesToCheck.enumerated() {
+            if progress?.isCancelled == true { break }
+            progress?.beginStep("check the name \(candidate.name)")
+            var check = NameCheck(name: candidate.name, isFolder: candidate.isFolder)
+            let path = folder + "/" + candidate.name
+            if candidate.isFolder {
+                check.create = await outcome { try await provider.createDirectory(at: path) }
+                if check.create != "OK" {
+                    let stand = "Stand\(index)"
+                    check.rename = await outcome {
+                        try await provider.createDirectory(at: folder + "/" + stand)
+                        try await provider.renameItem(at: folder + "/" + stand, to: candidate.name)
+                    }
+                }
+            } else {
+                check.create = await outcome { try await provider.uploadFile(from: sample, to: path) }
+            }
+            check.listed = await outcome { try await find(candidate.name, in: folder, on: provider) }
+            if candidate.isFolder, check.create == "OK" || check.rename == "OK" {
+                check.open = await outcome {
+                    do {
+                        _ = try await provider.listDirectory(at: path)
+                    } catch {
+                        // Once more, to tell a slow server from a name it can't take.
+                        try await Task.sleep(for: .seconds(1))
+                        _ = try await provider.listDirectory(at: path)
+                    }
+                }
+                check.fileInside = await outcome {
+                    try await provider.uploadFile(from: sample, to: path + "/sample.txt")
+                    try await find("sample.txt", in: path, on: provider)
+                }
+            }
+            SupportLogger.shared.log("name check: \(check)", category: logCategory)
+            checks.append(check)
+            progress?.finishStep()
+        }
+        return checks
+    }
+
+    /// "OK", or what went wrong.
+    private static func outcome(_ work: () async throws -> Void) async -> String {
+        do {
+            try await work()
+            return "OK"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private static func find(_ name: String, in folder: String, on provider: any CloudProvider) async throws {
+        let names = try await provider.listDirectory(at: folder).map(\.name)
+        guard !names.contains(name) else { return }
+        throw VersionTestError.verificationFailed("not in the list")
+    }
+
+    static func renderNameChecks(_ checks: [NameCheck]) -> String {
+        guard !checks.isEmpty else { return "" }
+        func cell(_ text: String?) -> String {
+            (text ?? "–").replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ")
+        }
+        var out = "**Name check** (not counted above): which names the service takes, and whether what it took can be used.\n\n"
+        out += "| Name | Kind | Create | Rename to it | In its parent's list | Open | File inside |\n"
+        out += "|------|------|--------|--------------|----------------------|------|-------------|\n"
+        for check in checks {
+            out += "| `\(cell(check.name))` | \(check.isFolder ? "folder" : "file") | \(cell(check.create)) | \(cell(check.rename)) | \(cell(check.listed)) | \(cell(check.open)) | \(cell(check.fileInside)) |\n"
+        }
+        return out + "\n"
     }
 
     /// Anonymous reachability check, shared with the app's own share action
@@ -666,6 +832,8 @@ enum VersionTestRunner {
             for step in account.deletes { out += row(phase: "Delete", step: step) }
             out += row(phase: "Cleanup folder", step: account.cleanupFolder)
             out += "\n"
+
+            out += renderNameChecks(account.nameChecks)
 
             if let note = account.shareLinkNote {
                 out += "Share link note from the provider: \(note)\n\n"
