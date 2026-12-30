@@ -400,9 +400,8 @@ public static class VersionTestEngine
                 }).ConfigureAwait(false));
         }
 
-        // Phase 5 — cleanup, always attempted. Verified in the folder the test ran in (the
-        // macOS runner checks "/", which for a bucket-rooted account lists buckets and so
-        // can never see the test folder).
+        // Phase 5 — cleanup, always attempted. Verified in the folder the test ran in: "/" of a
+        // bucket-rooted account lists buckets and so can never show the test folder.
         var cleanup = await MeasureAsync(
             $"cleanup {TestFolderName}",
             progress,

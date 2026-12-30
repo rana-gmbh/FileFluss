@@ -123,8 +123,19 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
         }
     }
 
+    /// Set for a service that creates a folder only where its parent is, as
+    /// most do.
+    var needsParentFolder = false
+    /// Folder names the service refuses. Set before use.
+    var refusesFolderName: (@Sendable (String) -> Bool)?
+
     func createDirectory(at path: String) async throws {
         log?.add("mkdir:\(path)")
+        let url = path as NSString
+        if refusesFolderName?(url.lastPathComponent) == true { throw CloudProviderError.commandFailed("INVALID FOLDER NAME") }
+        if needsParentFolder, !locked({ folders.contains(url.deletingLastPathComponent) }) {
+            throw CloudProviderError.notFound(path)
+        }
         addFolder(path)
     }
 
