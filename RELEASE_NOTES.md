@@ -46,6 +46,8 @@ The window is calmer and easier to read, in light and in dark mode, and everythi
 
 - **pCloud: copying a folder to another place in the same account now works.** Until now it failed with "Server error (HTTP 2208)" and copied nothing.
 - **Sign in again right where the error is.** When a cloud account can't be opened and the service doesn't say why, as Drime did with "Server error (HTTP 500)", the panel now offers **Sign In Again** beside **Try Again**. You no longer have to remove the account and add it again. Its sync rules and favorites stay.
+- **The offline search index is no longer lost with the account list.** If the list of cloud accounts was damaged or missing when FileFluss started, it treated every account as removed and deleted what it had indexed. The index now stays. If yours is already gone, right-click the account and choose **Index for Offline Search…**.
+- **Long file names arrive in full.** Names of more than 200 characters were cut when a file was downloaded. On the Mac this also happened between two accounts, and the file could lose its extension. Names of up to 230 characters now stay as they are.
 
 ## Download
 
