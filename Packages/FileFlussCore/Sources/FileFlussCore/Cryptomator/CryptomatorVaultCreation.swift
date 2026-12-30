@@ -15,6 +15,7 @@ extension CryptomatorVaultProvider {
     /// masterkey file protected by scrypt — so Cryptomator opens it on any
     /// device. The folder must not exist yet: a vault is never written over
     /// something else. If a step fails, what was written is removed again.
+    /// Not every service can hold a vault: see `canHoldVaults`.
     public static func create(
         inner: any CloudProvider,
         vaultPath: String,
@@ -23,6 +24,9 @@ extension CryptomatorVaultProvider {
     ) async throws -> CryptomatorVaultProvider {
         let root = normalized(vaultPath)
         guard root != "/" else { throw CloudProviderError.commandFailed(L10n.text("A vault needs a folder of its own.")) }
+        guard inner.providerType.canHoldVaults else {
+            throw CryptomatorVaultError.serviceCannotHoldVaults(inner.providerType.displayName)
+        }
 
         let masterkey = CryptomatorMasterkey(encryptionKey: try randomBytes(32), macKey: try randomBytes(32))
         let salt = try randomBytes(8)

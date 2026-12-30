@@ -2056,17 +2056,7 @@ final class CloudFileManagerViewModel {
         if local.isDirectory {
             cloudFileVMLog.debug("Upload: creating directory \(itemRemotePath, privacy: .public)")
             try await withTransferSlot(run.slots) {
-                do {
-                    try await provider.createDirectory(at: itemRemotePath)
-                } catch let error as CloudProviderError {
-                    switch error {
-                    case .notAuthenticated, .unauthorized:
-                        throw error // Auth errors must propagate
-                    default:
-                        // Folder may already exist — continue uploading contents
-                        cloudFileVMLog.debug("Upload: create directory failed (may already exist) \(itemRemotePath, privacy: .public): \(error.localizedDescription, privacy: .public)")
-                    }
-                }
+                try await provider.createDirectoryIfNeeded(at: itemRemotePath)
             }
             let contents = local.children
             cloudFileVMLog.debug("Upload: directory \(url.lastPathComponent, privacy: .public) has \(contents.count) items")

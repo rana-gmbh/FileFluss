@@ -191,7 +191,7 @@ public sealed class EncryptedCopyDialog : Window
         }
 
         _switch.Content = phase == Phase.Unlock ? L("New Vault…") : L("Use Existing Vault");
-        _switch.Visibility = (phase == Phase.Unlock && _purpose != Purpose.Unlock) || (phase == Phase.Create && _vaults.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        _switch.Visibility = (phase == Phase.Unlock && _purpose != Purpose.Unlock && _sessions.CreationRefusal(_accountId) is null) || (phase == Phase.Create && _vaults.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
         _confirm.Content = (_purpose, phase) switch
         {
             (Purpose.Copy, Phase.Create) => L("Create Vault and Copy"),
@@ -303,6 +303,13 @@ public sealed class EncryptedCopyDialog : Window
             {
                 Show(Phase.Failed);
                 ShowError(L("This folder is not a Cryptomator vault."));
+                return;
+            }
+
+            if (found.Count == 0 && _sessions.CreationRefusal(_accountId) is { } refusal)
+            {
+                Show(Phase.Failed);
+                ShowError(refusal.Message);
                 return;
             }
 

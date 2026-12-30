@@ -128,6 +128,9 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     var needsParentFolder = false
     /// Folder names the service refuses. Set before use.
     var refusesFolderName: (@Sendable (String) -> Bool)?
+    /// Set for a service that answers with an error when a folder is
+    /// created that is already there.
+    var refusesExistingFolders = false
 
     func createDirectory(at path: String) async throws {
         log?.add("mkdir:\(path)")
@@ -135,6 +138,9 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
         if refusesFolderName?(url.lastPathComponent) == true { throw CloudProviderError.commandFailed("INVALID FOLDER NAME") }
         if needsParentFolder, !locked({ folders.contains(url.deletingLastPathComponent) }) {
             throw CloudProviderError.notFound(path)
+        }
+        if refusesExistingFolders, paths.contains(where: { $0.lowercased() == path.lowercased() }) {
+            throw CloudProviderError.serverError(409)
         }
         addFolder(path)
     }
@@ -268,6 +274,7 @@ struct ReplacingTests {
         #expect(name.hasPrefix("report.filefluss-part-"))
         #expect(name.hasSuffix(".pdf"))
         #expect(!FileSystemService.temporaryReplacementName(for: "README").contains("."+"."))
+        #expect(!FileSystemService.temporaryReplacementName(for: "Photos").contains("."), "IDrive refuses a folder with a full stop")
         let long = String(repeating: "x", count: 250) + ".txt"
         #expect(FileSystemService.temporaryReplacementName(for: long).utf8.count <= 255)
     }

@@ -531,6 +531,37 @@ struct CloudToCloudPipelineTests {
         #expect(!leftovers)
     }
 
+    @Test("A folder the target refuses gets no files, and a move keeps the source")
+    func refusedFolder() async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        // As IDrive does.
+        target.refusesFolderName = { $0.contains(".") }
+        source.addFolder("/tree")
+        source.addFolder("/tree/v1.0")
+        source.put("/tree/v1.0/b.txt", "b")
+        source.addFolder("/v2.0")
+        source.put("/v2.0/c.txt", "c")
+        source.put("/z.txt", "z")
+
+        let progress = TransferProgress(operation: "Moving", totalItems: 3)
+        let leftovers = try await transfer(
+            [Self.folder("/tree"), Self.folder("/v2.0"), Self.file("/z.txt", size: 1)],
+            from: source, to: target, move: true, progress: progress
+        )
+
+        #expect(progress.succeededNames == ["z.txt"])
+        for name in ["v1.0", "v2.0"] {
+            let expected = L10n.format("The folder “%@” couldn't be created, so nothing in it was copied: %@", name, "INVALID FOLDER NAME")
+            #expect(progress.itemResults.contains { $0.status == .failed && $0.errorMessage == expected }, "\(name) is named")
+        }
+        #expect(source.text("/tree/v1.0/b.txt") == "b")
+        #expect(source.text("/v2.0/c.txt") == "c")
+        #expect(source.text("/z.txt") == nil)
+        #expect(!target.paths.contains { $0.contains("v1.0") || $0.contains("v2.0") })
+        #expect(!leftovers)
+    }
+
     @Test("Cancelling part way stops, deletes nothing at the source, and cleans up")
     func cancelPartWay() async throws {
         let source = FakeProvider()

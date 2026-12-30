@@ -2875,6 +2875,9 @@ RAR is trial software from RARLAB: it may be used for up to 40 days, after which
   <data name="Failed to create folder: {0}" xml:space="preserve">
     <value>Failed to create folder: {0}</value>
   </data>
+  <data name="The folder “{0}” couldn&apos;t be created, so nothing in it was copied: {1}" xml:space="preserve">
+    <value>The folder “{0}” couldn't be created, so nothing in it was copied: {1}</value>
+  </data>
   <data name="Failed to rename: {0}" xml:space="preserve">
     <value>Failed to rename: {0}</value>
   </data>
@@ -4007,6 +4010,9 @@ Trust this key and connect?</value>
   </data>
   <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
     <value>The vault was renamed, moved or deleted while something was being written into it.</value>
+  </data>
+  <data name="{0} doesn&apos;t accept the folder names a Cryptomator vault needs, so no vault can be created there." xml:space="preserve">
+    <value>{0} doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there.</value>
   </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>The vault itself can't be deleted from inside it.</value>

@@ -123,6 +123,14 @@ public static class CloudProviderTypeExtensions
     public static bool CanCreateFolders(this CloudProviderType type)
         => type != CloudProviderType.WordPress && !type.IsReadOnly();
 
+    /// <summary>
+    /// Whether a Cryptomator vault can be created on the service (macOS <c>canHoldVaults</c>). A
+    /// vault keeps every subfolder in a folder named <c>….c9r</c>, and every long name in one named
+    /// <c>….c9s</c>. IDrive refuses all folder names with a full stop ("INVALID FOLDER NAME"), also
+    /// when renaming to one.
+    /// </summary>
+    public static bool CanHoldVaults(this CloudProviderType type) => type != CloudProviderType.IDrive;
+
     /// <summary>File name of the logo under the app's Assets/ProviderLogos folder.</summary>
     public static string LogoAssetName(this CloudProviderType type) => type switch
     {

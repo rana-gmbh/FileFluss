@@ -85,7 +85,7 @@ Cloud-to-cloud transfers, Google Workspace files auto-converted to DOCX/XLSX/PPT
 
 ![Copy Encrypted](Screenshots/FileFluss%20Copy%20Encrypted.webp)
 
-Put files into a [Cryptomator](https://cryptomator.org) vault on any cloud account: they are encrypted before they leave your computer. Cryptomator itself doesn't have to be installed.
+Put files into a [Cryptomator](https://cryptomator.org) vault on any cloud account except IDrive, which refuses the folder names a vault needs: they are encrypted before they leave your computer. Cryptomator itself doesn't have to be installed.
 
 - Drop files on a cloud folder and choose **Copy Encrypted…**, or tick **Encrypt with Cryptomator** in the Sync window. If the folder has no vault yet, FileFluss creates one.
 - **Open a vault by opening its folder** and entering its password, then browse, open, copy, rename and delete the files as anywhere else.

@@ -2875,6 +2875,9 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   <data name="Failed to create folder: {0}" xml:space="preserve">
     <value>无法创建文件夹：{0}</value>
   </data>
+  <data name="The folder “{0}” couldn&apos;t be created, so nothing in it was copied: {1}" xml:space="preserve">
+    <value>无法创建文件夹“{0}”，因此其中的内容都没有复制：{1}</value>
+  </data>
   <data name="Failed to rename: {0}" xml:space="preserve">
     <value>重命名失败：{0}</value>
   </data>
@@ -4007,6 +4010,9 @@ RAR 是 RARLAB 的试用软件：最多可使用 40 天，之后需要在 rarlab
   </data>
   <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
     <value>仍在向保险库写入内容时，保险库被重命名、移动或删除。</value>
+  </data>
+  <data name="{0} doesn&apos;t accept the folder names a Cryptomator vault needs, so no vault can be created there." xml:space="preserve">
+    <value>{0} 不接受 Cryptomator 保险库所需的文件夹名称，因此无法在那里创建保险库。</value>
   </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>无法从保险库内部删除保险库本身。</value>

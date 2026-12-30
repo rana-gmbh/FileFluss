@@ -114,6 +114,7 @@ struct VaultChooserSheet: View {
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let errorMessage {
@@ -124,7 +125,7 @@ struct VaultChooserSheet: View {
             }
 
             HStack {
-                if phase == .unlock && purpose != .unlock {
+                if phase == .unlock && purpose != .unlock && refusal == nil {
                     Button(L10n.text("New Vault…")) {
                         errorMessage = nil
                         phase = .create
@@ -262,6 +263,13 @@ struct VaultChooserSheet: View {
         }
     }
 
+    /// Why no vault can be created on this account; nil when one can. A
+    /// vault that is there all the same can still be used.
+    private var refusal: CryptomatorVaultError? {
+        guard let service = appState.syncManager.accountFor(id: accountId)?.providerType, !service.canHoldVaults else { return nil }
+        return .serviceCannotHoldVaults(service.displayName)
+    }
+
     // MARK: - Actions
 
     private func findVaults() async {
@@ -276,6 +284,8 @@ struct VaultChooserSheet: View {
             if newVaultName.isEmpty { newVaultName = L10n.text("Vault") }
             if purpose == .unlock, found.isEmpty {
                 phase = .failed(L10n.text("This folder is not a Cryptomator vault."))
+            } else if found.isEmpty, let refusal {
+                phase = .failed(refusal.localizedDescription)
             } else {
                 phase = found.isEmpty ? .create : .unlock
             }

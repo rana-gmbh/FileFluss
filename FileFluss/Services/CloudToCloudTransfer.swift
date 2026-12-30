@@ -583,13 +583,13 @@ enum CloudToCloudTransfer {
             // is built under a temporary name first.
             tags.append(contentsOf: await folderTags(plan.item, known: nil, remotePath: finalRoot, context: context))
             func build(_ root: String) async throws {
-                try await createFolder(root, context: context)
+                try await context.targetProvider.createDirectoryIfNeeded(at: root)
                 for entry in plan.entries {
                     if wasCancelled(progress) { throw CancellationError() }
                     let remotePath = root + "/" + entry.relativePath
                     let finalPath = finalRoot + "/" + entry.relativePath
                     guard let index = entry.fileIndex else {
-                        try await createFolder(remotePath, context: context)
+                        try await context.targetProvider.createDirectoryIfNeeded(at: remotePath)
                         tags.append(contentsOf: await folderTags(entry.item, known: entry.knownTags, remotePath: finalPath, context: context))
                         continue
                     }
@@ -677,20 +677,6 @@ enum CloudToCloudTransfer {
         try? await context.targetProvider.setModificationDate(at: remotePath, to: item.modificationDate)
         if let progress {
             progress.completedItems += 1
-        }
-    }
-
-    private static func createFolder(_ remotePath: String, context: Context) async throws {
-        do {
-            try await context.targetProvider.createDirectory(at: remotePath)
-        } catch let error as CloudProviderError {
-            switch error {
-            case .notAuthenticated, .unauthorized:
-                throw error
-            default:
-                // It may already exist: its contents go in all the same.
-                SupportLogger.shared.log("create folder \(remotePath) failed (may exist): \(error.localizedDescription)", category: "transfer")
-            }
         }
     }
 

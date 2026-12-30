@@ -1025,6 +1025,7 @@
 "Create Share Link" = "Create Share Link";
 "Change Sharing" = "Change Sharing";
 "Failed to create folder: %@" = "Failed to create folder: %@";
+"The folder “%@” couldn't be created, so nothing in it was copied: %@" = "The folder “%@” couldn't be created, so nothing in it was copied: %@";
 "Failed to rename: %@" = "Failed to rename: %@";
 "Failed to delete %@: %@" = "Failed to delete %@: %@";
 "Failed to download %@: %@" = "Failed to download %@: %@";
@@ -1549,6 +1550,7 @@
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "The vault's masterkey file (masterkey.cryptomator) is damaged.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "“%@” in the vault is damaged or was changed outside Cryptomator.";
 "The vault was renamed, moved or deleted while something was being written into it." = "The vault was renamed, moved or deleted while something was being written into it.";
+"%@ doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there." = "%@ doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there.";
 "The vault itself can't be deleted from inside it." = "The vault itself can't be deleted from inside it.";
 
 /* Cryptomator: copying encrypted */

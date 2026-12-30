@@ -1025,6 +1025,7 @@
 "Create Share Link" = "Créer un lien de partage";
 "Change Sharing" = "Modifier le partage";
 "Failed to create folder: %@" = "Impossible de créer le dossier : %@";
+"The folder “%@” couldn't be created, so nothing in it was copied: %@" = "Impossible de créer le dossier « %@ », rien de son contenu n’a donc été copié : %@";
 "Failed to rename: %@" = "Impossible de renommer : %@";
 "Failed to delete %@: %@" = "Impossible de supprimer %@ : %@";
 "Failed to download %@: %@" = "Impossible de télécharger %@ : %@";
@@ -1549,6 +1550,7 @@
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "Le fichier de clé maîtresse du coffre-fort (masterkey.cryptomator) est endommagé.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "« %@ » dans le coffre-fort est endommagé ou a été modifié en dehors de Cryptomator.";
 "The vault was renamed, moved or deleted while something was being written into it." = "Le coffre-fort a été renommé, déplacé ou supprimé alors que des données y étaient encore écrites.";
+"%@ doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there." = "%@ n’accepte pas les noms de dossier dont un coffre-fort Cryptomator a besoin. Il n’est donc pas possible d’y créer un coffre-fort.";
 "The vault itself can't be deleted from inside it." = "Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.";
 
 /* Cryptomator: copying encrypted */

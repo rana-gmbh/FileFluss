@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using FileFluss.Core.Models;
 
 namespace FileFluss.Core.Cryptomator;
 
@@ -31,6 +32,7 @@ public enum CryptomatorVaultErrorKind
     DamagedMasterkeyFile,
     DamagedFile,
     VaultGone,
+    ServiceCannotHoldVaults,
 }
 
 /// <summary>Why a vault couldn't be opened, in words for the person opening it — the macOS <c>CryptomatorVaultError</c>.</summary>
@@ -70,6 +72,9 @@ public sealed class CryptomatorVaultException : Exception
 
     public static CryptomatorVaultException VaultGone()
         => new(CryptomatorVaultErrorKind.VaultGone, Localization.L("The vault was renamed, moved or deleted while something was being written into it."));
+
+    public static CryptomatorVaultException ServiceCannotHoldVaults(CloudProviderType service)
+        => new(CryptomatorVaultErrorKind.ServiceCannotHoldVaults, Localization.L("{0} doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there.", service.DisplayName()));
 }
 
 /// <summary><c>masterkey.cryptomator</c>: both keys, wrapped with a key derived from the password by scrypt.</summary>
