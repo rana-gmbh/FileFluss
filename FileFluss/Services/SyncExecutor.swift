@@ -50,6 +50,10 @@ enum SyncExecutor {
         // Destination folders this run has created or seen to exist, so a
         // file's parent folder is created once per run, not once per file.
         let folders = SyncKnownFolders()
+        if case .cloud(_, let root) = destination {
+            // The planner has just listed the destination itself.
+            folders.insert((cloudJoin(root, "file") as NSString).deletingLastPathComponent)
+        }
 
         for op in plan.operations {
             if progress.isCancelled || Task.isCancelled { break }
@@ -257,12 +261,9 @@ enum SyncExecutor {
             }
             let src = try SafeLocalPath.destination(forRelativePath: sourceRelative, in: srcRoot)
             let destPath = cloudJoin(rootPath, destRelative)
-            let ensuredParent = await ensureCloudParentDirectory(for: destPath, on: provider, folders: folders)
+            try await ensureCloudParentDirectory(for: destPath, on: provider, folders: folders)
             try await CloudProviderError.enforceUploadSizeLimit(src, provider: provider)
             try await provider.uploadFile(from: src, to: destPath, onBytes: onUploadBytes)
-            // The upload landed, so its folder exists even if creating it
-            // answered with an error (many providers refuse an existing one).
-            if let ensuredParent { folders.insert(ensuredParent) }
             if let modificationDate {
                 try? await provider.setModificationDate(at: destPath, to: modificationDate)
             }
@@ -297,10 +298,9 @@ enum SyncExecutor {
                 try? FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: tempURL.path)
             }
             let dstPath = cloudJoin(dstRoot, destRelative)
-            let ensuredParent = await ensureCloudParentDirectory(for: dstPath, on: dstProvider, folders: folders)
+            try await ensureCloudParentDirectory(for: dstPath, on: dstProvider, folders: folders)
             try await CloudProviderError.enforceUploadSizeLimit(tempURL, provider: dstProvider)
             try await dstProvider.uploadFile(from: tempURL, to: dstPath, onBytes: onUploadBytes)
-            if let ensuredParent { folders.insert(ensuredParent) }
             if let modificationDate {
                 try? await dstProvider.setModificationDate(at: dstPath, to: modificationDate)
             }
@@ -322,21 +322,15 @@ enum SyncExecutor {
     }
 
     /// Creates `path`'s parent folder unless this run already knows it
-    /// exists. Returns the parent when creating it failed (often because it
-    /// exists already), so the caller can record it once a file has landed
-    /// in it; nil when there's nothing left to record.
+    /// exists. Throws when the service refuses the folder: the file isn't
+    /// sent then, rather than counted as synced into a folder that isn't
+    /// there.
     private static func ensureCloudParentDirectory(for path: String, on provider: any CloudProvider,
-                                                   folders: SyncKnownFolders) async -> String? {
+                                                   folders: SyncKnownFolders) async throws {
         let parent = (path as NSString).deletingLastPathComponent
-        if parent.isEmpty || parent == "/" || folders.contains(parent) { return nil }
-        // Best-effort: provider's createDirectory already handles existing-dir in most implementations.
-        do {
-            try await provider.createDirectory(at: parent)
-            folders.insert(parent)
-            return nil
-        } catch {
-            return parent
-        }
+        if parent.isEmpty || parent == "/" || folders.contains(parent) { return }
+        try await provider.createDirectoryIfNeeded(at: parent)
+        folders.insert(parent)
     }
 
     /// The key `SyncKnownFolders` holds for `rel` on the destination.

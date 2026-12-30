@@ -345,14 +345,17 @@ public final class FileSystemService: Sendable {
     /// A name for the new copy while it's being written next to the item it
     /// will replace. Visible on purpose: if the app dies part way, whatever
     /// is left can be seen and deleted. The extension stays last because some
-    /// servers judge an upload by it.
+    /// servers judge an upload by it. A name without one, as most folders
+    /// have, gets no full stop either: IDrive refuses a folder with one, so
+    /// no folder could be replaced there.
     public static func temporaryReplacementName(for name: String) -> String {
         let ns = name as NSString
         let tag = UUID().uuidString.prefix(8).lowercased()
         // Leaves room in the 255 bytes most file systems allow for a name.
         let base = String(ns.deletingPathExtension.prefix(150))
-        let stem = "\(base).filefluss-part-\(tag)"
-        return ns.pathExtension.isEmpty ? stem : "\(stem).\(ns.pathExtension)"
+        return ns.pathExtension.isEmpty
+            ? "\(base)-filefluss-part-\(tag)"
+            : "\(base).filefluss-part-\(tag).\(ns.pathExtension)"
     }
 
     /// Replaces `destination` with `source`, removing `source`. The old item

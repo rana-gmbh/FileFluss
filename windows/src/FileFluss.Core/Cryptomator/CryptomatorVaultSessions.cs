@@ -79,6 +79,12 @@ public sealed class CryptomatorVaultSessions
 
     public bool IsUnlocked(KnownVault vault) => _hub.IsVaultUnlocked(vault.AccountId, vault.Path);
 
+    /// <summary>Why no vault can be created on this account; null when one can. A vault that is there all the same can still be used.</summary>
+    public CryptomatorVaultException? CreationRefusal(Guid accountId)
+        => _hub.Get(accountId) is CloudProvider { ProviderType: var service } && !service.CanHoldVaults()
+            ? CryptomatorVaultException.ServiceCannotHoldVaults(service)
+            : null;
+
     public bool HasStoredPassword(KnownVault vault) => Known.FirstOrDefault(v => v.Id == vault.Id)?.PasswordStored ?? false;
 
     /// <summary>

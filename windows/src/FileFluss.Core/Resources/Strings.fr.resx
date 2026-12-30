@@ -2875,6 +2875,9 @@ RAR est un logiciel d’évaluation de RARLAB : il peut être utilisé pendant 
   <data name="Failed to create folder: {0}" xml:space="preserve">
     <value>Impossible de créer le dossier : {0}</value>
   </data>
+  <data name="The folder “{0}” couldn&apos;t be created, so nothing in it was copied: {1}" xml:space="preserve">
+    <value>Impossible de créer le dossier « {0} », rien de son contenu n’a donc été copié : {1}</value>
+  </data>
   <data name="Failed to rename: {0}" xml:space="preserve">
     <value>Impossible de renommer : {0}</value>
   </data>
@@ -4007,6 +4010,9 @@ Faire confiance à cette clé et se connecter ?</value>
   </data>
   <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
     <value>Le coffre-fort a été renommé, déplacé ou supprimé alors que des données y étaient encore écrites.</value>
+  </data>
+  <data name="{0} doesn&apos;t accept the folder names a Cryptomator vault needs, so no vault can be created there." xml:space="preserve">
+    <value>{0} n’accepte pas les noms de dossier dont un coffre-fort Cryptomator a besoin. Il n’est donc pas possible d’y créer un coffre-fort.</value>
   </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.</value>

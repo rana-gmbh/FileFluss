@@ -2875,6 +2875,9 @@ RAR es software de prueba de RARLAB: se puede usar durante un máximo de 40 día
   <data name="Failed to create folder: {0}" xml:space="preserve">
     <value>No se ha podido crear la carpeta: {0}</value>
   </data>
+  <data name="The folder “{0}” couldn&apos;t be created, so nothing in it was copied: {1}" xml:space="preserve">
+    <value>No se ha podido crear la carpeta «{0}», así que no se ha copiado nada de su contenido: {1}</value>
+  </data>
   <data name="Failed to rename: {0}" xml:space="preserve">
     <value>No se ha podido renombrar: {0}</value>
   </data>
@@ -4007,6 +4010,9 @@ Ahora: {2}
   </data>
   <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
     <value>La bóveda se renombró, se movió o se eliminó mientras se estaba escribiendo algo en ella.</value>
+  </data>
+  <data name="{0} doesn&apos;t accept the folder names a Cryptomator vault needs, so no vault can be created there." xml:space="preserve">
+    <value>{0} no acepta los nombres de carpeta que necesita una bóveda de Cryptomator, por lo que no se puede crear ninguna allí.</value>
   </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>La propia bóveda no se puede eliminar desde dentro de ella.</value>

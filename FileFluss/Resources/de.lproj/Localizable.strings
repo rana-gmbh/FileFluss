@@ -1025,6 +1025,7 @@
 "Create Share Link" = "Freigabelink erstellen";
 "Change Sharing" = "Freigabe ändern";
 "Failed to create folder: %@" = "Ordner konnte nicht erstellt werden: %@";
+"The folder “%@” couldn't be created, so nothing in it was copied: %@" = "Der Ordner „%@“ konnte nicht erstellt werden, deshalb wurde nichts daraus kopiert: %@";
 "Failed to rename: %@" = "Umbenennen fehlgeschlagen: %@";
 "Failed to delete %@: %@" = "%1$@ konnte nicht gelöscht werden: %2$@";
 "Failed to download %@: %@" = "%1$@ konnte nicht geladen werden: %2$@";
@@ -1549,6 +1550,7 @@
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "Die Masterkey-Datei des Tresors (masterkey.cryptomator) ist beschädigt.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "„%@“ im Tresor ist beschädigt oder wurde außerhalb von Cryptomator verändert.";
 "The vault was renamed, moved or deleted while something was being written into it." = "Der Tresor wurde umbenannt, verschoben oder gelöscht, während noch etwas hineingeschrieben wurde.";
+"%@ doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there." = "%@ akzeptiert die Ordnernamen nicht, die ein Cryptomator-Tresor braucht. Deshalb kann dort kein Tresor angelegt werden.";
 "The vault itself can't be deleted from inside it." = "Der Tresor selbst kann nicht aus seinem Inneren gelöscht werden.";
 
 /* Cryptomator: copying encrypted */

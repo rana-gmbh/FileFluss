@@ -133,6 +133,41 @@ public protocol CloudProvider: Sendable {
 }
 
 extension CloudProvider {
+    /// Creates the folder `path` for what a transfer is about to put into
+    /// it, unless it is there already.
+    ///
+    /// Services differ on whether creating an existing folder is an error,
+    /// so an error is believed only after a look into its parent. If the
+    /// folder isn't there, the service refused it (IDrive takes no full stop
+    /// in a folder's name) and this throws: nothing may be sent into it, or
+    /// a move would delete originals that never arrived.
+    public func createDirectoryIfNeeded(at path: String) async throws {
+        do {
+            try await createDirectory(at: path)
+        } catch let error as CloudProviderError {
+            // Files go to such an account without their folders.
+            guard providerType.canCreateFolders else { return }
+            switch error {
+            case .notAuthenticated, .unauthorized, .invalidCredentials, .quotaExceeded:
+                throw error // The rest of the transfer would fail the same way.
+            default:
+                break
+            }
+            let name = (path as NSString).lastPathComponent
+            let parent = (path as NSString).deletingLastPathComponent
+            // Many services don't tell "Photos" from "photos".
+            let isThere = (try? await listDirectory(at: parent.isEmpty ? "/" : parent))?.contains {
+                $0.isDirectory && $0.name.compare(name, options: .caseInsensitive) == .orderedSame
+            } ?? false
+            if isThere { return }
+            try Task.checkCancellation()
+            SupportLogger.shared.log("create folder \(path) FAILED: \(error.localizedDescription)", category: "transfer", level: .error)
+            throw CloudProviderError.commandFailed(
+                L10n.format("The folder “%@” couldn't be created, so nothing in it was copied: %@", name, error.localizedDescription)
+            )
+        }
+    }
+
     /// Replaces the item at `path` with one `write` creates, without ever
     /// leaving neither.
     ///

@@ -153,6 +153,11 @@ public sealed class CryptomatorVaultProvider : FileProvider
             throw CloudProviderException.CommandFailed(Localization.L("A vault needs a folder of its own."));
         }
 
+        if (inner is CloudProvider { ProviderType: var service } && !service.CanHoldVaults())
+        {
+            throw CryptomatorVaultException.ServiceCannotHoldVaults(service);
+        }
+
         var name = inner.GetName(root);
         var siblings = await inner.ListDirectoryAsync(Parent(root), cancellationToken).ConfigureAwait(false);
         if (siblings.Any(s => inner.NameComparer.Equals(s.Name, name)))

@@ -1025,6 +1025,7 @@
 "Create Share Link" = "製作共享連結";
 "Change Sharing" = "更改共享";
 "Failed to create folder: %@" = "無法建立檔案夾：%@";
+"The folder “%@” couldn't be created, so nothing in it was copied: %@" = "無法建立資料夾「%@」，因此其中的內容都沒有複製：%@";
 "Failed to rename: %@" = "重新命名失敗：%@";
 "Failed to delete %@: %@" = "無法刪除 %1$@：%2$@";
 "Failed to download %@: %@" = "無法下載 %1$@：%2$@";
@@ -1549,6 +1550,7 @@
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "保險庫的主金鑰檔案（masterkey.cryptomator）已損毀。";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "保險庫中的「%@」已損毀，或在 Cryptomator 之外被修改。";
 "The vault was renamed, moved or deleted while something was being written into it." = "仍在向保險庫寫入內容時，保險庫被重新命名、移動或刪除。";
+"%@ doesn't accept the folder names a Cryptomator vault needs, so no vault can be created there." = "%@ 不接受 Cryptomator 保險庫所需的資料夾名稱，因此無法在那裡建立保險庫。";
 "The vault itself can't be deleted from inside it." = "無法從保險庫內部刪除保險庫本身。";
 
 /* Cryptomator: copying encrypted */

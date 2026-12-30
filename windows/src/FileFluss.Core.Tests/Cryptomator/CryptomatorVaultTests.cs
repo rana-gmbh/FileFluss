@@ -325,6 +325,30 @@ public sealed class CryptomatorCreationTests
     [Fact]
     public async Task AVaultIsNotMadeAtTheAccountsRoot()
         => await Assert.ThrowsAsync<CloudProviderException>(() => CryptomatorVaultProvider.CreateAsync(new MemoryCloudProvider(), "/", "x", scryptCost: 1024));
+
+    /// <summary>IDrive takes no full stop in a folder's name, and every subfolder of a vault has one.</summary>
+    [Fact]
+    public async Task NoVaultIsCreatedOnIDriveAndNothingIsLeftThere()
+    {
+        var cloud = new MemoryCloudProvider(CloudProviderType.IDrive);
+        cloud.AddFolder("/Backups");
+        var refused = await Assert.ThrowsAsync<CryptomatorVaultException>(() => CryptomatorVaultProvider.CreateAsync(cloud, "/Backups/Vault", "correct horse", scryptCost: 1024));
+        Assert.Equal(CryptomatorVaultErrorKind.ServiceCannotHoldVaults, refused.Kind);
+        Assert.StartsWith("IDrive ", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(await cloud.ListDirectoryAsync("/Backups"));
+        Assert.Equal([CloudProviderType.IDrive], Enum.GetValues<CloudProviderType>().Where(t => !t.CanHoldVaults()));
+
+        // The dialog asks before it offers to create one.
+        using var folder = new TempFolder();
+        var hub = new ProviderHub();
+        var sessions = new CryptomatorVaultSessions(hub, new FileFluss.Core.Settings.SettingsStore(folder.File("settings.json")), new FileFluss.Core.Security.MemoryCredentialStore());
+        var (idrive, other) = (Guid.NewGuid(), Guid.NewGuid());
+        hub.Register(idrive, cloud);
+        hub.Register(other, new MemoryCloudProvider());
+        Assert.Equal(refused.Message, sessions.CreationRefusal(idrive)?.Message);
+        Assert.Null(sessions.CreationRefusal(other));
+        Assert.Null(sessions.CreationRefusal(Guid.NewGuid()));
+    }
 }
 
 public sealed class CryptomatorOverlayTests

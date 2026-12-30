@@ -2875,6 +2875,9 @@ RAR ist Testsoftware von RARLAB: Sie darf bis zu 40 Tage genutzt werden, danach 
   <data name="Failed to create folder: {0}" xml:space="preserve">
     <value>Ordner konnte nicht erstellt werden: {0}</value>
   </data>
+  <data name="The folder “{0}” couldn&apos;t be created, so nothing in it was copied: {1}" xml:space="preserve">
+    <value>Der Ordner „{0}“ konnte nicht erstellt werden, deshalb wurde nichts daraus kopiert: {1}</value>
+  </data>
   <data name="Failed to rename: {0}" xml:space="preserve">
     <value>Umbenennen fehlgeschlagen: {0}</value>
   </data>
@@ -4007,6 +4010,9 @@ Diesem Schlüssel vertrauen und verbinden?</value>
   </data>
   <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
     <value>Der Tresor wurde umbenannt, verschoben oder gelöscht, während noch etwas hineingeschrieben wurde.</value>
+  </data>
+  <data name="{0} doesn&apos;t accept the folder names a Cryptomator vault needs, so no vault can be created there." xml:space="preserve">
+    <value>{0} akzeptiert die Ordnernamen nicht, die ein Cryptomator-Tresor braucht. Deshalb kann dort kein Tresor angelegt werden.</value>
   </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>Der Tresor selbst kann nicht aus seinem Inneren gelöscht werden.</value>

@@ -125,6 +125,16 @@ public enum CloudProviderType: String, Codable, CaseIterable, Identifiable, Send
         }
     }
 
+    /// Whether the service has folders of the user's own. WordPress' media
+    /// library sorts files by date and has none.
+    public var canCreateFolders: Bool { self != .wordpress && !isReadOnly }
+
+    /// Whether a Cryptomator vault can be created on the service. A vault
+    /// keeps every subfolder in a folder named `….c9r`, and every long name
+    /// in one named `….c9s`. IDrive refuses all folder names with a full
+    /// stop ("INVALID FOLDER NAME"), also when renaming to one.
+    public var canHoldVaults: Bool { self != .idrive }
+
     /// Whether items on this provider may be deleted from FileFluss.
     ///
     /// `isReadOnly` deliberately still allows deletion — a GoPro is an
