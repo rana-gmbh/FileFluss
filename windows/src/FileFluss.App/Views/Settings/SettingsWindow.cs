@@ -451,12 +451,28 @@ public sealed class SettingsWindow : Window
         Button button = null!;
         button = IconButton(Glyphs.More, name, () =>
         {
-            var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var menu = MenuBelow(button);
             fill(menu);
             menu.IsOpen = true;
         });
         button.ToolTip = null;
         return button;
+    }
+
+    /// <summary>
+    /// An empty menu under <paramref name="button"/> in the window's font. Left alone it takes the
+    /// font of the button it opens from, and in an icon button's font every letter is an empty box.
+    /// </summary>
+    internal static ContextMenu MenuBelow(Button button)
+    {
+        var window = GetWindow(button);
+        return new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            FontFamily = window?.FontFamily ?? SystemFonts.MessageFontFamily,
+            FontSize = window?.FontSize ?? SystemFonts.MessageFontSize,
+        };
     }
 
     // MARK: - Sync
