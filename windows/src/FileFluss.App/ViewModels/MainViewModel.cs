@@ -99,6 +99,22 @@ public sealed partial class MainViewModel : Observable
 
             InvalidateProviders(id);
         };
+        services.Vaults.Changed += (_, _) =>
+        {
+            void Refresh()
+            {
+                Left.RefreshVaultFolders();
+                Right.RefreshVaultFolders();
+            }
+
+            if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(Refresh);
+                return;
+            }
+
+            Refresh();
+        };
         services.SettingsStore.Changed += (_, name) =>
         {
             if (name is null or nameof(Core.Settings.AppSettings.SinglePaneMode))
@@ -1068,6 +1084,20 @@ public sealed partial class MainViewModel : Observable
             // One question at a time across every running transfer, in the order asked; a
             // cancelled transfer's question is withdrawn or closed (macOS 1.6 ConflictPrompter).
             ResolveConflict = Conflicts.AskAsync,
+            FolderPlacedOnServer = (source as CloudProvider)?.AccountId is { } placedOn
+                ? (from, to) =>
+                {
+                    if (isMove)
+                    {
+                        MoveIndexedVaults(placedOn, from, to);
+                    }
+                    else
+                    {
+                        VaultsWereCopied(placedOn, from, to);
+                    }
+                }
+                : null,
+            VaultsArrived = destination.AccountId is { } arrivedOn ? folders => VaultsArrived(arrivedOn, folders) : null,
         };
         if (source is Core.Archives.ArchiveProvider archive)
         {
@@ -1297,6 +1327,26 @@ public sealed partial class MainViewModel : Observable
         // A new vault folder, or an unlocked one, shows in every panel of the account.
         await ReloadCloudPanelsAsync(accountId);
         await TransferAsync(source, items, PanelLocation.Cloud(accountId, answer.Vault.Path), isMove: false, side);
+    }
+
+    /// <summary>
+    /// "Unlock Vault…" on a vault's folder or its row in the sidebar: opens it with the password
+    /// that is kept, or asks for one. The panel stays where it is.
+    /// </summary>
+    public async Task UnlockVaultAsync(Guid accountId, string path)
+    {
+        if (!await _services.Vaults.UnlockWithStoredPasswordAsync(accountId, path))
+        {
+            if (EncryptedCopyDialog.Ask(Shell.Window, _services.Vaults, accountId, path, Core.IO.CloudPath.Name(path), 0,
+                    _services.Settings.CryptomatorRememberPassword, EncryptedCopyDialog.Purpose.Unlock) is not { } answer)
+            {
+                return;
+            }
+
+            _services.Settings.CryptomatorRememberPassword = answer.RememberPassword;
+        }
+
+        await ReloadCloudPanelsAsync(accountId);
     }
 
     public async Task LockVaultAsync(KnownVault vault)
@@ -1589,6 +1639,14 @@ public sealed partial class MainViewModel : Observable
                 _services.Tags.MoveSubtree(tagScope, row.Path, provider.CombinePath(provider.GetParentPath(row.Path), newName));
             }
 
+            if (row.IsDirectory && panel.Location.AccountId is { } accountId)
+            {
+                var newPath = provider.CombinePath(provider.GetParentPath(row.Path), newName);
+                Left.VaultsFollowRename(accountId, row.Path, newPath);
+                Right.VaultsFollowRename(accountId, row.Path, newPath);
+                await Task.Run(() => MoveIndexedVaults(accountId, row.Path, newPath));
+            }
+
             await panel.RefreshAsync(quiet: true);
             SelectAfterLoad(panel, newName);
             if (Panel(panel.Side.Other()) is { } other && other.Location == panel.Location)
@@ -1602,6 +1660,43 @@ public sealed partial class MainViewModel : Observable
         {
             MessageDialog.Error(Shell.Window, L("Rename"), e.Message);
             return false;
+        }
+    }
+
+    /// <summary>The index recognises the vaults in a renamed or moved folder in their new place. Those FileFluss knows follow by themselves.</summary>
+    private void MoveIndexedVaults(Guid accountId, string from, string to)
+    {
+        if (_services.Search.IsAvailable)
+        {
+            _services.Search.Safe(() => _services.Search.Index.MoveCryptomatorVaults(accountId, from, to));
+        }
+    }
+
+    /// <summary>The service copied a folder: a vault in there is one in the copy too.</summary>
+    private void VaultsWereCopied(Guid accountId, string from, string to)
+    {
+        var search = _services.Search;
+        var recognized = search.IsAvailable ? search.Safe(() => search.Index.CryptomatorVaults(accountId, [from])) : null;
+        VaultsArrived(accountId, _services.Vaults.Listed
+            .Where(v => v.AccountId == accountId)
+            .Select(v => v.Path)
+            .Concat(recognized ?? new HashSet<string>())
+            .Select(path => Core.Cryptomator.CryptomatorVaultProvider.MovedPath(path, from, to))
+            .OfType<string>()
+            .Distinct()
+            .ToList());
+    }
+
+    /// <summary>
+    /// A transfer brought these vaults to the account: they are drawn as such, though nobody
+    /// has opened them in this place yet. What lies in an unlocked vault stays out of the index.
+    /// </summary>
+    private void VaultsArrived(Guid accountId, IReadOnlyList<string> folders)
+    {
+        var outside = folders.Where(f => _services.Hub.UnlockedVaultContaining(accountId, f) is null).ToList();
+        if (outside.Count > 0 && _services.Search.IsAvailable)
+        {
+            _services.Search.Safe(() => _services.Search.Index.RememberCryptomatorVaults(accountId, outside));
         }
     }
 
@@ -1864,7 +1959,7 @@ public sealed partial class MainViewModel : Observable
             return existing;
         }
 
-        if (_services.Hub.Get(account.Id) is not { } provider || account.IsOfflineMode)
+        if (_services.Hub.DriveProvider(account.Id) is not { } provider || account.IsOfflineMode)
         {
             MessageDialog.Error(owner, L("Could not mount in Finder"), L("Cloud account not connected"));
             return null;

@@ -4005,6 +4005,9 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>保險庫中的「{0}」已損毀，或在 Cryptomator 之外被修改。</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>仍在向保險庫寫入內容時，保險庫被重新命名、移動或刪除。</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>無法從保險庫內部刪除保險庫本身。</value>
   </data>
@@ -4154,6 +4157,15 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="Vault locked" xml:space="preserve">
     <value>保險庫已鎖定</value>
+  </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>解鎖保險庫…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>鎖定保險庫</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Cryptomator 保險庫</value>
   </data>
   <data name="Move Left" xml:space="preserve">
     <value>左移</value>
@@ -4859,5 +4871,8 @@ RAR 是 RARLAB 的試用軟體：最多可使用 40 天，之後需要在 rarlab
   </data>
   <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
     <value>「{0}」將被移到資源回收筒。</value>
+  </data>
+  <data name="“{0}” is a Cryptomator vault and can&apos;t be merged with another folder of the same name. Choose Keep Both, or rename one of them." xml:space="preserve">
+    <value>「{0}」是 Cryptomator 保險庫，無法與另一個同名資料夾合併。請選擇「兩者都保留」，或重新命名其中一個。</value>
   </data>
 </root>

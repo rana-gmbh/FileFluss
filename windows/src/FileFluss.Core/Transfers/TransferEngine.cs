@@ -49,6 +49,12 @@ public sealed record TransferRequest(
 
     /// <summary>Where tags are kept, so they travel with what is copied or moved. Null uses the app's store.</summary>
     public Services.TagStore? Tags { get; init; }
+
+    /// <summary>Told, on the transfer's thread, that the account's service moved or copied a folder: where it was and where it, or the copy, is.</summary>
+    public Action<string, string>? FolderPlacedOnServer { get; init; }
+
+    /// <summary>Told, on the transfer's thread, which folders that arrived on the destination account are Cryptomator vaults.</summary>
+    public Action<IReadOnlyList<string>>? VaultsArrived { get; init; }
 }
 
 /// <summary>
@@ -260,7 +266,7 @@ public static class TransferEngine
             {
                 try
                 {
-                    plan.Tree = await WalkAsync(source, item, plan.Unreadable, ct).ConfigureAwait(false);
+                    plan.Tree = await WalkPlanAsync(request, plan, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -361,6 +367,11 @@ public static class TransferEngine
                 if (UsesServerSide(request, plan) && await TryServerSideAsync(request, plan, targetPath, ct).ConfigureAwait(false))
                 {
                     CarryTagsServerSide(request, plan, targetPath);
+                    if (plan.Item.IsDirectory)
+                    {
+                        request.FolderPlacedOnServer?.Invoke(plan.Item.Path, targetPath);
+                    }
+
                     progress.RecordSuccess(plan.Item.Name);
                     return;
                 }
@@ -368,7 +379,14 @@ public static class TransferEngine
                 if (plan.Tree is null && plan.Item.IsDirectory)
                 {
                     // Server-side failed over to a byte copy; the tree wasn't walked yet.
-                    plan.Tree = await WalkAsync(source, plan.Item, plan.Unreadable, ct).ConfigureAwait(false);
+                    plan.Tree = await WalkPlanAsync(request, plan, ct).ConfigureAwait(false);
+                }
+
+                var asStored = plan.AsStored ?? request;
+                if (NeedsMerge(plan) && await VaultThatCannotMergeAsync(asStored, plan, targetPath, ct).ConfigureAwait(false) is { } vaultName)
+                {
+                    progress.RecordFailure(plan.Item.Name, L("“{0}” is a Cryptomator vault and can't be merged with another folder of the same name. Choose Keep Both, or rename one of them.", vaultName));
+                    return;
                 }
 
                 // What couldn't be read is reported now, whatever becomes of the rest.
@@ -379,7 +397,7 @@ public static class TransferEngine
                     staging ??= new Staging(StagingLocation.StagingDirectory("transfer"));
                 }
 
-                var outcome = await CopyItemAsync(request, plan, targetPath, staging, fileSlots, progress, ct).ConfigureAwait(false);
+                var outcome = await CopyItemAsync(asStored, plan, targetPath, staging, fileSlots, progress, ct).ConfigureAwait(false);
                 var failures = outcome.Failures;
                 if (failures.Count > 0)
                 {
@@ -398,21 +416,36 @@ public static class TransferEngine
                     return;
                 }
 
-                await LearnSourceLabelsAsync(request, plan, ct).ConfigureAwait(false);
+                await LearnSourceLabelsAsync(asStored, plan, ct).ConfigureAwait(false);
                 CarryTags(request, plan, targetPath, outcome.Arrivals);
+                if (plan.Vaults.Count > 0)
+                {
+                    request.VaultsArrived?.Invoke(plan.Vaults.Select(key => PathOf(destination, targetPath, key)).ToList());
+                }
+
                 if (request.IsMove)
                 {
                     // The source goes only once the copy is confirmed whole at the
                     // destination: a provider that reported success for a truncated upload
                     // must not cost the user the only complete copy.
-                    if (await VerifyArrivalsAsync(request, outcome.Arrivals, ct).ConfigureAwait(false) is { } incomplete)
+                    if (await VerifyArrivalsAsync(asStored, outcome.Arrivals, ct).ConfigureAwait(false) is { } incomplete)
                     {
                         progress.RecordFailure(plan.Item.Name, L("\"{0}\" didn't arrive complete, so the original was kept.", incomplete));
                         SupportLogger.Shared.Log($"Move of {plan.Item.Name}: {incomplete} failed verification, source kept", "Transfer", LogLevel.Error);
                         return;
                     }
 
-                    await DeleteSourceAsync(source, plan, outcome.Arrivals, ct).ConfigureAwait(false);
+                    if (plan.Item.IsDirectory && destination is CloudProvider account && source is Cryptomator.CryptomatorOverlayProvider overlay)
+                    {
+                        // The folder, or the vaults in it that were read in full: only those leave.
+                        foreach (var key in plan.Unreadable.Count == 0 ? [string.Empty] : plan.Vaults.Where(vault => !HoldsUnreadable(plan, vault)))
+                        {
+                            overlay.FolderWasCopiedToMove(PathOf(source, plan.Item.Path, key), account, PathOf(destination, targetPath, key));
+                        }
+                    }
+
+                    // What goes one by one was read as stored, and is deleted as such.
+                    await DeleteSourceAsync(plan.Unreadable.Count == 0 ? source : asStored.Source, plan, outcome.Arrivals, ct).ConfigureAwait(false);
                     ForgetMovedSourceTags(request, plan, outcome.Arrivals);
                 }
 
@@ -646,6 +679,7 @@ public static class TransferEngine
         var staging = new Staging(StagingLocation.StagingDirectory("transfer"));
         StagingStarted.Value?.Invoke(staging.Directory);
         var files = new List<CloudFileItem>();
+        var sources = new List<FileProvider>();
         foreach (var plan in plans)
         {
             if (plan.WalkFailure is null)
@@ -668,6 +702,12 @@ public static class TransferEngine
                 }
             }
 
+            var from = (plan.AsStored ?? request).Source;
+            while (sources.Count < files.Count)
+            {
+                sources.Add(from);
+            }
+
             staging.PlanEnds[plan] = files.Count;
         }
 
@@ -684,13 +724,12 @@ public static class TransferEngine
             limits = limits with { BytesAhead = Math.Min(limits.BytesAhead, Math.Max(largest, free / 2)) };
         }
 
-        var source = request.Source;
         staging.Prefetcher = new DownloadPrefetcher(files.Select(f => f.Size).ToList(), staging.Directory, limits, async (index, folder, token) =>
         {
             var item = files[index];
             var requested = SafeLocalPath.Destination(item.Name, folder);
             long reported = 0;
-            await source.DownloadFileAsync(item.Path, requested, d =>
+            await sources[index].DownloadFileAsync(item.Path, requested, d =>
             {
                 Interlocked.Add(ref reported, d);
                 progress.AddPrefetchedDownloadBytes(d);
@@ -1996,6 +2035,12 @@ public static class TransferEngine
         /// </summary>
         public List<(string Key, string Reason)> Unreadable { get; } = [];
 
+        /// <summary>The Cryptomator vaults in the tree, by the key of their folder; "" is the item itself.</summary>
+        public IReadOnlyList<string> Vaults { get; set; } = [];
+
+        /// <summary>The request with both sides as this item's vaults need them (see <see cref="WalkPlanAsync"/>).</summary>
+        public TransferRequest? AsStored { get; set; }
+
         /// <summary>Why the top-level folder itself couldn't be listed; the item then fails on its own.</summary>
         public string? WalkFailure { get; set; }
     }
@@ -2069,6 +2114,87 @@ public static class TransferEngine
         }
 
         return leftOut is null ? entries : entries.Where(e => !leftOut.Contains(e)).ToList();
+    }
+
+    /// <summary>
+    /// Walks a top-level folder, and settles how the Cryptomator vaults in it travel from one
+    /// place on an account to another: as they are stored, whether they are locked or open on
+    /// either side. The files taken out of an open vault, and whatever comes down to this PC,
+    /// are read through it as ever.
+    /// </summary>
+    private static async Task<List<TreeEntry>> WalkPlanAsync(TransferRequest request, ItemPlan plan, CancellationToken ct)
+    {
+        if (request.Source is not CloudProvider source || request.Destination is not CloudProvider destination || destination.IsLocal)
+        {
+            return await WalkAsync(request.Source, plan.Item, plan.Unreadable, ct).ConfigureAwait(false);
+        }
+
+        var reader = Cryptomator.CryptomatorOverlayProvider.KeepingVaultsEncrypted(source, plan.Item.Path);
+        var tree = await WalkAsync(reader, plan.Item, plan.Unreadable, ct).ConfigureAwait(false);
+        plan.Vaults = tree
+            .GroupBy(e => e.ParentKey, StringComparer.Ordinal)
+            .Where(folder => Cryptomator.CryptomatorVaultProvider.LooksLikeVault(folder.Select(e => e.Item)))
+            .Select(folder => folder.Key)
+            .ToList();
+
+        var targetPath = destination.CombinePath(request.DestinationPath, plan.TargetName);
+        var arriving = plan.Vaults.Select(key => PathOf(destination, targetPath, key)).ToList();
+        if (ReferenceEquals(source, destination))
+        {
+            // Still one provider on both sides: the service copies the files itself where it can.
+            var account = Cryptomator.CryptomatorOverlayProvider.KeepingVaultsEncrypted(source, [plan.Item.Path, .. arriving]);
+            plan.AsStored = request with { Source = account, Destination = account };
+        }
+        else
+        {
+            plan.AsStored = request with { Source = reader, Destination = Cryptomator.CryptomatorOverlayProvider.KeepingVaultsEncrypted(destination, arriving) };
+        }
+
+        return tree;
+    }
+
+    /// <summary>The path of a tree's folder below <paramref name="root"/>.</summary>
+    private static string PathOf(FileProvider provider, string root, string key)
+        => key.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(root, provider.CombinePath);
+
+    private static bool HoldsUnreadable(ItemPlan plan, string key)
+        => plan.Unreadable.Any(u => key.Length == 0 || Cryptomator.CryptomatorVaultProvider.IsInFolder(u.Key, key));
+
+    /// <summary>
+    /// Folders merge into one of the same name, but a vault only into a copy of itself: in
+    /// another vault its files would replace the key that opens the ones there, and between
+    /// ordinary files it would hide them. Returns the name of the first vault that has to stay away.
+    /// </summary>
+    private static async Task<string?> VaultThatCannotMergeAsync(TransferRequest request, ItemPlan plan, string targetPath, CancellationToken ct)
+    {
+        const string Config = Cryptomator.CryptomatorVaultConfig.FileName;
+        foreach (var key in plan.Vaults)
+        {
+            var there = PathOf(request.Destination, targetPath, key);
+            var existing = await ListOrEmptyAsync(request.Destination, there, ct).ConfigureAwait(false);
+            if (existing.Count == 0)
+            {
+                continue;
+            }
+
+            var isCopy = false;
+            if (existing.Any(i => !i.IsDirectory && i.Name == Config))
+            {
+                using var scratch = new Cryptomator.CryptomatorVaultProvider.ScratchFolder();
+                var (ours, theirs) = (scratch.File("ours"), scratch.File("theirs"));
+                await request.Source.DownloadFileAsync(PathOf(request.Source, plan.Item.Path, key + "/" + Config), ours, null, ct).ConfigureAwait(false);
+                await request.Destination.DownloadFileAsync(request.Destination.CombinePath(there, Config), theirs, null, ct).ConfigureAwait(false);
+                var configs = await Task.WhenAll(File.ReadAllBytesAsync(ours, ct), File.ReadAllBytesAsync(theirs, ct)).ConfigureAwait(false);
+                isCopy = configs[0].SequenceEqual(configs[1]);
+            }
+
+            if (!isCopy)
+            {
+                return request.Destination.GetName(there);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>One folder of a walk, and its listing once asked for.</summary>

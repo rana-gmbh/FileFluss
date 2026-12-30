@@ -34,7 +34,7 @@ final class SourceActions {
     func mount(_ account: CloudAccount, in appState: AppState) async {
         mountingAccountIds.insert(account.id)
         defer { mountingAccountIds.remove(account.id) }
-        guard let provider = await appState.syncManager.providerFor(accountId: account.id) else {
+        guard let provider = await SyncEngine.shared.driveProvider(for: account.id) else {
             mountErrorMessage = L10n.format("“%@” isn't connected — sign in first.", account.displayName)
             return
         }
@@ -317,6 +317,10 @@ struct VaultContextMenu: View {
         if sessions.isUnlocked(vault) {
             Button(L10n.text("Lock")) {
                 Task { await appState.lockVault(vault) }
+            }
+        } else if appState.syncManager.accountFor(id: vault.accountId)?.isConnected == true {
+            Button(L10n.text("Unlock Vault…")) {
+                Task { await appState.requestVaultUnlock(accountId: vault.accountId, path: vault.path) }
             }
         }
         if sessions.hasStoredPassword(vault) {

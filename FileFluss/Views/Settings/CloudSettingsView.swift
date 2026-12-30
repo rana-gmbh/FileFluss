@@ -223,7 +223,7 @@ private struct MountToggleButton: View {
                 _ = await appState.mountService.unmount(mount)
                 return
             }
-            guard let provider = await appState.syncManager.providerFor(accountId: account.id) else {
+            guard let provider = await SyncEngine.shared.driveProvider(for: account.id) else {
                 mountError = L10n.text("The account isn't connected — sign in first.")
                 showError = true
                 return

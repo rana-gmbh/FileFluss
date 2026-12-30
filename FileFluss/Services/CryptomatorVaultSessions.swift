@@ -1,6 +1,11 @@
 import Foundation
 import FileFlussCore
 
+/// How the folder of a Cryptomator vault is drawn in a list.
+enum VaultFolderState {
+    case locked, unlocked
+}
+
 /// The Cryptomator vaults FileFluss knows, and which of them are unlocked.
 ///
 /// A vault opened once stays in the list, also after a restart, so the
@@ -8,17 +13,25 @@ import FileFlussCore
 /// whose provider for the account then shows the vault folder's cleartext
 /// (see `CryptomatorOverlayProvider`); the keys live in memory only. A
 /// password is kept in the Keychain only when the user asks for it.
+///
+/// A vault stays known when its folder, or one around it, is renamed or
+/// moved in FileFluss. One that is deleted goes off the list, but not at
+/// once for good: most services keep deleted folders in a trash of their
+/// own, and a restored vault should open as before.
 @MainActor
 @Observable
-final class CryptomatorVaultSessions {
+final class CryptomatorVaultSessions: CryptomatorVaultList {
     struct KnownVault: Codable, Identifiable, Hashable, Sendable {
         let id: UUID
-        let accountId: UUID
+        var accountId: UUID
         /// The vault's folder on the account.
-        let path: String
+        var path: String
         /// Whether its password is in the Keychain. Kept here so the
         /// Keychain is only asked when there is something to get.
         var passwordStored = false
+        /// When its folder was deleted in FileFluss. Opened again, because
+        /// the service still had it, it is a vault like the others.
+        var deletedOn: Date?
 
         var name: String {
             let name = (path as NSString).lastPathComponent
@@ -30,14 +43,28 @@ final class CryptomatorVaultSessions {
 
     private static let defaultsKey = "cryptomatorVaults"
 
+    /// How long a deleted vault and its password can come back.
+    static let deletedVaultsAreKeptFor: TimeInterval = 90 * 24 * 60 * 60
+
     private(set) var known: [KnownVault] = []
     private(set) var unlocked: Set<UUID> = []
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
+    /// The vaults to show in the sidebar: all but the deleted ones.
+    var listed: [KnownVault] { known.filter { $0.deletedOn == nil } }
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.defaultsKey),
            let saved = try? JSONDecoder().decode([KnownVault].self, from: data) {
             known = saved
         }
+        CryptomatorVaultRegistry.update(self, paths: paths)
+        let expired = known.filter { vault in
+            vault.deletedOn.map { now.timeIntervalSince($0) > Self.deletedVaultsAreKeptFor } ?? false
+        }
+        if !expired.isEmpty { drop(expired) }
     }
 
     // MARK: - Looking up
@@ -48,6 +75,16 @@ final class CryptomatorVaultSessions {
     }
 
     func isUnlocked(_ vault: KnownVault) -> Bool { unlocked.contains(vault.id) }
+
+    /// The account's folders to draw as vaults, by path: those FileFluss
+    /// knows, and those `recognized` in a listing but never unlocked here.
+    func folderStates(accountId: UUID, recognized: Set<String>) -> [String: VaultFolderState] {
+        var states = Dictionary(recognized.map { ($0, VaultFolderState.locked) }, uniquingKeysWith: { first, _ in first })
+        for vault in listed where vault.accountId == accountId {
+            states[vault.path] = isUnlocked(vault) ? .unlocked : .locked
+        }
+        return states
+    }
 
     func hasStoredPassword(_ vault: KnownVault) -> Bool {
         known.first { $0.id == vault.id }?.passwordStored ?? false
@@ -70,6 +107,8 @@ final class CryptomatorVaultSessions {
         let parent = Self.normalized(parentPath)
         let path = parent == "/" ? "/" + name : parent + "/" + name
         try await SyncEngine.shared.createVault(accountId: accountId, vaultPath: path, passphrase: passphrase)
+        // A deleted vault that was here is another one, with another password.
+        if let previous = vault(accountId: accountId, path: path) { drop([previous]) }
         SupportLogger.shared.log("Cryptomator vault created on an account", category: "cryptomator")
         return opened(accountId: accountId, path: path, passphrase: passphrase, rememberPassword: rememberPassword)
     }
@@ -88,6 +127,7 @@ final class CryptomatorVaultSessions {
         do {
             try await SyncEngine.shared.unlockVault(accountId: accountId, vaultPath: vault.path, passphrase: passphrase)
             unlocked.insert(vault.id)
+            markPresent(vault)
             return true
         } catch CryptomatorVaultError.wrongPassphrase {
             // Changed in Cryptomator since: ask again.
@@ -108,8 +148,22 @@ final class CryptomatorVaultSessions {
     /// The vault itself stays where it is.
     func forget(_ vault: KnownVault) async {
         await lock(vault)
-        if vault.passwordStored { try? KeychainService.delete(key: vault.keychainKey) }
-        known.removeAll { $0.id == vault.id }
+        drop([vault])
+    }
+
+    private func drop(_ vaults: [KnownVault]) {
+        for vault in vaults {
+            if vault.passwordStored { try? KeychainService.delete(key: vault.keychainKey) }
+            unlocked.remove(vault.id)
+        }
+        let ids = Set(vaults.map(\.id))
+        known.removeAll { ids.contains($0.id) }
+        save()
+    }
+
+    private func markPresent(_ vault: KnownVault) {
+        guard let index = known.firstIndex(where: { $0.id == vault.id }), known[index].deletedOn != nil else { return }
+        known[index].deletedOn = nil
         save()
     }
 
@@ -129,7 +183,9 @@ final class CryptomatorVaultSessions {
     private func opened(accountId: UUID, path: String, passphrase: String, rememberPassword: Bool) -> KnownVault {
         var vault: KnownVault
         if let existing = self.vault(accountId: accountId, path: path) {
+            markPresent(existing)
             vault = existing
+            vault.deletedOn = nil
         } else {
             vault = KnownVault(id: UUID(), accountId: accountId, path: path)
             known.append(vault)
@@ -151,17 +207,47 @@ final class CryptomatorVaultSessions {
     /// An account is removed: its vaults go off the list, and their
     /// passwords out of the Keychain. `SyncEngine` drops the keys.
     func forgetVaults(ofAccount accountId: UUID) {
-        for vault in known where vault.accountId == accountId {
-            if vault.passwordStored { try? KeychainService.delete(key: vault.keychainKey) }
-            unlocked.remove(vault.id)
+        drop(known.filter { $0.accountId == accountId })
+    }
+
+    // MARK: - Following the folders
+
+    func vaultFolderMoved(accountId: UUID, from: String, toAccount: UUID, to: String) {
+        var arrived: [KnownVault] = []
+        for index in known.indices where known[index].accountId == accountId && known[index].deletedOn == nil {
+            guard let path = known[index].path.cloudPath(movedFrom: from, to: to) else { continue }
+            known[index].accountId = toAccount
+            known[index].path = path
+            arrived.append(known[index])
         }
-        known.removeAll { $0.accountId == accountId }
-        save()
+        guard !arrived.isEmpty else { return }
+        // Whatever was known in a place that a vault has come to is gone.
+        drop(known.filter { vault in
+            arrived.contains { $0.accountId == vault.accountId && $0.path == vault.path && $0.id != vault.id }
+        })
+        SupportLogger.shared.log("\(arrived.count) Cryptomator vault(s) followed a renamed or moved folder", category: "cryptomator")
+    }
+
+    func vaultFolderDeleted(accountId: UUID, path: String) {
+        var changed = false
+        for index in known.indices where known[index].accountId == accountId && known[index].deletedOn == nil {
+            guard known[index].path.cloudPath(movedFrom: path, to: path) != nil else { continue }
+            unlocked.remove(known[index].id)
+            known[index].deletedOn = Date()
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    /// Where the vaults are, by account. A deleted one is nowhere.
+    private var paths: [UUID: Set<String>] {
+        Dictionary(grouping: listed, by: \.accountId).mapValues { Set($0.map(\.path)) }
     }
 
     private func save() {
+        CryptomatorVaultRegistry.update(self, paths: paths)
         if let data = try? JSONEncoder().encode(known) {
-            UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+            defaults.set(data, forKey: Self.defaultsKey)
         }
     }
 

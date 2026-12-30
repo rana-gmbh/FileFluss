@@ -4005,6 +4005,9 @@ Faire confiance à cette clé et se connecter ?</value>
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>« {0} » dans le coffre-fort est endommagé ou a été modifié en dehors de Cryptomator.</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>Le coffre-fort a été renommé, déplacé ou supprimé alors que des données y étaient encore écrites.</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.</value>
   </data>
@@ -4154,6 +4157,15 @@ Faire confiance à cette clé et se connecter ?</value>
   </data>
   <data name="Vault locked" xml:space="preserve">
     <value>Coffre-fort verrouillé</value>
+  </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Déverrouiller le coffre-fort…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Verrouiller le coffre-fort</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Coffre-fort Cryptomator</value>
   </data>
   <data name="Move Left" xml:space="preserve">
     <value>Déplacer vers la gauche</value>
@@ -4859,5 +4871,8 @@ Faire confiance à cette clé et se connecter ?</value>
   </data>
   <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
     <value>« {0} » sera déplacé vers la Corbeille.</value>
+  </data>
+  <data name="“{0}” is a Cryptomator vault and can&apos;t be merged with another folder of the same name. Choose Keep Both, or rename one of them." xml:space="preserve">
+    <value>« {0} » est un coffre-fort Cryptomator et ne peut pas être fusionné avec un autre dossier du même nom. Choisissez « Conserver les deux » ou renommez l’un des deux.</value>
   </data>
 </root>

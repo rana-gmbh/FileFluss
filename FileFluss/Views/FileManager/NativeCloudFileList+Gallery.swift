@@ -116,7 +116,7 @@ extension CloudTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDel
             icon = symbolImage
             tint = .secondaryLabelColor
         } else if item.isDirectory {
-            icon = FileTypeIcon.folderIcon(pointSize: iconSize, tint: itemTags.folderTint)
+            icon = FileTypeIcon.folderIcon(pointSize: iconSize, tint: itemTags.folderTint, vault: vaultState(of: item))
         } else {
             icon = FileTypeIcon.icon(forFilename: item.name, pointSize: iconSize)
         }
@@ -138,7 +138,7 @@ extension CloudTableCoordinator: NSCollectionViewDataSource, NSCollectionViewDel
         tile.configure(
             id: item.id,
             name: displayedName(for: item),
-            toolTip: item.name,
+            toolTip: toolTip(for: item),
             icon: icon,
             iconTint: tint,
             badge: badge,

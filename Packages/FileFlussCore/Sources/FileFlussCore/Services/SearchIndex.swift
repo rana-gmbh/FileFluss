@@ -812,6 +812,95 @@ public actor SearchIndex {
         return rows
     }
 
+    /// Which of `folders` are Cryptomator vaults, as far as the cache knows:
+    /// those it holds both a vault configuration and a data folder of.
+    ///
+    /// A vault looks like any other folder from outside, and asking the
+    /// service means listing every folder. The cache knows the vaults that
+    /// were opened once or that indexing the account came across.
+    public func cryptomatorVaults(accountId: UUID, among folders: [String]) -> Set<String> {
+        guard !folders.isEmpty, let db = handle() else { return [] }
+        // Two lookups by primary key for each folder.
+        let sql = """
+            SELECT 1 FROM cloud_files AS config
+            JOIN cloud_files AS data ON data.account_id = config.account_id AND data.path = ?3 AND data.is_directory = 1
+            WHERE config.account_id = ?1 AND config.path = ?2 AND config.is_directory = 0
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            searchIndexLog.error("[index] cryptomatorVaults: \(String(cString: sqlite3_errmsg(db)), privacy: .public)")
+            return []
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (accountId.uuidString as NSString).utf8String, -1, SQLITE_TRANSIENT)
+
+        var vaults: Set<String> = []
+        for folder in folders {
+            let root = CryptomatorVaultProvider.normalized(folder)
+            let config = CryptomatorVaultProvider.join(root, CryptomatorVaultConfig.fileName)
+            let data = CryptomatorVaultProvider.join(root, "d")
+            sqlite3_bind_text(stmt, 2, (config as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, (data as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW { vaults.insert(folder) }
+            sqlite3_reset(stmt)
+        }
+        return vaults
+    }
+
+    /// A folder was renamed or moved: the vaults in it, or the vault it is,
+    /// are recognised in their new place at once, not only after the next
+    /// visit. The rest of the folder is indexed again as it is listed.
+    public func moveCryptomatorVaults(accountId: UUID, from: String, to: String) {
+        guard let db = handle() else { return }
+        let from = CryptomatorVaultProvider.normalized(from)
+        // The rows of a subtree are neighbours in the primary key: "0" is
+        // the character after "/".
+        let markers = """
+            account_id = ?1 AND path > ?2 || '/' AND path < ?2 || '0'
+            AND (name = '\(CryptomatorVaultConfig.fileName)' AND is_directory = 0 OR name = 'd' AND is_directory = 1)
+        """
+        for sql in [
+            "DELETE FROM cloud_files WHERE account_id = ?1 AND path IN (SELECT ?3 || substr(path, length(?2) + 1) FROM cloud_files WHERE \(markers))",
+            "UPDATE cloud_files SET path = ?3 || substr(path, length(?2) + 1) WHERE \(markers)",
+        ] {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+                searchIndexLog.error("[index] moveCryptomatorVaults: \(String(cString: sqlite3_errmsg(db)), privacy: .public)")
+                return
+            }
+            defer { sqlite3_finalize(stmt) }
+            for (position, value) in [accountId.uuidString, from, CryptomatorVaultProvider.normalized(to)].enumerated() {
+                sqlite3_bind_text(stmt, Int32(position + 1), (value as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            }
+            sqlite3_step(stmt)
+        }
+    }
+
+    /// A transfer brought these vaults to the account: they are recognised
+    /// before anyone has opened them there.
+    public func rememberCryptomatorVaults(accountId: UUID, folders: [String]) {
+        let markers = folders.flatMap { folder in
+            [(CryptomatorVaultConfig.fileName, false), ("d", true)].map { name, isDirectory in
+                let path = CryptomatorVaultProvider.join(CryptomatorVaultProvider.normalized(folder), name)
+                return CloudFileItem(id: path, name: name, path: path, isDirectory: isDirectory, size: 0, modificationDate: Date(), checksum: nil)
+            }
+        }
+        upsertItemsLogging(markers, accountId: accountId, context: "a transferred vault")
+    }
+
+    /// `folder` was listed and is no vault: drops what the cache still holds
+    /// of one that used to be there.
+    public func forgetCryptomatorVault(accountId: UUID, folder: String) {
+        guard let db = handle() else { return }
+        let config = CryptomatorVaultProvider.join(CryptomatorVaultProvider.normalized(folder), CryptomatorVaultConfig.fileName)
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM cloud_files WHERE account_id = ? AND path = ?", -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (accountId.uuidString as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, (config as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_step(stmt)
+    }
+
     /// List entries whose parent path equals `parentPath`. Used by the
     /// offline browser to walk an indexed source folder-by-folder.
     public func listChildren(sourceId: String, parentPath: String) -> [IndexedFile] {

@@ -55,7 +55,7 @@ struct SourceStrip: View {
     }
 
     private var vaults: [CryptomatorVaultSessions.KnownVault] {
-        appState.cryptomatorVaults.known.filter { appState.syncManager.accountFor(id: $0.accountId) != nil }
+        appState.cryptomatorVaults.listed.filter { appState.syncManager.accountFor(id: $0.accountId) != nil }
     }
 
     private var separator: some View {

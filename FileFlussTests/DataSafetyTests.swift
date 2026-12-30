@@ -46,6 +46,8 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     func failDownload(of path: String) { _ = locked { failingDownloads.insert(path) } }
     func failDelete(of path: String) { _ = locked { failingDeletes.insert(path) } }
     func addListing(_ item: CloudFileItem, in folder: String) { locked { extraListing[folder, default: []].append(item) } }
+    /// Every file and folder there is.
+    var paths: Set<String> { locked { folders.union(files.keys) } }
     func text(_ path: String) -> String? { locked { files[path].map { String(decoding: $0, as: UTF8.self) } } }
     var allPaths: [String] { locked { (Array(files.keys) + folders.filter { $0 != "/" }).sorted() } }
 
@@ -127,7 +129,10 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
     }
 
     func renameItem(at path: String, to newName: String) async throws {
-        let target = ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(newName)
+        relocate(path, to: ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(newName))
+    }
+
+    private func relocate(_ path: String, to target: String) {
         locked {
             if let data = files.removeValue(forKey: path) { files[target] = data }
             let prefix = path + "/"
@@ -135,7 +140,29 @@ final class FakeProvider: CloudProvider, @unchecked Sendable {
                 files.removeValue(forKey: key)
                 files[target + "/" + key.dropFirst(prefix.count)] = value
             }
-            if folders.remove(path) != nil { folders.insert(target) }
+            for folder in folders where folder == path || folder.hasPrefix(prefix) {
+                folders.remove(folder)
+                folders.insert(target + folder.dropFirst(path.count))
+            }
+        }
+    }
+
+    /// Set for a service that moves and copies items itself; without it
+    /// they go through this Mac.
+    var movesServerSide = false
+
+    func moveItem(at path: String, toPath newPath: String) async throws {
+        guard movesServerSide else { throw CloudProviderError.notImplemented }
+        relocate(path, to: newPath)
+    }
+
+    func copyItem(at path: String, toPath newPath: String) async throws {
+        guard movesServerSide else { throw CloudProviderError.notImplemented }
+        locked {
+            if let data = files[path] { files[newPath] = data }
+            let prefix = path + "/"
+            for (key, value) in files where key.hasPrefix(prefix) { files[newPath + "/" + key.dropFirst(prefix.count)] = value }
+            for folder in folders where folder == path || folder.hasPrefix(prefix) { folders.insert(newPath + folder.dropFirst(path.count)) }
         }
     }
 

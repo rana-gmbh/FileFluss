@@ -26,15 +26,27 @@ enum FileTypeIcon {
     /// the gallery's tiles. Each size is rasterized and cached on its own.
     ///
     /// `tint` colours the folder like its tag, as Finder does since macOS 26.
-    static func folderIcon(pointSize: CGFloat = rasterPointSize, tint: TagColor? = nil) -> NSImage {
-        guard let tint, tint != .none else {
+    /// The folder of a Cryptomator `vault` carries a lock: closed, or open
+    /// and green while the vault is unlocked.
+    static func folderIcon(
+        pointSize: CGFloat = rasterPointSize, tint: TagColor? = nil, vault: VaultFolderState? = nil
+    ) -> NSImage {
+        var key = switch vault {
+        case nil: "__folder"
+        case .locked: "__folder|vault"
+        case .unlocked: "__folder|openvault"
+        }
+        let color: NSColor?
+        if let tint, tint != .none {
+            color = tint.nsColor
+            key += "|tag\(tint.rawValue)"
+        } else {
             // The Bridge and Command layouts colour plain folders to match
             // their accent; Traditional keeps macOS's own.
-            let layoutTint = FileListTheme.palette.folderTint
-            let key = layoutTint == nil ? "__folder" : "__folder|\(FileListTheme.layout.rawValue)"
-            return cached(key: key, pointSize: pointSize, tint: layoutTint) { NSWorkspace.shared.icon(for: .folder) }
+            color = FileListTheme.palette.folderTint
+            if color != nil { key += "|\(FileListTheme.layout.rawValue)" }
         }
-        return cached(key: "__folder|tag\(tint.rawValue)", pointSize: pointSize, tint: tint.nsColor) {
+        return cached(key: key, pointSize: pointSize, tint: color, vault: vault) {
             NSWorkspace.shared.icon(for: .folder)
         }
     }
@@ -57,14 +69,16 @@ enum FileTypeIcon {
         }
     }
 
-    private static func cached(key: String, pointSize: CGFloat, tint: NSColor? = nil, build: () -> NSImage) -> NSImage {
+    private static func cached(
+        key: String, pointSize: CGFloat, tint: NSColor? = nil, vault: VaultFolderState? = nil, build: () -> NSImage
+    ) -> NSImage {
         let appearance = NSApp.effectiveAppearance
         let appearanceKey = appearance.bestMatch(from: [.darkAqua, .aqua])?.rawValue ?? "aqua"
         let fullKey = "\(appearanceKey)|\(Int(pointSize))|\(key)"
         if let cached = cache[fullKey] { return cached }
         var img = build()
         appearance.performAsCurrentDrawingAppearance {
-            img = rasterized(img, pointSize: pointSize, tint: tint)
+            img = rasterized(img, pointSize: pointSize, tint: tint, vault: vault)
         }
         cache[fullKey] = img
         return img
@@ -78,7 +92,9 @@ enum FileTypeIcon {
     /// shape is restored from a copy taken beforehand — from the context,
     /// not from `rep.cgImage`, which the rep would cache and go on drawing
     /// instead of the tinted pixels.
-    private static func rasterized(_ source: NSImage, pointSize: CGFloat, tint: NSColor? = nil) -> NSImage {
+    private static func rasterized(
+        _ source: NSImage, pointSize: CGFloat, tint: NSColor? = nil, vault: VaultFolderState? = nil
+    ) -> NSImage {
         let size = NSSize(width: pointSize, height: pointSize)
         let result = NSImage(size: size)
         for scale in [1, 2] {
@@ -105,13 +121,44 @@ enum FileTypeIcon {
                     cg.fill(rect)
                     cg.setBlendMode(.destinationIn)
                     cg.draw(shape, in: rect)
+                    cg.setBlendMode(.normal)
                     context.flushGraphics()
                 }
             }
+            if let vault { drawLock(vault, side: CGFloat(px)) }
             NSGraphicsContext.restoreGraphicsState()
             rep.size = size
             result.addRepresentation(rep)
         }
         return result.representations.isEmpty ? source : result
+    }
+
+    /// The round badge with a lock in the lower right corner of a vault's
+    /// folder, which is `side` wide and high. A badge rather than a lock on
+    /// the folder itself: it reads at the lists' 18 points and on every
+    /// colour a folder can have.
+    private static func drawLock(_ state: VaultFolderState, side: CGFloat) {
+        let diameter = side * 0.56
+        let circle = NSRect(x: side - diameter, y: 0, width: diameter, height: diameter)
+        let disc = NSBezierPath(ovalIn: circle.insetBy(dx: side * 0.02, dy: side * 0.02))
+        let fill = switch state {
+        case .locked: NSColor(white: 0.2, alpha: 1)
+        case .unlocked: NSColor(srgbRed: 0.18, green: 0.6, blue: 0.35, alpha: 1)
+        }
+        fill.setFill()
+        disc.fill()
+        NSColor.white.setStroke()
+        disc.lineWidth = side * 0.035
+        disc.stroke()
+
+        let configuration = NSImage.SymbolConfiguration(pointSize: diameter * 0.52, weight: .bold)
+            .applying(.init(paletteColors: [.white]))
+        guard let lock = NSImage(
+            systemSymbolName: state == .locked ? "lock.fill" : "lock.open.fill", accessibilityDescription: nil
+        )?.withSymbolConfiguration(configuration) else { return }
+        lock.draw(in: NSRect(
+            x: circle.midX - lock.size.width / 2, y: circle.midY - lock.size.height / 2,
+            width: lock.size.width, height: lock.size.height
+        ))
     }
 }

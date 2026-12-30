@@ -4,6 +4,13 @@ using System.Text.Json.Serialization;
 
 namespace FileFluss.Core.Models;
 
+/// <summary>How the folder of a Cryptomator vault is drawn in a list.</summary>
+public enum VaultFolderState
+{
+    Locked,
+    Unlocked,
+}
+
 /// <summary>A Cryptomator vault opened before on an account — the macOS <c>CryptomatorVaultSessions.KnownVault</c>.</summary>
 public sealed record KnownVault
 {
@@ -20,6 +27,11 @@ public sealed record KnownVault
     /// <summary>Whether its password is kept (so a check needs no read of the credential store).</summary>
     [JsonPropertyName("passwordStored")]
     public bool PasswordStored { get; init; }
+
+    /// <summary>When its folder was deleted in FileFluss. Opened again, because the service still had it, it is a vault like the others.</summary>
+    [JsonPropertyName("deletedOn")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? DeletedOn { get; init; }
 
     [JsonIgnore]
     public string Name

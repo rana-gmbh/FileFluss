@@ -1548,6 +1548,7 @@
 "The vault's configuration file (vault.cryptomator) is damaged or doesn't match its masterkey." = "Le fichier de configuration du coffre-fort (vault.cryptomator) est endommagé ou ne correspond pas à sa clé maîtresse.";
 "The vault's masterkey file (masterkey.cryptomator) is damaged." = "Le fichier de clé maîtresse du coffre-fort (masterkey.cryptomator) est endommagé.";
 "“%@” in the vault is damaged or was changed outside Cryptomator." = "« %@ » dans le coffre-fort est endommagé ou a été modifié en dehors de Cryptomator.";
+"The vault was renamed, moved or deleted while something was being written into it." = "Le coffre-fort a été renommé, déplacé ou supprimé alors que des données y étaient encore écrites.";
 "The vault itself can't be deleted from inside it." = "Le coffre-fort lui-même ne peut pas être supprimé depuis son contenu.";
 
 /* Cryptomator: copying encrypted */
@@ -1606,6 +1607,9 @@
 "%@ used" = "%@ utilisés";
 "All cloud accounts" = "Tous les comptes cloud";
 "Vault locked" = "Coffre-fort verrouillé";
+"Unlock Vault…" = "Déverrouiller le coffre-fort…";
+"Lock Vault" = "Verrouiller le coffre-fort";
+"Cryptomator vault" = "Coffre-fort Cryptomator";
 "Move Left" = "Déplacer vers la gauche";
 "Move Right" = "Déplacer vers la droite";
 

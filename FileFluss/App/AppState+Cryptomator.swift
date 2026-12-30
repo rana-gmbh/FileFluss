@@ -16,6 +16,15 @@ struct EncryptedCopyRequest: Identifiable {
     var itemCount: Int { localURLs.count + cloudURLs.count }
 }
 
+/// A vault to unlock from a context menu, where its password isn't kept.
+struct VaultUnlockRequest: Identifiable {
+    let id = UUID()
+    let accountId: UUID
+    let path: String
+
+    var name: String { (path as NSString).lastPathComponent }
+}
+
 extension AppState {
     /// Copies the request's items into the root of an unlocked vault.
     ///
@@ -43,6 +52,14 @@ extension AppState {
         guard await cryptomatorVaults.unlockWithStoredPassword(accountId: accountId, path: path) else { return false }
         await reloadCloudPanels(for: accountId)
         return true
+    }
+
+    /// "Unlock Vault…" on a vault's folder or its row in the sidebar: opens
+    /// it with the password from the Keychain, or asks for one. The panel
+    /// stays where it is.
+    func requestVaultUnlock(accountId: UUID, path: String) async {
+        if await unlockVaultWithStoredPassword(accountId: accountId, path: path) { return }
+        pendingVaultUnlock = VaultUnlockRequest(accountId: accountId, path: path)
     }
 
     /// Locks a vault: its folder shows the lock screen again everywhere.

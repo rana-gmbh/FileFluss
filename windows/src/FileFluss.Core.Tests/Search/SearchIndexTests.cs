@@ -91,6 +91,56 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Equal(1, Index.CloudAccountSummary(_account)?.TotalFiles);
     }
 
+    /// <summary>
+    /// Only a folder with a vault configuration and a data folder counts as a Cryptomator
+    /// vault, per account; one listed without them no longer does.
+    /// </summary>
+    [Fact]
+    public void VaultsAreRecognisedByWhatIsInThem()
+    {
+        Index.UpsertItems(
+        [
+            CloudItem("/Vault", isDirectory: true), CloudItem("/Vault/vault.cryptomator"), CloudItem("/Vault/d", isDirectory: true),
+            CloudItem("/It's 100%", isDirectory: true), CloudItem("/It's 100%/vault.cryptomator"), CloudItem("/It's 100%/d", isDirectory: true),
+            CloudItem("/Copy", isDirectory: true), CloudItem("/Copy/vault.cryptomator"),
+            CloudItem("/Odd", isDirectory: true), CloudItem("/Odd/vault.cryptomator", isDirectory: true), CloudItem("/Odd/d", isDirectory: true),
+            CloudItem("/Plain", isDirectory: true), CloudItem("/Plain/d", isDirectory: true),
+        ], _account);
+
+        string[] folders = ["/Vault", "/It's 100%", "/Copy", "/Odd", "/Plain", "/Unknown"];
+        Assert.Equal(["/It's 100%", "/Vault"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
+        Assert.Empty(Index.CryptomatorVaults(Guid.NewGuid(), folders));
+        Assert.Empty(Index.CryptomatorVaults(_account, []));
+
+        Index.ApplyListing(_account, "/Vault", [CloudItem("/Vault/holiday.jpg")]);
+        Assert.Equal(["/It's 100%"], Index.CryptomatorVaults(_account, folders));
+    }
+
+    /// <summary>The vaults in a renamed or moved folder are recognised where they are now, and found by a search only there.</summary>
+    [Fact]
+    public void VaultsAreRecognisedWhereTheirFolderWentTo()
+    {
+        Index.UpsertItems(
+        [
+            CloudItem("/It's 100%/Vault", isDirectory: true), CloudItem("/It's 100%/Vault/vault.cryptomator"), CloudItem("/It's 100%/Vault/d", isDirectory: true),
+            CloudItem("/It's 100%0/Vault/vault.cryptomator"), CloudItem("/It's 100%0/Vault/d", isDirectory: true),
+            // Left over from another vault that was there before.
+            CloudItem("/New/Vault/vault.cryptomator"),
+        ], _account);
+
+        Index.MoveCryptomatorVaults(_account, "/It's 100%", "/New/");
+        string[] folders = ["/It's 100%/Vault", "/It's 100%0/Vault", "/New/Vault", "/Safe"];
+        Assert.Equal(["/It's 100%0/Vault", "/New/Vault"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
+
+        Index.MoveCryptomatorVaults(_account, "/New/Vault", "/Safe");
+        Assert.Equal(["/It's 100%0/Vault", "/Safe"], Index.CryptomatorVaults(_account, folders).Order(StringComparer.Ordinal));
+        Assert.Equal(["/It's 100%0/Vault/vault.cryptomator", "/Safe/vault.cryptomator"], Index.Search("vault.cryptomator", _account).Select(h => h.Item.Path).Order(StringComparer.Ordinal));
+
+        // Brought by a transfer, and never opened there.
+        Index.RememberCryptomatorVaults(_account, ["/Arrived/"]);
+        Assert.Equal(["/Arrived"], Index.CryptomatorVaults(_account, ["/Arrived", "/Else"]));
+    }
+
     [Fact]
     public void CloudChildrenAreListedFolderByFolderFoldersFirst()
     {

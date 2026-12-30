@@ -772,7 +772,7 @@ struct CloudFileListView: View {
 
     private func mountThenOpenTerminal(_ items: [CloudFileItem]) {
         Task {
-            guard let provider = await appState.syncManager.providerFor(accountId: accountId) else {
+            guard let provider = await SyncEngine.shared.driveProvider(for: accountId) else {
                 mountErrorMessage = L10n.text("The account isn't connected — sign in first.")
                 showMountError = true
                 return
@@ -919,7 +919,7 @@ struct CloudFileListView: View {
 
     private func mountThenReveal(_ items: [CloudFileItem]) {
         Task {
-            guard let provider = await appState.syncManager.providerFor(accountId: accountId) else {
+            guard let provider = await SyncEngine.shared.driveProvider(for: accountId) else {
                 mountErrorMessage = L10n.text("The account isn't connected — sign in first.")
                 showMountError = true
                 return
@@ -1446,6 +1446,15 @@ struct CloudFileListView: View {
                 tags: vm.tags,
                 onChangeTags: vm.isBrowsingArchive ? nil : { items, change in
                     vm.changeTags(of: items, change)
+                },
+                vaultFolders: vm.isBrowsingArchive
+                    ? [:] : appState.cryptomatorVaults.folderStates(accountId: accountId, recognized: vm.recognizedVaults),
+                onUnlockVault: { folder in
+                    Task { await appState.requestVaultUnlock(accountId: accountId, path: folder.path) }
+                },
+                onLockVault: { folder in
+                    guard let vault = appState.cryptomatorVaults.vault(accountId: accountId, path: folder.path) else { return }
+                    Task { await appState.lockVault(vault) }
                 },
                 focusToken: appState.focusRequestPanel == panelSide ? appState.focusRequestToken : nil,
                 singlePaneMode: appState.singlePaneMode,

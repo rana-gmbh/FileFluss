@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
+using FileFluss.Core.Cryptomator;
 using FileFluss.Core.Diagnostics;
 using FileFluss.Core.IO;
 using FileFluss.Core.Models;
@@ -744,6 +745,87 @@ public sealed class SearchIndex : IDisposable
             return rows;
         });
     }
+
+    /// <summary>
+    /// Which of <paramref name="folders"/> are Cryptomator vaults, as far as the cache knows:
+    /// those it holds both a vault configuration and a data folder of. A vault looks like any
+    /// other folder from outside, and asking the service means listing every folder; the cache
+    /// knows the vaults that were opened once or that indexing the account came across.
+    /// </summary>
+    public IReadOnlySet<string> CryptomatorVaults(Guid accountId, IReadOnlyCollection<string> folders)
+    {
+        if (folders.Count == 0)
+        {
+            return new HashSet<string>();
+        }
+
+        return Read<IReadOnlySet<string>>(new HashSet<string>(), connection =>
+        {
+            // Two lookups by primary key for each folder.
+            using var command = Command(connection, null, """
+                SELECT 1 FROM cloud_files AS config
+                JOIN cloud_files AS data ON data.account_id = config.account_id AND data.path = $data AND data.is_directory = 1
+                WHERE config.account_id = $account AND config.path = $config AND config.is_directory = 0
+                """);
+            command.Parameters.AddWithValue("$account", SourceIdFor(accountId));
+            var config = command.Parameters.Add("$config", SqliteType.Text);
+            var data = command.Parameters.Add("$data", SqliteType.Text);
+            var vaults = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var folder in folders)
+            {
+                var root = CryptomatorVaultProvider.Normalized(folder);
+                config.Value = CryptomatorVaultProvider.Join(root, CryptomatorVaultConfig.FileName);
+                data.Value = CryptomatorVaultProvider.Join(root, "d");
+                if (command.ExecuteScalar() is not null)
+                {
+                    vaults.Add(folder);
+                }
+            }
+
+            return vaults;
+        });
+    }
+
+    /// <summary>
+    /// A folder was renamed or moved: the vaults in it, or the vault it is, are recognised in
+    /// their new place at once, not only after the next visit. The rest of the folder is
+    /// indexed again as it is listed.
+    /// </summary>
+    public void MoveCryptomatorVaults(Guid accountId, string from, string to)
+    {
+        from = CryptomatorVaultProvider.Normalized(from);
+        Maintain("move vaults", (connection, transaction) =>
+        {
+            const string Markers = $"""
+                account_id = $account AND path > $low AND path < $high
+                AND (name = '{CryptomatorVaultConfig.FileName}' AND is_directory = 0 OR name = 'd' AND is_directory = 1)
+                """;
+            foreach (var sql in new[]
+            {
+                $"DELETE FROM cloud_files WHERE account_id = $account AND path IN (SELECT $to || substr(path, length($from) + 1) FROM cloud_files WHERE {Markers})",
+                $"UPDATE cloud_files SET path = $to || substr(path, length($from) + 1) WHERE {Markers}",
+            })
+            {
+                using var command = Command(connection, transaction, sql);
+                command.Parameters.AddWithValue("$account", SourceIdFor(accountId));
+                command.Parameters.AddWithValue("$from", from);
+                command.Parameters.AddWithValue("$to", CryptomatorVaultProvider.Normalized(to));
+                command.Parameters.AddWithValue("$low", from + "/");
+                command.Parameters.AddWithValue("$high", UpperBound(from + "/"));
+                command.ExecuteNonQuery();
+            }
+        });
+    }
+
+    /// <summary>A transfer brought these vaults to the account: they are recognised before anyone has opened them there.</summary>
+    public void RememberCryptomatorVaults(Guid accountId, IEnumerable<string> folders)
+        => UpsertItems(folders.Select(CryptomatorVaultProvider.Normalized).SelectMany(folder => new[]
+        {
+            Marker(CryptomatorVaultProvider.Join(folder, CryptomatorVaultConfig.FileName), CryptomatorVaultConfig.FileName, isDirectory: false),
+            Marker(CryptomatorVaultProvider.Join(folder, "d"), "d", isDirectory: true),
+        }).ToList(), accountId);
+
+    private static CloudFileItem Marker(string path, string name, bool isDirectory) => new(path, name, path, isDirectory, 0, DateTimeOffset.UtcNow);
 
     /// <summary>One cached entry of an account, or null.</summary>
     public IndexedFile? CloudEntry(Guid accountId, string path)

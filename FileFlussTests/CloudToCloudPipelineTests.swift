@@ -242,6 +242,139 @@ struct CloudToCloudPipelineTests {
         #expect(!leftovers, "nothing stays in staging")
     }
 
+    /// A name whose encrypted form is as long as Cryptomator makes them.
+    private static let longName = String(repeating: "n", count: 130) + ".txt"
+
+    /// Two accounts, the first with a vault in "/Docs" that is known, open
+    /// and holds a few files, beside an ordinary one.
+    private func withOpenVault(
+        _ body: (_ source: (id: UUID, cloud: FakeProvider), _ target: (id: UUID, cloud: FakeProvider), CryptomatorVaultSessions, CryptomatorVaultSessions.KnownVault) async throws -> Void
+    ) async throws {
+        let source = FakeProvider()
+        let target = FakeProvider()
+        source.addFolder("/Docs")
+        source.put("/Docs/plain.txt", "plain")
+        target.addFolder("/Backup")
+        try await withAccount(source) { sourceId in
+            try await withAccount(target) { targetId in
+                let sessions = CryptomatorVaultSessions(defaults: .scratch())
+                _ = try await CryptomatorVaultProvider.create(inner: source, vaultPath: "/Docs/Vault", passphrase: "correct horse", scryptCost: 1024)
+                let vault = try await sessions.unlock(accountId: sourceId, path: "/Docs/Vault", passphrase: "correct horse", rememberPassword: false)
+                let account = try #require(await SyncEngine.shared.provider(for: sourceId))
+                try await upload("secret", to: "/Docs/Vault/a.txt", on: account)
+                try await upload("long", to: "/Docs/Vault/" + Self.longName, on: account)
+                try await account.createDirectory(at: "/Docs/Vault/Sub")
+                try await upload("deep", to: "/Docs/Vault/Sub/b.txt", on: account)
+                try await body((sourceId, source), (targetId, target), sessions, vault)
+                await SearchIndex.shared.dropCloudAccount(accountId: sourceId)
+                await SearchIndex.shared.dropCloudAccount(accountId: targetId)
+            }
+        }
+    }
+
+    private func upload(_ text: String, to path: String, on provider: any CloudProvider) async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write(text, to: folder.appendingPathComponent("file.txt"))
+        try await provider.uploadFile(from: folder.appendingPathComponent("file.txt"), to: path)
+    }
+
+    private func text(at path: String, account: UUID) async throws -> String? {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await SyncEngine.shared.provider(for: account)?.downloadFile(remotePath: path, to: folder.appendingPathComponent("file.txt"))
+        return read(folder.appendingPathComponent("file.txt"))
+    }
+
+    /// Transfers one item to "/Backup" and returns the panel it went to.
+    @discardableResult
+    private func send(_ item: CloudFileItem, from source: UUID, to target: UUID, isMove: Bool) async -> CloudFileManagerViewModel {
+        let targetVM = CloudFileManagerViewModel(accountId: target)
+        let progress = TransferProgress(operation: isMove ? "Moving" : "Copying", totalItems: 1)
+        await CloudToCloudTransfer.run(
+            items: [item], from: CloudFileManagerViewModel(accountId: source), to: targetVM,
+            targetSubfolderPath: "/Backup", progress: progress, deleteFromSource: isMove
+        )
+        #expect(progress.failureCount == 0)
+        return targetVM
+    }
+
+    @Test("A vault moved to another account stays a vault, whether it is locked or open", arguments: [true, false])
+    func movedVaults(isLocked: Bool) async throws {
+        try await withOpenVault { source, target, sessions, vault in
+            await TagStore.shared.setTags([("/Docs/Vault/a.txt", [FileTag(name: "Tax", color: .red)])], account: source.id)
+            let before = try #require(await SyncEngine.shared.provider(for: source.id))
+            if isLocked { await sessions.lock(vault) }
+            await send(Self.folder("/Docs/Vault"), from: source.id, to: target.id, isMove: true)
+
+            #expect(source.cloud.paths.allSatisfy { !$0.hasPrefix("/Docs/Vault") })
+            #expect(target.cloud.paths.contains("/Backup/Vault/vault.cryptomator"))
+            #expect(target.cloud.paths.allSatisfy { !$0.hasSuffix(".txt") }, "nothing arrives decrypted")
+
+            // The entry goes with it, and an open vault stays open.
+            let known = try #require(sessions.known.first { $0.id == vault.id })
+            #expect(known.accountId == target.id && known.path == "/Backup/Vault" && known.deletedOn == nil)
+            #expect(known.keychainKey == vault.keychainKey)
+            #expect(sessions.known.count == 1)
+            #expect(sessions.isUnlocked(known) == !isLocked)
+            if isLocked {
+                try await sessions.unlock(accountId: target.id, path: "/Backup/Vault", passphrase: "correct horse", rememberPassword: false)
+            }
+            #expect(try await text(at: "/Backup/Vault/a.txt", account: target.id) == "secret")
+            #expect(try await text(at: "/Backup/Vault/" + Self.longName, account: target.id) == "long")
+            #expect(try await text(at: "/Backup/Vault/Sub/b.txt", account: target.id) == "deep")
+            #expect(await TagStore.shared.tags(account: target.id, path: "/Backup/Vault/a.txt").map(\.name) == ["Tax"])
+
+            // What is written into it is encrypted there; the old place takes nothing.
+            let moved = try #require(await SyncEngine.shared.provider(for: target.id))
+            try await upload("new", to: "/Backup/Vault/new.txt", on: moved)
+            #expect(target.cloud.text("/Backup/Vault/new.txt") == nil)
+            if !isLocked {
+                await #expect(throws: CryptomatorVaultError.vaultGone) { try await upload("late", to: "/Docs/Vault/late.txt", on: before) }
+            }
+            #expect(source.cloud.paths.allSatisfy { !$0.hasPrefix("/Docs/Vault") })
+        }
+    }
+
+    @Test("A copy of an open vault is a vault of its own, drawn as one, with the same password")
+    func copiedVault() async throws {
+        try await withOpenVault { source, target, sessions, vault in
+            let panel = await send(Self.folder("/Docs/Vault"), from: source.id, to: target.id, isMove: false)
+            #expect(target.cloud.paths.allSatisfy { !$0.hasSuffix(".txt") }, "nothing arrives decrypted")
+            #expect(sessions.known == [vault])
+            #expect(sessions.isUnlocked(vault))
+            #expect(try await text(at: "/Docs/Vault/a.txt", account: source.id) == "secret")
+
+            await panel.navigateTo("/Backup")
+            for _ in 0..<100 where panel.recognizedVaults.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(panel.recognizedVaults == ["/Backup/Vault"])
+            try await sessions.unlock(accountId: target.id, path: "/Backup/Vault", passphrase: "correct horse", rememberPassword: false)
+            #expect(try await text(at: "/Backup/Vault/Sub/b.txt", account: target.id) == "deep")
+        }
+    }
+
+    @Test("A folder that holds an open vault takes it along encrypted, and its other files as they are")
+    func movedFolderAroundAVault() async throws {
+        try await withOpenVault { (source, target, sessions, vault) async throws -> Void in
+            await send(Self.folder("/Docs"), from: source.id, to: target.id, isMove: true)
+            #expect(target.cloud.text("/Backup/Docs/plain.txt") == "plain")
+            #expect(target.cloud.paths.filter { $0.hasSuffix(".txt") } == ["/Backup/Docs/plain.txt"])
+            #expect(!source.cloud.paths.contains("/Docs"))
+            #expect(sessions.known.first { $0.id == vault.id }?.path == "/Backup/Docs/Vault")
+            #expect(try await text(at: "/Backup/Docs/Vault/a.txt", account: target.id) == "secret")
+        }
+    }
+
+    @Test("What is taken out of an open vault arrives decrypted, as it always has")
+    func movedOutOfAVault() async throws {
+        try await withOpenVault { (source, target, sessions, vault) async throws -> Void in
+            await send(Self.folder("/Docs/Vault/Sub"), from: source.id, to: target.id, isMove: true)
+            #expect(target.cloud.text("/Backup/Sub/b.txt") == "deep")
+            #expect(sessions.isUnlocked(vault))
+            #expect(try await text(at: "/Docs/Vault/a.txt", account: source.id) == "secret")
+        }
+    }
+
     @Test("Folders are created before the files that go in them")
     func foldersFirst() async throws {
         let log = EventLog()

@@ -26,9 +26,11 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     private let dirIds = OSAllocatedUnfairLock<[String: String]>(initialState: ["/": ""])
     /// Folders below `d/` known to exist, so each is created at most once.
     private let knownFolders = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+    private let place: Place
     private let log = Logger(subsystem: "com.rana.FileFluss", category: "cryptomator")
 
-    init(inner: any CloudProvider, vaultPath: String, config: CryptomatorVaultConfig, cryptor: CryptomatorCryptor) {
+    init(inner: any CloudProvider, vaultPath: String, config: CryptomatorVaultConfig, cryptor: CryptomatorCryptor, place: Place = Place()) {
+        self.place = place
         self.inner = inner
         self.vaultPath = Self.normalized(vaultPath)
         self.config = config
@@ -38,7 +40,48 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// The same unlocked vault, reached through another provider for its
     /// account: after the account signed in again.
     func rebased(onto inner: any CloudProvider) -> CryptomatorVaultProvider {
-        CryptomatorVaultProvider(inner: inner, vaultPath: vaultPath, config: config, cryptor: cryptor)
+        CryptomatorVaultProvider(inner: inner, vaultPath: vaultPath, config: config, cryptor: cryptor, place: place)
+    }
+
+    // MARK: - When the folder goes somewhere else
+
+    /// Whether the vault is still in `vaultPath`. Shared by all objects for
+    /// the vault in this place, however old the sign-in they use.
+    final class Place: Sendable {
+        enum State {
+            case here
+            case moved(to: CryptomatorVaultProvider)
+            /// Deleted, or moved to another account.
+            case gone
+        }
+        let state = OSAllocatedUnfairLock<State>(initialState: .here)
+    }
+
+    /// The vault's folder was renamed or moved: the same unlocked vault in
+    /// its new place. This object writes nothing any more. A transfer may
+    /// still be using it, and some services would create the old folder
+    /// again and leave the files in there. On another account the new place
+    /// is none that a path of this one could lead to.
+    func relocated(to vaultPath: String, inner: any CloudProvider, onSameAccount: Bool) -> CryptomatorVaultProvider {
+        let moved = CryptomatorVaultProvider(inner: inner, vaultPath: vaultPath, config: config, cryptor: cryptor)
+        place.state.withLock { $0 = onSameAccount ? .moved(to: moved) : .gone }
+        return moved
+    }
+
+    /// The vault's folder was deleted: nothing is written into it any more.
+    func close() { place.state.withLock { $0 = .gone } }
+
+    /// The vault in the place it went to from here.
+    var successor: CryptomatorVaultProvider? {
+        if case .moved(let vault) = place.state.withLock({ $0 }) { vault } else { nil }
+    }
+
+    var isInPlace: Bool {
+        if case .here = place.state.withLock({ $0 }) { true } else { false }
+    }
+
+    private func checkInPlace() throws {
+        guard isInPlace else { throw CryptomatorVaultError.vaultGone }
     }
 
     // MARK: - Unlocking
@@ -48,6 +91,21 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         let names = Set(items.filter { !$0.isDirectory }.map(\.name))
         return names.contains(CryptomatorVaultConfig.fileName)
             && items.contains { $0.isDirectory && $0.name == "d" }
+    }
+
+    /// The vaults in a folder on this Mac: "" for the folder itself,
+    /// "/Sub/Vault" for one in it. Walks the disk.
+    public static func vaultFolders(in folder: URL) -> [String] {
+        let config = "/" + CryptomatorVaultConfig.fileName
+        var vaults: [String] = []
+        for case let path as String in FileManager.default.enumerator(atPath: folder.path) ?? .init() where ("/" + path).hasSuffix(config) {
+            let vault = String(("/" + path).dropLast(config.count))
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: folder.path + vault + "/d", isDirectory: &isDirectory), isDirectory.boolValue {
+                vaults.append(vault)
+            }
+        }
+        return vaults
     }
 
     /// Reads the vault's configuration and masterkey file from the account
@@ -207,6 +265,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     public func uploadFile(from localURL: URL, to remotePath: String, onBytes: ByteProgressHandler?) async throws {
         let path = Self.normalized(remotePath)
         guard path != "/" else { throw CloudProviderError.notFound(path) }
+        try checkInPlace()
         let node = try await ciphertextNode(for: path)
 
         let scratch = try Self.makeScratchFolder()
@@ -227,10 +286,13 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
         }
         let cleartextSize = (try? localURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         let ciphertextSize = cryptor.ciphertextSize(cleartextSize: cleartextSize)
+        try checkInPlace()
         try await inner.uploadFile(
             from: encryptedURL, to: target,
             onBytes: onBytes.map { ScaledProgress(forward: $0, from: ciphertextSize, to: cleartextSize).handler }
         )
+        // Gone meanwhile: the file may not be in the vault, so it didn't arrive.
+        try checkInPlace()
     }
 
     /// A new folder is three things: its own `d/` folder (with the backup
@@ -240,6 +302,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     public func createDirectory(at path: String) async throws {
         let path = Self.normalized(path)
         guard path != "/" else { return }
+        try checkInPlace()
         let node = try await ciphertextNode(for: path)
         let dirId = UUID().uuidString.lowercased()
 
@@ -262,6 +325,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     public func deleteItem(at path: String) async throws {
         let path = Self.normalized(path)
         guard path != "/" else { throw CloudProviderError.commandFailed(L10n.text("The vault itself can't be deleted from inside it.")) }
+        try checkInPlace()
         let item = try await getFileMetadata(at: path)
         let node = try await ciphertextNode(for: path)
         if item.isDirectory {
@@ -296,6 +360,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// don't depend on either, and neither does what's inside a folder.
     private func relocate(_ from: String, to: String) async throws {
         guard from != "/", to != "/" else { throw CloudProviderError.notFound(from) }
+        try checkInPlace()
         let item = try await getFileMetadata(at: from)
         let oldNode = try await ciphertextNode(for: from)
         let newNode = try await ciphertextNode(for: to)
@@ -380,6 +445,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
     /// believed after a look.
     private func ensureFolder(_ path: String) async throws {
         if knownFolders.withLock({ $0.contains(path) }) { return }
+        try checkInPlace()
         do {
             try await inner.createDirectory(at: path)
         } catch {
@@ -400,6 +466,7 @@ public final class CryptomatorVaultProvider: CloudProvider, @unchecked Sendable 
             upload = scratch.appendingPathComponent("encrypted")
             try cryptor.encryptFile(from: clear, to: upload)
         }
+        try checkInPlace()
         try await inner.uploadFile(from: upload, to: remotePath)
     }
 

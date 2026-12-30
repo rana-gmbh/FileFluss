@@ -15,6 +15,11 @@ import Foundation
 /// is then checked to be inside the intended directory.
 public enum SafeLocalPath {
 
+    /// Longer names are cut. Cryptomator gives encrypted files names of up
+    /// to 220 characters, and a vault that passes through this Mac has lost
+    /// every file whose name was changed.
+    static let longestName = 230
+
     /// A remote name reduced to something safe to use as one path
     /// component. Never empty, never `.`/`..`, never containing a
     /// separator.
@@ -34,8 +39,8 @@ public enum SafeLocalPath {
 
         // HFS+/APFS tolerate long names up to 255 bytes; keep room for the
         // extension a provider may append later.
-        if cleaned.utf8.count > 200 {
-            cleaned = String(cleaned.prefix(200))
+        if cleaned.utf8.count > longestName {
+            cleaned = String(cleaned.prefix(longestName))
         }
         return cleaned
     }

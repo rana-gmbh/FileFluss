@@ -4005,6 +4005,9 @@ Ahora: {2}
   <data name="“{0}” in the vault is damaged or was changed outside Cryptomator." xml:space="preserve">
     <value>“{0}” de la bóveda está dañado o se modificó fuera de Cryptomator.</value>
   </data>
+  <data name="The vault was renamed, moved or deleted while something was being written into it." xml:space="preserve">
+    <value>La bóveda se renombró, se movió o se eliminó mientras se estaba escribiendo algo en ella.</value>
+  </data>
   <data name="The vault itself can&apos;t be deleted from inside it." xml:space="preserve">
     <value>La propia bóveda no se puede eliminar desde dentro de ella.</value>
   </data>
@@ -4154,6 +4157,15 @@ Ahora: {2}
   </data>
   <data name="Vault locked" xml:space="preserve">
     <value>Bóveda bloqueada</value>
+  </data>
+  <data name="Unlock Vault…" xml:space="preserve">
+    <value>Desbloquear bóveda…</value>
+  </data>
+  <data name="Lock Vault" xml:space="preserve">
+    <value>Bloquear bóveda</value>
+  </data>
+  <data name="Cryptomator vault" xml:space="preserve">
+    <value>Bóveda de Cryptomator</value>
   </data>
   <data name="Move Left" xml:space="preserve">
     <value>Mover a la izquierda</value>
@@ -4859,5 +4871,8 @@ Ahora: {2}
   </data>
   <data name="“{0}” will be moved to the Recycle Bin." xml:space="preserve">
     <value>“{0}” se moverá a la Papelera de reciclaje.</value>
+  </data>
+  <data name="“{0}” is a Cryptomator vault and can&apos;t be merged with another folder of the same name. Choose Keep Both, or rename one of them." xml:space="preserve">
+    <value>“{0}” es una bóveda de Cryptomator y no se puede combinar con otra carpeta del mismo nombre. Elige “Conservar ambos” o cambia el nombre de una de ellas.</value>
   </data>
 </root>

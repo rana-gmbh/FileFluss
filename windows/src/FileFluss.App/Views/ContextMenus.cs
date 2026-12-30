@@ -89,6 +89,12 @@ public static class ContextMenus
             items.Add(OpenWithMenu.Create(main, panel));
         }
 
+        // A Cryptomator vault's password, or locking it again.
+        if (single is not null)
+        {
+            items.AddRange(VaultItems(main, panel, single));
+        }
+
         if (single is not null)
         {
             if (!main.SinglePaneMode && single.IsDirectory)
@@ -201,6 +207,26 @@ public static class ContextMenus
         }
 
         return TrimSeparators(items);
+    }
+
+    // MARK: - Cryptomator vaults
+
+    /// <summary>For a vault's folder: "Unlock Vault…", or "Lock Vault" while it is open.</summary>
+    internal static List<object> VaultItems(MainViewModel main, PanelViewModel panel, FileRowViewModel row)
+    {
+        if (row.Vault is not { } state || panel.Location.AccountId is not { } accountId)
+        {
+            return [];
+        }
+
+        if (state == VaultFolderState.Locked)
+        {
+            return [Item(L("Unlock Vault…"), Glyphs.Unlock, null, () => main.UnlockVaultAsync(accountId, row.Path).Forget("unlocking a vault"))];
+        }
+
+        return main.Services.Vaults.Find(accountId, row.Path) is { } vault
+            ? [Item(L("Lock Vault"), Glyphs.Lock, null, () => main.LockVaultAsync(vault).Forget("locking a vault"))]
+            : [];
     }
 
     // MARK: - Sync exclusions

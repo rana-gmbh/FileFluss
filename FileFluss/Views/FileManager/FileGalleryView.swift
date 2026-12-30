@@ -493,6 +493,10 @@ final class FileGalleryItem: NSCollectionViewItem {
         }
     }
 
+    func setToolTip(_ text: String) {
+        tile.toolTip = text
+    }
+
     func updateAppearance() {
         let selected = (isSelected && highlightState != .forDeselection) || highlightState == .forSelection
         let gallery = collectionView as? FileGalleryView

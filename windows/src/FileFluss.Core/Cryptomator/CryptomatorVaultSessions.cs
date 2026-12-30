@@ -16,8 +16,12 @@ namespace FileFluss.Core.Cryptomator;
 /// passwords the person chose to keep (in the credential store, protected for this Windows
 /// user, never in the settings). The keys of an unlocked vault live in the provider hub.
 ///
-/// <para>Its methods continue on the caller's thread, so the list changes on the UI thread;
-/// <see cref="Changed"/> may also come from another thread, when the hub's providers change.</para>
+/// <para>A vault stays known when its folder, or one around it, is renamed or moved in
+/// FileFluss. One that is deleted goes off the list, but not at once for good: most services
+/// keep deleted folders in a trash of their own, and a restored vault should open as before.</para>
+///
+/// <para>Its methods continue on the caller's thread. What happens to the vaults' folders is
+/// reported on whatever thread it happened on, so <see cref="Changed"/> can come from any.</para>
 /// </summary>
 public sealed class CryptomatorVaultSessions
 {
@@ -26,23 +30,44 @@ public sealed class CryptomatorVaultSessions
     /// <summary>Above this many subfolders a folder isn't searched for a vault inside it.</summary>
     public const int SubfolderLimit = 50;
 
+    /// <summary>How long a deleted vault and its password can come back.</summary>
+    public static readonly TimeSpan DeletedVaultsAreKeptFor = TimeSpan.FromDays(90);
+
+    /// <summary>Held while the list is replaced by a changed one.</summary>
+    private readonly Lock _listLock = new();
     private readonly ProviderHub _hub;
     private readonly SettingsStore _settings;
     private readonly ICredentialStore _credentials;
 
-    public CryptomatorVaultSessions(ProviderHub hub, SettingsStore settings, ICredentialStore credentials)
+    public CryptomatorVaultSessions(ProviderHub hub, SettingsStore settings, ICredentialStore credentials, TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         _hub = hub;
         _settings = settings;
         _credentials = credentials;
         // Locking, unlocking, and an account going away all change what the hub holds.
         hub.ProviderChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        hub.VaultFolderMoved += Follow;
+        hub.VaultFolderDeleted += OnFolderDeleted;
+
+        var now = _clock.GetUtcNow();
+        if (Known.Where(v => v.DeletedOn is { } deleted && now - deleted > DeletedVaultsAreKeptFor).ToList() is { Count: > 0 } expired)
+        {
+            Drop(expired);
+        }
+
+        WatchFolders();
     }
+
+    private readonly TimeProvider _clock;
 
     /// <summary>Raised when a vault was added, removed, unlocked or locked, or its password kept or forgotten.</summary>
     public event EventHandler? Changed;
 
     public IReadOnlyList<KnownVault> Known => _settings.Settings.CryptomatorVaults;
+
+    /// <summary>The vaults to show in the sidebar: all but the deleted ones.</summary>
+    public IEnumerable<KnownVault> Listed => Known.Where(v => v.DeletedOn is null);
 
     // MARK: - Looking up
 
@@ -55,6 +80,15 @@ public sealed class CryptomatorVaultSessions
     public bool IsUnlocked(KnownVault vault) => _hub.IsVaultUnlocked(vault.AccountId, vault.Path);
 
     public bool HasStoredPassword(KnownVault vault) => Known.FirstOrDefault(v => v.Id == vault.Id)?.PasswordStored ?? false;
+
+    /// <summary>
+    /// How to draw an account's folder: as the vault FileFluss knows it to be, as a locked one
+    /// when a listing <paramref name="recognized"/> it, or — null — as an ordinary folder.
+    /// </summary>
+    public VaultFolderState? FolderState(Guid accountId, string path, bool recognized)
+        => Find(accountId, path) is { DeletedOn: null } vault
+            ? IsUnlocked(vault) ? VaultFolderState.Unlocked : VaultFolderState.Locked
+            : recognized ? VaultFolderState.Locked : null;
 
     // MARK: - Unlocking and locking
 
@@ -73,6 +107,12 @@ public sealed class CryptomatorVaultSessions
     {
         var path = CryptomatorVaultProvider.Join(CryptomatorVaultProvider.Normalized(parentPath), name);
         await Task.Run(() => _hub.CreateVaultAsync(accountId, path, passphrase, cancellationToken), cancellationToken);
+        // A deleted vault that was here is another one, with another password.
+        if (Find(accountId, path) is { } previous)
+        {
+            Drop([previous]);
+        }
+
         SupportLogger.Shared.Log("Cryptomator vault created on an account", Category);
         return Opened(accountId, path, passphrase, rememberPassword);
     }
@@ -105,6 +145,12 @@ public sealed class CryptomatorVaultSessions
         {
             var passphrase = Encoding.UTF8.GetString(data);
             await Task.Run(() => _hub.UnlockVaultAsync(accountId, vault.Path, passphrase, cancellationToken), cancellationToken);
+            if (vault.DeletedOn is not null)
+            {
+                Replace(vault.Id, v => v with { DeletedOn = null });
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+
             return true;
         }
         catch (CryptomatorVaultException e) when (e.Kind == CryptomatorVaultErrorKind.WrongPassphrase)
@@ -126,13 +172,76 @@ public sealed class CryptomatorVaultSessions
     public void Forget(KnownVault vault)
     {
         Lock(vault);
-        if (vault.PasswordStored)
+        Drop([vault]);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Takes vaults off the list for good, and their passwords out of the credential store.</summary>
+    private void Drop(IReadOnlyCollection<KnownVault> vaults)
+    {
+        foreach (var vault in vaults.Where(v => v.PasswordStored))
         {
             _credentials.Delete(vault.CredentialKey);
         }
 
-        _settings.Settings.CryptomatorVaults = Known.Where(v => v.Id != vault.Id).ToList();
+        var ids = vaults.Select(v => v.Id).ToHashSet();
+        Edit(known => known.Where(v => !ids.Contains(v.Id)));
+    }
+
+    private void Edit(Func<IReadOnlyList<KnownVault>, IEnumerable<KnownVault>> change)
+    {
+        lock (_listLock)
+        {
+            _settings.Settings.CryptomatorVaults = change(Known).ToList();
+        }
+    }
+
+    private void Replace(Guid id, Func<KnownVault, KnownVault> change) => Edit(known => known.Select(v => v.Id == id ? change(v) : v));
+
+    // MARK: - Following the folders
+
+    private void Follow(Guid accountId, string from, Guid toAccount, string to)
+    {
+        var arrived = Known
+            .Where(v => v.AccountId == accountId && v.DeletedOn is null && CryptomatorVaultProvider.IsInFolder(v.Path, from))
+            .ToDictionary(v => v.Id, v => CryptomatorVaultProvider.MovedPath(v.Path, from, to)!);
+        if (arrived.Count == 0)
+        {
+            return;
+        }
+
+        Edit(known => known.Select(v => arrived.TryGetValue(v.Id, out var path) ? v with { AccountId = toAccount, Path = path } : v));
+        // Whatever was known in a place that a vault has come to is gone.
+        if (Known.Where(v => v.AccountId == toAccount && !arrived.ContainsKey(v.Id) && arrived.ContainsValue(v.Path)).ToList() is { Count: > 0 } replaced)
+        {
+            Drop(replaced);
+        }
+
+        SupportLogger.Shared.Log($"{arrived.Count} Cryptomator vault(s) followed a renamed or moved folder", Category);
+        WatchFolders();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnFolderDeleted(Guid accountId, string path)
+    {
+        bool IsGone(KnownVault vault) => vault.AccountId == accountId && vault.DeletedOn is null && CryptomatorVaultProvider.IsInFolder(vault.Path, path);
+        if (!Known.Any(IsGone))
+        {
+            return;
+        }
+
+        var now = _clock.GetUtcNow();
+        Edit(known => known.Select(v => IsGone(v) ? v with { DeletedOn = now } : v));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Has the hub report what happens to the folders of the accounts with vaults on the list.</summary>
+    private void WatchFolders()
+    {
+        foreach (var accountId in Listed.Select(v => v.AccountId).Distinct().ToList())
+        {
+            _hub.WatchVaultFolders(accountId);
+        }
     }
 
     public void ForgetPassword(KnownVault vault)
@@ -150,15 +259,7 @@ public sealed class CryptomatorVaultSessions
             return;
         }
 
-        foreach (var vault in gone)
-        {
-            if (vault.PasswordStored)
-            {
-                _credentials.Delete(vault.CredentialKey);
-            }
-        }
-
-        _settings.Settings.CryptomatorVaults = Known.Where(v => v.AccountId != accountId).ToList();
+        Drop(gone);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -168,8 +269,16 @@ public sealed class CryptomatorVaultSessions
         if (vault is null)
         {
             vault = new KnownVault { AccountId = accountId, Path = path };
-            _settings.Settings.CryptomatorVaults = [.. Known, vault];
+            var added = vault;
+            Edit(known => [.. known, added]);
         }
+        else if (vault.DeletedOn is not null)
+        {
+            vault = vault with { DeletedOn = null };
+            Replace(vault.Id, v => v with { DeletedOn = null });
+        }
+
+        WatchFolders();
 
         if (rememberPassword)
         {
@@ -193,7 +302,7 @@ public sealed class CryptomatorVaultSessions
         var updated = vault with { PasswordStored = stored };
         if (Known.FirstOrDefault(v => v.Id == vault.Id) is { } current && current.PasswordStored != stored)
         {
-            _settings.Settings.CryptomatorVaults = Known.Select(v => v.Id == vault.Id ? updated : v).ToList();
+            Replace(vault.Id, v => v with { PasswordStored = stored });
             if (notify)
             {
                 Changed?.Invoke(this, EventArgs.Empty);

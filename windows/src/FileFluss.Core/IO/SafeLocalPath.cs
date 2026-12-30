@@ -23,6 +23,12 @@ namespace FileFluss.Core.IO;
 /// </summary>
 public static class SafeLocalPath
 {
+    /// <summary>
+    /// Longer names are cut. Cryptomator gives encrypted files names of up to 220 characters,
+    /// and a vault that passes through this PC has lost every file whose name was changed.
+    /// </summary>
+    private const int LongestName = 230;
+
     private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
@@ -61,12 +67,12 @@ public static class SafeLocalPath
 
         // NTFS allows 255 UTF-16 units per component; leave room for a "(2)" suffix or an
         // extension a provider appends during export.
-        if (cleaned.Length > 200)
+        if (cleaned.Length > LongestName)
         {
             var extension = Path.GetExtension(cleaned);
             cleaned = extension.Length is > 0 and <= 16
-                ? cleaned[..(200 - extension.Length)] + extension
-                : cleaned[..200];
+                ? cleaned[..(LongestName - extension.Length)] + extension
+                : cleaned[..LongestName];
         }
 
         return cleaned;

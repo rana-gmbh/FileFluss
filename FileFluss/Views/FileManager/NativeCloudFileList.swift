@@ -81,6 +81,11 @@ struct NativeCloudFileList: NSViewRepresentable {
     /// Right-click → Tags: the items and what to do to their tags. Nil
     /// where tags aren't on offer.
     var onChangeTags: (([CloudFileItem], TagChange) -> Void)?
+    /// The folders that are Cryptomator vaults, by path.
+    var vaultFolders: [String: VaultFolderState] = [:]
+    /// Right-click → Unlock Vault… / Lock Vault.
+    var onUnlockVault: ((CloudFileItem) -> Void)?
+    var onLockVault: ((CloudFileItem) -> Void)?
     /// Bumped by AppState after a navigation that should keep keyboard focus in
     /// this panel; drives `updateNSView` to re-take first responder even when
     /// the table was rebuilt by the navigation.
@@ -244,6 +249,10 @@ struct NativeCloudFileList: NSViewRepresentable {
         coordinator.onChangeTags = onChangeTags
         let tagsChanged = coordinator.tags != tags
         coordinator.tags = tags
+        coordinator.onUnlockVault = onUnlockVault
+        coordinator.onLockVault = onLockVault
+        let vaultsChanged = coordinator.vaultFolders != vaultFolders
+        coordinator.vaultFolders = vaultFolders
         coordinator.canDelete = canDelete
         coordinator.shareCapabilities = shareCapabilities
         coordinator.onCreateShareLink = onCreateShareLink
@@ -281,7 +290,7 @@ struct NativeCloudFileList: NSViewRepresentable {
                 location: currentPath,
                 focusToken: focusToken
             )
-            if tagsChanged, !(itemsChanged || extensionPrefChanged) {
+            if tagsChanged || vaultsChanged, !(itemsChanged || extensionPrefChanged) {
                 coordinator.refreshVisibleTags()
             }
             return
@@ -295,10 +304,11 @@ struct NativeCloudFileList: NSViewRepresentable {
             // the Name column so Auto Resize stays accurate.
             coordinator.applyNameColumnAutoResize()
             coordinator.marking.itemsDidChange()
-        } else if tagsChanged {
-            // Tags arrive after the rows. Only the rows on screen need
-            // touching, and nothing is reloaded for it.
+        } else if tagsChanged || vaultsChanged {
+            // Tags and vaults are found after the rows are up. Only the rows
+            // on screen need touching, and nothing is reloaded for it.
             coordinator.refreshVisibleTags()
+            if vaultsChanged { coordinator.refreshVisibleKinds() }
         }
 
         let currentNSSelection = Set(tableView.selectedRowIndexes.compactMap { idx -> String? in
@@ -499,6 +509,10 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
     var onExtractToOtherPanel: (([CloudFileItem]) -> Void)?
     var onOpenWith: (([CloudFileItem], URL) -> Void)?
     var onChangeTags: (([CloudFileItem], TagChange) -> Void)?
+    /// The folders that are Cryptomator vaults, by path.
+    var vaultFolders: [String: VaultFolderState] = [:]
+    var onUnlockVault: ((CloudFileItem) -> Void)?
+    var onLockVault: ((CloudFileItem) -> Void)?
     var tags: [String: [FileTag]] = [:]
     let archivePromiseDelegate = ArchiveFilePromiseDelegate()
     var canDelete = true
@@ -756,7 +770,7 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
             )
         case .cloudKindColumn:
             return makeTextCell(
-                text: item.kind,
+                text: displayedKind(for: item),
                 identifier: .cloudKindColumn,
                 in: tableView,
                 color: FileListTheme.palette.muted
@@ -870,6 +884,11 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
                 menu.addItem(extractItem)
             }
             return
+        }
+
+        if contextItems.count == 1, let vaultItem = vaultMenuItem(for: contextItems[0]) {
+            menu.addItem(vaultItem)
+            menu.addItem(.separator())
         }
 
         // Synthetic shared-drive nodes can't be renamed, deleted, moved, or
@@ -1123,6 +1142,52 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         }
     }
 
+    /// For a Cryptomator vault's folder: entering its password, or locking
+    /// it again.
+    func vaultMenuItem(for folder: CloudFileItem) -> NSMenuItem? {
+        guard let vault = vaultState(of: folder) else { return nil }
+        let item = switch vault {
+        case .locked: NSMenuItem(title: L10n.text("Unlock Vault…"), action: #selector(handleUnlockVault(_:)), keyEquivalent: "")
+        case .unlocked: NSMenuItem(title: L10n.text("Lock Vault"), action: #selector(handleLockVault(_:)), keyEquivalent: "")
+        }
+        item.target = self
+        item.representedObject = folder
+        return item
+    }
+
+    @objc func handleUnlockVault(_ sender: NSMenuItem) {
+        guard let folder = sender.representedObject as? CloudFileItem else { return }
+        onUnlockVault?(folder)
+    }
+
+    @objc func handleLockVault(_ sender: NSMenuItem) {
+        guard let folder = sender.representedObject as? CloudFileItem else { return }
+        onLockVault?(folder)
+    }
+
+    /// The vault an ordinary folder is; nil for everything else.
+    func vaultState(of item: CloudFileItem) -> VaultFolderState? {
+        guard !vaultFolders.isEmpty, showsFolderIcon(item), item.role == .normal else { return nil }
+        return vaultFolders[item.path]
+    }
+
+    private func displayedKind(for item: CloudFileItem) -> String {
+        vaultState(of: item) == nil ? item.kind : L10n.text("Cryptomator vault")
+    }
+
+    /// Rewrites the Kind column of what is on screen, after folders turned
+    /// out to be vaults.
+    func refreshVisibleKinds() {
+        guard let tableView else { return }
+        let column = tableView.column(withIdentifier: .cloudKindColumn)
+        guard column >= 0 else { return }
+        let rows = tableView.rows(in: tableView.visibleRect)
+        for row in rows.location..<(rows.location + rows.length) where row < items.count {
+            let cell = tableView.view(atColumn: column, row: row, makeIfNecessary: false) as? NSTableCellView
+            cell?.textField?.stringValue = displayedKind(for: items[row])
+        }
+    }
+
     @objc func handleChangeTags(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? TagMenuPayload else { return }
         let ids = Set(payload.itemIDs)
@@ -1151,6 +1216,11 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         }
     }
 
+    /// What a gallery tile, which has no Kind column, says about its item.
+    func toolTip(for item: CloudFileItem) -> String {
+        vaultState(of: item) == nil ? item.name : item.name + "\n" + L10n.text("Cryptomator vault")
+    }
+
     /// Whether the row is drawn as an ordinary folder, which is what takes
     /// a tag's colour. A shared drive keeps its drive glyph.
     private func showsFolderIcon(_ item: CloudFileItem) -> Bool {
@@ -1161,8 +1231,9 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         let itemTags = tags[item.path] ?? []
         TagDotsView.find(in: cell)?.colors = itemTags.dotColors
         if showsFolderIcon(item) {
-            cell.imageView?.image = FileTypeIcon.folderIcon(tint: itemTags.folderTint)
+            cell.imageView?.image = FileTypeIcon.folderIcon(tint: itemTags.folderTint, vault: vaultState(of: item))
         }
+        cell.imageView?.toolTip = vaultState(of: item) == nil ? nil : L10n.text("Cryptomator vault")
     }
 
     func applyTags(to tile: FileGalleryItem, item: CloudFileItem) {
@@ -1170,8 +1241,10 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
         let size = (galleryMetrics ?? FileGalleryMetrics()).thumbnailSize
         tile.showTags(
             itemTags.dotColors,
-            folderIcon: showsFolderIcon(item) ? FileTypeIcon.folderIcon(pointSize: size, tint: itemTags.folderTint) : nil
+            folderIcon: showsFolderIcon(item)
+                ? FileTypeIcon.folderIcon(pointSize: size, tint: itemTags.folderTint, vault: vaultState(of: item)) : nil
         )
+        tile.setToolTip(toolTip(for: item))
     }
 
     @objc func handleCopyToOtherPanel(_ sender: NSMenuItem) {
@@ -1583,13 +1656,15 @@ class CloudTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegat
             cell.imageView?.image = symbolImage
             cell.imageView?.contentTintColor = .secondaryLabelColor
         } else if item.isDirectory {
-            cell.imageView?.image = FileTypeIcon.folderIcon(tint: itemTags.folderTint)
+            cell.imageView?.image = FileTypeIcon.folderIcon(tint: itemTags.folderTint, vault: vaultState(of: item))
             cell.imageView?.contentTintColor = nil
         } else {
             cell.imageView?.image = FreeFileIcon.icon(forFilename: item.name)
                 ?? FileTypeIcon.icon(forFilename: item.name)
             cell.imageView?.contentTintColor = nil
         }
+
+        cell.imageView?.toolTip = vaultState(of: item) == nil ? nil : L10n.text("Cryptomator vault")
 
         if let badge = cell.viewWithTag(Self.cloudBadgeTag) as? NSImageView {
             switch item.downloadStatus {

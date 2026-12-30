@@ -634,3 +634,6 @@
 
 /* Cryptomator: the password is kept in the Windows credential store, protected for this user */
 "Remember password in Keychain" = "Mémoriser le mot de passe";
+
+/* A folder that is a vault can only be merged into a copy of the same vault */
+"“%@” is a Cryptomator vault and can't be merged with another folder of the same name. Choose Keep Both, or rename one of them." = "« %@ » est un coffre-fort Cryptomator et ne peut pas être fusionné avec un autre dossier du même nom. Choisissez « Conserver les deux » ou renommez l’un des deux.";
